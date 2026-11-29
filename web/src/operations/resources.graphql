@@ -69,7 +69,6 @@ query Resources($archived: Boolean) {
       lends
       tools
       warnings
-      os
       arch
       battery
       gpus {
