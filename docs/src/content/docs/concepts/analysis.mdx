@@ -89,7 +89,7 @@ lists each extractor, the types it reads, and the steps it returns. A few result
 - A calendar, a vCard file, a workbook, and a document with headings are cut into sections, so a
   passage and an answer can hold one event, contact, sheet, or section.
 - Images, video, audio, PDFs, and page captures get a thumbnail and a hi-res image, sized by the
-  [settings](/concepts/tenants/#settings). Audio is drawn as its waveform.
+  [settings](/concepts/settings/). Audio is drawn as its waveform.
 
 ## The analyzer
 
@@ -102,7 +102,7 @@ Every analyzer runs the same sequence:
 3. **Analyze** what needs a model or another resource:
    - An image is described by the model that serves the `vision` role. It gets the hi-res image with
      its metadata removed, and the text OCR read off it to help. A GIF, WebP, or APNG sends several
-     frames, as the [settings](/concepts/tenants/#settings) say. With no model that reads images,
+     frames, as the [settings](/concepts/settings/) say. With no model that reads images,
      the image gets no summary, and its item page says which model to set.
    - A photo with a GPS position is named by a **Places** resource that has **Name where photos were
      taken** on.

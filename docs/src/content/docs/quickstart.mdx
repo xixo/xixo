@@ -31,8 +31,8 @@ checkout beside xixo for sign-in.
    ```
 
 xixo answers at `http://xixo.localhost:8180`, and these docs at `http://xixo.localhost:8181`.
-`*.localhost` already resolves, so there is no `/etc/hosts` to edit. The stack serves one tenant,
-`xixo`. See [development](/reference/development/) for the other commands, the ports, and
+`*.localhost` already resolves, so there is no `/etc/hosts` to edit. The stack serves one catalog,
+named `xixo`. See [development](/reference/development/) for the other commands, the ports, and
 `./dev --multi`.
 
 ### Sign in
@@ -124,8 +124,8 @@ const client = createXixo({ url: "/graphql", csrfToken: metaCSRFToken });
 const { data } = await client.query(SearchDocument, { query: "lease" }).toPromise();
 ```
 
-Any other client sends a masks access token as `Authorization: Bearer`. The token's audience is the
-tenant's origin followed by `/mcp`, the same as an MCP client's token:
+Any other client sends a masks access token as `Authorization: Bearer`. The token's audience is
+xixo's origin followed by `/mcp`, the same as an MCP client's token:
 
 ```sh
 curl https://xixo.example.com/graphql \

@@ -1,0 +1,34 @@
+---
+title: Settings
+description: The personal and shared settings, what each one changes, and how a client reads and changes them.
+---
+
+A setting is a named value from a fixed list of choices. The browser app shows them under
+**Settings**, then **Account**. A setting that was never changed reads as its default.
+
+| Level | Belongs to | Read with | Changed with |
+| --- | --- | --- | --- |
+| `personal` | the person signed in | `xixo:settings:read` | `xixo:settings:write` |
+| `shared` | everyone who signs in | `xixo:settings:read` | `xixo:settings:write` |
+
+The personal settings, such as **How the catalog opens**, change only how the browser app looks. The
+shared settings decide how [analysis](/concepts/analysis/#extraction) renders images:
+
+| Setting | Choices | Default |
+| --- | --- | --- |
+| **Thumbnail width** | 160, 240, 320, 480, or 640 pixels | 320 |
+| **Hi-res size** | 1024, 1500, 2048, or 3072 pixels on the longest edge | 1500 |
+| **Most frames read from an animation** | 1, 2, 4, 6, 8, or 12 | 4 |
+| **Share of an animation's frames read** | 10, 25, 50, or 100 percent | 100 |
+
+The hi-res image is what a thumbnail opens and what the vision model reads. A page capture keeps its
+full length at the hi-res width. An item rendered before a change keeps its old images until it is
+analyzed again.
+
+The vision model is shown the share of an animation's frames, rounded up and never more than the
+most frames read. At the defaults, an animation of up to four frames is read in full, and a longer
+one is read at four frames spread evenly across it.
+
+The `settings` query lists every setting the token may read, with its value, default, and choices.
+`setSetting` changes one and refuses a value outside the choices. See the
+[GraphQL reference](/reference/graphql/).

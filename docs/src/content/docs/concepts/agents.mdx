@@ -4,7 +4,7 @@ description: The five tools at /mcp, how the token's scopes select them, and the
 ---
 
 `/mcp` is a Model Context Protocol endpoint over streamable HTTP. It accepts the same masks access
-token as the browser app, as described in [signing in](/concepts/tenants/#signing-in). A request
+token as the browser app, as described in [signing in](/concepts/signing-in/). A request
 without a token gets `401` and a `WWW-Authenticate` challenge that names
 `/.well-known/oauth-protected-resource`. That document lists the masks issuer and the `xixo:` scopes
 the tools check, so an OAuth client can find masks and request a token. See

@@ -6,7 +6,7 @@
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version,
 # and NODE_VERSION the one in .node-version.
-ARG RUBY_VERSION=3.4.7
+ARG RUBY_VERSION=3.4.13
 ARG NODE_VERSION=26.0.0
 ARG GO_VERSION=1.26
 FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base

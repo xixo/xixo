@@ -67,7 +67,8 @@ export default defineConfig({
             { label: "Resources", slug: "concepts/resources" },
             { label: "Search", slug: "concepts/search" },
             { label: "Agents and MCP", slug: "concepts/agents" },
-            { label: "Tenants", slug: "concepts/tenants" },
+            { label: "Signing in", slug: "concepts/signing-in" },
+            { label: "Settings", slug: "concepts/settings" },
             { label: "Security", slug: "concepts/security" },
           ],
         },
@@ -80,6 +81,13 @@ export default defineConfig({
             { label: "Scopes", slug: "reference/scopes" },
             { label: "ENV vars", slug: "reference/environment" },
             { label: "Development", slug: "reference/development" },
+          ],
+        },
+        {
+          label: "Advanced",
+          items: [
+            { label: "Multiple tenants", slug: "advanced/tenants" },
+            { label: "A masks server of your own", slug: "advanced/own-masks" },
           ],
         },
       ],

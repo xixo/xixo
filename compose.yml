@@ -195,7 +195,7 @@ services:
         condition: service_healthy
 
   mcp-oauth:
-    image: ruby:3.4.7-slim
+    image: ruby:3.4.13-slim
     command: ["ruby", "/script/mcp_oauth_server.rb"]
     environment:
       MCP_OAUTH_ORIGIN: http://mcp.localhost:${XIXO_MCP_OAUTH_PORT:-8190}

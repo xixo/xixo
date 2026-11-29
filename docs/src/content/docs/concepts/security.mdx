@@ -8,8 +8,8 @@ tools. Each of those is a way in. This page lists the threats and the defense fo
 
 | Threat | Defense | Described in |
 | --- | --- | --- |
-| One tenant reading another's catalog | Two isolation layers, one enforced by Postgres | [Isolation](/concepts/tenants/#isolation) |
-| A token issued for somewhere else | Issuer, audience, and tenant checked on every request | [Signing in](/concepts/tenants/#signing-in), [tokens](#tokens) |
+| One tenant reading another's catalog | Two isolation layers, one enforced by Postgres | [Isolation](/advanced/tenants/#isolation) |
+| A token issued for somewhere else | Issuer, audience, and tenant checked on every request | [Signing in](/concepts/signing-in/#tokens), [tokens](#tokens) |
 | A stolen database dump | Secrets encrypted at rest | [Secrets at rest](#secrets-at-rest) |
 | A resource or a URL that points inside the network | Every address resolved, checked, and pinned | [Reaching addresses](#reaching-addresses) |
 | A page that attacks the browser rendering it | A locked-down Chrome behind a checking proxy | [Rendering pages](#rendering-pages) |
@@ -25,7 +25,7 @@ tools. Each of those is a way in. This page lists the threats and the defense fo
 ## Tokens
 
 `/graphql`, `/mcp`, `/uploads`, `/share`, and `/references/:id/content` each verify a masks access
-token, as described in [signing in](/concepts/tenants/#signing-in). Production refuses to boot
+token, as described in [signing in](/concepts/signing-in/#tokens). Production refuses to boot
 without `XIXO_PUBLIC_ORIGIN`, so a request's `Host` header never chooses the token's audience.
 
 - A token's scopes decide what it reaches. A GraphQL field that names a scope refuses a token

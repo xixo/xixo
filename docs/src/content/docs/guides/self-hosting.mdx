@@ -20,9 +20,9 @@ When the container runs the web command, `bin/docker-entrypoint` runs these befo
 starts:
 
 - `bin/rails db:prepare` creates or migrates the databases.
-- `bin/rails xixo:tenants` creates every declared [tenant](/concepts/tenants/), in xixo and in the
-  built-in masks.
-- `bin/rails xixo:resources` declares the resources in `config/resources.yml` in every tenant.
+- `bin/rails xixo:tenants` creates the catalog named in `XIXO_TENANT`, in xixo and in the built-in
+  masks.
+- `bin/rails xixo:resources` declares the resources in `config/resources.yml`.
 
 Any other command starts without them.
 
@@ -64,12 +64,13 @@ In production xixo always connects as the role `xixo`, with the password in
    SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'xixo';
    ```
 
-   Both must be `f`. Row-level security keeps each tenant's rows apart, and a role with either
-   attribute skips it. xixo and the built-in masks refuse to enter a tenant as such a role.
+   Both must be `f`. Every table in the catalog is behind a row-level security policy, and a role
+   with either attribute skips it. xixo and the built-in masks refuse to serve requests as such a
+   role.
 
 ## Encryption and secrets
 
-The database holds every resource's credentials and each tenant's masks client secret. xixo
+The database holds every resource's credentials and the masks client secret. xixo
 encrypts those columns with Active Record Encryption. The built-in masks derives its own keys from
 `SECRET_KEY_BASE`.
 
@@ -103,32 +104,25 @@ the development values in `.env.example` and `compose.yml`.
 
 :::caution
 Keep the keys with your database backups, and never change them. Losing them makes every resource
-credential and every tenant's masks client secret unreadable, for good.
+credential and the connection to masks unreadable, for good.
 :::
 
-## Tenants and hosts
+## Name, host, and origin
 
-A tenant is a separate catalog with its own resources, feeds, and settings, at its own host. See
-[tenants](/concepts/tenants/).
-
-1. Declare the tenants with one of these. Setting both stops `xixo:tenants` with an error.
-
-   | | |
-   | --- | --- |
-   | `XIXO_TENANT=xixo` | One tenant answers on every host. |
-   | `XIXO_TENANTS=demo,acme` | Each tenant answers on hosts whose first label is its name, such as `demo.xixo.example.com`. |
-
+1. Set `XIXO_TENANT` to a name for the catalog, such as `xixo`. The built-in masks names its tenant
+   the same, and the folders xixo link beside the server uses are named after it. Without it, every
+   page answers `404 Unknown tenant`.
 2. Set `XIXO_HOST_SUFFIX` to the domain xixo answers under, such as `xixo.example.com`. Rails then
    answers `403` to any other `Host`, except at `/up`. Unset, Rails accepts every host.
-3. Set `XIXO_PUBLIC_ORIGIN` to the origin browsers use. `%{subdomain}` stands for the first label of
-   the host, such as `https://%{subdomain}.xixo.example.com`. With one tenant, leave out the
-   placeholder, such as `https://xixo.example.com`. Production refuses to boot without it.
-4. Point DNS for each tenant's host, or a wildcard under the suffix, at your reverse proxy.
+3. Set `XIXO_PUBLIC_ORIGIN` to the origin browsers use, such as `https://xixo.example.com`.
+   Production refuses to boot without it.
+4. Point DNS for the host at your reverse proxy.
 
-The proxy must terminate TLS and pass the original `Host` header, because xixo finds the tenant from
-the host. `RAILS_ASSUME_SSL` and `RAILS_FORCE_SSL` default to `true`.
+The proxy must terminate TLS and pass the original `Host` header. `RAILS_ASSUME_SSL` and
+`RAILS_FORCE_SSL` default to `true`.
 
-To add a tenant later, add it to `XIXO_TENANTS` and recreate the web container.
+One xixo can also serve several separate catalogs, each at its own host. See
+[multiple tenants](/advanced/tenants/).
 
 ## Example `compose.yml`
 
@@ -146,9 +140,9 @@ x-xixo: &xixo
     ENCRYPTION_PRIMARY_KEY: ...
     ENCRYPTION_DETERMINISTIC_KEY: ...
     ENCRYPTION_KEY_DERIVATION_SALT: ...
-    XIXO_TENANTS: acme
+    XIXO_TENANT: xixo
     XIXO_HOST_SUFFIX: xixo.example.com
-    XIXO_PUBLIC_ORIGIN: https://%{subdomain}.xixo.example.com
+    XIXO_PUBLIC_ORIGIN: https://xixo.example.com
     MASKS_MAIL_FROM: xixo@example.com
     MASKS_SMTP_ADDRESS: smtp.example.com
     MASKS_SMTP_USERNAME: ...
@@ -198,10 +192,10 @@ services:
     image: ghcr.io/xixo/xixo-link:0.2
     restart: unless-stopped
     environment:
-      XIXO_LINK_XIXO: https://acme.xixo.example.com
-      XIXO_LINK_ISSUER: https://acme.xixo.example.com/id
-      XIXO_LINK_HANDOFF: /handoff/acme
-      XIXO_LINK_WRITABLE: /data/files/acme
+      XIXO_LINK_XIXO: https://xixo.example.com
+      XIXO_LINK_ISSUER: https://xixo.example.com/id
+      XIXO_LINK_HANDOFF: /handoff/xixo
+      XIXO_LINK_WRITABLE: /data/files/xixo
     volumes:
       - link-state:/var/lib/xixo-link
       - link-handoff:/handoff
@@ -276,10 +270,10 @@ volumes:
 
 `initdb/01-xixo.sql` holds the `CREATE ROLE` statement from [the database role](#the-database-role),
 with the password in `XIXO_DATABASE_PASSWORD`. Postgres runs it when its volume is first created.
-The `Caddyfile` sends every tenant's host to xixo:
+The `Caddyfile` sends the host to xixo:
 
 ```
-*.xixo.example.com {
+xixo.example.com {
   reverse_proxy xixo:80
 }
 ```
@@ -300,8 +294,8 @@ Notes on the file:
 
 ## Sign in for the first time
 
-Each xixo tenant is a client of a masks tenant with the same name. By default xixo serves that masks
-itself, at `/id` on each tenant's origin, such as `https://acme.xixo.example.com/id`.
+xixo signs people in through masks, and by default it serves that masks itself at `/id`, such as
+`https://xixo.example.com/id`. See [signing in](/concepts/signing-in/).
 
 1. Start the stack:
 
@@ -309,7 +303,7 @@ itself, at `/id` on each tenant's origin, such as `https://acme.xixo.example.com
    docker compose up -d
    ```
 
-2. Find the setup token that `xixo:tenants` prints for each masks tenant with no account yet:
+2. Find the setup token that `xixo:tenants` prints while masks has no account yet:
 
    ```sh
    docker compose logs xixo | grep "masks:"
@@ -318,7 +312,7 @@ itself, at `/id` on each tenant's origin, such as `https://acme.xixo.example.com
    To choose the token yourself, set `MASKS_SETUP_TOKEN` to at least 24 characters before you
    start.
 
-3. Open the tenant in a browser and click **Get started…**.
+3. Open xixo in a browser and click **Get started…**.
 4. Enter the setup token when masks asks for it.
 5. Create the first account. That account owns the masks tenant.
 6. Approve **xixo** when masks asks. You are signed in.
@@ -330,25 +324,8 @@ The built-in masks reads the other variables a masks server reads, such as `MASK
 the [masks ENV vars](https://masks.pages.dev/reference/environment/). It ignores `MASKS_TENANT`,
 `MASKS_TENANTS`, and `MASKS_PUBLIC_ORIGIN_TEMPLATE`, because xixo sets them from its own variables.
 
-### A masks server of your own
-
-Run masks apart from xixo to sign several apps in through one masks.
-
-1. Set `MASKS_ISSUER_TEMPLATE` to the issuer URL of the masks tenant each xixo tenant signs in
-   through. `%{subdomain}` works as it does in `XIXO_PUBLIC_ORIGIN`:
-
-   ```sh
-   MASKS_ISSUER_TEMPLATE=https://%{subdomain}.auth.example.com
-   ```
-
-   With it set, xixo does not serve `/id` and creates no `xixo_production_masks` database.
-
-2. Set `XIXO_LINK_ISSUER` on xixo link beside the server to the same issuer.
-3. Start xixo and open each tenant in a browser.
-4. Sign in with a masks account that may approve connections, and approve **xixo**.
-
-For MCP clients to register themselves, the masks tenant must allow dynamic registration. See
-[connecting an agent](/guides/connect-an-agent/#allow-dynamic-registration-in-masks).
+To sign in through a masks server that runs apart from xixo, see
+[a masks server of your own](/advanced/own-masks/).
 
 ## xixo link beside the server
 
@@ -356,19 +333,19 @@ xixo opens no file itself. The `link` container runs xixo link, which reads ever
 server, writes uploads into the `files` volume, and runs the programs that read documents, images,
 and recordings. See [machines](/concepts/resources/#what-xixo-does-with-a-machine).
 
-Run one for each tenant, each with its own `XIXO_LINK_HANDOFF` and state volume:
+It takes these settings:
 
 | | |
 | --- | --- |
-| `XIXO_LINK_XIXO` | The tenant's origin. |
-| `XIXO_LINK_ISSUER` | The tenant's masks issuer: the origin followed by `/id` with the built-in masks. |
-| `XIXO_LINK_HANDOFF` | `/handoff/<tenant>`, in the volume the web and worker containers mount at `XIXO_LOCAL_LINK`. |
+| `XIXO_LINK_XIXO` | xixo's origin. |
+| `XIXO_LINK_ISSUER` | xixo's masks issuer: the origin followed by `/id` with the built-in masks. |
+| `XIXO_LINK_HANDOFF` | `/handoff/xixo`, the folder named after `XIXO_TENANT` in the volume the web and worker containers mount at `XIXO_LOCAL_LINK`. |
 | `XIXO_LINK_WRITABLE` | Folders it may read and write, separated by colons. Each one is created on boot when it is missing. |
 | `XIXO_LINK_FOLDERS` | Folders it may only read, separated by colons. Mount each one read-only. |
 
-It enrolls itself after the first sign-in connects the tenant to masks:
+It enrolls itself after the first sign-in connects xixo to masks:
 
-1. xixo link leaves a request in `/handoff/<tenant>`.
+1. xixo link leaves a request in `/handoff/xixo`.
 2. The worker answers with a single-use enrollment token.
 3. xixo link registers its own key with masks, and keeps it in its state volume.
 
@@ -386,10 +363,10 @@ xixo uses storage in two places.
   `XIXO_STAGING_SERVICE=local`, writes to `/rails/storage`, so the web and worker containers must
   share it. To stage in S3-compatible storage, set `XIXO_STAGING_SERVICE=s3` and the other
   `XIXO_STAGING_` variables on the [ENV vars](/reference/environment/#storage) page.
-- **Catalog storage.** `config/resources.yml` gives every tenant a `filesystem` resource named
-  **Files** as its default storage, at `/data/files/<tenant>` on xixo link beside the server. That
-  folder must be in `XIXO_LINK_WRITABLE`, on a volume mounted into the `link` container. Until xixo
-  link connects, a placed upload waits. To keep files somewhere else, see
+- **Catalog storage.** `config/resources.yml` declares a `filesystem` resource named **Files** as
+  the default storage, at `/data/files/xixo` on xixo link beside the server, the folder named after
+  `XIXO_TENANT`. That folder must be in `XIXO_LINK_WRITABLE`, on a volume mounted into the `link`
+  container. Until xixo link connects, a placed upload waits. To keep files somewhere else, see
   [attaching a resource](/guides/attach-a-resource/).
 
 ## Private networks
@@ -443,7 +420,7 @@ each recording is analyzed without a transcript. Any server that answers OpenAI'
   renders a snapshot.
 - On a small host, set `SOLID_QUEUE_IN_PUMA=true` on the web container and run no worker.
 - Syncs and exports save their place as they go, so a restarted worker carries on from there.
-- `XIXO_ITERATORS_DISABLED=true` stops every sync, analysis, export, and reindex in every tenant.
+- `XIXO_ITERATORS_DISABLED=true` stops every sync, analysis, export, and reindex.
 
 Follow job progress in the worker's log:
 
@@ -453,15 +430,14 @@ docker compose logs -f worker
 
 ### Mission Control at /jobs
 
-Mission Control is mounted at `/jobs` on every tenant's host. Its HTTP basic authentication is on,
-and xixo sets no user or password for it, so it answers `401` to every request. It would list every
-tenant's jobs, because Solid Queue's tables sit outside row-level security. Leave it closed, or
-block `/jobs` at the proxy.
+Mission Control is mounted at `/jobs`. Its HTTP basic authentication is on, and xixo sets no user
+or password for it, so it answers `401` to every request. Leave it closed, or block `/jobs` at the
+proxy.
 
 ## Health check
 
-`GET /up` checks the database, the search index, the queue, and the workers. It is served outside
-any tenant, skips the host check, and is not logged.
+`GET /up` checks the database, the search index, the queue, and the workers. It skips the host
+check and is not logged.
 
 ```sh
 docker compose exec -T xixo curl -fsS http://localhost/up
@@ -640,11 +616,10 @@ newer build. Back up before you follow a channel, and see
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `XIXO_UPDATES_CHANNEL` | `releases` | `releases` follows the highest `x.y.z` tag, signed by `release.yml`. `main` follows `:main`, signed by `ci.yml` after the tests pass. Set on `updater`. |
-| `XIXO_UPDATES_KINDS` | `xixo,xixo-link` | What the gate keeps up to date. Add `masks` when a [masks server of your own](#a-masks-server-of-your-own) runs on the same host, and label its container `network.xixo.updates: masks`. Set on `updater-gate`. |
+| `XIXO_UPDATES_KINDS` | `xixo,xixo-link` | What the gate keeps up to date. Add `masks` when a [masks server of your own](/advanced/own-masks/) runs on the same host, and label its container `network.xixo.updates: masks`. Set on `updater-gate`. |
 
 **Settings > Updates** shows what each image runs, the last ten events, and **Update now**, **Pause
-updates**, **Roll back**, and the channel. Administrators of the tenant in `XIXO_UPDATES_TENANT`, or
-of the single `XIXO_TENANT`, see it. A request goes to the updater through `request.json`, which the
+updates**, **Roll back**, and the channel. Administrators see it. A request goes to the updater through `request.json`, which the
 updater reads and never writes back to, and each one is in the audit log.
 
 The updater does not update itself. Each check also looks up the newest signed `xixo-updater`
@@ -665,10 +640,10 @@ of xixo link to the linked machines and lets them steer it, as
 
 From 0.2, xixo link beside the server reads and writes the `files` resource. A migration moves every
 `filesystem` resource to a folder on xixo link beside the server, at the path the server used, so
-`files` becomes `/data/files/<tenant>`. Before you upgrade:
+`files` becomes `/data/files/xixo`, named after `XIXO_TENANT`. Before you upgrade:
 
 1. Mount the volume that held `/data/files` into the `link` container at `/data/files`, read-write.
-2. Set `XIXO_LINK_WRITABLE` to `/data/files/<tenant>` on each tenant's xixo link.
+2. Set `XIXO_LINK_WRITABLE` to `/data/files/xixo` on xixo link beside the server.
 3. Give xixo link, which runs as uid 1000, ownership of the files:
 
    ```sh
@@ -677,7 +652,7 @@ From 0.2, xixo link beside the server reads and writes the `files` resource. A m
 
 4. Remove the `/data/files` mount from the web and worker containers.
 5. Remove `XIXO_FILESYSTEM_ROOTS` from the web and worker containers after the migration ran. The
-   migration reads it to find where each tenant's files were.
+   migration reads it to find where the files were.
 
 A `filesystem` resource with a root in another directory moves to that path. Mount the directory
 into the `link` container at the same path, and name it in `XIXO_LINK_FOLDERS` or
@@ -685,12 +660,10 @@ into the `link` container at the same path, and name it in `XIXO_LINK_FOLDERS` o
 
 ## If it doesn't work
 
-- **Every page answers `404 Unknown tenant`**: no tenant variable is set, or the host's first label
-  names no declared tenant.
+- **Every page answers `404 Unknown tenant`**: `XIXO_TENANT` is not set.
 - **Requests answer `403`**: the request's host is outside `XIXO_HOST_SUFFIX`.
 - **`Tenant::Exposed`, naming the role**: the database role holds `SUPERUSER` or `BYPASSRLS`. Remove
   them with `ALTER ROLE xixo NOSUPERUSER NOBYPASSRLS;`.
-- **`Tenant::TenancyConflict`**: both `XIXO_TENANT` and `XIXO_TENANTS` are set. Remove one.
 - **The container exits with `XIXO_PUBLIC_ORIGIN is not set`**: set it to the origin browsers use.
 - **The container exits with `Switch::Invalid`**: a switch holds a value other than `true` or
   `false`. The error names it.
@@ -698,16 +671,17 @@ into the `link` container at the same path, and name it in `XIXO_LINK_FOLDERS` o
   `MASKS_RECOVER` as the masks docs describe.
 - **Uploads stage but never land**: the worker is not running, or it cannot read the web
   container's `/rails/storage`. Check `docker compose ps` and `docker compose logs worker`.
-- **"shares /data/files/&lt;tenant&gt; read-only"** or **"no longer shares"**: xixo link beside the
+- **"shares /data/files/xixo read-only"** or **"no longer shares"**: xixo link beside the
   server does not list the folder in `XIXO_LINK_WRITABLE`, or its volume is not mounted into the
   `link` container.
 - **An `s3` resource on your network fails its check**: add its origin to `XIXO_S3_ORIGINS`.
 - **Many files failed while a model server was away**: once it answers again, start them over. Each
   file whose last analysis failed or ran out of time waits for the model server again, and xixo
-  starts them 50 at a time. Pass `since:` to go back only so far. `1` is the tenant's id.
+  starts them 50 at a time. Pass `since:` to go back only so far. `xixo` is the name in
+  `XIXO_TENANT`.
 
   ```sh
-  docker compose exec xixo bin/rails runner 'Tenant.switch(Tenant.find(1)) { puts Analysis.retry_failed!(since: 2.days.ago) }'
+  docker compose exec xixo bin/rails runner 'Tenant.switch(Tenant.find_by!(subdomain: "xixo")) { puts Analysis.retry_failed!(since: 2.days.ago) }'
   ```
 
 ## Next steps

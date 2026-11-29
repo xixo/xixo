@@ -101,7 +101,7 @@ in meaning.
 
 ## Tenants
 
-All tenants' documents share one index. Each tenant searches through its own alias, which filters on
+When one xixo serves [several tenants](/advanced/tenants/), their documents share one index. Each tenant searches through its own alias, which filters on
 the tenant, and the nearest-neighbor query repeats that filter. xixo refuses a search with no
 tenant. Each document also lists its readers, and every query filters by them, so a person's
 [personal files](/concepts/resources/#only-mine-or-everyones) never reach anyone else's results.

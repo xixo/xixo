@@ -1,0 +1,42 @@
+---
+title: A masks server of your own
+description: Sign xixo in through a masks server that runs apart from it, so one masks serves several apps.
+---
+
+By default xixo serves its own masks at `/id`. Run masks apart from xixo to sign several apps in
+through one masks, or to keep accounts on a server of their own. See
+[signing in](/concepts/signing-in/) for how xixo and masks work together, and the
+[masks self-hosting guide](https://masks.pages.dev/build/self-hosting/) for running masks.
+
+## Point xixo at it
+
+1. Set `MASKS_ISSUER_TEMPLATE` to the issuer URL of the masks tenant xixo signs in through:
+
+   ```sh
+   MASKS_ISSUER_TEMPLATE=https://auth.example.com
+   ```
+
+   With it set, xixo does not serve `/id` and creates no `xixo_production_masks` database.
+
+2. Set `XIXO_LINK_ISSUER` on [xixo link beside the server](/guides/self-hosting/#xixo-link-beside-the-server)
+   to the same issuer.
+3. Start xixo and open it in a browser.
+4. Sign in with a masks account that may approve connections, and approve **xixo**. That connects
+   xixo to masks, as [connecting to masks](/concepts/signing-in/#connecting-to-masks) describes.
+
+For MCP clients to register themselves, the masks tenant must allow dynamic registration. See
+[connecting an agent](/guides/connect-an-agent/#allow-dynamic-registration-in-masks).
+
+With [multiple tenants](/advanced/tenants/#signing-in), `%{subdomain}` in the template stands for
+each tenant's name, as it does in `XIXO_PUBLIC_ORIGIN`.
+
+## Back it up
+
+xixo's backup covers the catalog. Back up the masks server with masks, as the
+[back up and restore](/guides/back-up-and-restore/) guide notes.
+
+## Keep it up to date
+
+When the masks server runs on the same host as xixo, xixo-updater can keep it on signed builds too.
+Add `masks` to `XIXO_UPDATES_KINDS` on `updater-gate`, and label the masks container
+`network.xixo.updates: masks`. See [keep xixo up to date](/guides/self-hosting/#keep-xixo-up-to-date).

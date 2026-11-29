@@ -31,10 +31,9 @@ model describes images, or why none does.
 
 ## Where they come from
 
-`config/resources.yml` declares resources for every tenant, with hosts and secrets read from the
-environment. The shipped file declares a `files` folder as the default storage. Each boot creates or
+`config/resources.yml` declares resources, with hosts and secrets read from the environment. The shipped file declares a `files` folder as the default storage. Each boot creates or
 updates every declared resource and never deletes one, so a resource removed from the file stays
-attached. A declared default takes effect only while the tenant has none, so a default chosen in the
+attached. A declared default takes effect only while the catalog has none, so a default chosen in the
 app survives every boot. The development stack attaches a few more, as described in the
 [quickstart](/quickstart/#resources).
 
@@ -47,7 +46,7 @@ empty keeps its value, and the form reads back only the names of the secrets tha
 A `filesystem` resource is a folder on a machine that runs xixo link, the server's own included. It
 names one of the folders xixo link shares, and xixo link lists, reads, hashes, and writes its files.
 A folder is storage only when the machine's configuration marks it writable. The shipped `files`
-resource is `/data/files/<tenant>` on xixo link beside the server.
+resource is `/data/files/xixo` on xixo link beside the server, named after `XIXO_TENANT`.
 
 Each folder a machine shares joins the catalog by itself. On each hello, xixo makes sure every
 shared folder has a `filesystem` resource reached through that machine, keyed by the machine and the
@@ -127,7 +126,7 @@ resource says whether the asking token may change it.
 
 Signing in never asks for `xixo:settings:admin`. masks grants it only to a person whose scopes in
 masks cover it, which the person who connected xixo to masks has from the start. The `administrator`
-query says whether the current token carries it. See [signing in](/concepts/tenants/#signing-in).
+query says whether the current token carries it. See [signing in](/concepts/signing-in/).
 
 ## Syncing
 
