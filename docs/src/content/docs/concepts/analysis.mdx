@@ -67,8 +67,12 @@ Which machine reads the file depends on where it lives:
   own goes to the pool.
 
 The pool is every connected machine whose plan has **Extract text from documents, and from files
-other machines lend it** on. xixo link beside the server comes first, since the bytes are already
-on the server. Otherwise the machine with the fewest questions open is asked, and it fetches the
+other machines lend it** on, and that has read xixo's small test file. On each hello that brings new
+readers or a new version of xixo link, xixo sends the machine a short text file and asks it to
+extract it. Until the text comes back, the machine reads nothing, its own files included, and the
+plan's Extract line says xixo is checking. A machine that fails the check is asked again ten
+minutes later, twice, and on its next hello, and the line says what it answered. xixo link beside
+the server comes first, since the bytes are already on the server. Otherwise the machine with the fewest questions open is asked, and it fetches the
 bytes once over HTTPS.
 
 When no machine can read the file now, the analysis is parked. The machine's card on the

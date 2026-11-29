@@ -14,7 +14,8 @@ one `s3`, `filesystem`, or `webdav` resource. See [attaching a resource](/guides
   `photos` at `2024/beach.jpg` lands at `photos/2024/beach.jpg`.
 - In an `s3` resource, that path starts at the bucket's root. The resource's **Prefix** does not
   apply.
-- A `filesystem` destination must be a folder its machine shares writable.
+- A `filesystem` destination must be a folder its machine shares writable, on a machine whose plan
+  keeps files.
 - Only the original files are copied. Previews, analyses, titles, tags, and connections stay in
   xixo.
 - Each copy is added to its item as another place the file lives.

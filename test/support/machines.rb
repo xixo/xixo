@@ -25,6 +25,10 @@ module Machines
     )
   end
 
+  def reads(*readers)
+    { "extractors" => readers, "proof" => { "ok" => true, "readers" => readers } }
+  end
+
   def machine_on(tenant, key: "box", client_id: "link-#{SecureRandom.hex(4)}", folders: [ "/srv/media" ], connected: true,
                  operators: [ "alice" ])
     Tenant.switch(tenant) do

@@ -2,11 +2,11 @@
 
 module Mutations
   class SetMachinePlan < BaseMutation
-    description "Turns one line of a machine's plan on or off: catalog, extract, or models. A line that is not " \
-                "possible stays off. The change takes effect at once, without touching the machine."
+    description "Turns one line of a machine's plan on or off: catalog, keep, extract, or models. A line that is " \
+                "not possible stays off. The change takes effect at once, without touching the machine."
 
     argument :id, ID, required: true
-    argument :key, String, required: true, description: "catalog, extract, or models."
+    argument :key, String, required: true, description: "catalog, keep, extract, or models."
     argument :on, Boolean, required: true
 
     field :resource, Types::ResourceType, null: false

@@ -31,10 +31,11 @@ class MachinesTest < ActionDispatch::IntegrationTest
       machine.update_columns(details: machine.details.deep_merge("machine" => { "extractors" => %w[text pdf], "lend" => true }))
     end
 
-    body = graphql(Grant::SCOPES, "{ resources { key machine { extractors unread lends tools } } }")
+    body = graphql(Grant::SCOPES, "{ resources { key machine { extractors unread lends tools carried } } }")
 
     held = body.dig("data", "resources").find { |listed| listed["key"] == "box" }["machine"]
     assert_equal %w[text pdf], held["extractors"]
+    assert_equal "0", held["carried"]
     assert_equal Resource::Machine::EXTRACTORS - %w[text pdf], held["unread"]
     assert_equal true, held["lends"]
     assert_equal %w[browse search read extract], held["tools"]

@@ -10,7 +10,7 @@ class ExtractionTest < ActiveSupport::TestCase
     @machine = machine_on(@tenant, folders: [ "/srv/notes" ])
 
     Tenant.switch(@tenant) do
-      @machine.update_columns(details: @machine.details.deep_merge("plan" => { "extract" => false }, "machine" => { "extractors" => %w[text] }))
+      @machine.update_columns(details: @machine.details.deep_merge("plan" => { "extract" => false }, "machine" => reads("text")))
       @folder = Resource::Filesystem.create!(key: "notes", name: "Notes", via: @machine, details: { "folder" => "/srv/notes" })
       @storage = Resource::Database.create!(key: "desk", name: "Desk")
     end
@@ -79,7 +79,10 @@ class ExtractionTest < ActiveSupport::TestCase
     assert_equal 1, extracted.size
     assert_equal "%PDF bytes of the budget", extracted.first.bytes
     assert extracted.first.args.dig("source", "upload")
-    Tenant.switch(@tenant) { assert_nil feed.reload.analysis.step("extracted").to_h["error"] }
+    Tenant.switch(@tenant) do
+      assert_nil feed.reload.analysis.step("extracted").to_h["error"]
+      assert_equal "%PDF bytes of the budget".bytesize, @machine.reload.carried
+    end
   end
 
   test "a lent file larger than a machine takes waits for its own machine, and is never downloaded" do
@@ -242,7 +245,7 @@ class ExtractionTest < ActiveSupport::TestCase
   test "a machine that does not read for others is left out of the pool" do
     FakeLink.standing = false
     attic = machine_on(@tenant, key: "attic", folders: [])
-    Tenant.switch(@tenant) { attic.update_columns(details: attic.details.deep_merge("plan" => { "extract" => false }, "machine" => { "extractors" => %w[text] })) }
+    Tenant.switch(@tenant) { attic.update_columns(details: attic.details.deep_merge("plan" => { "extract" => false }, "machine" => reads("text"))) }
     feed = Tenant.switch(@tenant) { stored("notes.txt", "milk") }
 
     analyze(feed)
@@ -258,10 +261,15 @@ class ExtractionTest < ActiveSupport::TestCase
     attic = machine_on(@tenant, key: "attic", folders: [])
 
     Tenant.switch(@tenant) do
-      assert_enqueued_with(job: ResumeParkedJob, args: [ attic.id ]) do
+      assert_enqueued_with(job: ProveMachineJob, args: [ attic.id ]) do
         attic.greeted!({ "folders" => [], "details" => { "readers" => %w[text pdf] } }, session: "s2")
       end
 
+      assert_no_enqueued_jobs(only: AnalyzeFeedJob) { ResumeParkedJob.perform_now(attic.id) }
+      assert_equal "parked", text.reload.analyses.last.status
+
+      attic.reload
+      assert_enqueued_with(job: ResumeParkedJob, args: [ attic.id ]) { attic.proved!(Resource::Machine::Proof.told(attic, true)) }
       assert_enqueued_with(job: AnalyzeFeedJob) { ResumeParkedJob.perform_now(attic.id) }
       assert_equal "queued", text.reload.analyses.last.status
       assert_equal "parked", video.reload.analyses.last.status
@@ -342,7 +350,7 @@ class ExtractionTest < ActiveSupport::TestCase
 
     def pooled(machine, extractors)
       Tenant.switch(@tenant) do
-        machine.update_columns(details: machine.details.deep_merge("machine" => { "extractors" => extractors }))
+        machine.update_columns(details: machine.details.deep_merge("machine" => reads(*extractors)))
         machine.reload
       end
     end

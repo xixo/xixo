@@ -51,6 +51,7 @@ module FakeLink
     def connected? = true
     def offered_folders = []
     def extracts?(kind) = extractors.include?(kind.to_s)
+    def proven? = true
 
     def upload(io)
       FakeLink.upload(io)

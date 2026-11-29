@@ -243,20 +243,27 @@ machine not heard from for three minutes is offline.
 ### What xixo does with a machine
 
 xixo plans what a machine does from the machine's description, with fixed rules. The plan has
-three lines, each with a reason, and the approval page and the machine's card show them as
+four lines, each with a reason, and the approval page and the machine's card show them as
 switches:
 
 | Line | When it is possible | What it does |
 | --- | --- | --- |
 | Catalog | The machine shares folders. | Each shared folder joins the catalog by itself, read only or read and write as the machine says. |
-| Extract | The machine has readers installed. | The machine reads its own files, and joins the pool that reads uploads, mail attachments, cloud files, web pages, and the files machines lend, as described in [extraction](/concepts/analysis/#extraction). |
+| Keep | The machine shares a folder writable, and it is the server's own machine, a server, or a machine that has been online nine of the last ten days. | Its writable folders serve storage: they take [drops](/concepts/adding/#placement) and exports, and one can be the default storage. A laptop that comes and goes catalogs its folders and takes moves and the `write` tool, and keeps nothing for xixo. |
+| Extract | The machine has readers installed. It counts once the machine has read a small test file xixo sends on hello. | The machine reads its own files, and joins the pool that reads uploads, mail attachments, cloud files, web pages, and the files machines lend, as described in [extraction](/concepts/analysis/#extraction). |
 | Models | A model server answers on the machine, or it has a GPU xixo can run models on. | xixo attaches the model server through the machine, and makes it the default for inference when there is no other. Without one, xixo link installs and runs Ollama as the `models` part. See [run models on a machine](/guides/add-a-machine/#run-models-on-a-machine). |
 
 A line that is not possible stays off, and its reason says why, such as "Its NVIDIA GeForce GTX
 1070 has no driver, so models run on another machine." Every possible line starts on. An
 administrator turns a line off at approval or on the card, and the change takes effect at once,
 without touching the machine. xixo plans again on every hello, so a reader installed later or a
-model server started later shows up by itself.
+model server started later shows up by itself. xixo counts each day it hears from a machine, and a
+machine that reaches nine days of the last ten gains the Keep line on its next hello.
+
+Every byte that goes from one machine to another passes through the server: a file one machine
+reads for another, and a file a move copies. xixo counts those bytes for each machine, and the
+card shows the last 30 days under **Carried**. Machines never talk to each other directly, and this
+count says whether direct transfers would be worth building.
 
 The machine decides the rest. The link-up command names the folders it shares, and a folder followed
 by `:rw` is writable. xixo writes only into a writable folder. The shared folders, and which of them

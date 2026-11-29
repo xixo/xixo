@@ -66,6 +66,8 @@ class MoveTest < ActiveSupport::TestCase
       assert_equal 2, run.processed
       assert_equal 0, LinkExchange.count
       assert_equal 0, LinkChunk.count
+      lent_for_analysis = @raw.bytesize
+      assert_equal [ @raw.bytesize + 300 + lent_for_analysis, @raw.bytesize + 300 ], [ @mac.reload.carried, @media.reload.carried ]
     end
   end
 

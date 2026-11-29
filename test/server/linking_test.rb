@@ -214,6 +214,7 @@ class LinkingTest < ActionDispatch::IntegrationTest
     assert_equal [ { "maker" => "Apple", "model" => "Apple M2 Max", "memory" => "68719476736", "driver" => "built in" } ], asked["gpus"]
     assert_equal [
       { "key" => "catalog", "says" => "Catalog Documents. Read and write Desktop.", "why" => nil, "on" => true, "possible" => true },
+      { "key" => "keep", "says" => "Keep no files.", "why" => "It has been online 0 of the last 10 days. Files are kept on a server, or a machine online nine of the last ten days.", "on" => false, "possible" => false },
       { "key" => "extract", "says" => "Extract text from documents, and from files other machines lend it.", "why" => "It reads PDFs and text.", "on" => true, "possible" => true },
       { "key" => "models", "says" => "Use the Ollama already running on it.", "why" => "It answers on port 11434.", "on" => true, "possible" => true }
     ], asked["plan"]
@@ -363,7 +364,7 @@ class LinkingTest < ActionDispatch::IntegrationTest
 
   test "an administrator turns a line of a machine's plan off, and nobody else does" do
     machine = machine_on(@tenant, key: "box")
-    Tenant.switch(@tenant) { machine.update_columns(details: machine.details.deep_merge("machine" => { "extractors" => %w[pdf], "details" => { "readers" => %w[pdf] } })) }
+    Tenant.switch(@tenant) { machine.update_columns(details: machine.details.deep_merge("machine" => reads("pdf").merge("details" => { "readers" => %w[pdf] }))) }
 
     assert_match(/only an administrator changes what a machine does/,
                  graphql(Grant::SIGN_IN, PLAN, id: machine.id, key: "extract", on: false).dig("errors", 0, "message"))

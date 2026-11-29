@@ -41,7 +41,7 @@ class LinkMachinesTest < ActionDispatch::IntegrationTest
     added = response.parsed_body
     assert_match(/\Aenroll-/, added["enrollment_token"])
     assert_equal [ "media", "media", "http://#{host}/settings/resources", @tenant.issuer ], added.values_at("name", "links_as", "url", "issuer")
-    assert_equal [ %w[catalog true], %w[extract true], %w[models false] ],
+    assert_equal [ %w[catalog true], %w[keep false], %w[extract true], %w[models false] ],
                  added["plan"].map { |line| [ line["key"], line["on"].to_s ] }
     assert_equal "Catalog media. Read and write inbox.", added["plan"].first["says"]
     assert_equal "media", issuer.enrollments.last["client_name"]

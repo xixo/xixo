@@ -8,6 +8,7 @@ class FilesystemTest < ActiveSupport::TestCase
   setup do
     @tenant = Tenant.create!(subdomain: "folders-#{SecureRandom.hex(4)}", name: "Folders")
     @machine = machine_on(@tenant, folders: [ "/srv/media", "/srv/photos" ])
+    Tenant.switch(@tenant) { @machine.update!(details: @machine.details.merge("about" => { "kind" => "server" })) }
   end
 
   test "a folder is attached only through a machine, and only to a folder it shares" do
@@ -252,11 +253,15 @@ class FilesystemTest < ActiveSupport::TestCase
       folder = attached
       assert_empty folder.serving["accepts"]
 
-      @machine.greeted!({ "folders" => [ "/srv/media" ], "writable" => [ "/srv/media" ] }, session: "s3")
+      @machine.greeted!({ "folders" => [ "/srv/media" ], "writable" => [ "/srv/media" ], "details" => { "kind" => "server" } }, session: "s3")
       assert_equal [ "*/*" ], folder.reload.serving["accepts"]
 
-      @machine.greeted!({ "folders" => [ "/srv/media" ], "writable" => [] }, session: "s4")
+      @machine.greeted!({ "folders" => [ "/srv/media" ], "writable" => [], "details" => { "kind" => "server" } }, session: "s4")
       assert_empty folder.reload.serving["accepts"]
+
+      @machine.greeted!({ "folders" => [ "/srv/media" ], "writable" => [ "/srv/media" ], "details" => { "kind" => "laptop" } }, session: "s5")
+      assert_empty folder.reload.serving["accepts"]
+      assert_equal [], folder.serving["capabilities"]
     end
   end
 

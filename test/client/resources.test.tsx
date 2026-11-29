@@ -67,6 +67,7 @@ const machineSaid = (overrides: Record<string, unknown>) => ({
   connected: true,
   seenAt: new Date().toISOString(),
   uptime: 90000,
+  carried: 0,
   folders: [],
   extractors: ['pdf', 'text'],
   unread: [],

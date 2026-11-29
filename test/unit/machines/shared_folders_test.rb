@@ -27,6 +27,32 @@ class SharedFoldersTest < ActiveSupport::TestCase
     end
   end
 
+  test "a writable folder serves storage only once its machine keeps files" do
+    Tenant.switch(@tenant) do
+      @machine.reload.greeted!({ "folders" => [ "/srv/inbox" ], "writable" => [ "/srv/inbox" ], "details" => { "kind" => "laptop" } },
+                               session: SecureRandom.hex(4))
+
+      inbox = Resource::Filesystem.find_by!(via_id: @machine.id)
+      assert_equal [], inbox.serving["capabilities"]
+      assert_equal [], inbox.serving["accepts"]
+      assert_not Resource.stores.exists?(inbox.id)
+      assert_equal "Keep no files.", @machine.reload.plan.find { |line| line.key == "keep" }.says
+      assert_equal 1, @machine.online_days
+
+      steady = (1..8).map { |n| (Resource::Machine::Uptime.today - n).iso8601 }
+      @machine.update!(details: @machine.details.merge("machine" => @machine.machine.merge("seen_days" => steady)))
+      @machine.heard!({ "uptime" => 5 })
+
+      assert_equal [ "storage" ], inbox.reload.serving["capabilities"]
+      assert_equal [ "*/*" ], inbox.serving["accepts"]
+      assert Resource.stores.exists?(inbox.id)
+      assert_equal "It has been online 9 of the last 10 days.", @machine.reload.plan.find { |line| line.key == "keep" }.why
+
+      @machine.set_plan!("keep", false)
+      assert_equal [], inbox.reload.serving["capabilities"]
+    end
+  end
+
   test "a folder attached by hand is taken in, never doubled, and keeps who sees it" do
     Tenant.switch(@tenant) do
       @machine.update!(details: @machine.details.merge("machine" => @machine.machine.merge("folders" => [ "/srv/media/Movies" ])))

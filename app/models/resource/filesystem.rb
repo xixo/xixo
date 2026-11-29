@@ -83,9 +83,10 @@ class Resource
     end
 
     def served
-      return super unless machine&.heard_from? && !writable?
+      return super unless machine&.heard_from?
+      return super if writable? && machine.keeps?
 
-      super.merge("accepts" => [])
+      super.merge("capabilities" => self.class.serves - [ "storage" ], "accepts" => [])
     end
 
     def target_host

@@ -18,6 +18,10 @@ module FakeDisk
       fake_disk? || super
     end
 
+    def proven?
+      fake_disk? || super
+    end
+
     def extractors
       fake_disk? ? Resource::Machine::EXTRACTORS : super
     end
@@ -65,7 +69,7 @@ module FakeDisk
       writable = writable.map(&:to_s)
       held = Resource::Machine.find_by(key: key)
       machine = { "hostname" => key, "connected" => true, "session" => "disk", "seen_at" => Time.current.utc.iso8601,
-                  "lend" => true }
+                  "lend" => true, "details" => { "kind" => "server" } }
 
       if held
         known = held.machine

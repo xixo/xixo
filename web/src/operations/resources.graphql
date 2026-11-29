@@ -61,6 +61,7 @@ query Resources($archived: Boolean) {
       connected
       seenAt
       uptime
+      carried
       folders
       writable
       extractors

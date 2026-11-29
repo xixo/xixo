@@ -1,7 +1,8 @@
 class Resource
   class Machine
     module Plan
-      KEYS = %w[catalog extract models].freeze
+      KEYS = %w[catalog keep extract models].freeze
+      KEEPERS = "a server, or a machine online nine of the last ten days".freeze
       SERVED_AS = { "ollama" => "Ollama", "lmstudio" => "LM Studio" }.freeze
       USABLE_GPUS = %w[NVIDIA Apple].freeze
 
@@ -11,12 +12,12 @@ class Resource
 
       module_function
 
-      def lines(about, folders:, writable:, off: [])
+      def lines(about, folders:, writable:, off: [], online: 0, local: false, proof: :proven)
         about = about.to_h
         folders = Array(folders)
         writable = Array(writable) & folders
 
-        [ catalog(folders, writable), extract(about), models(about) ].map do |line|
+        [ catalog(folders, writable), keep(writable, about, online, local), extract(about, proof), models(about) ].map do |line|
           line.with(on: line.possible && !Array(off).include?(line.key))
         end
       end
@@ -35,7 +36,23 @@ class Resource
         Line.new(key: "catalog", says: said.join(" "), why: nil, on: true, possible: true)
       end
 
-      def extract(about)
+      def keep(writable, about, online, local)
+        if writable.empty?
+          return Line.new(key: "keep", says: "Keep no files.", on: false, possible: false,
+                          why: "It shares no folder writable. Run the link-up command on it again with a folder followed by :rw.")
+        end
+
+        says = "Keep files in #{writable.map { |path| File.basename(path) }.to_sentence}."
+        return Line.new(key: "keep", says: says, why: "It is the server's own machine.", on: true, possible: true) if local
+        return Line.new(key: "keep", says: says, why: "It is a server.", on: true, possible: true) if about["kind"] == "server"
+
+        seen = "It has been online #{online} of the last #{Uptime::WINDOW} days."
+        return Line.new(key: "keep", says: says, why: seen, on: true, possible: true) if online >= Uptime::STEADY
+
+        Line.new(key: "keep", says: "Keep no files.", why: "#{seen} Files are kept on #{KEEPERS}.", on: false, possible: false)
+      end
+
+      def extract(about, proof = :proven)
         readers = Array(about["readers"]) & EXTRACTORS
         if readers.empty?
           return Line.new(key: "extract", says: "Extract no text.", on: false, possible: false,
@@ -43,7 +60,15 @@ class Resource
         end
 
         Line.new(key: "extract", says: "Extract text from documents, and from files other machines lend it.",
-                 why: "It reads #{READ_AS.values_at(*readers).compact.to_sentence}.", on: true, possible: true)
+                 why: "It reads #{READ_AS.values_at(*readers).compact.to_sentence}.#{proved(proof)}", on: true, possible: true)
+      end
+
+      def proved(proof)
+        case proof
+        when :checking then " xixo checks that it reads a small file first."
+        when String then " It failed to read xixo's small file: #{proof} Nothing is sent to it to read until it passes."
+        else ""
+        end
       end
 
       def models(about)

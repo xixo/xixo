@@ -75,6 +75,9 @@ class Extraction
       raise Analyzer::Failed, "#{machine.key} no longer shares #{folder.folder}" unless machine.offered_folders.include?(folder.folder)
       return [ machine, { "folder" => folder.folder, "path" => reference.locator.to_h["path"].to_s } ] if reads?(machine)
       return pooled(holder: machine) if machine.lends?
+      if !machine.proven? && machine.extractors.any?
+        raise waiting("#{machine.key} has not yet read xixo's small test file, so #{filename} waits for it", machine: machine)
+      end
 
       raise waiting("#{machine.key} lacks #{wanted} and lends none of its files, so only it can read #{filename}",
                     machine: machine)
@@ -116,12 +119,16 @@ class Extraction
     end
 
     def reads?(machine)
-      verb == "derive" ? machine.extractors.any? : machine.extracts?(kind)
+      verb == "derive" ? machine.proven? && machine.extractors.any? : machine.extracts?(kind)
     end
 
     def uploaded
       io = reference.download
-      machine.upload(io)
+      staged = machine.upload(io)
+      holder = reference.try(:resource).try(:machine)
+      Resource::Machine.carried!(staged["size"], machine, holder) if holder && holder.id != machine.id
+
+      staged
     ensure
       io.respond_to?(:close!) ? io.close! : io&.close
     end

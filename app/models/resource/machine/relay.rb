@@ -44,7 +44,7 @@ class Resource
             offset += length
           end
 
-          written
+          written.tap { Resource::Machine.carried!(@size, @from, @to) }
         ensure
           @from.abandon(@read) if @read
           @to.abandon(@write) if @write && !@written

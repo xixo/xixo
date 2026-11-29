@@ -15,8 +15,9 @@ module Types
     field :battery, Boolean, null: false, description: "Whether the machine has a battery."
     field :gpus, [ Types::MachineGpuType ], null: false, description: "The GPUs the machine reports."
     field :plan, [ Types::PlanLineType ], null: false,
-          description: "What the machine does, as xixo plans it from the machine's description: catalog, extract, " \
-                       "and models. An administrator turns a line off with setMachinePlan."
+          description: "What the machine does, as xixo plans it from the machine's description: catalog, keep, " \
+                       "extract, and models. Keep is possible for the server's own machine, a server, and a machine " \
+                       "online nine of the last ten days. An administrator turns a line off with setMachinePlan."
     field :version, String, description: "The version of xixo link."
     field :release, String, description: "The version of xixo link this xixo ships."
     field :current, Boolean,
@@ -47,6 +48,10 @@ module Types
           description: "The shared folders xixo may write into. A folder is writable when the link-up command named " \
                        "it with :rw and the machine's config allows the write tool."
     field :uptime, Float, description: "Seconds since the machine started."
+    field :carried, GraphQL::Types::BigInt, null: false,
+          description: "Bytes xixo carried between this machine and another in the last 30 days: files one read for the " \
+                       "other, and files moved between them. Every byte passes through the server, and this count says " \
+                       "whether direct transfers between machines would be worth building."
     field :load, [ Float ], null: false, description: "The load average over one, five, and fifteen minutes."
     field :memory_total, GraphQL::Types::BigInt
     field :memory_available, GraphQL::Types::BigInt
@@ -102,6 +107,7 @@ module Types
     def folders = object.offered_folders
     def writable = object.writable_folders
     def uptime = health["uptime"]
+    def carried = object.carried
     def load = Array(health["load"]).compact
     def memory_total = health.dig("memory", "total")
     def memory_available = health.dig("memory", "available")

@@ -60,6 +60,7 @@ import {
   disks,
   does,
   humane,
+  sized,
   lastSeen,
   memory,
   reads,
@@ -138,6 +139,7 @@ interface Resource {
     connected: boolean
     seenAt?: string | null
     uptime?: number | null
+    carried?: number | string | null
     folders: string[]
     extractors: string[]
     unread: string[]
@@ -1571,6 +1573,11 @@ function Details({ resource, acts }: { resource: Resource; acts: Acts }) {
           .join('\n'),
       ])
     if (health) rows.push(['Health', health])
+    if (Number(machine.carried) > 0)
+      rows.push([
+        'Carried',
+        `${sized(machine.carried)} between machines through the server in 30 days`,
+      ])
   }
 
   if (resource.sight) rows.push(['Images', resource.sight])

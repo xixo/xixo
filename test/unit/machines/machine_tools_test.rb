@@ -102,8 +102,9 @@ class MachineToolsTest < ActiveSupport::TestCase
       assert_equal %w[health discover browse search read write extract chat], @machine.commands.keys.map(&:to_s)
       assert @machine.lends?
       assert_equal [ "/srv/notes" ], @machine.writable_folders
-      assert_equal %w[catalog extract models], @machine.plan.map(&:key)
-      assert @machine.plan.all?(&:on)
+      assert_equal %w[catalog keep extract models], @machine.plan.map(&:key)
+      assert @machine.plan.reject { |line| line.key == "keep" }.all?(&:on)
+      assert_match(/online 0 of the last 10 days/, @machine.plan.find { |line| line.key == "keep" }.why)
       assert @machine.reads_for_others?
 
       told = []
@@ -356,6 +357,45 @@ class MachineToolsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a machine's readers count once it has read xixo's small file, and a failed read says so on the plan" do
+    offering(lend: true)
+    Tenant.switch(@tenant) do
+      @machine.update!(details: @machine.details.merge("machine" => @machine.machine.merge("version" => "0.9.0", "proof" => nil)))
+      @machine.reload
+
+      assert_not @machine.proven?
+      assert_not @machine.extracts?("pdf")
+      assert_not @machine.reads_for_others?
+      assert_match(/xixo checks that it reads a small file first/, @machine.plan.find { |line| line.key == "extract" }.why)
+
+      @answers["extract"] = { "extractor" => "text", "steps" => { "text" => { "result" => Resource::Machine::Proof::SENTENCE } } }
+      Resource::Machine::Proof.prove!(@machine)
+
+      verb, args = @asked.last
+      assert_equal "extract", verb
+      assert_equal [ "text/plain", "xixo-proof.txt", Resource::Machine::Proof::SENTENCE.bytesize ], args.values_at("mime", "filename", "size")
+      assert_equal [ Resource::Machine::Proof::SENTENCE ], ScriptedMachine.staged
+      assert_equal 1, ScriptedMachine.forgotten.size
+      assert @machine.proven?
+      assert @machine.extracts?("pdf")
+      assert @machine.reads_for_others?
+      assert_equal [ %w[pdf text], "0.9.0", true ], @machine.proof.values_at("readers", "version", "ok")
+      assert_no_match(/small file/, @machine.plan.find { |line| line.key == "extract" }.why)
+
+      @machine.update!(details: @machine.details.merge("machine" => @machine.machine.merge("version" => "0.9.1")))
+      assert_not @machine.reload.proven?
+
+      @answers["extract"] = { "extractor" => "text", "steps" => { "text" => { "result" => "garbled" } } }
+      Resource::Machine::Proof.prove!(@machine)
+      assert_not @machine.proven?
+      assert_match(/It failed to read xixo's small file: box read the file as "garbled" Nothing is sent/, @machine.plan.find { |line| line.key == "extract" }.why)
+
+      @answers["extract"] = ->(_) { raise Resource::Failed, "box: xixo link did not answer extract in 2 minutes" }
+      Resource::Machine::Proof.prove!(@machine)
+      assert_equal "box: xixo link did not answer extract in 2 minutes", @machine.proof["error"]
+    end
+  end
+
   test "search answers from xixo's index of the machine's folders and from a walk of their names" do
     offering
     feed = nil
@@ -467,6 +507,7 @@ class MachineToolsTest < ActiveSupport::TestCase
           "plan" => off.index_with(false),
           "machine" => @machine.machine.merge(
             "writable" => writable, "services" => services, "lend" => lend, "extractors" => readers, "parts" => parts,
+            "proof" => { "ok" => true, "readers" => readers },
             "details" => { "readers" => readers, "services" => services, "gpus" => gpus }
           )
         ))

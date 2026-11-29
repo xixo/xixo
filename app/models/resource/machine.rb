@@ -4,6 +4,7 @@ class Resource
 
     MOST_CHUNKED = 256.kilobytes
     QUIET_AFTER = 3.minutes
+    CARRIED_KEPT = 30
     ANSWERED_WITHIN = 30.seconds
     READ_STALLS_AFTER = 60.seconds
     POLLED_EVERY = 0.05
@@ -120,6 +121,10 @@ class Resource
         active.order(:id).select { |machine| machine.connected? && machine.reads_for_others? }
       end
 
+      def carried!(bytes, *machines)
+        machines.select { |held| held.is_a?(Resource::Machine) }.uniq(&:id).each { |machine| machine.carried!(bytes) }
+      end
+
       def holding(resources)
         machines = active.to_a
         by_id = machines.index_by(&:id)
@@ -179,7 +184,29 @@ class Resource
     end
 
     def extracts?(kind)
-      extractors.include?(kind.to_s)
+      proven? && extractors.include?(kind.to_s)
+    end
+
+    def proof
+      machine["proof"].to_h
+    end
+
+    def proven?
+      proof["ok"] == true && Proof.current?(self)
+    end
+
+    def proof_state
+      return :proven if proven? || extractors.empty?
+      return proof["error"].to_s if proof["ok"] == false && Proof.current?(self)
+
+      :checking
+    end
+
+    def proved!(result)
+      merge_machine!("proof" => result)
+      reload
+      ResumeParkedJob.perform_later(id) if result["ok"] && Analysis.parked.exists?
+      announce!
     end
 
     def local?
@@ -196,7 +223,43 @@ class Resource
     end
 
     def plan
-      Plan.lines(planned_about, folders: planned_folders, writable: planned_writable, off: plan_off)
+      Plan.lines(planned_about, folders: planned_folders, writable: planned_writable, off: plan_off,
+                 online: online_days, local: local?, proof: proof_state)
+    end
+
+    def online_days
+      Uptime.online_days(machine["seen_days"])
+    end
+
+    def carried(days = CARRIED_KEPT)
+      first = Uptime.today - (days - 1)
+
+      machine["carried"].to_h.sum do |day, bytes|
+        on = Uptime.date(day)
+        on && on >= first ? bytes.to_i : 0
+      end
+    end
+
+    def carried!(bytes)
+      return if bytes.to_i <= 0
+
+      day = Uptime.today.iso8601
+      Resource.where(id: id).update_all([ <<~SQL.squish, day, day, bytes.to_i ])
+        details = jsonb_set(details, '{machine}', COALESCE(details -> 'machine', '{}'::jsonb) || jsonb_build_object('carried',
+          COALESCE(details -> 'machine' -> 'carried', '{}'::jsonb) ||
+          jsonb_build_object(?::text, COALESCE((details -> 'machine' -> 'carried' ->> ?)::bigint, 0) + ?::bigint)))
+      SQL
+    end
+
+    def trim_carried!
+      held = machine["carried"].to_h
+      return if held.size <= CARRIED_KEPT
+
+      merge_machine!("carried" => held.sort.last(CARRIED_KEPT).to_h)
+    end
+
+    def keeps?
+      plans?("keep")
     end
 
     def plans?(key)
@@ -212,6 +275,8 @@ class Resource
 
       update!(details: details.to_h.merge("plan" => details.to_h["plan"].to_h.merge(key.to_s => on == true)))
       catalog_shared!
+      restate_folders!
+      ProveMachineJob.perform_later(id) if key.to_s == "extract" && on && connected? && Proof.due?(self)
       tell_parts! if connected?
       attach_found!
       ResumeParkedJob.perform_later(id) if on && Analysis.parked.exists?
@@ -260,7 +325,7 @@ class Resource
     end
 
     def reads_for_others?
-      plans?("extract")
+      plans?("extract") && proven?
     end
 
     def announce!
@@ -398,7 +463,7 @@ class Resource
     end
 
     def greeted!(said, session:)
-      merge_machine!(Hello.from(said).merge("session" => session, "connected" => true, "seen_at" => now_stamp))
+      merge_machine!(Hello.from(said).merge("session" => session, "connected" => true, "seen_at" => now_stamp, "seen_days" => seen_days))
       update_columns(offline_host: nil, offline_last_seen_at: nil, checked_at: Time.current, check_error: nil)
       reload
       noted_update!
@@ -408,6 +473,7 @@ class Resource
       catalog_shared!
       attach_found!
       recheck_carried!
+      ProveMachineJob.perform_later(id) if Proof.due?(self)
       ResumeParkedJob.perform_later(id) if Analysis.parked.exists?
       announce!
     end
@@ -440,9 +506,12 @@ class Resource
 
     def heard!(said)
       health = Health.from(said)
-      merge_machine!("health" => health, "parts" => health["parts"], "warnings" => Hello.warnings(said.to_h["warnings"]), "seen_at" => now_stamp)
+      merge_machine!("health" => health, "parts" => health["parts"], "warnings" => Hello.warnings(said.to_h["warnings"]),
+                     "seen_at" => now_stamp, "seen_days" => seen_days)
       update_columns(checked_at: Time.current, check_error: nil) if check_error.present?
       reload
+      trim_carried!
+      restate_folders!
       attach_found!
     end
 
@@ -680,6 +749,10 @@ class Resource
 
       def now_stamp
         Time.current.utc.iso8601
+      end
+
+      def seen_days
+        Uptime.noted(machine["seen_days"])
       end
   end
 end
