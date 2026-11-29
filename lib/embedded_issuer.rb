@@ -13,6 +13,10 @@ module EmbeddedIssuer
     Rails.configuration.xixo.embedded
   end
 
+  def schedule
+    on? ? Masks::Server::Recurring.inline : "{}"
+  end
+
   def processes
     on? ? 1 : 0
   end

@@ -1,4 +1,8 @@
+masks: &masks <%= EmbeddedIssuer.schedule %>
+
 shared: &shared
+  <<: *masks
+
   schedule_syncs:
     class: ScheduleSyncsJob
     queue: sync
@@ -81,8 +85,6 @@ shared: &shared
     class: RebuildSearchIndexJob
     queue: sync
     schedule: every 10 minutes
-
-  <%= Masks::Server::Recurring.block if EmbeddedIssuer.on? %>
 
 development:
   <<: *shared
