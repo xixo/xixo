@@ -172,6 +172,28 @@ func TestTheReleasesChannelWantsAnAttestationFromTheReleaseWorkflow(t *testing.T
 	}
 }
 
+func TestARegistryThatDoesNotAnswerIsAFailedCheckAndNotARefusal(t *testing.T) {
+	watching, gate := watcher(t, Main)
+	delete(watching.Registry.(*fakeRegistry).digests, "ghcr.io/xixo/xixo:main")
+
+	watching.Once(context.Background())
+
+	if len(gate.calls) != 0 {
+		t.Fatalf("calls %v", gate.calls)
+	}
+
+	held := events(t, watching.Book)
+	if slices.ContainsFunc(held, func(event Event) bool { return event.Action == "refuse" }) {
+		t.Fatalf("a registry error was noted as a refusal: %+v", held)
+	}
+
+	if !slices.ContainsFunc(held, func(event Event) bool {
+		return event.Action == "check" && event.Kind == "xixo" && strings.Contains(event.Error, "no such tag")
+	}) {
+		t.Fatalf("events %+v", held)
+	}
+}
+
 func TestAFailedSwapMarksTheBuildBadAndItIsNotTriedAgain(t *testing.T) {
 	watching, gate := watcher(t, Main)
 	gate.swapFails = true

@@ -1,0 +1,63 @@
+name: updater-live
+
+services:
+  gate:
+    image: ghcr.io/xixo/xixo-updater:main
+    command: ["gate"]
+    user: root
+    network_mode: none
+    restart: unless-stopped
+    environment:
+      XIXO_UPDATES_KINDS: xixo-link
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - gate:/run/xixo-updates/gate
+      - tuf:/run/xixo-updates/tuf:ro
+      - gate-cache:/var/lib/xixo-updates/cache
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/xixo-updater", "ready"]
+      interval: 10s
+      start_period: 30m
+      start_interval: 2s
+
+  updater:
+    image: ghcr.io/xixo/xixo-updater:main
+    command: ["watch"]
+    restart: unless-stopped
+    environment:
+      XIXO_UPDATES_CHANNEL: main
+    volumes:
+      - gate:/run/xixo-updates/gate
+      - tuf:/run/xixo-updates/tuf
+      - updates:/var/lib/xixo-updates/state
+      - cache:/var/lib/xixo-updates/cache
+
+  link:
+    image: xixo-updates/xixo-link:current
+    pull_policy: never
+    entrypoint: ["sleep", "infinity"]
+    user: "1000:1000"
+    environment:
+      LIVE_EXPECT: ${LIVE_EXPECT:-}
+    labels:
+      network.xixo.updates: xixo-link
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'test -z "$$LIVE_EXPECT" || test "$$(/usr/local/bin/xixo-link version)" = "$$LIVE_EXPECT"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      gate:
+        condition: service_healthy
+
+volumes:
+  gate:
+  tuf:
+  gate-cache:
+  updates:
+  cache:

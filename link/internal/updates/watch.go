@@ -120,7 +120,7 @@ func (w *Watcher) Once(ctx context.Context) error {
 		next, err := w.wanted(ctx, kind, status, checker)
 		if err != nil {
 			w.log().Warn("no build to update to", "kind", kind.Name, "error", err)
-			w.Book.Note(Event{Action: "refuse", Kind: kind.Name, Error: err.Error()})
+			w.Book.Note(Event{Action: noted(err), Kind: kind.Name, Error: err.Error()})
 			continue
 		}
 
@@ -179,6 +179,14 @@ func (w *Watcher) Once(ctx context.Context) error {
 	w.checked(ctx, targets)
 
 	return nil
+}
+
+func noted(err error) string {
+	if errors.Is(err, verify.ErrUnsigned) {
+		return "refuse"
+	}
+
+	return "check"
 }
 
 func (w *Watcher) checked(ctx context.Context, targets map[string]string) {
