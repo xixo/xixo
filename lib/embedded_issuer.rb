@@ -13,8 +13,10 @@ module EmbeddedIssuer
     Rails.configuration.xixo.embedded
   end
 
+  PRUNED_BY_XIXO = %w[prune_queue].freeze
+
   def schedule
-    on? ? Masks::Server::Recurring.inline : "{}"
+    on? ? JSON.generate(Masks::Server::Recurring.tasks.except(*PRUNED_BY_XIXO)) : "{}"
   end
 
   def processes
