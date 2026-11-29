@@ -42,4 +42,8 @@ func TestPrintableDropsWhatCouldDriveATerminal(t *testing.T) {
 	if got := Printable("media\x1b]8;;https://evil\x07‮\nbox"); got != "media]8;;https://evilbox" {
 		t.Fatalf("got %q", got)
 	}
+
+	if got := PrintableLines("media\x1b]8;;https://evil\x07‮\nbox\n"); got != "media]8;;https://evil\nbox\n" {
+		t.Fatalf("got %q", got)
+	}
 }

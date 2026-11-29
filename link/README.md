@@ -261,17 +261,22 @@ machine itself. The command numbers its steps:
    creates the request as approved, and answers with the plan, a one-time
    enrollment token, and the device code. The plan prints, one line each, as
    `on` or `off`.
-5. `xixo-link install` runs there with the folders, over `ssh -t` and `sudo`
-   on Linux, which asks for the machine's password. On macOS it runs as you.
-6. `xixo-link join` runs there with the token and the device code on standard
-   input. The key pair is made on the machine and never leaves it.
-7. `xixo-link start` runs there, with `sudo` on Linux, and `xixo-link status`
-   prints the result.
+5. The token and the device code are copied over ssh to
+   `~/.cache/xixo-link/joining.json` on the machine, mode 0600. Then one
+   `ssh -t` session runs `xixo-link install` with the folders, `xixo-link join`
+   with that file on standard input, and `xixo-link start`, and removes the
+   file. On Linux, `install` and `start` run with `sudo`, which asks for the
+   machine's password once, since one session keeps sudo's timestamp. On macOS
+   they run as you. The key pair is made on the machine by `join` and never
+   leaves it.
+6. `xixo-link status` runs there, and prints the result.
 
 On Linux, `sudo -n true` runs there before step 2. When sudo asks for a
 password and the command runs without a terminal, it stops there, before xixo
-hears of the machine. When step 5 or 6 fails, the command asks xixo to put
-the machine away again, so the next try starts clean.
+hears of the machine. When the install or the enrollment fails in step 5, the
+command asks xixo to put the machine away again, so the next try starts clean.
+When the start fails, the machine stays in xixo, and `xixo-link start` on the
+machine, with `sudo` on Linux, finishes the job.
 
 `add` on a machine that is already linked installs the new build and keeps
 its identity: xixo replaces the machine's client and keeps its key, name,

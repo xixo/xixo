@@ -44,6 +44,15 @@ func (s Style) Green(text string) string { return s.paint("32", text) }
 
 func (s Style) Yellow(text string) string { return s.paint("33", text) }
 
+func PrintableLines(text string) string {
+	lines := strings.Split(text, "\n")
+	for at, line := range lines {
+		lines[at] = Printable(line)
+	}
+
+	return strings.Join(lines, "\n")
+}
+
 func Printable(text string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {

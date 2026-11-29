@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -28,7 +29,14 @@ type fakeHost struct {
 	linked   string
 	sudoFree bool
 	failing  string
+	code     int
 }
+
+type exited int
+
+func (e exited) Error() string { return "exit status " + strconv.Itoa(int(e)) }
+
+func (e exited) ExitCode() int { return int(e) }
 
 func (h *fakeHost) ssh(_ context.Context, host, command string, stdin io.Reader, tty bool) ([]byte, error) {
 	held := sshCall{command: command, tty: tty}
@@ -47,6 +55,10 @@ func (h *fakeHost) ssh(_ context.Context, host, command string, stdin io.Reader,
 
 	switch {
 	case h.failing != "" && strings.Contains(command, h.failing):
+		if h.code != 0 {
+			return nil, exited(h.code)
+		}
+
 		return nil, errors.New("exit status 1")
 	case command == "uname -sm":
 		return []byte(h.system + "\n"), nil
@@ -63,7 +75,7 @@ func (h *fakeHost) ssh(_ context.Context, host, command string, stdin io.Reader,
 	case command == "xixo-link linked":
 		return []byte(h.linked), nil
 	case strings.HasSuffix(command, " status"):
-		return []byte("media is linked up.\n"), nil
+		return []byte("media is linked up.\n\n  Version    0.3.0\n  Folders    /srv/media\n"), nil
 	}
 
 	return nil, nil
@@ -153,9 +165,10 @@ func TestAddCopiesTheBuildDescribesTheMachineAddsItInstallsEnrollsAndStarts(t *t
 		"~/.cache/xixo-link/xixo-link describe '/srv/media' '/srv/in box:rw'",
 		"id -un",
 		"xixo-link linked",
-		"sudo ~/.cache/xixo-link/xixo-link install --xixo '" + xixo.URL + "' --issuer 'https://id.example' --user 'geiger' --from ~/.cache/xixo-link/xixo-link '/srv/media' '/srv/in box:rw'",
-		"~/.cache/xixo-link/xixo-link join",
-		"sudo ~/.cache/xixo-link/xixo-link start",
+		"umask 077 && cat > ~/.cache/xixo-link/joining.json",
+		"sh -c 'sudo ~/.cache/xixo-link/xixo-link install --xixo '\\''" + xixo.URL + "'\\'' --issuer '\\''https://id.example'\\'' --user '\\''geiger'\\'' --from ~/.cache/xixo-link/xixo-link '\\''/srv/media'\\'' '\\''/srv/in box:rw'\\'' || { rm -f ~/.cache/xixo-link/joining.json; exit 101; }; " +
+			"~/.cache/xixo-link/xixo-link join < ~/.cache/xixo-link/joining.json || { rm -f ~/.cache/xixo-link/joining.json; exit 102; }; rm -f ~/.cache/xixo-link/joining.json; " +
+			"sudo ~/.cache/xixo-link/xixo-link start || exit 103'",
 		"~/.cache/xixo-link/xixo-link status",
 	}
 
@@ -167,13 +180,13 @@ func TestAddCopiesTheBuildDescribesTheMachineAddsItInstallsEnrollsAndStarts(t *t
 		t.Fatalf("copy %+v", host.calls[2])
 	}
 
-	if !host.calls[6].tty || !host.calls[8].tty || host.calls[7].tty {
+	if !host.calls[7].tty || host.calls[6].tty || host.calls[8].tty {
 		t.Fatalf("ttys %+v", host.calls)
 	}
 
 	joining := Joining{}
-	if json.Unmarshal([]byte(host.calls[7].stdin), &joining) != nil || joining != (Joining{EnrollmentToken: "enroll-9", DeviceCode: "device-9", Name: "media"}) {
-		t.Fatalf("join read %q", host.calls[7].stdin)
+	if json.Unmarshal([]byte(host.calls[6].stdin), &joining) != nil || joining != (Joining{EnrollmentToken: "enroll-9", DeviceCode: "device-9", Name: "media"}) {
+		t.Fatalf("join read %q", host.calls[6].stdin)
 	}
 
 	if _, sent := xixo.added["key"]; sent {
@@ -188,9 +201,29 @@ func TestAddCopiesTheBuildDescribesTheMachineAddsItInstallsEnrollsAndStarts(t *t
 		t.Fatalf("off %v", xixo.added["off"])
 	}
 
-	for _, line := range []string{"on   Catalog media.", "off  Extract no text.", "sudo there asks for your password", "media is linked up as media-2", "media is linked up."} {
+	for _, line := range []string{"on   Catalog media.", "off  Extract no text.", "sudo there asks for your password once", "media is linked up as media-2", "media is linked up.\n\n  Version    0.3.0\n  Folders    /srv/media\n"} {
 		if !strings.Contains(out.String(), line) {
 			t.Fatalf("printed %q, want %q", out, line)
+		}
+	}
+}
+
+func TestAddSaysWhetherTheInstallTheEnrollmentOrTheStartFailedAndPutsTheMachineAwayForTheFirstTwo(t *testing.T) {
+	for _, held := range []struct {
+		code    int
+		says    string
+		putAway bool
+	}{{101, "did not install", true}, {102, "did not enroll", true}, {103, "did not start", false}, {255, "did not install", true}} {
+		xixo := newAddFake(t)
+		host := &fakeHost{system: "Linux x86_64", failing: "sh -c", code: held.code}
+
+		err := Add(context.Background(), Adding{Xixo: xixo.URL, Token: "person-token", Host: "media", Terminal: true, SSH: host.ssh, Client: xixo.Client(), Out: io.Discard})
+		if err == nil || !strings.Contains(err.Error(), held.says) {
+			t.Fatalf("exit %d: got %v", held.code, err)
+		}
+
+		if (xixo.deleted == "media-2") != held.putAway {
+			t.Fatalf("exit %d: deleted %q", held.code, xixo.deleted)
 		}
 	}
 }
@@ -228,14 +261,14 @@ func TestAddWithoutATerminalStopsBeforeXixoHearsOfTheMachineUnlessSudoAsksForNot
 
 func TestAddOnALinkedMachineSendsItsKeySoItKeepsItsPlace(t *testing.T) {
 	xixo := newAddFake(t)
-	host := &fakeHost{system: "Linux x86_64", linked: `{"name":"media","key":"media","url":"` + xixo.URL + `/settings/resources/1"}`}
+	host := &fakeHost{system: "Linux x86_64", linked: `{"name":"media","key":"media-2","url":"` + xixo.URL + `/settings/resources/1"}`}
 	out := &bytes.Buffer{}
 
 	if err := Add(context.Background(), Adding{Xixo: xixo.URL, Token: "person-token", Host: "media", Terminal: true, SSH: host.ssh, Client: xixo.Client(), Out: out}); err != nil {
 		t.Fatal(err)
 	}
 
-	if xixo.added["key"] != "media" || !strings.Contains(out.String(), "linked up as already") {
+	if xixo.added["key"] != "media-2" || !strings.Contains(out.String(), "again as media, which it is linked up as already") {
 		t.Fatalf("added %v, printed %q", xixo.added, out)
 	}
 

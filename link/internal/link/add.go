@@ -17,10 +17,15 @@ import (
 )
 
 const (
-	remoteCache = "~/.cache/xixo-link"
-	remoteBuild = remoteCache + "/xixo-link"
-	mostBuild   = 256 << 20
-	mostAdded   = 256 << 10
+	remoteCache   = "~/.cache/xixo-link"
+	remoteBuild   = remoteCache + "/xixo-link"
+	remoteJoining = remoteCache + "/joining.json"
+	mostBuild     = 256 << 20
+	mostAdded     = 256 << 10
+
+	notInstalled = 101
+	notEnrolled  = 102
+	notStarted   = 103
 )
 
 var (
@@ -116,11 +121,12 @@ func Add(ctx context.Context, a Adding) error {
 		user = strings.TrimSpace(string(named))
 	}
 
-	key := a.linkedAs(ctx)
+	linked := a.linkedAs(ctx)
+	key := linked.Key
 	if key == "" {
 		step("Adding %s to xixo as %s.", a.Host, style.Bold(terminal.Printable(described.Hostname)))
 	} else {
-		step("Adding %s to xixo again as %s, which it is linked up as already.", a.Host, style.Bold(terminal.Printable(key)))
+		step("Adding %s to xixo again as %s, which it is linked up as already.", a.Host, style.Bold(terminal.Printable(linked.Name)))
 	}
 
 	added, err := a.post(ctx, described, key)
@@ -142,9 +148,9 @@ func Add(ctx context.Context, a Adding) error {
 
 	switch {
 	case asksForPassword:
-		step("Installing xixo link on %s. sudo there asks for your password.", a.Host)
+		step("Installing xixo link on %s, enrolling it with masks with its own key, and starting it, in one ssh session. sudo there asks for your password once.", a.Host)
 	default:
-		step("Installing xixo link on %s.", a.Host)
+		step("Installing xixo link on %s, enrolling it with masks with its own key, and starting it.", a.Host)
 	}
 
 	if goos == "linux" {
@@ -152,29 +158,50 @@ func Add(ctx context.Context, a Adding) error {
 		start = "sudo " + start
 	}
 
-	if _, err := a.SSH(ctx, a.Host, install, nil, a.Terminal); err != nil {
-		return a.undone(ctx, added, fmt.Errorf("xixo link did not install on %s: %w", a.Host, err))
-	}
-
-	step("Enrolling %s with masks, with its own key.", a.Host)
-
 	joining, _ := json.Marshal(Joining{EnrollmentToken: added.EnrollmentToken, DeviceCode: added.DeviceCode, Name: described.Hostname})
-	if out, err := a.SSH(ctx, a.Host, remoteBuild+" join", bytes.NewReader(joining), false); err != nil {
-		return a.undone(ctx, added, fmt.Errorf("%s did not enroll: %w: %s", a.Host, err, strings.TrimSpace(string(out))))
+	if _, err := a.SSH(ctx, a.Host, "umask 077 && cat > "+remoteJoining, bytes.NewReader(joining), false); err != nil {
+		return a.undone(ctx, added, fmt.Errorf("the enrollment could not be copied to %s: %w", a.Host, err))
 	}
 
-	step("Starting xixo link on %s.", a.Host)
+	_, err = a.SSH(ctx, a.Host, "sh -c "+quoted(oneSession(install, start)), nil, a.Terminal)
 
-	if _, err := a.SSH(ctx, a.Host, start, nil, a.Terminal); err != nil {
+	switch exitCode(err) {
+	case 0:
+	case notEnrolled:
+		return a.undone(ctx, added, fmt.Errorf("%s did not enroll: %w", a.Host, err))
+	case notStarted:
 		return fmt.Errorf("xixo link did not start on %s: %w", a.Host, err)
+	default:
+		return a.undone(ctx, added, fmt.Errorf("xixo link did not install on %s: %w", a.Host, err))
 	}
 
 	status, _ := a.SSH(ctx, a.Host, remoteBuild+" status", nil, false)
 	fmt.Fprintln(a.Out)
 	fmt.Fprintf(a.Out, "%s %s is linked up as %s.\n\n", style.Green("Done."), a.Host, style.Bold(terminal.Printable(added.LinksAs)))
-	fmt.Fprint(a.Out, terminal.Printable(string(status)))
+	fmt.Fprint(a.Out, terminal.PrintableLines(string(status)))
 
 	return nil
+}
+
+func oneSession(install, start string) string {
+	forget := "rm -f " + remoteJoining
+
+	return install + " || { " + forget + "; exit " + fmt.Sprint(notInstalled) + "; }; " +
+		remoteBuild + " join < " + remoteJoining + " || { " + forget + "; exit " + fmt.Sprint(notEnrolled) + "; }; " +
+		forget + "; " + start + " || exit " + fmt.Sprint(notStarted)
+}
+
+func exitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+
+	var exited interface{ ExitCode() int }
+	if errors.As(err, &exited) {
+		return exited.ExitCode()
+	}
+
+	return -1
 }
 
 func (a Adding) undone(ctx context.Context, added *Added, failure error) error {
@@ -280,18 +307,22 @@ func (a Adding) describe(ctx context.Context) (Description, error) {
 	return held, nil
 }
 
-func (a Adding) linkedAs(ctx context.Context) string {
+func (a Adding) linkedAs(ctx context.Context) Linked {
 	out, err := a.SSH(ctx, a.Host, "xixo-link linked", nil, false)
 	if err != nil {
-		return ""
+		return Linked{}
 	}
 
 	linked := Linked{}
 	if json.Unmarshal(out, &linked) != nil || !machineKey.MatchString(linked.Key) || !strings.HasPrefix(linked.URL, a.Xixo+"/") {
-		return ""
+		return Linked{}
 	}
 
-	return linked.Key
+	if linked.Name == "" {
+		linked.Name = linked.Key
+	}
+
+	return linked
 }
 
 func (a Adding) post(ctx context.Context, described Description, key string) (*Added, error) {
