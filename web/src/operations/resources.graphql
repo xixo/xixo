@@ -329,9 +329,29 @@ mutation SetSyncInterval($id: ID!, $seconds: Int) {
   }
 }
 
-mutation ExportFeeds($destinationId: ID, $type: String, $query: String) {
+mutation ExportFeeds(
+  $destinationId: ID
+  $type: String
+  $query: String
+  $machineId: ID
+  $resourceId: ID
+  $analysis: String
+  $kind: String
+  $within: String
+) {
   exportFeeds(
-    input: { destinationId: $destinationId, type: $type, query: $query }
+    input: {
+      destinationId: $destinationId
+      type: $type
+      query: $query
+      slice: {
+        machineId: $machineId
+        resourceId: $resourceId
+        analysis: $analysis
+        kind: $kind
+        within: $within
+      }
+    }
   ) {
     run {
       id
@@ -348,6 +368,11 @@ mutation MoveFiles(
   $feedIds: [ID!]
   $query: String
   $type: String
+  $machineId: ID
+  $resourceId: ID
+  $analysis: String
+  $kind: String
+  $within: String
 ) {
   moveFiles(
     input: {
@@ -358,6 +383,13 @@ mutation MoveFiles(
       feedIds: $feedIds
       query: $query
       type: $type
+      slice: {
+        machineId: $machineId
+        resourceId: $resourceId
+        analysis: $analysis
+        kind: $kind
+        within: $within
+      }
     }
   ) {
     run {

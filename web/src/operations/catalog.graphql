@@ -25,7 +25,7 @@ query Catalog(
   $resourceId: ID
   $analysis: String
   $kind: String
-  $since: ISO8601DateTime
+  $within: String
   $after: ID
   $limit: Int
 ) {
@@ -43,7 +43,7 @@ query Catalog(
       resourceId: $resourceId
       analysis: $analysis
       kind: $kind
-      since: $since
+      within: $within
     }
     after: $after
     limit: $limit
@@ -71,7 +71,7 @@ query Search(
   $resourceId: ID
   $analysis: String
   $kind: String
-  $since: ISO8601DateTime
+  $within: String
   $after: ID
   $limit: Int
 ) {
@@ -83,7 +83,7 @@ query Search(
       resourceId: $resourceId
       analysis: $analysis
       kind: $kind
-      since: $since
+      within: $within
     }
     after: $after
     limit: $limit
@@ -106,7 +106,7 @@ query SliceCounts(
   $resourceId: ID
   $analysis: String
   $kind: String
-  $since: ISO8601DateTime
+  $within: String
 ) {
   sliceCounts(
     query: $query
@@ -118,7 +118,7 @@ query SliceCounts(
       resourceId: $resourceId
       analysis: $analysis
       kind: $kind
-      since: $since
+      within: $within
     }
   ) {
     where {

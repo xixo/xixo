@@ -173,11 +173,14 @@ module Tool
       end
 
       def selector_from(query: nil, type: nil, mime: nil, tag: nil, resource_id: nil,
-                        folder: nil, since: nil, before: nil)
+                        folder: nil, since: nil, before: nil, machine_id: nil, analysis: nil, kind: nil)
+        narrowed = Feed::Slice.new(machine_id: machine_id, analysis: analysis, kind: kind)
+
         {
           "query" => query, "type" => type, "mime" => mime, "tag" => tag,
           "resource_id" => resource_id, "folder" => folder,
-          "since" => since, "before" => before
+          "since" => since, "before" => before,
+          "slice" => (narrowed.settled unless narrowed.empty?)
         }.compact
       end
     end

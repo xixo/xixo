@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { ExportFeedsDocument, ResourcesDocument, TypesDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { pluralOf } from '../looks'
+import { type Slice, sliceWords, usePlaceNamer } from './Filters'
 import { useAloud, useSay } from './Say'
 
 interface Props {
@@ -19,23 +20,26 @@ interface Props {
   onClose: () => void
   type: string | null
   term: string
+  slice: Slice
 }
 
-export function Export({ opened, onClose, type, term }: Props) {
+export function Export({ opened, onClose, type, term, slice }: Props) {
   const say = useSay()
+  const named = usePlaceNamer(!opened)
+  const narrowed = sliceWords(slice, named)
   const resources = useQuery(ResourcesDocument, undefined, { skip: !opened })
   const catalog = useQuery(TypesDocument, undefined, { skip: !opened })
   const start = useAloud(ExportFeedsDocument, 'That export could not start.')
 
   const [destination, setDestination] = useState<string | null>(null)
-  const [narrowed, setNarrowed] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<string | null>(null)
   const [query, setQuery] = useState('')
 
   useEffect(() => {
     if (!opened) return
 
     setDestination(null)
-    setNarrowed(type)
+    setChosen(type)
     setQuery(term)
   }, [opened, type, term])
 
@@ -48,8 +52,9 @@ export function Export({ opened, onClose, type, term }: Props) {
   const send = async () => {
     const answered = await start.execute({
       destinationId: destination,
-      type: narrowed,
+      type: chosen,
       query: query.trim() || null,
+      ...slice,
     })
 
     if (!answered) return
@@ -83,11 +88,17 @@ export function Export({ opened, onClose, type, term }: Props) {
           }))}
         />
 
+        {narrowed.length > 0 && (
+          <Text size="sm">
+            Only {narrowed.join(', ')}, as the catalog is filtered now.
+          </Text>
+        )}
+
         <Select
           label="Of type"
           placeholder="every type"
-          value={narrowed}
-          onChange={setNarrowed}
+          value={chosen}
+          onChange={setChosen}
           clearable
           data={kinds.map((entry) => ({
             value: entry.type,

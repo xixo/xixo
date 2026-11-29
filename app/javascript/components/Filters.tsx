@@ -14,11 +14,11 @@ export const SLICE_PARAMS = [
   'added',
 ] as const
 
-const SPANS: Record<string, { label: string; ms: number }> = {
-  day: { label: 'Past day', ms: 86_400_000 },
-  week: { label: 'Past week', ms: 7 * 86_400_000 },
-  month: { label: 'Past month', ms: 30 * 86_400_000 },
-  year: { label: 'Past year', ms: 365 * 86_400_000 },
+const SPANS: Record<string, { label: string }> = {
+  day: { label: 'Past day' },
+  week: { label: 'Past week' },
+  month: { label: 'Past month' },
+  year: { label: 'Past year' },
 }
 
 const STATES: Record<string, string> = {
@@ -54,7 +54,78 @@ export interface Slice {
   resourceId: string | null
   analysis: string | null
   kind: string | null
-  since: string | null
+  within: string | null
+}
+
+export const NO_SLICE: Slice = {
+  machineId: null,
+  resourceId: null,
+  analysis: null,
+  kind: null,
+  within: null,
+}
+
+export function sliceSet(slice: Slice) {
+  return Object.values(slice).some((value) => value !== null)
+}
+
+export function sliceInput(slice: Slice): Slice | null {
+  return sliceSet(slice) ? slice : null
+}
+
+export function mergeSlice(
+  base: Slice | null | undefined,
+  over: Slice | null | undefined,
+): Slice {
+  const held: Slice = { ...NO_SLICE, ...(base ?? {}) }
+
+  for (const name of Object.keys(NO_SLICE) as (keyof Slice)[]) {
+    const value = over?.[name] ?? null
+    if (value !== null) held[name] = value
+  }
+
+  if (held.resourceId && over?.resourceId) held.machineId = null
+
+  return held
+}
+
+export function sliceParams(slice: Slice) {
+  const held = new URLSearchParams()
+
+  if (slice.machineId) held.set('machine', slice.machineId)
+  if (slice.resourceId) held.set('resource', slice.resourceId)
+  if (slice.analysis) held.set('analysis', slice.analysis)
+  if (slice.kind) held.set('kind', slice.kind)
+  if (slice.within) held.set('added', slice.within)
+
+  return held
+}
+
+export function sliceWords(
+  slice: Slice,
+  named: (id: string) => string | null,
+): string[] {
+  const words: string[] = []
+  const place = slice.resourceId ?? slice.machineId
+
+  if (slice.kind && KINDS[slice.kind]) words.push(KINDS[slice.kind])
+  if (place) words.push(`on ${named(place) ?? 'a place that is gone'}`)
+  if (slice.analysis && STATES[slice.analysis])
+    words.push(STATES[slice.analysis].toLowerCase())
+  if (slice.within && SPANS[slice.within])
+    words.push(`added in the ${SPANS[slice.within].label.toLowerCase()}`)
+
+  return words
+}
+
+export function usePlaceNamer(skip = false) {
+  const places = useQuery(PlacesDocument, undefined, { skip })
+  const resources = places.data?.resources ?? []
+
+  return (id: string) =>
+    resources.find((held) => held.id === id)?.name ??
+    resources.find((held) => held.id === id)?.key ??
+    null
 }
 
 export function useSlice(): { slice: Slice; set: boolean } {
@@ -63,17 +134,15 @@ export function useSlice(): { slice: Slice; set: boolean } {
 
   return useMemo(() => {
     const [machine, resource, analysis, kind, added] = key.split(' ')
-    const span = SPANS[added]
     const slice: Slice = {
       machineId: resource ? null : machine || null,
       resourceId: resource || null,
       analysis: analysis in STATES ? analysis : null,
       kind: kind in KINDS ? kind : null,
-      since: span ? new Date(Date.now() - span.ms).toISOString() : null,
+      within: added in SPANS ? added : null,
     }
-    const set = Object.values(slice).some((value) => value !== null)
 
-    return { slice, set }
+    return { slice, set: sliceSet(slice) }
   }, [key])
 }
 

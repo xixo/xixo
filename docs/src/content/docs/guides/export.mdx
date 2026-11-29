@@ -3,7 +3,8 @@ title: Export your catalog
 description: Copy the original files behind your catalog into a storage resource you can read outside xixo.
 ---
 
-This guide copies the original files behind the items that match a filter into a storage resource,
+This guide copies the original files behind the items a type, a search, and the catalog's filters
+pick out into a storage resource,
 where any tool that reads that storage can read them. You need `xixo:catalog:write`, and at least
 one `s3`, `filesystem`, or `webdav` resource. See [attaching a resource](/guides/attach-a-resource/).
 
@@ -23,9 +24,10 @@ one `s3`, `filesystem`, or `webdav` resource. See [attaching a resource](/guides
 
 ## Export from the app
 
-1. Open the catalog. To export part of it, pick a type or type a search first. The dialog starts
-   with both filled in.
-2. Open the **More** menu and choose **Export these…**.
+1. Open the catalog. To export part of it, pick a type, type a search, or set filters first. The
+   dialog starts with the type and search filled in, and says which filters it keeps.
+2. Open the **More** menu and choose **Export these…**. On a view's page, the export takes what the
+   view lists.
 3. Under **Write them to**, pick a storage resource. Left empty, the export goes to the tenant's
    default storage. With no default, **Export** stays disabled until you pick one.
 4. Change **Of type** and **Matching** if you want. **Matching** takes the same search you would
@@ -37,8 +39,10 @@ The export goes on in the background as a run. To follow it, open the destinatio
 
 ## Export over GraphQL
 
-`exportFeeds` takes an optional `destinationId`, `query`, `type`, and `resourceId`. `resourceId`
-limits the export to items with a file on that resource. It needs `xixo:catalog:write`.
+`exportFeeds` takes an optional `destinationId`, `query`, `type`, `resourceId`, and `slice`.
+`resourceId` limits the export to items with a file on that resource, and `slice` narrows it the way
+the catalog's filters do: a machine or a folder, how far analysis got, a kind of file, and when it
+was added. It needs `xixo:catalog:write`.
 
 ```graphql
 mutation {
@@ -64,6 +68,9 @@ See the [GraphQL reference](/reference/graphql/).
      "input": { "type": "xixo:file", "query": "invoices 2025" }
    }
    ```
+
+   `input` also takes `machine_id`, `analysis`, and `kind`, which narrow the export the way the
+   `search` tool's arguments of the same names narrow a search.
 
 3. Follow the run with `do: "runs"` on the same key.
 

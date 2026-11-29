@@ -8,6 +8,7 @@ class Feed < ApplicationRecord
   MIME = "xixo:mime".freeze
 
   TYPES = [ FILE, NOTE, ADDRESS, TAG, MIME ].freeze
+  LISTED = [ FILE, NOTE ].freeze
   SINGLETON = [ TAG, ADDRESS, MIME ].freeze
   FACETS = [ TAG, MIME ].freeze
   ORIGINS = %w[resource feed].freeze
@@ -56,6 +57,7 @@ class Feed < ApplicationRecord
   validate :an_address_is_shaped_like_one, if: :address?
   validate :an_address_is_not_spoken_for, if: :address?
   validate :the_origin_does_not_change, on: :update
+  validate :a_view_is_shaped_like_one, if: :view?
 
   scope :files, -> { where(type: FILE) }
   scope :addresses, -> { where(type: ADDRESS) }
@@ -130,6 +132,8 @@ class Feed < ApplicationRecord
   def file? = type == FILE
   def note? = type == NOTE
   def address? = type == ADDRESS
+
+  def view? = !view.nil?
   def tag? = type == TAG
   def mime? = type == MIME
   def singleton? = SINGLETON.include?(type)
@@ -268,6 +272,7 @@ class Feed < ApplicationRecord
     scope = scope.under(selector[:folder]) if selector[:folder].present?
     scope = scope.where(created_at: moment(selector[:since])..) if selector[:since].present?
     scope = scope.where(created_at: ...moment(selector[:before])) if selector[:before].present?
+    scope = Slice.from(selector[:slice]).apply(scope) if selector[:slice].present?
     if selector[:query].present?
       scope = scope.where(id: search(selector[:query], reader: selector.fetch(:reader) { Current.grant&.speaks_for }).ids)
     end
@@ -320,7 +325,18 @@ class Feed < ApplicationRecord
   end
 
   def connected
+    return Feed.where(id: viewed.select(:id)) if view?
+
     Feed.connected_to(self)
+  end
+
+  def viewed(grant = Current.grant)
+    held = view.to_h
+    scope = Feed.readable_by(grant).where(parent_id: nil)
+    scope = scope.where(type: held["type"].presence || LISTED)
+    scope = scope.matching("query" => held["query"], "reader" => grant&.speaks_for) if held["query"].present?
+
+    Slice.from(held["slice"], grant: grant).apply(scope)
   end
 
   def thread
@@ -624,6 +640,17 @@ class Feed < ApplicationRecord
       when Array then value.each { |v| collect_strings(v, &block) }
       when Hash then value.each_value { |v| collect_strings(v, &block) }
       end
+    end
+
+    def a_view_is_shaped_like_one
+      errors.add(:view, "belongs on an address") unless address?
+
+      held = view.to_h
+      errors.add(:view, "lists #{LISTED.join(' or ')}, not #{held['type']}") if held["type"].present? && !LISTED.include?(held["type"])
+      errors.add(:view, "has no prompt") if schedule&.prompt.present?
+      Slice.from(held["slice"], grant: nil)
+    rescue ArgumentError => e
+      errors.add(:view, e.message)
     end
 
     def an_address_is_shaped_like_one

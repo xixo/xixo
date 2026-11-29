@@ -1,6 +1,7 @@
 import { Button, Group, Loader, Menu, Stack, Text } from '@mantine/core'
 import {
   IconArrowsMove,
+  IconBookmark,
   IconDots,
   IconFilePlus,
   IconFolderPlus,
@@ -35,13 +36,26 @@ import { Export } from './Export'
 import { Failed } from './Failed'
 import { FeedForm } from './FeedForm'
 import { FeedHead } from './FeedHead'
-import { Filters, SLICE_PARAMS, sliceKey, useSlice } from './Filters'
+import {
+  Filters,
+  mergeSlice,
+  SLICE_PARAMS,
+  sliceKey,
+  useSlice,
+} from './Filters'
 import { Lost } from './Lost'
 import { Move, type Moving } from './Move'
 import { type Row, Rows, type View } from './Rows'
 import { useAloud, useSay } from './Say'
 import { SETUP_SETTING, Setup } from './Setup'
 import { useUploads } from './Uploads'
+import {
+  type Selection,
+  selectionOf,
+  selectionSet,
+  type View as Viewed,
+  ViewForm,
+} from './ViewForm'
 
 const PAGE = 40
 
@@ -71,6 +85,24 @@ interface Feed {
   title?: string | null
   connectedCount: number
   schedule?: Schedule | null
+  view?: Viewed | null
+}
+
+function selected(
+  type: string | null,
+  term: string,
+  slice: Selection['slice'],
+  feed: Feed | null,
+): Selection {
+  if (!feed?.view) return { type, term, slice }
+
+  const kept = selectionOf(feed.view)
+
+  return {
+    type: type ?? kept.type,
+    term: term || kept.term,
+    slice: mergeSlice(kept.slice, slice),
+  }
 }
 
 export function Catalog() {
@@ -150,6 +182,8 @@ function Listing({
   const { settledAt } = useUploads()
   const { addedAt } = useAdd()
   const { slice, set: sliced } = useSlice()
+  const selection = selected(type, term, slice, feed)
+  const current: Selection = { type, term, slice }
 
   const listed = type ? [type] : feed ? null : KEPT
   const catalog = useQuery(
@@ -243,7 +277,12 @@ function Listing({
 
       <div className="catalog-head">
         <div className="catalog-bar">
-          <Shelf feeds={feeds} here={feed} onChanged={onChanged} />
+          <Shelf
+            feeds={feeds}
+            here={feed}
+            saveable={!feed && selectionSet(current) ? current : null}
+            onChanged={onChanged}
+          />
 
           <div className="catalog-tools">
             <div className="eyebrow">
@@ -270,7 +309,11 @@ function Listing({
                       ? 'item'
                       : 'items'}
                   {total === null && page?.hasMore ? ' so far' : ''}
-                  {feed ? ' kept by this feed' : ''}
+                  {feed
+                    ? feed.view
+                      ? ' in this view'
+                      : ' kept by this feed'
+                    : ''}
                 </>
               )}
             </div>
@@ -278,7 +321,7 @@ function Listing({
             <Group gap="var(--s2)" wrap="nowrap">
               {!feed && <Types />}
               <Switcher view={view} onPick={onPick} />
-              {!feed && !sliced && <Tools type={type} term={term} />}
+              {(!feed || feed.view) && <Tools selection={selection} />}
             </Group>
           </div>
         </div>
@@ -295,6 +338,7 @@ function Listing({
         <FeedHead
           feed={feed}
           passes={analyses}
+          current={current}
           onChanged={() => {
             onChanged()
             thinking.refetch()
@@ -340,16 +384,19 @@ function Listing({
 function Shelf({
   feeds,
   here,
+  saveable,
   onChanged,
 }: {
   feeds: Feed[]
   here: Feed | null
+  saveable: Selection | null
   onChanged: () => void
 }) {
   const say = useSay()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [making, setMaking] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const kept = new URLSearchParams()
   for (const name of SLICE_PARAMS) {
@@ -392,6 +439,30 @@ function Shelf({
       >
         <IconPlus size={14} stroke={2} />
       </button>
+
+      {saveable && (
+        <button
+          type="button"
+          className="chip chip-new chip-save"
+          onClick={() => setSaving(true)}
+        >
+          <IconBookmark size={14} stroke={2} />
+          Save this view
+        </button>
+      )}
+
+      {saveable && (
+        <ViewForm
+          opened={saving}
+          onClose={() => setSaving(false)}
+          selection={saveable}
+          onSaved={(saved) => {
+            say({ text: `${saved} is saved.` })
+            onChanged()
+            navigate(saved)
+          }}
+        />
+      )}
 
       <FeedForm
         opened={making}
@@ -483,7 +554,8 @@ function Types() {
   )
 }
 
-function Tools({ type, term }: { type: string | null; term: string }) {
+function Tools({ selection }: { selection: Selection }) {
+  const { type, term, slice } = selection
   const [exporting, setExporting] = useState(false)
   const [moving, setMoving] = useState<Moving | null>(null)
 
@@ -494,6 +566,7 @@ function Tools({ type, term }: { type: string | null; term: string }) {
         onClose={() => setExporting(false)}
         type={type}
         term={term}
+        slice={slice}
       />
       <Move moving={moving} onClose={() => setMoving(null)} />
 
@@ -518,7 +591,7 @@ function Tools({ type, term }: { type: string | null; term: string }) {
           </Menu.Item>
           <Menu.Item
             leftSection={<IconArrowsMove size={16} stroke={1.6} />}
-            onClick={() => setMoving({ kind: 'selection', type, term })}
+            onClick={() => setMoving({ kind: 'selection', type, term, slice })}
           >
             Move these…
           </Menu.Item>

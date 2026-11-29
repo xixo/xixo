@@ -308,7 +308,7 @@ module Tool
       run_told(run.tap(&:cancel!).reload)
     end
 
-    SELECTOR_KEYS = %i[query type mime tag resource_id folder since before].freeze
+    SELECTOR_KEYS = %i[query type mime tag resource_id folder since before machine_id analysis kind].freeze
 
     def self.run_told(run)
       told = {

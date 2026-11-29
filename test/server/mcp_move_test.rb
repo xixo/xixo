@@ -26,7 +26,7 @@ class McpMoveTest < ActionDispatch::IntegrationTest
     refute_includes listed.call(%w[xixo:resources:read]), "move"
 
     schema = call(@tenant, COMMAND, "tools/list").dig("result", "tools").find { |held| held["name"] == "move" }["inputSchema"]
-    assert_equal %w[from ids into path query run stop to type], schema["properties"].keys.sort
+    assert_equal %w[analysis from ids into kind machine_id path query run stop to type], schema["properties"].keys.sort
   end
 
   test "a move starts as a run on the folder the files go to, and the run answers how far it has come" do

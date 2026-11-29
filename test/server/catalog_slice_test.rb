@@ -16,6 +16,40 @@ class CatalogSliceTest < ActionDispatch::IntegrationTest
     }
   GQL
 
+  LISTED = <<~GQL.freeze
+    query($connectedTo: ID, $slice: SliceInput) {
+      feeds(connectedTo: $connectedTo, slice: $slice) { total nodes { key } }
+    }
+  GQL
+
+  COUNTS_IN = <<~GQL.freeze
+    query($connectedTo: ID) {
+      sliceCounts(connectedTo: $connectedTo) { kind { key count } }
+    }
+  GQL
+
+  SAVE = <<~GQL.freeze
+    mutation($key: String, $prompt: String, $view: ViewInput) {
+      saveFeed(input: { key: $key, prompt: $prompt, view: $view }) {
+        feed { id key connectedCount schedule { id } view { type query slice { machineId analysis within } } }
+      }
+    }
+  GQL
+
+  RUN = <<~GQL.freeze
+    mutation($id: ID!) { runFeed(input: { id: $id }) { analysis { id } } }
+  GQL
+
+  DELETE = <<~GQL.freeze
+    mutation($id: ID!) { deleteFeed(input: { id: $id }) { deleted kept } }
+  GQL
+
+  EXPORT = <<~GQL.freeze
+    mutation($destinationId: ID, $slice: SliceInput) {
+      exportFeeds(input: { destinationId: $destinationId, slice: $slice }) { run { id } }
+    }
+  GQL
+
   COUNTS = <<~GQL.freeze
     query($slice: SliceInput, $query: String) {
       sliceCounts(slice: $slice, query: $query, topLevel: true) {
@@ -125,6 +159,58 @@ class CatalogSliceTest < ActionDispatch::IntegrationTest
   test "a state or a kind that is not one of the choices is refused" do
     assert_match(/analysis is one of analyzed, waiting, parked, failed/, execute(FEEDS, variables: { slice: { analysis: "lost" } }).dig("errors", 0, "message"))
     assert_match(/kind is one of/, execute(SEARCH, variables: { slice: { kind: "sheet" } }).dig("errors", 0, "message"))
+  end
+
+  test "within keeps a span that moves with the clock" do
+    assert_equal %w[broken.txt clip.mp4 diary.txt photo.jpg plan.pdf], keys(FEEDS, slice: { within: "week" })
+    assert_equal %w[broken.txt clip.mp4 diary.txt old.csv photo.jpg plan.pdf], keys(FEEDS, slice: { within: "year" })
+    assert_match(/within is one of day, week, month, year/, execute(FEEDS, variables: { slice: { within: "fortnight" } }).dig("errors", 0, "message"))
+  end
+
+  test "a view lists what its type, search, and slice pick out, and counts within that" do
+    saved = execute(SAVE, variables: { key: "box-done", view: { slice: { machineId: @box.id, analysis: "analyzed" } } })
+
+    assert_nil saved["errors"], saved["errors"].inspect
+    view = saved.dig("data", "saveFeed", "feed")
+    assert_equal "/box-done", view["key"]
+    assert_equal({ "type" => nil, "query" => nil, "slice" => { "machineId" => @box.id.to_s, "analysis" => "analyzed", "within" => nil } }, view["view"])
+    assert_equal 1, view["connectedCount"]
+    assert_nil view["schedule"]
+
+    assert_equal %w[photo.jpg], keys(LISTED, connectedTo: view["id"])
+    assert_equal %w[photo.jpg], keys(LISTED, connectedTo: view["id"], slice: { kind: "image" })
+    assert_equal [], keys(LISTED, connectedTo: view["id"], slice: { kind: "video" })
+
+    counts = execute(COUNTS_IN, variables: { connectedTo: view["id"] }).dig("data", "sliceCounts")
+    assert_equal({ "image" => 1 }, tallied(counts["kind"]).reject { |_key, count| count.zero? })
+
+    searched = execute(SAVE, variables: { key: "plain", view: { query: "txt", slice: { kind: "text", within: "week" } } })
+    assert_equal %w[broken.txt diary.txt], keys(LISTED, connectedTo: searched.dig("data", "saveFeed", "feed", "id"))
+  end
+
+  test "a view has no prompt, lists only files and notes, and cannot run" do
+    assert_match(/a view has no prompt/, execute(SAVE, variables: { key: "mixed", prompt: "find things", view: {} }).dig("errors", 0, "message"))
+    assert_match(/lists xixo:file or xixo:note, not xixo:tag/, execute(SAVE, variables: { key: "tags", view: { type: "xixo:tag" } }).dig("errors", 0, "message"))
+    assert_match(/kind is one of/, execute(SAVE, variables: { key: "odd", view: { slice: { kind: "sheet" } } }).dig("errors", 0, "message"))
+
+    id = execute(SAVE, variables: { key: "images", view: { slice: { kind: "image" } } }).dig("data", "saveFeed", "feed", "id")
+    assert_match(/a view has nothing to run/, execute(RUN, variables: { id: id }).dig("errors", 0, "message"))
+
+    deleted = execute(DELETE, variables: { id: id }).dig("data", "deleteFeed")
+    assert_equal({ "deleted" => true, "kept" => 0 }, deleted)
+  end
+
+  test "an export takes a slice, settled to the resources the person asking can see" do
+    exported = execute(EXPORT, variables: { destinationId: @bucket.id, slice: { machineId: @box.id, analysis: "analyzed" } })
+
+    assert_nil exported["errors"], exported["errors"].inspect
+
+    Tenant.switch(@tenant) do
+      run = Run.find(exported.dig("data", "exportFeeds", "run", "id"))
+
+      assert_equal({ "resource_ids" => [ @media.id ], "analysis" => "analyzed" }, run.selector["slice"])
+      assert_equal [ @photo ], Feed.referenced.readable_to(run.selector["reader"]).matching(run.selector).to_a
+    end
   end
 
   test "somebody else's place is neither counted nor sliced on for anyone but them" do

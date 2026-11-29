@@ -3,17 +3,17 @@ class Feed
     STATES = %w[analyzed waiting parked failed].freeze
     WITHIN = { "day" => 1.day, "week" => 1.week, "month" => 1.month, "year" => 1.year }.freeze
     PARTS = {
-      where: %i[machine_id resource_id],
+      where: %i[machine_id resource_id resource_ids],
       analysis: %i[analysis],
       kind: %i[kind],
-      when: %i[since before]
+      when: %i[since before within]
     }.freeze
     ANALYZED = "analyzed".freeze
     WAITING = "waiting".freeze
     PARKED = "parked".freeze
     FAILED = "failed".freeze
 
-    attr_reader :machine_id, :resource_id, :analysis, :kind, :since, :before
+    attr_reader :machine_id, :resource_id, :analysis, :kind, :before, :within
 
     def self.from(given, grant: Current.grant)
       held = given.respond_to?(:to_h) ? given.to_h : {}
@@ -21,25 +21,52 @@ class Feed
       new(**held.symbolize_keys.slice(*PARTS.values.flatten), grant: grant)
     end
 
-    def initialize(machine_id: nil, resource_id: nil, analysis: nil, kind: nil, since: nil, before: nil, grant: Current.grant)
+    def initialize(machine_id: nil, resource_id: nil, resource_ids: nil, analysis: nil, kind: nil, since: nil, before: nil,
+                   within: nil, grant: Current.grant)
       @grant = grant
       @machine_id = machine_id.presence&.to_s
       @resource_id = resource_id.presence&.to_s
+      @resource_ids = Array(resource_ids).map(&:to_i) unless resource_ids.nil?
       @analysis = analysis.presence&.to_s
       @kind = kind.presence&.to_s
       @since = since.presence && Feed.moment(since)
       @before = before.presence && Feed.moment(before)
+      @within = within.presence&.to_s
 
       if @analysis && !STATES.include?(@analysis)
         raise ArgumentError, "analysis is one of #{STATES.join(', ')}, not #{@analysis}"
       end
-      return unless @kind && !MimeType.families.include?(@kind)
+      if @kind && !MimeType.families.include?(@kind)
+        raise ArgumentError, "kind is one of #{MimeType.families.join(', ')}, not #{@kind}"
+      end
+      return unless @within && !WITHIN.key?(@within)
 
-      raise ArgumentError, "kind is one of #{MimeType.families.join(', ')}, not #{@kind}"
+      raise ArgumentError, "within is one of #{WITHIN.keys.join(', ')}, not #{@within}"
+    end
+
+    def since
+      @since || (@within && Time.current - WITHIN.fetch(@within))
     end
 
     def to_h
-      { machine_id: machine_id, resource_id: resource_id, analysis: analysis, kind: kind, since: since, before: before }.compact
+      {
+        machine_id: machine_id, resource_id: resource_id, resource_ids: @resource_ids,
+        analysis: analysis, kind: kind, since: @since, before: before, within: within
+      }.compact
+    end
+
+    def settled
+      {
+        resource_ids: resource_ids, analysis: analysis, kind: kind,
+        since: since&.utc&.iso8601, before: before&.utc&.iso8601
+      }.compact.stringify_keys
+    end
+
+    def stored
+      {
+        machine_id: machine_id, resource_id: resource_id, analysis: analysis, kind: kind,
+        since: @since&.utc&.iso8601, before: before&.utc&.iso8601, within: within
+      }.compact.stringify_keys
     end
 
     def empty?

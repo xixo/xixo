@@ -847,6 +847,13 @@ pre,
   color: var(--muted);
 }
 
+.chip-save {
+  width: auto;
+  padding: 0 12px 0 10px;
+  color: var(--accent);
+  border-style: dashed;
+}
+
 .settings {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);

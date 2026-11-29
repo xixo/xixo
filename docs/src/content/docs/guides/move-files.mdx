@@ -66,15 +66,18 @@ The run's log names each file that stayed, and why.
 The dialog shows how many files and bytes have moved. The move keeps going after you choose
 **Close**. **Stop the move** stops it after the files it is moving.
 
-To move files from the catalog, pick a type or type a search, then choose **Move these…** in the
-**More** menu. On a file's own page, choose **Move to…** in the menu beside its title.
+To move files from the catalog, pick a type, type a search, or set filters, then choose
+**Move these…** in the **More** menu. The dialog says which filters it keeps. On a view's page, the
+move takes what the view lists. On a file's own page, choose **Move to…** in the menu beside its
+title.
 
 When the run ends, **What it has done** on the folder the files went to shows it.
 
 ## Move over GraphQL
 
 `moveFiles` takes `destinationId` and an optional `into`. Name the files with `sourceId` and an
-optional `path`, or with `feedIds`, `query`, or `type`.
+optional `path`, or with `feedIds`, `query`, `type`, and `slice`. `slice` narrows the files the way
+the catalog's filters do.
 
 ```graphql
 mutation {
@@ -96,7 +99,7 @@ it. See the [GraphQL reference](/reference/graphql/).
    { "from": "pictures", "path": "Photos/2019", "to": "archive", "into": "Archive" }
    ```
 
-   Without `from`, name the files with `ids`, `query`, or `type`.
+   Without `from`, name the files with `ids`, `query`, `type`, `machine_id`, `analysis`, and `kind`.
 2. Call it with the run's id to see how far the move has come:
 
    ```json

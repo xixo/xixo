@@ -59,9 +59,13 @@ module Types
           description: "Seconds an analysis of it may run before it is cut off, unless the agent asks for more, " \
                        "and never more than a day."
     field :schedule, Types::ScheduleType
+    field :view, Types::ViewType,
+          description: "What this address picks out of the catalog, when it is a view instead of a feed that runs."
     field :analyses, [ Types::AnalysisType ], null: false
 
     def time_allowed = object.time_allowed.to_i
+
+    def view = object.view? ? object.view.deep_symbolize_keys : nil
 
     def references
       hidden = context[:out_of_reach] ||= Resource.out_of_reach(context[:grant])

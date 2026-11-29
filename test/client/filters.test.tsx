@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { Route, Routes } from 'react-router-dom'
 import { describe, expect, test } from 'vitest'
 import { AddProvider } from '../../app/javascript/components/Add'
 import { Catalog } from '../../app/javascript/components/Catalog'
@@ -43,14 +44,55 @@ const row = {
   parent: null,
 }
 
-function showFiltered(at = '/') {
+const view = {
+  id: '7',
+  key: '/images',
+  title: null,
+  type: 'xixo:address',
+  connectedCount: 1,
+  schedule: null,
+  view: {
+    type: null,
+    query: null,
+    slice: {
+      machineId: null,
+      resourceId: null,
+      analysis: null,
+      kind: 'image',
+      within: null,
+    },
+  },
+}
+
+function showFiltered(at = '/', feeds: unknown[] = []) {
   const fake = fakeClient({
+    Resources: () => ({
+      resources: [
+        {
+          id: '3',
+          type: 's3',
+          key: 'bucket',
+          name: null,
+          capabilities: ['storage'],
+          defaultStorage: true,
+          movable: false,
+          settings: {},
+        },
+      ],
+    }),
+    FeedSchedule: () => ({
+      feed: { ...view, timeout: null, analyses: [] },
+    }),
+    SaveView: () => ({ saveFeed: { feed: view } }),
+    ExportFeeds: () => ({
+      exportFeeds: { run: { id: '1', status: 'queued' } },
+    }),
     Settings: () => ({
       settings: [
         { key: 'setup_checklist', level: 'personal', value: 'hidden' },
       ],
     }),
-    Feeds: () => ({ feeds: page([]) }),
+    Feeds: () => ({ feeds: page(feeds) }),
     Catalog: () => ({ feeds: page([row]) }),
     Types: () => ({ types: [] }),
     SliceCounts: () => ({ sliceCounts: counts }),
@@ -72,7 +114,10 @@ function showFiltered(at = '/') {
   show(
     <UploadsProvider>
       <AddProvider>
-        <Catalog />
+        <Routes>
+          <Route path="/" element={<Catalog />} />
+          <Route path="/:slug" element={<Catalog />} />
+        </Routes>
       </AddProvider>
     </UploadsProvider>,
     fake.client,
@@ -138,10 +183,63 @@ describe('Filters', () => {
     const listed = asked.find((ask) => ask.name === 'Catalog')
     expect(listed?.variables.analysis).toBe('parked')
     expect(listed?.variables.kind).toBe('image')
-    expect(typeof listed?.variables.since).toBe('string')
+    expect(listed?.variables.within).toBe('week')
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear kind' }))
 
     expect(await screen.findByRole('button', { name: 'Kind' })).toBeTruthy()
+  })
+
+  test('a filtered list keeps its tools, and an export carries the filters', async () => {
+    const { asked } = showFiltered('/?kind=image&machine=1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByText('Export these…'))
+
+    expect(
+      await screen.findByText(
+        'Only images, on box, as the catalog is filtered now.',
+      ),
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+
+    await waitFor(() =>
+      expect(asked.map((ask) => ask.name)).toContain('ExportFeeds'),
+    )
+    const exported = asked.find((ask) => ask.name === 'ExportFeeds')
+    expect(exported?.variables.kind).toBe('image')
+    expect(exported?.variables.machineId).toBe('1')
+    expect(exported?.variables.within).toBeNull()
+  })
+
+  test('the filters can be saved as a view, which lists what they pick out', async () => {
+    const { asked } = showFiltered('/?kind=image', [view])
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save this view' }),
+    )
+
+    expect(await screen.findByText(/A view of images\./)).toBeTruthy()
+    expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe(
+      'images',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save view' }))
+
+    await waitFor(() =>
+      expect(asked.map((ask) => ask.name)).toContain('SaveView'),
+    )
+    const saved = asked.find((ask) => ask.name === 'SaveView')
+    expect(saved?.variables.key).toBe('images')
+    expect(saved?.variables.kind).toBe('image')
+    expect(saved?.variables.viewType).toBeNull()
+
+    expect(await screen.findByText('A view of images.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull()
+    await waitFor(() => {
+      const listed = asked.filter((ask) => ask.name === 'Catalog').pop()
+      expect(listed?.variables.connectedTo).toBe('7')
+    })
   })
 })

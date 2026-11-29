@@ -20,5 +20,8 @@ module Types
              description: "Only feeds added at this moment or after it."
     argument :before, GraphQL::Types::ISO8601DateTime, required: false,
              description: "Only feeds added before this moment."
+    argument :within, String, required: false,
+             description: "day, week, month, or year: only feeds added in that span before now. A view keeps it, " \
+                          "so the span moves with the clock where since would not."
   end
 end

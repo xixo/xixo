@@ -91,3 +91,23 @@ An address has no bytes to read, so its work is a prompt. Its schedule holds:
 
 Only an address can have a schedule, and it has at most one. Every minute, xixo analyzes each
 address whose schedule is due, with the cause `schedule`, and sets its next run one interval later.
+
+## Views
+
+An address can be a view instead: a saved way of narrowing the catalog. A view holds no prompt and
+no schedule, and nothing connects to it. Its `view` names what it lists:
+
+| Field | |
+| --- | --- |
+| `type` | `xixo:file` or `xixo:note`. Empty, the view lists files and notes. |
+| `query` | A search, the way you would type it in the bar. |
+| `slice` | Where the file lives, how far its analysis got, what kind of file it is, and when it was added. |
+
+A view lists what matches now, so it changes as the catalog does. A slice keeps `within` as a span,
+such as `week`, and that span moves with the clock. Whoever reads a view sees only what they could
+read in the catalog, so a view of someone's personal folder is empty for everyone else.
+
+In the app, **Save this view** appears above the catalog once a type, a search, or a filter is set,
+and the view opens like any other address. Its page says what it lists, and **Keep these filters**
+replaces that with the filters set at the time. Over GraphQL, `saveFeed` takes a `view`, and a feed
+with a `view` cannot run. The `feed` tool reads a view's items as its `connected` list.

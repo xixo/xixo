@@ -9,6 +9,12 @@ module Mutations
 
     private
 
+      def slice_of(given)
+        Feed::Slice.from(given, grant: context[:grant])
+      rescue ArgumentError => e
+        raise GraphQL::ExecutionError, e.message
+      end
+
       def feed!(id)
         Feed.readable_by(context[:grant]).find_by(id: id) || raise(GraphQL::ExecutionError, "no feed with id #{id}")
       end

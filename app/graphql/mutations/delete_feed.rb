@@ -11,7 +11,7 @@ module Mutations
     def resolve(id:)
       feed = feed!(id)
       key = feed.key
-      kept = feed.connected.minted.count
+      kept = feed.view? ? 0 : feed.connected.minted.count
 
       feed.destroy!
 

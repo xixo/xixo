@@ -1,3 +1,17 @@
+fragment Viewed on Feed {
+  view {
+    type
+    query
+    slice {
+      machineId
+      resourceId
+      analysis
+      kind
+      within
+    }
+  }
+}
+
 query Feeds {
   feeds(type: "xixo:address", limit: 200) {
     nodes {
@@ -6,6 +20,7 @@ query Feeds {
       title
       type
       connectedCount
+      ...Viewed
       schedule {
         id
         prompt
@@ -27,6 +42,7 @@ query FeedSchedule($key: String!) {
     timeout
     type
     connectedCount
+    ...Viewed
     analyses {
       id
       cause
@@ -76,6 +92,7 @@ mutation SaveFeed(
       key
       title
       connectedCount
+      ...Viewed
       schedule {
         id
         prompt
@@ -83,6 +100,46 @@ mutation SaveFeed(
         scheduled
         nextRunAt
       }
+    }
+  }
+}
+
+mutation SaveView(
+  $id: ID
+  $key: String
+  $title: String
+  $viewType: String
+  $viewQuery: String
+  $machineId: ID
+  $resourceId: ID
+  $analysis: String
+  $kind: String
+  $within: String
+) {
+  saveFeed(
+    input: {
+      id: $id
+      key: $key
+      title: $title
+      view: {
+        type: $viewType
+        query: $viewQuery
+        slice: {
+          machineId: $machineId
+          resourceId: $resourceId
+          analysis: $analysis
+          kind: $kind
+          within: $within
+        }
+      }
+    }
+  ) {
+    feed {
+      id
+      key
+      title
+      connectedCount
+      ...Viewed
     }
   }
 }

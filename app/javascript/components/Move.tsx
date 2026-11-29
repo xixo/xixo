@@ -20,11 +20,12 @@ import {
 import { useQuery, useSubscription } from 'xixo/react'
 import { movedSoFar, share } from '../moving'
 import { RUN_OPEN } from '../runs'
+import { type Slice, sliceWords, usePlaceNamer } from './Filters'
 import { useAloud } from './Say'
 
 export type Moving =
   | { kind: 'folder'; source: { id: string; key: string } }
-  | { kind: 'selection'; type: string | null; term: string }
+  | { kind: 'selection'; type: string | null; term: string; slice: Slice }
   | { kind: 'feed'; id: string; name: string }
 
 interface Props {
@@ -43,6 +44,7 @@ export function Move({ moving, onClose }: Props) {
   const opened = moving !== null
   const resources = useQuery(ResourcesDocument, undefined, { skip: !opened })
   const start = useAloud(MoveFilesDocument, 'That move could not start.')
+  const named = usePlaceNamer(moving?.kind !== 'selection')
 
   const [destination, setDestination] = useState<string | null>(null)
   const [path, setPath] = useState('')
@@ -75,7 +77,11 @@ export function Move({ moving, onClose }: Props) {
         ? { sourceId: moving.source.id, path: path.trim() || null }
         : moving.kind === 'feed'
           ? { feedIds: [moving.id] }
-          : { type: moving.type, query: moving.term.trim() || null }),
+          : {
+              type: moving.type,
+              query: moving.term.trim() || null,
+              ...moving.slice,
+            }),
     })
 
     const started = answered?.moveFiles?.run.id
@@ -88,6 +94,14 @@ export function Move({ moving, onClose }: Props) {
         <Following id={run} onClose={onClose} />
       ) : (
         <Stack gap="var(--s4)">
+          {moving.kind === 'selection' &&
+            sliceWords(moving.slice, named).length > 0 && (
+              <Text size="sm">
+                Only {sliceWords(moving.slice, named).join(', ')}, as the
+                catalog is filtered now.
+              </Text>
+            )}
+
           {moving.kind === 'folder' && (
             <TextInput
               label="Folder or file"

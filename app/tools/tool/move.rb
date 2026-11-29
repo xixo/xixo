@@ -8,7 +8,9 @@ module Tool
       copied, both machines hash their copy, and the original is deleted only when the hashes match. A
       file whose copy does not match, or whose new path already holds other bytes, stays where it is.
       Name the files with from, a folder resource's key, and an optional path inside it, or with ids,
-      query, or type. to is the key of the folder resource they go to, and into a folder inside it.
+      query, type, machine_id, analysis, and kind, which narrow the files the way the search tool's
+      arguments of the same names do. to is the key of the folder resource they go to, and into a
+      folder inside it.
       The move runs in the background: the answer is its run, and calling move again with run checks on
       it, or with run and stop true stops it. A folder its machine shares read-only refuses the move, and
       the error names the folder to share writable on that machine, which only a person there can do.
@@ -25,6 +27,15 @@ module Tool
         ids: { type: "array", items: { type: "string" }, description: "The ids of the files to move, without from." },
         query: { type: "string", description: "Moves the files a search finds, without from." },
         type: { type: "string", description: "Moves the files of one type, such as xixo:file, without from." },
+        machine_id: { type: "string", description: "Moves the files with an original on this machine, without from." },
+        analysis: {
+          type: "string", enum: Feed::Slice::STATES,
+          description: "Moves the files whose latest analysis ended this way, without from."
+        },
+        kind: {
+          type: "string", enum: MimeType.families,
+          description: "Moves the files of one kind, by content type, without from."
+        },
         to: { type: "string", description: "The key of the folder resource the files go to." },
         into: { type: "string", description: "A folder inside to. Left off, the files land at its top." },
         run: { type: "string", description: "The id of a move already started, to see how far it has come." },
@@ -32,10 +43,10 @@ module Tool
       }
     )
 
-    def self.call(server_context:, from: nil, path: nil, ids: nil, query: nil, type: nil, to: nil, into: nil,
-                  run: nil, stop: false)
-      arguments = { from: from, path: path, ids: ids, query: query, type: type, to: to, into: into, run: run,
-                    stop: stop }.compact
+    def self.call(server_context:, from: nil, path: nil, ids: nil, query: nil, type: nil, machine_id: nil, analysis: nil,
+                  kind: nil, to: nil, into: nil, run: nil, stop: false)
+      arguments = { from: from, path: path, ids: ids, query: query, type: type, machine_id: machine_id, analysis: analysis,
+                    kind: kind, to: to, into: into, run: run, stop: stop }.compact
 
       respond(server_context, arguments) do
         next followed(run, stop: stop == true) if run.present?
@@ -43,7 +54,9 @@ module Tool
         raise ArgumentError, "move needs to, the key of the folder the files go to" if to.blank?
 
         within_budget!
-        feeds = { "id" => Array(ids).presence, "query" => query.presence, "type" => type.presence }.compact
+        narrowed = Feed::Slice.new(machine_id: machine_id, analysis: analysis, kind: kind)
+        feeds = { "id" => Array(ids).presence, "query" => query.presence, "type" => type.presence,
+                  "slice" => (narrowed.settled unless narrowed.empty?) }.compact
         started = ::Move.start!(grant: Current.grant, destination: place!(to), into: into,
                                 source: (place!(from) if from.present?), path: path, feeds: feeds.presence)
 

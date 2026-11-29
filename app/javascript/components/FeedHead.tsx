@@ -1,5 +1,6 @@
 import { Button, Group, Menu, Text } from '@mantine/core'
 import {
+  IconBookmark,
   IconDots,
   IconPencil,
   IconPlayerPause,
@@ -14,13 +15,24 @@ import {
   DeleteFeedDocument,
   PauseFeedDocument,
   RunFeedDocument,
+  SaveViewDocument,
 } from 'xixo'
 import { useSubscription } from 'xixo/react'
 import { toned } from '../looks'
 import { RUN_OPEN } from '../runs'
 import { type Feed as Editable, EVERY, FeedForm } from './FeedForm'
+import { usePlaceNamer } from './Filters'
 import { useAloud, useSay } from './Say'
 import { Sure } from './Sure'
+import {
+  type Selection,
+  selectionOf,
+  selectionSet,
+  selectionWords,
+  type View,
+  ViewForm,
+  viewInput,
+} from './ViewForm'
 
 export interface Pass {
   id: string
@@ -34,6 +46,7 @@ export interface Pass {
 }
 
 interface Feed extends Editable {
+  view?: View | null
   schedule?:
     | (Editable['schedule'] & {
         pausedAt?: string | null
@@ -89,6 +102,162 @@ function cadence(feed: Feed) {
 }
 
 export function FeedHead({
+  feed,
+  passes,
+  current,
+  onChanged,
+}: {
+  feed: Feed
+  passes: readonly Pass[]
+  current: Selection
+  onChanged: () => void
+}) {
+  if (feed.view) {
+    return <ViewHead feed={feed} current={current} onChanged={onChanged} />
+  }
+
+  return <RunningHead feed={feed} passes={passes} onChanged={onChanged} />
+}
+
+function ViewHead({
+  feed,
+  current,
+  onChanged,
+}: {
+  feed: Feed
+  current: Selection
+  onChanged: () => void
+}) {
+  const say = useSay()
+  const navigate = useNavigate()
+  const named = usePlaceNamer()
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const keep = useAloud(SaveViewDocument, 'That view could not be saved.')
+  const remove = useAloud(DeleteFeedDocument, 'That view could not be deleted.')
+
+  const kept = selectionOf(feed.view)
+  const words = selectionWords(kept, named)
+  const narrowed = selectionSet(current)
+
+  return (
+    <section className="feed-head">
+      <div className="feed-head-top">
+        <div style={{ minWidth: 0 }}>
+          <h1 className="page-title mono-title">{feed.key}</h1>
+          {feed.title && <div className="feed-head-name">{feed.title}</div>}
+        </div>
+
+        <Group gap="var(--s2)" wrap="nowrap">
+          {narrowed && (
+            <Button
+              radius="xl"
+              color="brand"
+              leftSection={<IconBookmark size={15} />}
+              loading={keep.loading}
+              onClick={async () => {
+                const answered = await keep.execute({
+                  id: feed.id,
+                  ...viewInput({
+                    type: current.type ?? kept.type,
+                    term: current.term || kept.term,
+                    slice: current.slice,
+                  }),
+                })
+
+                if (!answered) return
+
+                say({ text: `${feed.key} keeps these filters now.` })
+                onChanged()
+                navigate(feed.key)
+              }}
+            >
+              Keep these filters
+            </Button>
+          )}
+
+          <Button
+            radius="xl"
+            variant="default"
+            leftSection={<IconPencil size={15} />}
+            onClick={() => setEditing(true)}
+          >
+            Edit
+          </Button>
+
+          <Menu position="bottom-end" width={200}>
+            <Menu.Target>
+              <Button
+                radius="xl"
+                variant="subtle"
+                color="gray"
+                aria-label={`More for ${feed.key}`}
+              >
+                <IconDots size={16} stroke={1.8} />
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item
+                color="red"
+                leftSection={<IconTrash size={15} stroke={1.6} />}
+                onClick={() => setDeleting(true)}
+              >
+                Delete
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </Group>
+      </div>
+
+      <p className="feed-head-prompt">
+        {words.length > 0
+          ? `A view of ${words.join(', ')}.`
+          : 'A view of every file and note.'}
+      </p>
+
+      <div className="eyebrow">
+        {narrowed
+          ? 'Narrowed further by the filters above'
+          : 'Updates as the catalog changes'}
+      </div>
+
+      <ViewForm
+        opened={editing}
+        onClose={() => setEditing(false)}
+        feed={feed}
+        selection={kept}
+        onSaved={(saved) => {
+          say({ text: `${saved} is saved.` })
+          onChanged()
+          navigate(saved)
+        }}
+      />
+
+      <Sure
+        opened={deleting}
+        onClose={() => setDeleting(false)}
+        title={`Delete ${feed.key}?`}
+        verb="Delete it"
+        loading={remove.loading}
+        onSure={async () => {
+          const answered = await remove.execute({ id: feed.id })
+
+          if (!answered) return
+
+          setDeleting(false)
+          say({ text: `${feed.key} is gone.` })
+          onChanged()
+          navigate('/')
+        }}
+      >
+        The view goes. Nothing it listed changes, since a view only keeps
+        filters over your catalog.
+      </Sure>
+    </section>
+  )
+}
+
+function RunningHead({
   feed,
   passes,
   onChanged,

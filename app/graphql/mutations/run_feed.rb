@@ -7,7 +7,10 @@ module Mutations
     field :analysis, Types::AnalysisType, null: false
 
     def resolve(id:)
-      { analysis: feed!(id).analyze!(cause: "manual") }
+      feed = feed!(id)
+      refused("#{feed.key} is a view, and a view has nothing to run") if feed.view?
+
+      { analysis: feed.analyze!(cause: "manual") }
     end
   end
 end

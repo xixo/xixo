@@ -1,0 +1,48 @@
+require "test_helper"
+
+class FeedSliceTest < ActiveSupport::TestCase
+  setup do
+    @tenant = Tenant.create!(subdomain: "slice-#{SecureRandom.hex(4)}", name: "Slice")
+  end
+
+  test "within is a span before now, and only one of the four" do
+    travel_to Time.zone.parse("2026-11-29 12:00:00 UTC") do
+      narrowed = Feed::Slice.new(within: "week", grant: nil)
+
+      assert_equal Time.zone.parse("2026-11-22 12:00:00 UTC"), narrowed.since
+      assert_equal({ within: "week" }, narrowed.to_h)
+      assert_equal({ "within" => "week" }, narrowed.stored)
+      assert_equal({ "since" => "2026-11-22T12:00:00Z" }, narrowed.settled)
+    end
+
+    refused = assert_raises(ArgumentError) { Feed::Slice.new(within: "fortnight", grant: nil) }
+    assert_match(/within is one of day, week, month, year, not fortnight/, refused.message)
+  end
+
+  test "a settled slice names the resources it resolved, so a job applies it without a grant" do
+    Tenant.switch(@tenant) do
+      grant = Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => "ada", "scope" => Grant::SIGN_IN.join(" ")))
+      box = Resource::S3.create!(key: "box", details: { "endpoint" => "http://127.0.0.1:1" },
+                                 credentials: { "access_key_id" => "k", "secret_access_key" => "s" })
+      bucket = Resource::S3.create!(key: "bucket", details: { "endpoint" => "http://127.0.0.1:1" },
+                                    credentials: { "access_key_id" => "k", "secret_access_key" => "s" })
+      kept = kept("plan.pdf", at: box, mime: "application/pdf")
+      kept("notes.txt", at: bucket, mime: "text/plain")
+
+      settled = Feed::Slice.new(resource_id: box.id, kind: "pdf", grant: grant).settled
+
+      assert_equal({ "resource_ids" => [ box.id ], "kind" => "pdf" }, settled)
+      assert_equal [ kept ], Feed.matching("slice" => settled).to_a
+      assert_equal [ kept ], Feed::Slice.from(settled, grant: nil).apply(Feed.all).to_a
+      assert_equal [], Feed.matching("slice" => settled.merge("kind" => "text")).to_a
+    end
+  end
+
+  private
+
+    def kept(key, at:, mime:)
+      feed = Feed.create!(type: Feed::FILE, key: key, title: key)
+      Reference.record!(feed: feed, resource: at, locator_key: key, locator: { "key" => key }, mime: mime)
+      feed
+    end
+end

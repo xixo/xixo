@@ -291,7 +291,7 @@ module Types
       def listed(type, mime: nil, resource_id: nil, tag: nil, connected_to: nil, top_level: false)
         scope = readable.matching({ type: type, mime: mime, resource_id: resource_id, tag: tag }.compact)
         scope = scope.where(parent_id: nil) if top_level
-        scope = scope.where(id: Feed.connected_to(readable.find(connected_to)).select(:id)) if connected_to.present?
+        scope = scope.where(id: readable.find(connected_to).connected.select(:id)) if connected_to.present?
         scope
       end
 

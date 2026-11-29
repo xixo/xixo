@@ -338,7 +338,8 @@ CREATE TABLE public.feeds (
     timeout integer,
     expires_at timestamp(6) without time zone,
     passages_digest character varying,
-    readers character varying[]
+    readers character varying[],
+    view jsonb
 );
 
 ALTER TABLE ONLY public.feeds FORCE ROW LEVEL SECURITY;
@@ -2603,6 +2604,7 @@ CREATE POLICY tenant_isolation ON public.settings USING ((tenant_id = (NULLIF(cu
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261129170000'),
 ('20261031220000'),
 ('20261031190000'),
 ('20261020100000'),

@@ -169,6 +169,25 @@ class MoveTest < ActiveSupport::TestCase
     assert_equal %w[raws/2019/DSC_0001.NEF], @there.keys
   end
 
+  test "a slice of the catalog moves, settled before the job runs" do
+    Tenant.switch(@tenant) do
+      %w[notes.txt raws/2019/DSC_0002.NEF].each do |path|
+        @backup.keep!(Resource::Filesystem::Entry.new(path: path, size: @there[path].bytes.bytesize, modified_at: TAKEN_AT))
+      end
+    end
+
+    started = Tenant.switch(@tenant) do
+      Move.start!(grant: @grant, destination: @data, into: "Inbox",
+                  feeds: { "slice" => Feed::Slice.new(resource_id: @backup.id, kind: "text", grant: @grant).settled })
+    end
+    performed
+    run = Tenant.switch(@tenant) { started.reload }
+
+    assert_equal "done", run.status, run.error
+    assert_equal %w[Inbox/notes.txt], @here.keys.sort
+    assert_equal %w[raws/2019/DSC_0001.NEF raws/2019/DSC_0002.NEF], @there.keys.sort
+  end
+
   test "an agent moves a folder with the move tool, and checks on it by its run" do
     Current.grant = @grant
     started = Tenant.switch(@tenant) do
