@@ -337,6 +337,12 @@ each naming a verb:
 | `browse`, `find`, `peek`, `place`, `examine`, `model` | Answer MCP clients. |
 | `relay` | Pass xixo's own requests on to a model server on the machine. |
 
+A `model` request to Ollama asks `/api/ps` first. When the model is not loaded,
+xixo link starts loading it with `/api/generate` in the background and answers
+`{"loading": true, "loading_for": 12}` at once, with the seconds since the load
+began, so the MCP client asks again instead of waiting past its limit. A load
+that fails is reported on the next request, which starts it again.
+
 A `list` names each file's path, size, modification time to the nanosecond, and
 `file`, its device and inode. xixo tells a renamed file by that `file`.
 

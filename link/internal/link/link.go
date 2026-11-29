@@ -71,6 +71,7 @@ type Link struct {
 	ModelPorts map[string]int
 	Unwatched  bool
 	Parts      *parts.Keeper
+	loads      loads
 
 	Updates  Updater
 	Identity update.Self

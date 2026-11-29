@@ -338,6 +338,24 @@ class MachineToolsTest < ActiveSupport::TestCase
     end
   end
 
+  test "chat says the model is loading instead of waiting for it, so the client asks again" do
+    offering(services: [ { "kind" => "ollama", "port" => 11_434, "address" => nil } ])
+    @answers["model"] = { "kind" => "ollama", "model" => "qwen3:8b", "loading" => true, "loading_for" => 12 }
+
+    as_member do
+      reply = called(key: "box", do: "chat", input: { prompt: "two and two?" })
+      assert reply.error?
+      assert_equal "qwen3:8b is loading on box and has been for 12 seconds. Loading takes about half a minute. Ask again then", text(reply)
+
+      @answers["model"] = { "kind" => "ollama", "model" => "qwen3:8b", "loading" => true }
+      assert_equal "qwen3:8b is loading on box. Loading takes about half a minute. Ask again then",
+                   text(called(key: "box", do: "chat", input: { prompt: "two and two?" }))
+
+      @answers["model"] = { "kind" => "ollama", "model" => "qwen3:8b", "text" => "four", "finish_reason" => "stop" }
+      assert_equal "four", JSON.parse(text(called(key: "box", do: "chat", input: { prompt: "two and two?" })))["text"]
+    end
+  end
+
   test "search answers from xixo's index of the machine's folders and from a walk of their names" do
     offering
     feed = nil

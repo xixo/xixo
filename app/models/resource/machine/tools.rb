@@ -42,8 +42,9 @@ class Resource
                  "one of its operators.",
         chat: "Asks a model server running on the machine, such as Ollama or LM Studio, one question and answers " \
               "with its reply, at most 64 KiB. kind picks the server when the machine runs more than one, and " \
-              "model picks the model, the server's first when left off. Needs the machine's config to allow " \
-              "models, and a token for one of its operators."
+              "model picks the model, the server's first when left off. A model Ollama has not loaded starts " \
+              "loading, and the call says so instead of waiting; ask again in half a minute. Needs the machine's " \
+              "config to allow models, and a token for one of its operators."
       }.freeze
 
       HELD_BACK = {
@@ -214,6 +215,7 @@ class Resource
         wanted = { "kind" => server, "model" => named, "messages" => messages,
                    "max_tokens" => (count!(max_tokens, MOST_TOKENS) unless max_tokens.nil?) }.compact
         held = long(ANSWERED_WITHIN_MODEL) { ask("model", wanted, within: ANSWERED_WITHIN_MODEL) }.to_h
+        raise Resource::Unreachable, loading(held, named) if held["loading"] == true
 
         { "kind" => server, "model" => held["model"].to_s.first(200), "text" => held["text"].to_s.scrub.first(MOST_PROMPT),
           "truncated" => (true if held["truncated"] == true), "finish_reason" => held["finish_reason"].presence }.compact
@@ -408,6 +410,14 @@ class Resource
 
             [ name.to_s.first(40), { "result" => result, "error" => held["error"].to_s.first(500).presence }.compact ]
           end
+        end
+
+        def loading(held, named)
+          model = held["model"].to_s.first(200).presence || named
+          seconds = held["loading_for"].to_i
+          since = seconds.positive? ? " and has been for #{seconds} seconds" : ""
+
+          "#{model} is loading on #{key}#{since}. Loading takes about half a minute. Ask again then"
         end
 
         def default_model(kind)

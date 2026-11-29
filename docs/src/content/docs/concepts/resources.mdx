@@ -287,7 +287,8 @@ machine shares writable, and `chat` needs the plan's **Models** line on.
 - `read` sends the file's bytes unless the machine's configuration sets `lend` to false. From such a
   machine, or one that is offline, it answers with what analysis drew out of the file.
 - `chat` sends the question only to a model server on the machine's own loopback address. It takes
-  no address and follows no redirect.
+  no address and follows no redirect. When Ollama does not have the model loaded, xixo link starts
+  loading it and answers at once that it is loading, and the call is made again once it is.
 - One call that waits on a machine runs on it at a time, and one for each person across every
   machine. Another is told the machine is busy.
 - A folder attached as one person's `filesystem`, and a folder that holds a file kept to one person,

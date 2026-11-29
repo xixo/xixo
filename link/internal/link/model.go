@@ -49,11 +49,13 @@ type Prompt struct {
 }
 
 type Answered struct {
-	Kind      string `json:"kind"`
-	Model     string `json:"model"`
-	Text      string `json:"text"`
-	Truncated bool   `json:"truncated,omitempty"`
-	Finish    string `json:"finish_reason,omitempty"`
+	Kind       string `json:"kind"`
+	Model      string `json:"model"`
+	Text       string `json:"text"`
+	Truncated  bool   `json:"truncated,omitempty"`
+	Finish     string `json:"finish_reason,omitempty"`
+	Loading    bool   `json:"loading,omitempty"`
+	LoadingFor int    `json:"loading_for,omitempty"`
 }
 
 func (a *Link) modelPort(kind string) (int, bool) {
@@ -79,6 +81,10 @@ func (a *Link) modelPort(kind string) (int, bool) {
 }
 
 func loopback(port int) *http.Client {
+	return loopbackWithin(port, AnsweredWithin)
+}
+
+func loopbackWithin(port int, within time.Duration) *http.Client {
 	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 
@@ -89,7 +95,7 @@ func loopback(port int) *http.Client {
 				return dialer.DialContext(ctx, "tcp4", address)
 			},
 			MaxResponseHeaderBytes: 64 << 10,
-			ResponseHeaderTimeout:  AnsweredWithin,
+			ResponseHeaderTimeout:  within,
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
@@ -144,6 +150,15 @@ func (a *Link) model(ctx context.Context, raw json.RawMessage) (any, error) {
 		}
 
 		named = first
+	}
+
+	waiting, err := a.ready(ctx, port, wanted.Kind, named)
+	if err != nil {
+		return nil, err
+	}
+
+	if waiting != nil {
+		return *waiting, nil
 	}
 
 	body, err := json.Marshal(map[string]any{"model": named, "messages": wanted.Messages, "max_tokens": tokens, "stream": false})

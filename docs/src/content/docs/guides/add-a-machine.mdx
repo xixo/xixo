@@ -232,6 +232,11 @@ reaches the model server over the network: xixo link on the machine passes each 
 1. Open the menu on the new row, choose **Change**, and name a model for each role.
 2. To stop using it, turn the **Models** line off on the machine's card, or put the resource away.
 
+Ollama unloads a model that nothing has asked for in 30 minutes, and loading it again takes about
+half a minute, longer than an MCP client waits for an answer. So `chat` on the machine checks what is
+loaded first. When the model is not, xixo link starts loading it and answers at once that it is
+loading and for how long. Ask again in half a minute, and the answer comes from the loaded model.
+
 A laptop sleeps, and its model server goes with it. A file whose summary needs that model server
 waits, and its pass says "Waiting for" the machine "to come online". When the machine links up
 again, xixo starts the waiting files, at most 50 queued at a time. A model server that is not running,
