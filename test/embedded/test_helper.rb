@@ -34,7 +34,7 @@ class EmbeddedTest < ActionDispatch::IntegrationTest
 
   teardown do
     Tenant.clear!
-    Masks::Server::Tenant.clear!
+    Masks::Server::Tenancy.clear!
   end
 
   def tenant
@@ -54,10 +54,10 @@ class EmbeddedTest < ActionDispatch::IntegrationTest
                                 email: "owner@example.invalid", password: PASSWORD,
                                 password_confirmation: PASSWORD }, as: :json
 
-    secret = response.parsed_body.dig("enrolment", "otp", "secret").to_s.delete(" ")
+    secret = response.parsed_body.dig("protection", "otp", "secret").to_s.delete(" ")
 
-    post "/id/login", params: { event: "enrol:otp", code: ROTP::TOTP.new(secret).now }, as: :json
-    post "/id/login", params: { event: "enrol:done", kept: "1" }, as: :json
+    post "/id/login", params: { event: "protect:otp", code: ROTP::TOTP.new(secret).now }, as: :json
+    post "/id/login", params: { event: "protect:done", kept: "1" }, as: :json
     post "/id/login", params: { event: "setup-configure", called: "xixo" }, as: :json
 
     response.parsed_body

@@ -1,6 +1,5 @@
 module EmbeddedIssuer
   PATH = "/id".freeze
-  INSERTED = %w[/.well-known/oauth-authorization-server /.well-known/openid-configuration].freeze
 
   module_function
 
@@ -45,10 +44,6 @@ module EmbeddedIssuer
     ensure
       body.close if body.respond_to?(:close)
     end
-  end
-
-  def inserted
-    ->(env) { engine(env.merge("SCRIPT_NAME" => "#{env['SCRIPT_NAME']}#{PATH}", "PATH_INFO" => env["PATH_INFO"].delete_suffix(PATH))) }
   end
 
   def engine(env)

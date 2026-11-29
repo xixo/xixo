@@ -2,8 +2,8 @@ require "test_helper"
 
 class RecurringQueuesTest < ActiveSupport::TestCase
   test "every recurring task in production lands in a queue a worker reads when masks is not embedded" do
-    processes = EmbeddedIssuer.method(:processes)
-    EmbeddedIssuer.define_singleton_method(:processes) { 0 }
+    on = EmbeddedIssuer.method(:on?)
+    EmbeddedIssuer.define_singleton_method(:on?) { false }
 
     served = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))
       .fetch("production").fetch("workers")
@@ -14,6 +14,6 @@ class RecurringQueuesTest < ActiveSupport::TestCase
       assert_includes served, task.fetch(:queue, "solid_queue_recurring").to_s, key
     end
   ensure
-    EmbeddedIssuer.define_singleton_method(:processes, processes)
+    EmbeddedIssuer.define_singleton_method(:on?, on)
   end
 end

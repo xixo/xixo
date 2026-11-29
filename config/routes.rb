@@ -7,8 +7,6 @@ Rails.application.routes.draw do
 
   if EmbeddedIssuer.on?
     mount Masks::Server::Engine, at: EmbeddedIssuer::PATH
-
-    EmbeddedIssuer::INSERTED.each { |path| get "#{path}#{EmbeddedIssuer::PATH}", to: EmbeddedIssuer.inserted }
   end
 
   post "/graphql", to: "graphql#execute"

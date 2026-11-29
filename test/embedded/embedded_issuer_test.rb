@@ -10,7 +10,7 @@ class EmbeddedIssuerTest < EmbeddedTest
   end
 
   test "the authorization server metadata is also found where RFC 8414 puts it" do
-    EmbeddedIssuer::INSERTED.each do |path|
+    Masks::Server::WellKnown::PATHS.each do |path|
       get "#{path}/id"
 
       assert_response :success
