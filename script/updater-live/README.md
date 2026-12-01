@@ -3,7 +3,8 @@
 A small stack that runs the real updater and gate against ghcr.io on any
 Docker host, with one `xixo-link` container for the gate to move. It is the
 place to watch what the suite can only assert: a refused build, a rollback,
-and a pinned build that `docker compose up -d` leaves alone.
+and a pinned build that `docker compose up -d` leaves alone. What each run
+found is written up on the issue that asked for it.
 
 ```sh
 docker compose -f script/updater-live/compose.yml up -d
