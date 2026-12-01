@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.7.0](https://github.com/xixo/xixo/compare/server-v0.6.1...server-v0.7.0) (2026-12-01)
+
+
+### Features
+
+* **catalog:** a filtered list is saved as a view, and Export and Move take the filters ([0bd522b](https://github.com/xixo/xixo/commit/0bd522b88e0ec40a307fff3c33e66d086c775b19))
+* **link:** a chat on a model Ollama has unloaded says it is loading instead of timing out ([e71bb48](https://github.com/xixo/xixo/commit/e71bb4820d1529ca23d38ae89ae8ec9348e619f9))
+* **server:** a machine keeps files once it is online nine days in ten, reads once it passes a test file, and its carried bytes are counted ([259baad](https://github.com/xixo/xixo/commit/259baad141f7c3ad322d600ce38db9cae246cef5))
+* **server:** Settings &gt; Updates says when CI has signed a newer xixo-updater than the one running ([2431449](https://github.com/xixo/xixo/commit/2431449ec022f81e6219a931b286ec29f8a24d41))
+
+
+### Fixes
+
+* **link:** the updater notes a registry that does not answer as a failed check, and a live stack watches it ([70b127a](https://github.com/xixo/xixo/commit/70b127afeb10e99b1fa3df015b46519809a5c25f))
+* **link:** xixo link builds with go1.26.11, which closes the net/http advisory govulncheck stops CI on ([d2437ba](https://github.com/xixo/xixo/commit/d2437ba7cad3e2f58ff94aee7a18afd5a5136f53))
+* **link:** xixo-link add installs, enrolls, and starts a machine in one ssh session, so sudo asks once and the status keeps its lines ([0801c60](https://github.com/xixo/xixo/commit/0801c60b7df7864ea3cd9fe034c47324f3a35739)), closes [#39](https://github.com/xixo/xixo/issues/39)
+* **server:** masks' maintenance schedule and root discovery come from masks-server 0.16 ([b552cc5](https://github.com/xixo/xixo/commit/b552cc5b3fbe684b77a77ecdcae0ab1f9dbc3009))
+* **server:** Ruby 3.4.13 closes the remote code execution advisory Brakeman stops CI on ([fe18cd7](https://github.com/xixo/xixo/commit/fe18cd7936b05fb31510681499d18c992739574e))
+* **server:** the Brakeman ignore file is back, since CI still reports the download action's send_file ([fdcc943](https://github.com/xixo/xixo/commit/fdcc9430de4f2db89ae5e3259e487eb4f8cc3601))
+* **server:** xixo keeps pruning its own queue when masks is embedded ([044eddd](https://github.com/xixo/xixo/commit/044eddd1905da156dab0d2386d5144e81dc25df3))
+
+
+### Documentation
+
+* **link:** the live updater stack's README says where each run's findings go ([dd4a00a](https://github.com/xixo/xixo/commit/dd4a00a61656fb4bb682137f8536163e59ea0c1f))
+
 ## [0.6.1](https://github.com/xixo/xixo/compare/server-v0.6.0...server-v0.6.1) (2026-11-07)
 
 

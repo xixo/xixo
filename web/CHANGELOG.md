@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.0](https://github.com/xixo/xixo/compare/client-v0.9.0...client-v0.10.0) (2026-12-01)
+
+
+### Features
+
+* **catalog:** a filtered list is saved as a view, and Export and Move take the filters ([0bd522b](https://github.com/xixo/xixo/commit/0bd522b88e0ec40a307fff3c33e66d086c775b19))
+* **server:** a machine keeps files once it is online nine days in ten, reads once it passes a test file, and its carried bytes are counted ([259baad](https://github.com/xixo/xixo/commit/259baad141f7c3ad322d600ce38db9cae246cef5))
+* **server:** Settings &gt; Updates says when CI has signed a newer xixo-updater than the one running ([2431449](https://github.com/xixo/xixo/commit/2431449ec022f81e6219a931b286ec29f8a24d41))
+
 ## [0.9.0](https://github.com/xixo/xixo/compare/client-v0.8.0...client-v0.9.0) (2026-11-01)
 
 
