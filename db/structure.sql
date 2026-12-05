@@ -893,6 +893,42 @@ ALTER SEQUENCE public.settings_id_seq OWNED BY public.settings.id;
 
 
 --
+-- Name: tallies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tallies (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    day date NOT NULL,
+    name character varying NOT NULL,
+    count bigint DEFAULT 0 NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.tallies FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: tallies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tallies_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: tallies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tallies_id_seq OWNED BY public.tallies.id;
+
+
+--
 -- Name: tenants; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1068,6 +1104,13 @@ ALTER TABLE ONLY public.schedules ALTER COLUMN id SET DEFAULT nextval('public.sc
 --
 
 ALTER TABLE ONLY public.settings ALTER COLUMN id SET DEFAULT nextval('public.settings_id_seq'::regclass);
+
+
+--
+-- Name: tallies id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tallies ALTER COLUMN id SET DEFAULT nextval('public.tallies_id_seq'::regclass);
 
 
 --
@@ -1259,6 +1302,14 @@ ALTER TABLE ONLY public.schema_migrations
 
 ALTER TABLE ONLY public.settings
     ADD CONSTRAINT settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tallies tallies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tallies
+    ADD CONSTRAINT tallies_pkey PRIMARY KEY (id);
 
 
 --
@@ -1963,6 +2014,20 @@ CREATE INDEX index_settings_on_tenant_id ON public.settings USING btree (tenant_
 
 
 --
+-- Name: index_tallies_on_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tallies_on_tenant_id ON public.tallies USING btree (tenant_id);
+
+
+--
+-- Name: index_tallies_on_tenant_id_and_day_and_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_tallies_on_tenant_id_and_day_and_name ON public.tallies USING btree (tenant_id, day, name);
+
+
+--
 -- Name: index_tenants_on_subdomain; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2007,6 +2072,14 @@ ALTER TABLE ONLY public.analyses
 
 ALTER TABLE ONLY public.gates
     ADD CONSTRAINT fk_rails_1402937732 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: tallies fk_rails_16dc401ffc; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tallies
+    ADD CONSTRAINT fk_rails_16dc401ffc FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
 
 
 --
@@ -2458,6 +2531,12 @@ ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: tallies; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tallies ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: active_storage_attachments tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -2598,12 +2677,20 @@ CREATE POLICY tenant_isolation ON public.settings USING ((tenant_id = (NULLIF(cu
 
 
 --
+-- Name: tallies tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.tallies USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261201030000'),
 ('20261129170000'),
 ('20261031220000'),
 ('20261031190000'),

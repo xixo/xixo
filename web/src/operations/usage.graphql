@@ -1,0 +1,22 @@
+query Usage($days: Int) {
+  usage(days: $days) {
+    days
+    asks
+    asksFromCatalog
+    asksElsewhere
+    asksFailed
+    answerSecondsMedian
+    answerSecondsSlowest
+    searches
+    searchesEmpty
+    toolCalls
+    toolCallsRefused
+    toolCallsFailed
+    toolMedianMs
+    toolSlowestMs
+    added
+    parked
+    parkedOldestAt
+    unsummarized
+  }
+}

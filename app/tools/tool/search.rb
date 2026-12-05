@@ -81,6 +81,7 @@ module Tool
         widened = page.nodes.empty? && type.present? && query.present?
         page = searched(query, nil, wanted, narrowed) if widened
         widened &&= page.nodes.any?
+        Usage.searched(page) if query.present?
         passages = type.present? && !widened ? {} : passages_for(query)
 
         {

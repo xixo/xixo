@@ -40,6 +40,15 @@ module Types
       {} if context[:grant].administers?
     end
 
+    field :usage, Types::UsageType, null: false, grants: "xixo:settings:read",
+          description: "How the catalog has been used over the last 7 or 30 days." do
+      argument :days, Integer, required: false, description: "7 or 30. Anything else reads as 7."
+    end
+
+    def usage(days: nil)
+      Usage.new(days: days || Usage::DAYS.first)
+    end
+
     field :settings, [ Types::SettingType ], null: false, grants: "xixo:settings:read"
 
     def settings
@@ -104,8 +113,11 @@ module Types
     end
 
     def search(query: nil, type: nil, types: nil, slice: nil, after: nil, limit: nil)
-      Feed.found(query, type: types.presence || type, from: after.to_i,
-                        limit: (limit || Page::DEFAULT).to_i.clamp(1, Page::MAX), slice: slice_of(slice))
+      found = Feed.found(query, type: types.presence || type, from: after.to_i,
+                                limit: (limit || Page::DEFAULT).to_i.clamp(1, Page::MAX), slice: slice_of(slice))
+      Usage.searched(found) if query.present? && after.to_i.zero?
+
+      found
     end
 
     field :slice_counts, Types::SliceCountsType, null: false, grants: "xixo:catalog:read",

@@ -32,3 +32,21 @@ one is read at four frames spread evenly across it.
 The `settings` query lists every setting the token may read, with its value, default, and choices.
 `setSetting` changes one and refuses a value outside the choices. See the
 [GraphQL reference](/reference/graphql/).
+
+## How it is going
+
+**Settings**, then **Activity** opens with the past 7 or 30 days in numbers, before the audit
+trail. The counts cover everyone here, and none of them names a person or a question.
+
+| Number | What it counts |
+| --- | --- |
+| Questions | Questions asked in the app or through an agent, split into answered from the catalog, found nothing in it, and failed, with the typical and the slowest time to an answer. |
+| Searches | Searches with words, in the app or through the `search` tool, and how many found nothing. Paging through results counts once, and listing a type counts as no search. |
+| Calls from agents | Calls through MCP, how many were refused or failed, and the typical and the slowest call. |
+| Added | Files and notes that joined the catalog. |
+| Waiting now | Files parked for a machine or a model server, since when the longest has waited, and files read but never summarized. |
+
+Questions, calls, additions, and what waits are read from the catalog itself. Searches are tallied
+as they happen, one count a day for each tenant, in the `tallies` table. The `usage` query returns
+the same numbers to a token with `xixo:settings:read`. See the
+[GraphQL reference](/reference/graphql/).

@@ -898,6 +898,62 @@ pre,
   gap: var(--s3);
 }
 
+.going {
+  display: grid;
+  gap: var(--s4);
+}
+
+.going-title {
+  margin: 0;
+  color: var(--bright);
+  font-size: var(--t-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.going-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s3);
+  margin: 0;
+}
+
+.going-tile {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.going-label {
+  color: var(--muted);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.going-body {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+}
+
+.going-number {
+  color: var(--bright);
+  font-size: var(--t-display);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.going-said {
+  color: var(--soft);
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
+
 .settings-empty {
   padding: var(--s7) var(--s5);
   border: 1px dashed var(--edge);

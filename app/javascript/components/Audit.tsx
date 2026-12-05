@@ -1,7 +1,7 @@
 import { Button, Code, Group, Loader, Stack, Text } from '@mantine/core'
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AuditEventsDocument } from 'xixo'
+import { AuditEventsDocument, UsageDocument, type UsageQuery } from 'xixo'
 import { useQuery } from 'xixo/react'
 import {
   type Entry,
@@ -13,7 +13,7 @@ import {
 } from '../activity'
 import { usePages } from '../hooks/usePages'
 import { useTitle } from '../hooks/useTitle'
-import { ago } from '../when'
+import { ago, dated } from '../when'
 import { Failed } from './Failed'
 import { Intro } from './Settings'
 
@@ -99,6 +99,98 @@ function Chips<T extends string>({
   )
 }
 
+type Use = UsageQuery['usage']
+
+const SPANS = ['7', '30'] as const
+type Span = (typeof SPANS)[number]
+
+const count = (held: number, one: string, many = `${one}s`) =>
+  `${held.toLocaleString()} ${held === 1 ? one : many}`
+
+const seconds = (held: number) =>
+  held >= 90 ? `${Math.round(held / 60)} min` : `${Math.round(held)} s`
+
+const millis = (held: number) =>
+  held >= 1000 ? `${(held / 1000).toFixed(1)} s` : `${held} ms`
+
+function Figure({
+  number,
+  label,
+  children,
+}: {
+  number: number
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="going-tile">
+      <dt className="going-label">{label}</dt>
+      <dd className="going-body">
+        <span className="going-number figure">{number.toLocaleString()}</span>
+        <span className="going-said">{children}</span>
+      </dd>
+    </div>
+  )
+}
+
+export function Going() {
+  const [span, setSpan] = useState<Span>('7')
+  const { data, error, loading, refetch } = useQuery(UsageDocument, {
+    days: Number(span),
+  })
+  const use: Use | undefined = data?.usage
+
+  return (
+    <section className="going" aria-label="How it is going">
+      <Group justify="space-between" align="center" wrap="wrap">
+        <h2 className="going-title">The past {span} days</h2>
+        <Chips
+          values={[...SPANS]}
+          reading={(value) => `${value} days`}
+          held={span}
+          onPick={(value) => value && setSpan(value)}
+        />
+      </Group>
+      {error && <Failed error={error} retry={refetch} />}
+      {loading && !use && <Loader size="sm" />}
+      {use && (
+        <dl className="going-grid">
+          <Figure number={use.asks} label="Questions">
+            {use.asks === 0
+              ? 'None asked.'
+              : `${use.asksFromCatalog} answered from the catalog, ${use.asksElsewhere} found nothing here, ${use.asksFailed} failed.`}
+            {use.answerSecondsMedian != null && use.answerSecondsSlowest != null
+              ? ` A typical answer took ${seconds(use.answerSecondsMedian)}, the slowest ${seconds(use.answerSecondsSlowest)}.`
+              : ''}
+          </Figure>
+          <Figure number={use.searches} label="Searches">
+            {use.searches === 0
+              ? 'None yet.'
+              : `${use.searchesEmpty} found nothing.`}
+          </Figure>
+          <Figure number={use.toolCalls} label="Calls from agents">
+            {use.toolCalls === 0
+              ? 'No agent called.'
+              : `${use.toolCallsRefused} refused, ${use.toolCallsFailed} failed.`}
+            {use.toolMedianMs != null && use.toolSlowestMs != null
+              ? ` A typical call took ${millis(use.toolMedianMs)}, the slowest ${millis(use.toolSlowestMs)}.`
+              : ''}
+          </Figure>
+          <Figure number={use.added} label="Added">
+            Files and notes that joined the catalog.
+          </Figure>
+          <Figure number={use.parked} label="Waiting now">
+            {use.parked === 0
+              ? 'Nothing waits for a machine or a model server.'
+              : `${count(use.parked, 'file')} wait for a machine or a model server${use.parkedOldestAt ? `, the longest since ${dated(use.parkedOldestAt)}` : ''}.`}
+            {` ${count(use.unsummarized, 'file')} read but never summarized.`}
+          </Figure>
+        </dl>
+      )}
+    </section>
+  )
+}
+
 export function Audit() {
   useTitle('Activity')
 
@@ -109,8 +201,10 @@ export function Audit() {
     <Stack gap="var(--s5)">
       <Intro
         title="Activity"
-        lead="Everything anyone asked xixo to do that needed permission: who asked, what they asked for, and whether it was allowed. Newest first. An agent's run is one entry, with its steps in the order it took them."
+        lead="How the catalog is used, then everything anyone asked xixo to do that needed permission: who asked, what they asked for, and whether it was allowed. Newest first. An agent's run is one entry, with its steps in the order it took them."
       />
+
+      <Going />
 
       <Group gap="var(--s4)" align="center" wrap="wrap">
         <Chips
