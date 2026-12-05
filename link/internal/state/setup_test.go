@@ -18,13 +18,25 @@ func TestSetupWritesTheConfigAndKeepsWhatItDoesNotSet(t *testing.T) {
 	os.Mkdir(inbox, 0o755)
 	path := filepath.Join(root, "etc", "config.json")
 
-	held, err := Setup(path, "https://xixo.example", "https://id.example", []string{media + "/", inbox + ":rw"})
+	space := filepath.Join(root, "xixo")
+	os.Mkdir(space, 0o755)
+
+	held, err := Setup(path, "https://xixo.example", "https://id.example", []string{media + "/", inbox + ":rw", space + ":space"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(held.Folders) != 2 || held.Folders[0].Path != media || held.Folders[0].Writable || !held.Folders[1].Writable {
+	if len(held.Folders) != 3 || held.Folders[0].Path != media || held.Folders[0].Writable || !held.Folders[1].Writable || held.Folders[1].Space {
 		t.Fatalf("folders %+v", held.Folders)
+	}
+
+	if !held.Folders[2].Writable || !held.Folders[2].Space || held.Folders[2].Path != space {
+		t.Fatalf("the space %+v", held.Folders[2])
+	}
+
+	shared := folders.New(held.Folders)
+	if got := shared.Spaces(); len(got) != 1 || got[0] != space || len(shared.Writable()) != 2 {
+		t.Fatalf("spaces %v writable %v", got, shared.Writable())
 	}
 
 	info, _ := os.Stat(path)
@@ -45,7 +57,7 @@ func TestSetupWritesTheConfigAndKeepsWhatItDoesNotSet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if held.Xixo != "https://other.example" || len(held.Folders) != 2 || held.LendCeiling() || len(held.PartCeiling()) != 0 {
+	if held.Xixo != "https://other.example" || len(held.Folders) != 3 || !held.Folders[2].Space || held.LendCeiling() || len(held.PartCeiling()) != 0 {
 		t.Fatalf("setup again gave %+v", held)
 	}
 }

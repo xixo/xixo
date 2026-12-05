@@ -29,7 +29,10 @@ class Schedule < ApplicationRecord
 
   def run!
     update_columns(ran_at: Time.current)
-    feed.analyze!(cause: "schedule").tap { schedule_next! }
+    feed.analyze!(cause: "schedule").tap do |held|
+      held.update_columns(requested_by: speaks_for) if speaks_for.present?
+      schedule_next!
+    end
   end
 
   def schedule_next!

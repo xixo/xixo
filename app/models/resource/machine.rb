@@ -171,6 +171,10 @@ class Resource
       Array(machine["writable"]) & offered_folders
     end
 
+    def spaces
+      Array(machine["spaces"]) & writable_folders
+    end
+
     def heard_from?
       machine.key?("folders")
     end

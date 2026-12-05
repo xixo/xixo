@@ -1,0 +1,35 @@
+query Proposals($spaceId: ID!) {
+  proposals(spaceId: $spaceId) {
+    id
+    status
+    into
+    reason
+    fromKey
+    fromPath
+    createdAt
+    decidedAt
+    decidedBy
+    feed {
+      id
+      key
+      title
+    }
+    run {
+      id
+      status
+    }
+  }
+}
+
+mutation DecideProposal($id: ID!, $approve: Boolean!) {
+  decideProposal(input: { id: $id, approve: $approve }) {
+    proposal {
+      id
+      status
+      run {
+        id
+        status
+      }
+    }
+  }
+}

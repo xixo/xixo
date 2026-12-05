@@ -87,6 +87,7 @@ import {
 } from './LinkUp'
 import { MachineIcon } from './MachineIcon'
 import { Move, type Moving } from './Move'
+import { Organizer } from './Organizer'
 import { RunsDialog } from './Runs'
 import { useAloud, useSay } from './Say'
 import { Intro } from './Settings'
@@ -125,6 +126,8 @@ interface Resource {
   delegated: boolean
   needsConnect: boolean
   movable?: boolean
+  space?: boolean
+  charter?: { id: string; key: string } | null
   connectedBy?: string | null
   connectUrl?: string | null
   via?: string | null
@@ -141,6 +144,7 @@ interface Resource {
     uptime?: number | null
     carried?: number | string | null
     folders: string[]
+    spaces?: string[]
     extractors: string[]
     unread: string[]
     writable: string[]
@@ -179,11 +183,12 @@ interface Group {
   rows: Resource[]
 }
 
-type Mode = 'read' | 'write'
+type Mode = 'read' | 'write' | 'space'
 
 const MODES: Record<Mode, string> = {
   read: 'Read only',
   write: 'Read and write',
+  space: "xixo's space",
 }
 
 function sharedAs(folders: string[], rows: Resource[]) {
@@ -535,6 +540,7 @@ export function Resources() {
   const [linkingUp, setLinkingUp] = useState(false)
   const [history, setHistory] = useState<Resource | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
+  const [organizing, setOrganizing] = useState<Resource | null>(null)
   const arrived = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -655,6 +661,7 @@ export function Resources() {
         source: { id: resource.id, key: resource.key },
       }),
     putAway,
+    organize: (resource) => setOrganizing(resource),
     remove: (resource) => setDeleting(resource),
     showTo: async (resource, everyone) => {
       const answered = await audience.execute({ id: resource.id, everyone })
@@ -893,6 +900,13 @@ export function Resources() {
 
       <Move moving={moving} onClose={() => setMoving(null)} />
 
+      <Organizer
+        space={organizing}
+        administrator={administrator}
+        onClose={() => setOrganizing(null)}
+        onChanged={refetch}
+      />
+
       {deleting && (
         <Sure
           opened
@@ -944,6 +958,7 @@ interface Acts {
   change: (resource: Resource) => void
   history: (resource: Resource) => void
   move: (resource: Resource) => void
+  organize: (resource: Resource) => void
   putAway: (resource: Resource, archived: boolean) => void
   remove: (resource: Resource) => void
   showTo: (resource: Resource, everyone: boolean) => void
@@ -992,6 +1007,7 @@ function MachineCard({
   )
   const rest = placed(group.rows.filter((resource) => !shown.has(resource.id)))
   const writable = new Set(machine?.writable ?? [])
+  const spaces = new Set(machine?.spaces ?? [])
 
   return (
     <section
@@ -1062,7 +1078,11 @@ function MachineCard({
               aria-label={`Folders ${resource.key} shares`}
             >
               {shared.map(({ folder, held }) => {
-                const mode: Mode = writable.has(folder) ? 'write' : 'read'
+                const mode: Mode = spaces.has(folder)
+                  ? 'space'
+                  : writable.has(folder)
+                    ? 'write'
+                    : 'read'
 
                 return held.length > 0 ? (
                   held.map((folderResource) => row(folderResource, mode))
@@ -1273,7 +1293,7 @@ function ResourceRow({
                   {' · '}
                   <span
                     className="machine-shared-mode"
-                    data-writable={mode === 'write'}
+                    data-writable={mode !== 'read'}
                   >
                     {MODES[mode]}
                   </span>
@@ -1434,6 +1454,14 @@ function More({
               onClick={() => acts.move(resource)}
             >
               Move files…
+            </Menu.Item>
+          )}
+          {resource.space && (
+            <Menu.Item
+              leftSection={<IconSparkles size={15} />}
+              onClick={() => acts.organize(resource)}
+            >
+              Organize…
             </Menu.Item>
           )}
           {resource.manageable &&

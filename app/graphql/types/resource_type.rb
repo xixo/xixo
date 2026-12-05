@@ -73,6 +73,11 @@ module Types
     field :sight, String,
           description: "For a model backend, which of its models describes images, or why none does and " \
                        "which model to set. Empty for every other type."
+    field :space, Boolean, null: false,
+          description: "Whether it is a folder a machine gave to xixo as a space, named with :space in the link-up " \
+                       "command. xixo organizes a space: a charter proposes moves into it, and a person approves them."
+    field :charter, Types::FeedType,
+          description: "The address whose schedule holds the space's charter, for a folder that is a space with one."
     field :movable, Boolean, null: false,
           description: "Whether files move in and out of it: a folder that a machine running xixo link shares " \
                        "writable. The link-up command shares a folder writable when it is named with :rw."
@@ -108,6 +113,14 @@ module Types
 
     def movable
       object.is_a?(Resource::Filesystem) && object.writable?
+    end
+
+    def space
+      object.is_a?(Resource::Filesystem) && object.space?
+    end
+
+    def charter
+      object.charter if space
     end
 
     def manageable

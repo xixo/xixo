@@ -82,6 +82,14 @@ class Resource
       machine.present? && machine.writable_folders.include?(folder)
     end
 
+    def space?
+      machine.present? && machine.spaces.include?(folder)
+    end
+
+    def charter
+      Feed.find_by(space_id: id)
+    end
+
     def served
       return super unless machine&.heard_from?
       return super if writable? && machine.keeps?

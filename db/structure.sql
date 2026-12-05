@@ -339,7 +339,8 @@ CREATE TABLE public.feeds (
     expires_at timestamp(6) without time zone,
     passages_digest character varying,
     readers character varying[],
-    view jsonb
+    view jsonb,
+    space_id bigint
 );
 
 ALTER TABLE ONLY public.feeds FORCE ROW LEVEL SECURITY;
@@ -669,6 +670,50 @@ CREATE TABLE public.proof_marks (
 
 
 --
+-- Name: proposals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.proposals (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    space_id bigint NOT NULL,
+    feed_id bigint NOT NULL,
+    analysis_id bigint,
+    run_id bigint,
+    from_resource_id bigint,
+    from_path character varying,
+    "into" character varying DEFAULT ''::character varying NOT NULL,
+    reason character varying DEFAULT ''::character varying NOT NULL,
+    status character varying DEFAULT 'proposed'::character varying NOT NULL,
+    decided_by character varying,
+    decided_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.proposals FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: proposals_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.proposals_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: proposals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.proposals_id_seq OWNED BY public.proposals.id;
+
+
+--
 -- Name: resource_blobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -822,7 +867,8 @@ CREATE TABLE public.schedules (
     next_run_at timestamp(6) without time zone,
     ran_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    speaks_for character varying
 );
 
 ALTER TABLE ONLY public.schedules FORCE ROW LEVEL SECURITY;
@@ -1072,6 +1118,13 @@ ALTER TABLE ONLY public.passages ALTER COLUMN id SET DEFAULT nextval('public.pas
 
 
 --
+-- Name: proposals id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proposals ALTER COLUMN id SET DEFAULT nextval('public.proposals_id_seq'::regclass);
+
+
+--
 -- Name: resource_blobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1254,6 +1307,14 @@ ALTER TABLE ONLY public.passages
 
 ALTER TABLE ONLY public.proof_marks
     ADD CONSTRAINT proof_marks_pkey PRIMARY KEY (digest);
+
+
+--
+-- Name: proposals proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proposals
+    ADD CONSTRAINT proposals_pkey PRIMARY KEY (id);
 
 
 --
@@ -1643,6 +1704,13 @@ CREATE INDEX index_feeds_on_tenant_id_and_parent_id ON public.feeds USING btree 
 
 
 --
+-- Name: index_feeds_on_tenant_id_and_space_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_feeds_on_tenant_id_and_space_id ON public.feeds USING btree (tenant_id, space_id) WHERE (space_id IS NOT NULL);
+
+
+--
 -- Name: index_feeds_on_tenant_id_and_type; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1853,6 +1921,62 @@ CREATE INDEX index_proof_marks_on_expires_at ON public.proof_marks USING btree (
 
 
 --
+-- Name: index_proposals_on_analysis_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proposals_on_analysis_id ON public.proposals USING btree (analysis_id);
+
+
+--
+-- Name: index_proposals_on_feed_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proposals_on_feed_id ON public.proposals USING btree (feed_id);
+
+
+--
+-- Name: index_proposals_on_from_resource_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proposals_on_from_resource_id ON public.proposals USING btree (from_resource_id);
+
+
+--
+-- Name: index_proposals_on_run_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proposals_on_run_id ON public.proposals USING btree (run_id);
+
+
+--
+-- Name: index_proposals_on_space_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proposals_on_space_id ON public.proposals USING btree (space_id);
+
+
+--
+-- Name: index_proposals_on_space_id_and_feed_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_proposals_on_space_id_and_feed_id ON public.proposals USING btree (space_id, feed_id) WHERE ((status)::text = 'proposed'::text);
+
+
+--
+-- Name: index_proposals_on_tenant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proposals_on_tenant_id ON public.proposals USING btree (tenant_id);
+
+
+--
+-- Name: index_proposals_on_tenant_id_and_space_id_and_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proposals_on_tenant_id_and_space_id_and_status ON public.proposals USING btree (tenant_id, space_id, status);
+
+
+--
 -- Name: index_resource_blobs_on_resource_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2051,6 +2175,14 @@ ALTER TABLE ONLY public.schedules
 
 
 --
+-- Name: proposals fk_rails_09d0b816bd; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proposals
+    ADD CONSTRAINT fk_rails_09d0b816bd FOREIGN KEY (analysis_id) REFERENCES public.analyses(id);
+
+
+--
 -- Name: runs fk_rails_0b416d37a1; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2104,6 +2236,14 @@ ALTER TABLE ONLY public.moves
 
 ALTER TABLE ONLY public.moves
     ADD CONSTRAINT fk_rails_21b2b37998 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: proposals fk_rails_2b58b18269; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proposals
+    ADD CONSTRAINT fk_rails_2b58b18269 FOREIGN KEY (from_resource_id) REFERENCES public.resources(id);
 
 
 --
@@ -2187,6 +2327,14 @@ ALTER TABLE ONLY public.link_chunks
 
 
 --
+-- Name: proposals fk_rails_5ed4e05827; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proposals
+    ADD CONSTRAINT fk_rails_5ed4e05827 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: feed_references fk_rails_610066d82a; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2203,11 +2351,27 @@ ALTER TABLE ONLY public.passages
 
 
 --
+-- Name: proposals fk_rails_714799b9f3; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proposals
+    ADD CONSTRAINT fk_rails_714799b9f3 FOREIGN KEY (feed_id) REFERENCES public.feeds(id);
+
+
+--
 -- Name: active_storage_blobs fk_rails_717534d285; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.active_storage_blobs
     ADD CONSTRAINT fk_rails_717534d285 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: feeds fk_rails_7d054563df; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.feeds
+    ADD CONSTRAINT fk_rails_7d054563df FOREIGN KEY (space_id) REFERENCES public.resources(id);
 
 
 --
@@ -2256,6 +2420,14 @@ ALTER TABLE ONLY public.analyses
 
 ALTER TABLE ONLY public.link_requests
     ADD CONSTRAINT fk_rails_9fcac51d5a FOREIGN KEY (resource_id) REFERENCES public.resources(id) ON DELETE SET NULL;
+
+
+--
+-- Name: proposals fk_rails_a508d65f4d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proposals
+    ADD CONSTRAINT fk_rails_a508d65f4d FOREIGN KEY (space_id) REFERENCES public.resources(id);
 
 
 --
@@ -2395,6 +2567,14 @@ ALTER TABLE ONLY public.link_exchanges
 
 
 --
+-- Name: proposals fk_rails_f38b81df3b; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proposals
+    ADD CONSTRAINT fk_rails_f38b81df3b FOREIGN KEY (run_id) REFERENCES public.runs(id);
+
+
+--
 -- Name: audit_events fk_rails_fcd253d0d8; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2499,6 +2679,12 @@ ALTER TABLE public.moves ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.passages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: proposals; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.proposals ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: resource_blobs; Type: ROW SECURITY; Schema: public; Owner: -
@@ -2642,6 +2828,13 @@ CREATE POLICY tenant_isolation ON public.passages USING ((tenant_id = (NULLIF(cu
 
 
 --
+-- Name: proposals tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.proposals USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: resource_blobs tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -2690,6 +2883,8 @@ CREATE POLICY tenant_isolation ON public.tallies USING ((tenant_id = (NULLIF(cur
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261205213000'),
+('20261205210000'),
 ('20261201030000'),
 ('20261129170000'),
 ('20261031220000'),

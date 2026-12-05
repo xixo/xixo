@@ -75,10 +75,12 @@ mutation SaveFeed(
   $interval: Int
   $turns: Int
   $timeout: Int
+  $spaceId: ID
 ) {
   saveFeed(
     input: {
       id: $id
+      spaceId: $spaceId
       key: $key
       title: $title
       prompt: $prompt

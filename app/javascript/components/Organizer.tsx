@@ -1,0 +1,294 @@
+import {
+  Alert,
+  Button,
+  Group,
+  Loader,
+  Modal,
+  Select,
+  Stack,
+  Text,
+  Textarea,
+} from '@mantine/core'
+import { useEffect, useState } from 'react'
+import {
+  DecideProposalDocument,
+  FeedScheduleDocument,
+  ProposalsDocument,
+  type ProposalsQuery,
+  RunFeedDocument,
+  SaveFeedDocument,
+} from 'xixo'
+import { useMutation, useQuery } from 'xixo/react'
+import { ago } from '../when'
+import { Failed } from './Failed'
+import { useAloud } from './Say'
+
+export interface Space {
+  id: string
+  key: string
+  name?: string | null
+  charter?: { id: string; key: string } | null
+}
+
+type Proposal = ProposalsQuery['proposals'][number]
+
+const INTERVALS = [
+  { value: '0', label: 'Only when run by hand' },
+  { value: '3600', label: 'Every hour' },
+  { value: '86400', label: 'Every day' },
+  { value: '604800', label: 'Every week' },
+]
+
+const STATUS: Record<string, string> = {
+  proposed: 'waiting for you',
+  approved: 'approved',
+  declined: 'declined',
+  moving: 'moving',
+  done: 'moved',
+  failed: 'did not move',
+}
+
+const EXAMPLE =
+  'Look through the Desktop on the Mac. Screenshots go under Screenshots by year and month. Statements and invoices go under Finance by year. Leave anything younger than a week where it is.'
+
+export function Organizer({
+  space,
+  administrator,
+  onClose,
+  onChanged,
+}: {
+  space: Space | null
+  administrator: boolean
+  onClose: () => void
+  onChanged: () => void
+}) {
+  return (
+    <Modal
+      opened={space !== null}
+      onClose={onClose}
+      title={space ? `Organize ${space.name || space.key}` : ''}
+      size="lg"
+    >
+      {space && (
+        <Stack gap="var(--s4)">
+          <Text size="sm" c="dimmed">
+            This folder is xixo's space on its machine. A charter says how it is
+            organized. Each run proposes moves into it, and nothing moves until
+            you approve it here.
+          </Text>
+          <Charter
+            space={space}
+            administrator={administrator}
+            onChanged={onChanged}
+          />
+          <Queue space={space} />
+        </Stack>
+      )}
+    </Modal>
+  )
+}
+
+function Charter({
+  space,
+  administrator,
+  onChanged,
+}: {
+  space: Space
+  administrator: boolean
+  onChanged: () => void
+}) {
+  const key = space.charter?.key ?? ''
+  const { data, loading } = useQuery(
+    FeedScheduleDocument,
+    { key },
+    { skip: key === '' },
+  )
+  const held = data?.feed
+  const [prompt, setPrompt] = useState('')
+  const [interval, setInterval] = useState('0')
+  const save = useAloud(SaveFeedDocument, 'The charter could not be saved.')
+  const run = useAloud(RunFeedDocument, 'The charter could not be run.')
+
+  useEffect(() => {
+    setPrompt(held?.schedule?.prompt ?? '')
+    setInterval(String(held?.schedule?.interval ?? 0))
+  }, [held])
+
+  if (key !== '' && loading && !held) return <Loader size="sm" />
+
+  return (
+    <form
+      className="organizer-charter"
+      onSubmit={async (event) => {
+        event.preventDefault()
+        const answered = await save.execute({
+          id: held?.id ?? null,
+          spaceId: space.id,
+          prompt: prompt.trim(),
+          interval: Number(interval),
+        })
+        if (answered) onChanged()
+      }}
+    >
+      <Stack gap="var(--s3)">
+        <Textarea
+          label="Charter"
+          description="How this space is organized, and which folders it draws from, in your own words."
+          placeholder={EXAMPLE}
+          rows={4}
+          value={prompt}
+          onChange={(event) => setPrompt(event.currentTarget.value)}
+          disabled={!administrator}
+        />
+        <Group justify="space-between" align="flex-end" wrap="wrap">
+          <Select
+            label="Runs"
+            data={INTERVALS}
+            value={interval}
+            onChange={(value) => setInterval(value ?? '0')}
+            allowDeselect={false}
+            disabled={!administrator}
+            w={220}
+          />
+          <Group gap="var(--s2)">
+            {held && (
+              <Button
+                variant="default"
+                loading={run.loading}
+                onClick={async () => {
+                  const answered = await run.execute({ id: held.id })
+                  if (answered) onChanged()
+                }}
+              >
+                Run now
+              </Button>
+            )}
+            {administrator && (
+              <Button
+                type="submit"
+                loading={save.loading}
+                disabled={prompt.trim() === ''}
+              >
+                {held ? 'Save charter' : 'Write charter'}
+              </Button>
+            )}
+          </Group>
+        </Group>
+        {!administrator && (
+          <Alert variant="light">
+            Only an administrator writes a charter. You can approve or decline
+            what it proposes.
+          </Alert>
+        )}
+      </Stack>
+    </form>
+  )
+}
+
+function Queue({ space }: { space: Space }) {
+  const { data, error, loading, refetch } = useQuery(ProposalsDocument, {
+    spaceId: space.id,
+  })
+  const decide = useAloud(DecideProposalDocument, 'That could not be decided.')
+  const [deciding, setDeciding] = useState<string | null>(null)
+  const proposals = data?.proposals ?? []
+  const open = proposals.filter((held) => held.status === 'proposed')
+  const decided = proposals.filter((held) => held.status !== 'proposed')
+
+  if (error) return <Failed error={error} retry={refetch} />
+  if (loading && !data) return <Loader size="sm" />
+
+  const settle = async (proposal: Proposal, approve: boolean) => {
+    setDeciding(proposal.id)
+    await decide.execute({ id: proposal.id, approve })
+    setDeciding(null)
+    refetch()
+  }
+
+  return (
+    <section className="organizer-queue" aria-label="Proposed moves">
+      <h3 className="organizer-title">
+        {open.length === 0
+          ? 'Nothing is waiting for you'
+          : `${open.length} ${open.length === 1 ? 'move waits' : 'moves wait'} for you`}
+      </h3>
+      {open.length > 1 && (
+        <Group gap="var(--s2)">
+          <Button
+            size="xs"
+            loading={deciding === 'all'}
+            onClick={async () => {
+              setDeciding('all')
+              for (const proposal of open) {
+                await decide.execute({ id: proposal.id, approve: true })
+              }
+              setDeciding(null)
+              refetch()
+            }}
+          >
+            Approve all {open.length}
+          </Button>
+        </Group>
+      )}
+      <ul className="organizer-list">
+        {open.map((proposal) => (
+          <Row key={proposal.id} proposal={proposal} space={space}>
+            <Group gap="var(--s2)">
+              <Button
+                size="xs"
+                loading={deciding === proposal.id}
+                onClick={() => settle(proposal, true)}
+              >
+                Approve
+              </Button>
+              <Button
+                size="xs"
+                variant="default"
+                disabled={deciding !== null}
+                onClick={() => settle(proposal, false)}
+              >
+                Decline
+              </Button>
+            </Group>
+          </Row>
+        ))}
+        {decided.map((proposal) => (
+          <Row key={proposal.id} proposal={proposal} space={space}>
+            <span className="organizer-status" data-status={proposal.status}>
+              {STATUS[proposal.status] ?? proposal.status}
+              {proposal.decidedAt ? ` · ${ago(proposal.decidedAt)}` : ''}
+            </span>
+          </Row>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Row({
+  proposal,
+  space,
+  children,
+}: {
+  proposal: Proposal
+  space: Space
+  children: React.ReactNode
+}) {
+  const from = [proposal.fromKey, proposal.fromPath].filter(Boolean).join(':')
+  const into = proposal.into ? `${space.key}/${proposal.into}` : space.key
+
+  return (
+    <li className="organizer-row">
+      <div className="organizer-main">
+        <span className="organizer-file">
+          {proposal.feed.title || proposal.feed.key}
+        </span>
+        <span className="organizer-path">
+          {from} → {into}
+        </span>
+        <span className="organizer-reason">{proposal.reason}</span>
+      </div>
+      <div className="organizer-acts">{children}</div>
+    </li>
+  )
+}

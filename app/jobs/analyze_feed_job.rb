@@ -232,10 +232,20 @@ class AnalyzeFeedJob < ApplicationJob
       feed.connect!(Feed.mime!(mime))
     end
 
+    CHARTER = <<~TEXT.freeze
+      You organize the space `%<space>s`, a folder on %<machine>s that its machine gave to xixo. The
+      charter below says how. Start with space, do=look, to see the folders the space already holds.
+      Look through each folder the charter names with space, do=look, folder: its key. For each file
+      that belongs in the space, call space, do=propose, with its id, the folder inside the space it
+      belongs in, and one sentence of reason. Keep to the layout the space already has unless the
+      charter says otherwise, propose only what the charter asks for, and stop once you have gone
+      through the files shown. A person approves each proposal before anything moves.
+    TEXT
+
     def considered(feed)
-      grant = (analysis || feed).grant(scopes: feed.address? ? Feed::AGENT_SCOPES : Feed::FILING_SCOPES)
+      grant = (analysis || feed).grant(scopes: feed.address? && !feed.charter? ? Feed::AGENT_SCOPES : Feed::FILING_SCOPES)
       agent = Agent.new(grant: grant, analysis: analysis, turns: turns_for(feed), routine: true,
-                        halted: -> { analysis&.halted? })
+                        halted: -> { analysis&.halted? }, tools: (chartered(grant) if feed.charter?))
 
       return if agent.inference_key.nil?
 
@@ -265,7 +275,16 @@ class AnalyzeFeedJob < ApplicationJob
       })
     end
 
+    def chartered(grant)
+      grant.tools.select { |tool| %w[search feed].include?(tool.tool_name) } + [ Tool::Space ]
+    end
+
     def asked(feed)
+      if feed.charter? && feed.schedule
+        space = feed.space
+        return [ format(CHARTER, space: space.key, machine: space.machine&.key || "a machine"), feed.schedule.prompt ].join("\n\n")
+      end
+
       return [ feed.schedule.prompt, searchable(feed) ].compact.join("\n\n") if feed.address? && feed.schedule
 
       [ FILE_PROMPT, "It is feed #{feed.id}, called #{feed.title || feed.key}.", unplaced(feed) ]

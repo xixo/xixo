@@ -41,6 +41,7 @@ class Feed < ApplicationRecord
   has_many :resources, through: :references
   has_many :analyses, -> { order(:id) }, dependent: :destroy, inverse_of: :feed
   has_one :schedule, dependent: :destroy
+  belongs_to :space, class_name: "Resource", optional: true
   has_many :passages, -> { order(:position) }, inverse_of: :feed
   has_one_attached :upload, dependent: :purge
 
@@ -58,6 +59,7 @@ class Feed < ApplicationRecord
   validate :an_address_is_not_spoken_for, if: :address?
   validate :the_origin_does_not_change, on: :update
   validate :a_view_is_shaped_like_one, if: :view?
+  validate :a_charter_is_shaped_like_one, if: :charter?
 
   scope :files, -> { where(type: FILE) }
   scope :addresses, -> { where(type: ADDRESS) }
@@ -134,6 +136,8 @@ class Feed < ApplicationRecord
   def address? = type == ADDRESS
 
   def view? = !view.nil?
+
+  def charter? = space_id.present?
   def tag? = type == TAG
   def mime? = type == MIME
   def singleton? = SINGLETON.include?(type)
@@ -640,6 +644,12 @@ class Feed < ApplicationRecord
       when Array then value.each { |v| collect_strings(v, &block) }
       when Hash then value.each_value { |v| collect_strings(v, &block) }
       end
+    end
+
+    def a_charter_is_shaped_like_one
+      errors.add(:space, "belongs on an address") unless address?
+      errors.add(:space, "is not a folder a machine gave to xixo") unless space.is_a?(Resource::Filesystem) && space.space?
+      errors.add(:space, "cannot also be a view") if view?
     end
 
     def a_view_is_shaped_like_one

@@ -46,6 +46,11 @@ query Resources($archived: Boolean) {
     routable
     machineId
     movable
+    space
+    charter {
+      id
+      key
+    }
     machine {
       hostname
       os
@@ -64,6 +69,7 @@ query Resources($archived: Boolean) {
       carried
       folders
       writable
+      spaces
       extractors
       unread
       heldBack

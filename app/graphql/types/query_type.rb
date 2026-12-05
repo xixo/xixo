@@ -49,6 +49,19 @@ module Types
       Usage.new(days: days || Usage::DAYS.first)
     end
 
+    field :proposals, [ Types::ProposalType ], null: false, grants: "xixo:resources:read",
+          description: "The moves a space's charter proposed, newest first, open ones and the last decided ones." do
+      argument :space_id, ID, required: true, description: "The folder resource that is the space."
+      argument :status, String, required: false, description: "Only proposals in this status."
+    end
+
+    def proposals(space_id:, status: nil)
+      held = Proposal.visible_to(context[:grant]).where(space_id: space_id).newest_first.limit(200).includes(:feed, :run, :from_resource)
+      held = held.where(status: status) if status.present?
+
+      held.each(&:settle!)
+    end
+
     field :settings, [ Types::SettingType ], null: false, grants: "xixo:settings:read"
 
     def settings

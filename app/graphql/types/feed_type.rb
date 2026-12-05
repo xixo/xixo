@@ -59,6 +59,7 @@ module Types
           description: "Seconds an analysis of it may run before it is cut off, unless the agent asks for more, " \
                        "and never more than a day."
     field :schedule, Types::ScheduleType
+    field :space_id, ID, description: "For a charter, the folder resource that is the space it organizes."
     field :view, Types::ViewType,
           description: "What this address picks out of the catalog, when it is a view instead of a feed that runs."
     field :analyses, [ Types::AnalysisType ], null: false

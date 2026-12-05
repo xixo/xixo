@@ -47,6 +47,9 @@ module Types
     field :writable, [ String ], null: false,
           description: "The shared folders xixo may write into. A folder is writable when the link-up command named " \
                        "it with :rw and the machine's config allows the write tool."
+    field :spaces, [ String ], null: false,
+          description: "The shared folders the machine gave to xixo as spaces, named with :space in the link-up " \
+                       "command. A space is writable, and a charter on it proposes what moves in."
     field :uptime, Float, description: "Seconds since the machine started."
     field :carried, GraphQL::Types::BigInt, null: false,
           description: "Bytes xixo carried between this machine and another in the last 30 days: files one read for the " \
@@ -106,6 +109,7 @@ module Types
     def seen_at = object.seen_at
     def folders = object.offered_folders
     def writable = object.writable_folders
+    def spaces = object.spaces
     def uptime = health["uptime"]
     def carried = object.carried
     def load = Array(health["load"]).compact

@@ -23,12 +23,12 @@ var commands = []about{
 	{"version", "", "Print the version of xixo link.", true},
 	{"help", "", "Show this list.", true},
 	{"login", "--xixo URL", "Sign in to xixo from this computer, to add machines over ssh.", true},
-	{"add", "HOST [FOLDER[:rw] ...]", "Link up a machine over ssh, from this computer. It installs xixo link there and enrolls it.", true},
+	{"add", "HOST [FOLDER[:rw|:space] ...]", "Link up a machine over ssh, from this computer. It installs xixo link there and enrolls it.", true},
 	{"remove", "HOST", "Unlink a machine over ssh: uninstall xixo link there and put the machine away in xixo.", true},
-	{"setup", "--xixo URL --issuer URL [FOLDER[:rw] ...]", "Save the address of xixo and the folders to share.", false},
+	{"setup", "--xixo URL --issuer URL [FOLDER[:rw|:space] ...]", "Save the address of xixo and the folders to share.", false},
 	{"unit", "--template PATH [--user NAME]", "Print the systemd service for this machine.", false},
 	{"up", "", "Link up this machine. It waits until an administrator approves it in xixo.", false},
-	{"describe", "[FOLDER[:rw] ...]", "Print what this machine is, as JSON: its system, processor, GPUs, disks, readers, and folders.", false},
+	{"describe", "[FOLDER[:rw|:space] ...]", "Print what this machine is, as JSON: its system, processor, GPUs, disks, readers, and folders.", false},
 	{"stage", "[--releases DIR]", "Install this build as an update on a Mac, so Full Disk Access stays.", false},
 	{"epoch", "", "Print the supervisor epoch of this build. A Mac replaces its supervisor only when a release's epoch is higher.", false},
 	{"relaunch", "", "Reload the launch agent on a Mac from outside it. An update that changed the agent runs this.", false},
@@ -38,7 +38,7 @@ var commands = []about{
 	{"update", "", "Install the release the fetch service checked, as root, and go back when it does not connect. The Linux update service runs this.", false},
 	{"packages", "", "Install the programs that read files, from the release's list, with apt. The Linux packages service runs this.", false},
 	{"part", "NAME --releases DIR --state DIR --wanted FILE [--status FILE]", "Run a part, such as models, while xixo wants it. The part's service runs this.", false},
-	{"install", "--xixo URL --issuer URL --from PATH [--user NAME] [FOLDER[:rw] ...]", "Install xixo link on this machine: the binary, the configuration, and the services. Linux needs root.", false},
+	{"install", "--xixo URL --issuer URL --from PATH [--user NAME] [FOLDER[:rw|:space] ...]", "Install xixo link on this machine: the binary, the configuration, and the services. Linux needs root.", false},
 	{"start", "", "Start xixo link's service, or restart it. Linux needs root.", false},
 	{"uninstall", "", "Stop xixo link and remove it from this machine. Linux needs root.", false},
 	{"join", "", "Enroll with the token and device code xixo-link add sends on standard input.", false},
@@ -60,7 +60,7 @@ func help(out io.Writer) {
 	fmt.Fprintln(out, "Run xixo-link COMMAND -h to see what a command takes.")
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, "To share other folders, run the link-up command again with the folders to share.")
-	fmt.Fprintln(out, "End a folder with :rw to let xixo write into it:")
+	fmt.Fprintln(out, "End a folder with :rw to let xixo write into it, or with :space to give it to xixo to organize:")
 
 	if config, err := state.LoadConfig(state.DefaultConfig); err == nil {
 		fmt.Fprintf(out, "  curl -fsSL %s/link.sh | sh -s -- /srv/media /srv/inbox:rw\n", terminal.Printable(config.Xixo))

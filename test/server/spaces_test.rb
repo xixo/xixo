@@ -1,0 +1,81 @@
+require "test_helper"
+require_relative "../support/machines"
+
+class SpacesTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+  include Machines
+
+  SAVE = <<~GQL.freeze
+    mutation($spaceId: ID, $id: ID, $prompt: String, $interval: Int) {
+      saveFeed(input: { spaceId: $spaceId, id: $id, prompt: $prompt, interval: $interval }) {
+        feed { id key title spaceId schedule { prompt interval } }
+      }
+    }
+  GQL
+  DECIDE = "mutation($id: ID!, $approve: Boolean!) { decideProposal(input: { id: $id, approve: $approve }) { proposal { id status run { id status } } } }".freeze
+
+  setup do
+    @tenant = Tenant.create!(subdomain: "spaces-#{SecureRandom.hex(4)}", name: "Spaces")
+    @mac = machine_on(@tenant, key: "mac", folders: [ "/Users/jon/Desktop" ], operators: [ "bob" ])
+    @media = machine_on(@tenant, key: "media", folders: [ "/srv/xixo" ], operators: [ "bob" ])
+
+    Tenant.switch(@tenant) do
+      @media.greeted!({ "folders" => [ "/srv/xixo" ], "writable" => [ "/srv/xixo" ], "spaces" => [ "/srv/xixo" ],
+                        "details" => { "kind" => "server" } }, session: "s1")
+      @mac.greeted!({ "folders" => [ "/Users/jon/Desktop" ], "writable" => [ "/Users/jon/Desktop" ] }, session: "s2")
+      @space = Resource::Filesystem.find_by!(via_id: @media.id)
+      desktop = Resource::Filesystem.find_by!(via_id: @mac.id)
+      @shot = Reference.discover!(resource: desktop, locator: { "path" => "shot.png" }, locator_key: "shot.png",
+                                  mime: "image/png", title: "shot.png").feed
+    end
+  end
+
+  test "the card says which folder is a space, an administrator writes its charter, and the queue is decided by an operator" do
+    listed = graphql(Grant::SCOPES, "{ resources { key space charter { key } machine { spaces } } }").dig("data", "resources")
+    assert_equal [ true, nil ], listed.find { |held| held["key"] == @space.key }.values_at("space", "charter")
+    assert_equal [ "/srv/xixo" ], listed.find { |held| held["key"] == "media" }.dig("machine", "spaces")
+
+    refused = graphql(Grant::SIGN_IN, SAVE, spaceId: @space.id, prompt: "Screenshots by month.")
+    assert_match(/only an administrator writes a space's charter/, refused.dig("errors", 0, "message"))
+
+    saved = graphql(Grant::SCOPES, SAVE, spaceId: @space.id, prompt: "Screenshots by month.", interval: 3600).dig("data", "saveFeed", "feed")
+    assert_equal [ "/space-#{@space.key}", "Charter for #{@space.name}", @space.id.to_s ], saved.values_at("key", "title", "spaceId")
+    assert_equal [ "Screenshots by month.", 3600 ], saved["schedule"].values_at("prompt", "interval")
+    Tenant.switch(@tenant) { assert_equal "bob", Feed.find(saved["id"]).schedule.speaks_for }
+
+    again = graphql(Grant::SCOPES, SAVE, spaceId: @space.id, id: saved["id"], prompt: "Screenshots by year.", interval: 0).dig("data", "saveFeed", "feed")
+    assert_equal [ saved["id"], "Screenshots by year.", nil ], [ again["id"], *again["schedule"].values_at("prompt", "interval") ]
+    assert_equal saved["key"], graphql(Grant::SCOPES, "{ resources { key charter { key } } }").dig("data", "resources").find { |held| held["key"] == @space.key }.dig("charter", "key")
+
+    proposal = Tenant.switch(@tenant) { Proposal.propose!(space: @space, feed: @shot, into: "Screenshots", reason: "A screenshot.") }
+
+    held = graphql(Grant::SCOPES, "{ proposals(spaceId: \"#{@space.id}\") { id status into reason fromKey fromPath feed { key } } }").dig("data", "proposals")
+    assert_equal [ [ proposal.id.to_s, "proposed", "Screenshots", "A screenshot.", "mac-desktop", "shot.png", { "key" => "shot.png" } ] ],
+                  held.map(&:values)
+
+    denied = graphql(Grant::SIGN_IN - [ "xixo:resources:command" ], DECIDE, id: proposal.id, approve: true)
+    assert denied["errors"].any?
+
+    decided = graphql(Grant::SCOPES, DECIDE, id: proposal.id, approve: true).dig("data", "decideProposal", "proposal")
+    assert_equal "moving", decided["status"]
+    assert_equal "queued", decided.dig("run", "status")
+    Tenant.switch(@tenant) do
+      assert_equal [ "decide_proposal", { "proposal" => proposal.id.to_s, "space" => @space.key, "into" => "Screenshots", "approve" => true } ],
+                   AuditEvent.where(channel: "graphql").last.values_at(:action, :arguments)
+    end
+
+    twice = graphql(Grant::SCOPES, DECIDE, id: proposal.id, approve: false)
+    assert_match(/already moving/, twice.dig("errors", 0, "message"))
+  end
+
+  private
+
+    def graphql(scopes, query, **variables)
+      token = issuer.mint(subdomain: @tenant.subdomain, subject: "bob", scopes: scopes,
+                          audience: "http://#{@tenant.subdomain}.xixo.test/mcp")
+      post "/graphql", params: { query: query, variables: variables.to_json },
+                       headers: { "HOST" => "#{@tenant.subdomain}.xixo.test", "Authorization" => "Bearer #{token}" }
+
+      response.parsed_body
+    end
+end

@@ -271,6 +271,28 @@ are writable, are set only on the machine, and nothing xixo sends changes them. 
 configuration can also keep its files' bytes on the machine with `lend`, and the card says when
 it does.
 
+### Spaces
+
+A machine can give xixo a folder of its own: a space. The link-up command names it with `:space`,
+such as `/srv/xixo:space`, and a space is always writable. On the card the folder reads **xixo's
+space**, and **Organize…** in its menu opens its charter and its queue.
+
+A charter is an address whose prompt says, in your words, how the space is organized and which
+folders it draws from, such as "Screenshots from the Mac's Desktop go under Screenshots by month."
+It runs by hand or on a schedule, with the `space` tool and the catalog's read tools, and it speaks
+for the administrator who wrote it, so it sees what they see. Each run looks at the space's folders
+and the folders the charter names, and proposes moves: one file, the folder inside the space it
+belongs in, and a sentence of reason. Nothing moves until a person approves a proposal, one at a
+time or all at once, from the queue. An approval starts a [move](/guides/move-files/), which copies
+the file, checks the hashes on both machines, and removes the original. A declined proposal stays
+declined, and a file with an open proposal is not proposed again.
+
+The charter chooses and never executes. It cannot write outside the space, delete, rename, or
+reach the web, and a proposal into a path outside the space is refused. Only an administrator
+writes a charter, and approving needs `xixo:resources:command` and an operator of both machines, as
+any move does. `saveFeed` with `spaceId` writes a charter, `proposals` lists the queue, and
+`decideProposal` approves or declines. See the [GraphQL reference](/reference/graphql/).
+
 ### Tools a machine offers
 
 A machine offers MCP clients these tools. A client reaches them as commands on the machine through

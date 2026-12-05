@@ -135,9 +135,10 @@ whole files for downloads and previews, runs the machine's readers, and writes i
 machine shares writable.
 
 The machine decides which folders are writable. End a folder with `:rw` in the link-up command, such
-as `/srv/inbox:rw`. Any other folder is read only. The machine's card lists each folder it shares,
-marked **Read and write** or **Read only**. To change a folder, run the link-up command on the
-machine again with the new list.
+as `/srv/inbox:rw`. Any other folder is read only. End a folder with `:space`, such as
+`/srv/xixo:space`, to give it to xixo as a [space](/concepts/resources/#spaces) it organizes. The
+machine's card lists each folder it shares, marked **Read and write**, **Read only**, or **xixo's
+space**. To change a folder, run the link-up command on the machine again with the new list.
 
 The machine's card shows the plan xixo made from the machine's description, as switches an
 administrator can turn off:
