@@ -3,6 +3,7 @@ package updates
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/xixo/xixo/link/internal/verify"
 )
@@ -67,6 +68,15 @@ func Named(name string) (Kind, error) {
 
 func (k Kind) Local(tag string) string {
 	return LocalRepo + k.Name + ":" + tag
+}
+
+func (k Kind) built(image Summary) bool {
+	pulled := slices.ContainsFunc(image.RepoDigests, func(reference string) bool {
+		return strings.HasPrefix(reference, k.Image+"@")
+	})
+	mine := func(tag string) bool { return strings.HasPrefix(tag, LocalRepo+k.Name+":") }
+
+	return pulled && slices.IndexFunc(image.RepoTags, func(tag string) bool { return !mine(tag) }) < 0
 }
 
 func (k Kind) On(channel string) (verify.Signer, error) {

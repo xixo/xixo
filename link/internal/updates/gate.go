@@ -147,6 +147,8 @@ func (g *Gate) Swap(ctx context.Context, request Request) error {
 		return err
 	}
 
+	defer g.prune(context.WithoutCancel(ctx), kind)
+
 	image, err := g.pulled(ctx, kind, request.Digest)
 	if err != nil {
 		return err
@@ -195,6 +197,8 @@ func (g *Gate) Rollback(ctx context.Context, name string) error {
 		return err
 	}
 
+	defer g.prune(context.WithoutCancel(ctx), kind)
+
 	previous, err := g.Docker.Image(ctx, kind.Local(Previous))
 	if err != nil {
 		return fmt.Errorf("%s has no previous build to roll back to: %w", kind.Name, err)
@@ -216,6 +220,45 @@ func (g *Gate) Rollback(ctx context.Context, name string) error {
 	g.log().Info("rolling back", "kind", kind.Name, "to", previous.ID)
 
 	return g.moved(ctx, kind, previous, &current)
+}
+
+func (g *Gate) prune(ctx context.Context, kind Kind) {
+	kept := map[string]bool{}
+
+	for _, tag := range []string{kind.Local(Current), kind.Local(Previous)} {
+		if image, err := g.Docker.Image(ctx, tag); err == nil {
+			kept[image.ID] = true
+		}
+	}
+
+	containers, err := g.Docker.Containers(ctx)
+	if err != nil {
+		g.log().Warn("the builds the gate no longer keeps stay, since docker did not list its containers", "kind", kind.Name, "error", err)
+		return
+	}
+
+	for _, container := range containers {
+		kept[container.ImageID] = true
+	}
+
+	images, err := g.Docker.Images(ctx)
+	if err != nil {
+		g.log().Warn("the builds the gate no longer keeps stay, since docker did not list its images", "kind", kind.Name, "error", err)
+		return
+	}
+
+	for _, image := range images {
+		if kept[image.ID] || !kind.built(image) {
+			continue
+		}
+
+		if err := g.Docker.RemoveImage(ctx, image.ID); err != nil {
+			g.log().Warn("a build the gate no longer keeps stayed", "kind", kind.Name, "image", image.ID, "error", err)
+			continue
+		}
+
+		g.log().Info("removed a build it no longer keeps", "kind", kind.Name, "image", image.ID, "digest", digested(Image{ID: image.ID, RepoDigests: image.RepoDigests}, kind))
+	}
 }
 
 func (g *Gate) moved(ctx context.Context, kind Kind, to Image, back *Image) error {

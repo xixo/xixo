@@ -42,6 +42,12 @@ type Image struct {
 	} `json:"Config"`
 }
 
+type Summary struct {
+	ID          string   `json:"Id"`
+	RepoDigests []string `json:"RepoDigests"`
+	RepoTags    []string `json:"RepoTags"`
+}
+
 type Listed struct {
 	ID      string            `json:"Id"`
 	Names   []string          `json:"Names"`
@@ -147,6 +153,24 @@ func (d *Docker) Tag(ctx context.Context, source, target string) error {
 	repo, tag, _ := strings.Cut(target, ":")
 
 	return d.call(ctx, http.MethodPost, "/images/"+url.PathEscape(source)+"/tag?"+url.Values{"repo": {repo}, "tag": {tag}}.Encode(), nil, nil)
+}
+
+func (d *Docker) Images(ctx context.Context) ([]Summary, error) {
+	held := []Summary{}
+	err := d.call(ctx, http.MethodGet, "/images/json", nil, &held)
+
+	return held, err
+}
+
+func (d *Docker) RemoveImage(ctx context.Context, id string) error {
+	return d.call(ctx, http.MethodDelete, "/images/"+url.PathEscape(id), nil, nil)
+}
+
+func (d *Docker) Containers(ctx context.Context) ([]Listed, error) {
+	held := []Listed{}
+	err := d.call(ctx, http.MethodGet, "/containers/json?all=1", nil, &held)
+
+	return held, err
 }
 
 func (d *Docker) Labeled(ctx context.Context) ([]Listed, error) {

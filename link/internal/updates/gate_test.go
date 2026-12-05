@@ -3,6 +3,7 @@ package updates
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -299,6 +300,64 @@ func TestAContainerWhoseImageIsGoneMovesWithTheNewImagesSettings(t *testing.T) {
 		if container.Config["Labels"].(map[string]any)[Revision] != "c589ffe682d3497df159d3615be691387ebea7d9" {
 			t.Fatalf("%s labels %v", container.Name, container.Config["Labels"])
 		}
+	}
+}
+
+func TestABuildTheGateNoLongerKeepsIsRemovedAfterASwap(t *testing.T) {
+	fake, gate := stack(t, "healthy")
+	kind := xixoKind(t)
+	ctx := context.Background()
+
+	fake.image(&fakeImage{ID: "sha256:older", Digests: []string{kind.Image + "@sha256:" + strings.Repeat("3", 64)}})
+	fake.image(&fakeImage{ID: "sha256:byhand", Digests: []string{kind.Image + "@sha256:" + strings.Repeat("4", 64)}}, kind.Image+":main")
+	fake.image(&fakeImage{ID: "sha256:busy", Digests: []string{kind.Image + "@sha256:" + strings.Repeat("5", 64)}})
+	fake.image(&fakeImage{ID: "sha256:stuck", Digests: []string{kind.Image + "@sha256:" + strings.Repeat("6", 64)}})
+	fake.undeletable["sha256:stuck"] = true
+	fake.image(&fakeImage{ID: "sha256:theirs", Digests: []string{"ghcr.io/masksrb/masks@sha256:" + strings.Repeat("7", 64)}})
+	fake.containers = append(fake.containers, &fakeContainer{ID: strings.Repeat("9", 64), Name: "/scratch", Image: "sha256:busy", Running: true,
+		Config: map[string]any{"Image": "sha256:busy", "Labels": map[string]any{}}})
+
+	if err := gate.Pull(ctx, signed(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := gate.Swap(ctx, signed(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(fake.removed, []string{"sha256:older"}) {
+		t.Fatalf("removed %v", fake.removed)
+	}
+
+	for _, id := range []string{"sha256:new", "sha256:old", "sha256:byhand", "sha256:busy", "sha256:stuck", "sha256:theirs"} {
+		if fake.images[id] == nil {
+			t.Fatalf("%s is gone", id)
+		}
+	}
+
+	if fake.tags[LocalRepo+"xixo:current"] != "sha256:new" || fake.tags[LocalRepo+"xixo:previous"] != "sha256:old" {
+		t.Fatalf("tags %v", fake.tags)
+	}
+}
+
+func TestABuildThatDidNotComeUpIsRemovedOnceItIsPutBack(t *testing.T) {
+	fake, gate := stack(t, "unhealthy")
+	ctx := context.Background()
+
+	if err := gate.Pull(ctx, signed(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := gate.Swap(ctx, signed(t)); err == nil {
+		t.Fatal("the swap to an unhealthy build passed")
+	}
+
+	if !slices.Equal(fake.removed, []string{"sha256:new"}) || fake.images["sha256:old"] == nil {
+		t.Fatalf("removed %v, images %v", fake.removed, slices.Collect(maps.Keys(fake.images)))
+	}
+
+	if fake.tags[LocalRepo+"xixo:current"] != "sha256:old" {
+		t.Fatalf("tags %v", fake.tags)
 	}
 }
 

@@ -41,19 +41,21 @@ type fakeContainer struct {
 }
 
 type fakeDocker struct {
-	t          *testing.T
-	lock       sync.Mutex
-	images     map[string]*fakeImage
-	tags       map[string]string
-	published  map[string]*fakeImage
-	containers []*fakeContainer
-	next       int
-	pulls      []string
+	t           *testing.T
+	lock        sync.Mutex
+	images      map[string]*fakeImage
+	tags        map[string]string
+	published   map[string]*fakeImage
+	containers  []*fakeContainer
+	next        int
+	pulls       []string
+	undeletable map[string]bool
+	removed     []string
 }
 
 func newDocker(t *testing.T) (*fakeDocker, *Docker) {
 	t.Helper()
-	fake := &fakeDocker{t: t, images: map[string]*fakeImage{}, tags: map[string]string{}, published: map[string]*fakeImage{}}
+	fake := &fakeDocker{t: t, images: map[string]*fakeImage{}, tags: map[string]string{}, published: map[string]*fakeImage{}, undeletable: map[string]bool{}}
 	dir, err := os.MkdirTemp("", "docker")
 	if err != nil {
 		t.Fatal(err)
@@ -183,6 +185,50 @@ func (f *fakeDocker) mux() http.Handler {
 		missing(w)
 	})
 
+	mux.HandleFunc("GET /images/json", func(w http.ResponseWriter, r *http.Request) {
+		f.lock.Lock()
+		defer f.lock.Unlock()
+		listed := []map[string]any{}
+		for id, held := range f.images {
+			tags := []string{}
+			for tag, tagged := range f.tags {
+				if tagged == id {
+					tags = append(tags, tag)
+				}
+			}
+			listed = append(listed, map[string]any{"Id": id, "RepoDigests": held.Digests, "RepoTags": tags})
+		}
+		reply(w, listed)
+	})
+
+	mux.HandleFunc("DELETE /images/{name}", func(w http.ResponseWriter, r *http.Request) {
+		f.lock.Lock()
+		defer f.lock.Unlock()
+		held := f.resolve(r.PathValue("name"))
+		if held == nil {
+			missing(w)
+			return
+		}
+		for _, container := range f.containers {
+			if container.Image == held.ID {
+				http.Error(w, `{"message":"image is being used by a container"}`, http.StatusConflict)
+				return
+			}
+		}
+		if f.undeletable[held.ID] {
+			http.Error(w, `{"message":"layer is busy"}`, http.StatusInternalServerError)
+			return
+		}
+		delete(f.images, held.ID)
+		for tag, tagged := range f.tags {
+			if tagged == held.ID {
+				delete(f.tags, tag)
+			}
+		}
+		f.removed = append(f.removed, held.ID)
+		reply(w, []map[string]string{{"Deleted": held.ID}})
+	})
+
 	mux.HandleFunc("POST /images/create", func(w http.ResponseWriter, r *http.Request) {
 		f.lock.Lock()
 		defer f.lock.Unlock()
@@ -213,9 +259,10 @@ func (f *fakeDocker) mux() http.Handler {
 		f.lock.Lock()
 		defer f.lock.Unlock()
 		listed := []map[string]any{}
+		labeled := strings.Contains(r.URL.Query().Get("filters"), "label")
 		for _, held := range f.containers {
-			labels := held.Config["Labels"].(map[string]any)
-			if _, found := labels[Label]; !found {
+			labels, _ := held.Config["Labels"].(map[string]any)
+			if _, found := labels[Label]; labeled && !found {
 				continue
 			}
 			shown := held.Image

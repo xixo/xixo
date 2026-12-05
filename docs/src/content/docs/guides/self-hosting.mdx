@@ -602,7 +602,10 @@ the gate reports healthy, which it does once it holds a build of each. After tha
 
 When a container does not come up, or turns unhealthy while it is watched, every container goes back
 to the build before it, tagged `xixo-updates/xixo:previous`. That build is marked bad and is not
-tried again. A newer build is. The gate refuses a build older than the one running.
+tried again. A newer build is. The gate refuses a build older than the one running. After each swap
+or rollback, the gate removes the images of builds it no longer keeps: any build of its kinds that
+is neither the current one nor the one before and that no container runs. A tag you pulled by hand
+stays.
 
 A rollback starts the build before on the database the newer build migrated. A release adds tables
 and columns and removes them one release later, and CI rehearses the rollback of every build: it
