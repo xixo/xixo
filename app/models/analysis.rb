@@ -43,7 +43,7 @@ class Analysis < ApplicationRecord
 
   def self.retry_failed!(since: nil)
     on = Analyzer.serving(Resource.for_role(:smart))
-    feeds = Feed.where(id: unsettled(since).select(:feed_id)).to_a
+    feeds = Feed.where(id: unsettled(since).select(:feed_id)).order(:id).to_a
     return feeds.each { |feed| feed.analyze!(cause: "sync") }.size if on.nil?
 
     feeds.each do |feed|
