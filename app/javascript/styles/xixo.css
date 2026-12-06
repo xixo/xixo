@@ -1557,6 +1557,10 @@ pre,
   font-size: 0.75rem;
 }
 
+.rrow-clone {
+  user-select: all;
+}
+
 .rrow-state {
   grid-area: state;
 }

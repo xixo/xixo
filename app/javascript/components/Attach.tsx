@@ -15,6 +15,7 @@ import {
 import {
   IconAddressBook,
   IconArrowLeft,
+  IconBrandGit,
   IconBrandGithub,
   IconBrandGoogleDrive,
   IconBrandNotion,
@@ -96,6 +97,7 @@ const GLYPHS: Record<string, Glyph> = {
   notion: IconBrandNotion,
   slack: IconBrandSlack,
   git: IconGitBranch,
+  repository: IconBrandGit,
   machine: IconDeviceDesktop,
 }
 
@@ -133,7 +135,7 @@ export const GROUPS: {
     title: 'Where you work',
     short: 'Work',
     tone: 'var(--k-page)',
-    types: ['github', 'notion', 'slack', 'git'],
+    types: ['github', 'notion', 'slack', 'git', 'repository'],
   },
 ]
 

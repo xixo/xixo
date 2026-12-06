@@ -40,6 +40,7 @@ const DOES: Record<string, string> = {
   notion: 'Your Notion',
   slack: 'Your Slack',
   git: 'A git repository',
+  repository: 'A git repository xixo hosts',
 }
 
 export function does(resource: Plain) {

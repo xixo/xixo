@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Button,
+  CopyButton,
   Loader,
   Menu,
   Modal,
@@ -146,6 +147,7 @@ interface Resource {
   charter?: { id: string; key: string } | null
   connectedBy?: string | null
   connectUrl?: string | null
+  cloneUrl?: string | null
   via?: string | null
   machineId?: string | null
   machine?: {
@@ -224,6 +226,7 @@ function sharedAs(folders: string[], rows: Resource[]) {
 
 const MACHINE = 'machine'
 const LOCAL = 'local'
+const REPOSITORY = 'repository'
 const THIS_SERVER = 'Hub'
 
 const CHECKING_POLL = 2000
@@ -495,19 +498,21 @@ function sorted(rows: Resource[]) {
       resource.type !== 'filesystem' &&
       resource.capabilities.includes('inference'),
   )
+  const repositories = rows.filter((resource) => resource.type === REPOSITORY)
   const agents = rows.filter(
     (resource) =>
       !folders.includes(resource) &&
       !storage.includes(resource) &&
       !models.includes(resource) &&
+      !repositories.includes(resource) &&
       resource.type !== MACHINE,
   )
 
-  return { folders, storage, models, agents }
+  return { folders, storage, models, repositories, agents }
 }
 
 function summary(group: Group) {
-  const { folders, storage, models, agents } = sorted(group.rows)
+  const { folders, storage, models, repositories, agents } = sorted(group.rows)
   const items = folders.reduce((sum, resource) => sum + resource.itemsCount, 0)
   const shared = Math.max(
     group.machine?.machine?.folders.length ?? 0,
@@ -520,6 +525,9 @@ function summary(group: Group) {
       : null,
     storage.length > 0 ? storage.map(named).join(', ') : null,
     models.length > 0 ? models.map(named).join(', ') : null,
+    repositories.length > 0
+      ? plural(repositories.length, 'repository', 'repositories')
+      : null,
     agents.length > 0 ? `${plural(agents.length, 'tool')} for agents` : null,
   ]
     .filter(Boolean)
@@ -1408,6 +1416,14 @@ function MachineDialog({
             </Grouping>
           )}
 
+          {rest.repositories.length > 0 && (
+            <Grouping label="Repositories">
+              <ul className="machine-rows">
+                {rest.repositories.map((resource) => row(resource))}
+              </ul>
+            </Grouping>
+          )}
+
           {rest.agents.length > 0 && (
             <Grouping label="For agents">
               <ul className="machine-rows">
@@ -1622,7 +1638,11 @@ function ResourceRow({
           )}
         </div>
         <div className="rrow-says">
+          {resource.cloneUrl && (
+            <span className="mono rrow-clone">{resource.cloneUrl}</span>
+          )}
           {folder === null &&
+            !resource.cloneUrl &&
             [
               does(resource),
               counted ? plural(resource.itemsCount, 'item') : null,
@@ -1689,6 +1709,21 @@ function ResourceRow({
           )
         ) : (
           <>
+            {resource.cloneUrl && (
+              <CopyButton value={resource.cloneUrl}>
+                {({ copied, copy }) => (
+                  <Button
+                    size="compact-sm"
+                    radius="xl"
+                    variant="default"
+                    onClick={copy}
+                    aria-label={`Copy the clone address of ${named(resource)}`}
+                  >
+                    {copied ? 'Copied' : 'Copy'}
+                  </Button>
+                )}
+              </CopyButton>
+            )}
             {resource.manageable &&
               resource.delegated &&
               resource.needsConnect &&
