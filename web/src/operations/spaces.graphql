@@ -2,7 +2,9 @@ query Proposals($spaceId: ID!) {
   proposals(spaceId: $spaceId) {
     id
     status
+    kind
     into
+    twinPath
     reason
     fromKey
     fromPath

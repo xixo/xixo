@@ -14,7 +14,9 @@ const space = {
 const proposal = (overrides: Record<string, unknown> = {}) => ({
   id: '1',
   status: 'proposed',
+  kind: 'move',
   into: 'Screenshots/2026-11',
+  twinPath: null,
   reason: 'It is a screenshot from November.',
   fromKey: 'mac-desktop',
   fromPath: 'Screenshot 2026-11-29.png',
@@ -48,6 +50,8 @@ describe('the organizer', () => {
             organizes: false,
             movesPerRun: 20,
             bytesPerRun: '2147483648',
+            layout: 'month',
+            sources: [],
             scheduled: true,
             pausedAt: null,
             nextRunAt: null,
@@ -69,6 +73,15 @@ describe('the organizer', () => {
             status: 'done',
             decidedAt: new Date().toISOString(),
             decidedBy: 'jon',
+          }),
+          proposal({
+            id: '4',
+            kind: 'remove',
+            into: '',
+            twinPath: 'Finance/2026/march.pdf',
+            feed: { id: '9', key: 'march copy.pdf', title: null },
+            fromPath: 'march copy.pdf',
+            reason: 'The space holds these bytes already.',
           }),
         ],
       }),
@@ -111,10 +124,14 @@ describe('the organizer', () => {
       await screen.findByDisplayValue('Screenshots by month.'),
     ).toBeTruthy()
     const queue = await screen.findByRole('region', { name: 'Proposed moves' })
-    expect(queue.textContent).toContain('2 moves wait for you')
+    expect(queue.textContent).toContain('3 moves wait for you')
     expect(queue.textContent).toContain(
       'mac-desktop:Screenshot 2026-11-29.png → media-xixo/Screenshots/2026-11',
     )
+    expect(queue.textContent).toContain(
+      'remove mac-desktop:march copy.pdf, already at media-xixo/Finance/2026/march.pdf',
+    )
+    expect(screen.getByDisplayValue('By year and month')).toBeTruthy()
     expect(queue.textContent).toContain('March invoice')
     expect(queue.textContent).toContain('moved')
 
@@ -128,8 +145,8 @@ describe('the organizer', () => {
     )
     expect(decided[1]).toEqual({ id: '1', approve: false })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Approve all 2' }))
-    expect(decided.length).toBe(4)
+    await userEvent.click(screen.getByRole('button', { name: 'Approve all 3' }))
+    expect(decided.length).toBe(5)
 
     await userEvent.click(screen.getByRole('button', { name: 'Save charter' }))
     const saved = asked.find((held) => held.name === 'SaveFeed')
@@ -141,6 +158,7 @@ describe('the organizer', () => {
       organizes: false,
       movesPerRun: 20,
       bytesPerRun: '2147483648',
+      layout: 'month',
     })
   })
 

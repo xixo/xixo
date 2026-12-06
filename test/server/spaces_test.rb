@@ -6,9 +6,9 @@ class SpacesTest < ActionDispatch::IntegrationTest
   include Machines
 
   SAVE = <<~GQL.freeze
-    mutation($spaceId: ID, $id: ID, $prompt: String, $interval: Int, $organizes: Boolean, $movesPerRun: Int, $bytesPerRun: BigInt, $key: String) {
-      saveFeed(input: { spaceId: $spaceId, id: $id, prompt: $prompt, interval: $interval, organizes: $organizes, movesPerRun: $movesPerRun, bytesPerRun: $bytesPerRun, key: $key }) {
-        feed { id key title spaceId schedule { prompt interval organizes movesPerRun bytesPerRun } }
+    mutation($spaceId: ID, $id: ID, $prompt: String, $interval: Int, $organizes: Boolean, $movesPerRun: Int, $bytesPerRun: BigInt, $layout: String, $key: String) {
+      saveFeed(input: { spaceId: $spaceId, id: $id, prompt: $prompt, interval: $interval, organizes: $organizes, movesPerRun: $movesPerRun, bytesPerRun: $bytesPerRun, layout: $layout, key: $key }) {
+        feed { id key title spaceId schedule { prompt interval organizes movesPerRun bytesPerRun layout } }
       }
     }
   GQL
@@ -50,12 +50,13 @@ class SpacesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Screenshots by month.", 3600 ], saved["schedule"].values_at("prompt", "interval")
     Tenant.switch(@tenant) { assert_equal "bob", Feed.find(saved["id"]).schedule.speaks_for }
 
-    assert_equal [ false, 20, "2147483648" ], saved["schedule"].values_at("organizes", "movesPerRun", "bytesPerRun")
+    assert_equal [ false, 20, "2147483648", "" ], saved["schedule"].values_at("organizes", "movesPerRun", "bytesPerRun", "layout")
 
     again = graphql(Grant::SCOPES, SAVE, spaceId: @space.id, id: saved["id"], prompt: "Screenshots by year.", interval: 0,
-                                         organizes: true, movesPerRun: 5, bytesPerRun: "524288000").dig("data", "saveFeed", "feed")
+                                         organizes: true, movesPerRun: 5, bytesPerRun: "524288000", layout: "year").dig("data", "saveFeed", "feed")
     assert_equal [ saved["id"], "Screenshots by year.", nil ], [ again["id"], *again["schedule"].values_at("prompt", "interval") ]
-    assert_equal [ true, 5, "524288000" ], again["schedule"].values_at("organizes", "movesPerRun", "bytesPerRun")
+    assert_equal [ true, 5, "524288000", "year" ], again["schedule"].values_at("organizes", "movesPerRun", "bytesPerRun", "layout")
+    assert_match(/Layout is not included/, graphql(Grant::SCOPES, SAVE, id: saved["id"], layout: "weekly").dig("errors", 0, "message"))
 
     plain = graphql(Grant::SCOPES, SAVE, key: "/plain", prompt: "A plain address.", organizes: true)
     assert_match(/only a charter organizes/, plain.dig("errors", 0, "message"))
@@ -68,8 +69,8 @@ class SpacesTest < ActionDispatch::IntegrationTest
 
     proposal = Tenant.switch(@tenant) { Proposal.propose!(space: @space, feed: @shot, into: "Screenshots", reason: "A screenshot.") }
 
-    held = graphql(Grant::SCOPES, "{ proposals(spaceId: \"#{@space.id}\") { id status into reason fromKey fromPath feed { key } } }").dig("data", "proposals")
-    assert_equal [ [ proposal.id.to_s, "proposed", "Screenshots", "A screenshot.", "mac-desktop", "shot.png", { "key" => "shot.png" } ] ],
+    held = graphql(Grant::SCOPES, "{ proposals(spaceId: \"#{@space.id}\") { id status kind into twinPath reason fromKey fromPath feed { key } } }").dig("data", "proposals")
+    assert_equal [ [ proposal.id.to_s, "proposed", "move", "Screenshots/#{Time.current.year}", nil, "A screenshot.", "mac-desktop", "shot.png", { "key" => "shot.png" } ] ],
                   held.map(&:values)
 
     denied = graphql(Grant::SIGN_IN - [ "xixo:resources:command" ], DECIDE, id: proposal.id, approve: true)
@@ -79,7 +80,7 @@ class SpacesTest < ActionDispatch::IntegrationTest
     assert_equal "moving", decided["status"]
     assert_equal "queued", decided.dig("run", "status")
     Tenant.switch(@tenant) do
-      assert_equal [ "decide_proposal", { "proposal" => proposal.id.to_s, "space" => @space.key, "into" => "Screenshots", "approve" => true } ],
+      assert_equal [ "decide_proposal", { "proposal" => proposal.id.to_s, "space" => @space.key, "kind" => "move", "into" => "Screenshots/#{Time.current.year}", "approve" => true } ],
                    AuditEvent.where(channel: "graphql").last.values_at(:action, :arguments)
     end
 

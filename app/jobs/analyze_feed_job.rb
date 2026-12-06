@@ -239,7 +239,8 @@ class AnalyzeFeedJob < ApplicationJob
       that belongs in the space, call space, do=propose, with its id, the folder inside the space it
       belongs in, and one sentence of reason. Keep to the layout the space already has unless the
       charter says otherwise, propose only what the charter asks for, and stop once you have gone
-      through the files shown. A person approves each proposal before anything moves.
+      through the files shown. A file marked twin is already in the space byte for byte: proposing it
+      proposes removing the copy outside. A person approves each proposal before anything moves.
     TEXT
 
     def considered(feed)

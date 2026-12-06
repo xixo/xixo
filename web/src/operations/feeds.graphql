@@ -66,6 +66,7 @@ query FeedSchedule($key: String!) {
       organizes
       movesPerRun
       bytesPerRun
+      layout
       sources
     }
   }
@@ -83,6 +84,7 @@ mutation SaveFeed(
   $organizes: Boolean
   $movesPerRun: Int
   $bytesPerRun: BigInt
+  $layout: String
 ) {
   saveFeed(
     input: {
@@ -91,6 +93,7 @@ mutation SaveFeed(
       organizes: $organizes
       movesPerRun: $movesPerRun
       bytesPerRun: $bytesPerRun
+      layout: $layout
       key: $key
       title: $title
       prompt: $prompt

@@ -226,6 +226,93 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
+  test "a space's layout places each move by the file's own date, from its metadata, else its modified time" do
+    Tenant.switch(@tenant) do
+      charter = Feed.create!(type: Feed::ADDRESS, key: "/space-media-xixo", title: "Charter", space: @space)
+      charter.create_schedule!(prompt: "Screenshots go under Screenshots.", speaks_for: "alice", layout: "month")
+      assert_not charter.schedule.update(layout: "weekly")
+
+      @shot.analyses.create!(cause: "sync", status: "done", finished_at: Time.current,
+                             steps: { "metadata" => { "result" => { "CreateDate" => "2025:05:19 12:05:54", "DateTimeOriginal" => "2025:04:01 08:00:00" } } })
+      assert_equal "Screenshots/2025/04", Proposal.propose!(space: @space, feed: @shot, into: "Screenshots", reason: "A screenshot.").into
+
+      dated = Reference.discover!(resource: @desktop, locator: { "path" => "old.txt", "modified_at" => "2019-07-04T10:00:00Z" }, locator_key: "old.txt",
+                                  mime: "text/plain", title: "old.txt").feed
+      assert_equal "2019/07", Proposal.propose!(space: @space, feed: dated, into: "", reason: "A note.").into
+
+      undated = Reference.discover!(resource: @desktop, locator: { "path" => "new.txt" }, locator_key: "new.txt", mime: "text/plain", title: "new.txt").feed
+      assert_equal "Notes/#{Time.current.strftime('%Y/%m')}", Proposal.propose!(space: @space, feed: undated, into: "Notes", reason: "A note.").into
+
+      charter.schedule.update!(layout: "day")
+      assert_equal "Finance/2019/07/04", Proposal.propose!(space: @space, feed: dated.tap { Proposal.where(feed: dated).delete_all }, into: "Finance", reason: "x").into
+      charter.schedule.update!(layout: "")
+      assert_equal "Finance", Proposal.propose!(space: @space, feed: dated.tap { Proposal.where(feed: dated).delete_all }, into: "Finance", reason: "x").into
+
+      assert_nil Feed.time_told("not a date")
+      assert_nil Feed.time_told(nil)
+      as(charter) do
+        charter.schedule.update!(layout: "year")
+        looked = JSON.parse(Tool::Space.call(server_context: {}, do: "look").content.first[:text])
+        assert_match(/laid out by year/, looked["layout"])
+      end
+    end
+  end
+
+  test "a file the space already holds byte for byte is a twin, and approving its proposal removes the copy outside" do
+    Tenant.switch(@tenant) do
+      charter = Feed.create!(type: Feed::ADDRESS, key: "/space-media-xixo", title: "Charter", space: @space)
+      charter.create_schedule!(prompt: "Everything from the Desktop.", speaks_for: "alice", layout: "month")
+      same = "a" * 64
+      @kept.references.update_all(digest: same)
+      copy = Reference.discover!(resource: @desktop, locator: { "path" => "march copy.pdf", "size" => 100 }, locator_key: "march copy.pdf",
+                                 mime: "application/pdf", title: "march copy.pdf")
+      copy.update_columns(digest: same)
+
+      as(charter) do
+        looked = JSON.parse(Tool::Space.call(server_context: {}, do: "look", folder: @desktop.key).content.first[:text])
+        twin, other = looked["files"].partition { |held| held["id"] == copy.feed_id.to_s }
+        assert_equal "Finance/2026/march.pdf", twin.first["twin"]
+        assert other.none? { |held| held.key?("twin") }
+
+        proposed = propose(copy.feed, "Finance")
+        assert_equal [ "remove", "Finance/2026/march.pdf", "proposed" ], proposed.values_at("kind", "twin", "status")
+        assert_match(/already holds these bytes/, proposed["note"])
+      end
+
+      held = Proposal.open.sole
+      assert_equal [ "remove", "", "Finance/2026/march.pdf", @desktop.id, "march copy.pdf" ],
+                   [ held.kind, held.into, held.twin_path, held.from_resource_id, held.from_path ]
+
+      asked = []
+      held.from_resource.machine.define_singleton_method(:ask) do |verb, args = {}, within: nil|
+        asked << [ verb, args ]
+        { "removed" => true }
+      end
+      assert_no_enqueued_jobs(only: PlanMoveJob) { held.approve!(grant) }
+      assert_equal [ [ "remove", { "folder" => "/Users/jon/Desktop", "path" => "march copy.pdf", "sha256" => same, "size" => 100, "prune" => false } ] ], asked
+      assert_equal [ "done", "alice" ], [ held.reload.status, held.decided_by ]
+      assert copy.reload.gone_at.present?
+      assert_nil @kept.references.first.reload.gone_at
+
+      other = Reference.discover!(resource: @desktop, locator: { "path" => "march again.pdf", "size" => 100 }, locator_key: "march again.pdf",
+                                  mime: "application/pdf", title: "march again.pdf")
+      other.update_columns(digest: same)
+      again = Proposal.propose!(space: @space, feed: other.feed, into: "Finance", reason: "A twin.")
+      assert again.twin?
+      @kept.references.update_all(digest: "b" * 64)
+      refused = assert_raises(Resource::Refused) { again.approve!(grant) }
+      assert_match(/no longer holds the same bytes/, refused.message)
+      assert_equal "proposed", again.reload.status
+      assert_nil other.reload.gone_at
+
+      @kept.references.update_all(digest: same)
+      gone = Proposal.propose!(space: @space, feed: other.feed, into: "Finance", reason: "A twin.")
+      gone.from_resource.machine.define_singleton_method(:ask) { |*| raise Resource::Offline, "mac: xixo link is not connected" }
+      assert_match(/stays on mac-desktop: mac: xixo link is not connected/, assert_raises(Resource::Refused) { gone.approve!(grant) }.message)
+      assert_equal "proposed", gone.reload.status
+    end
+  end
+
   private
 
     def propose(feed, into)

@@ -48,6 +48,13 @@ const BYTES = [
   { value: String(100 * 1024 * 1024 * 1024), label: '100 GB' },
 ]
 
+const LAYOUTS = [
+  { value: '', label: 'In the folder itself' },
+  { value: 'year', label: 'By year' },
+  { value: 'month', label: 'By year and month' },
+  { value: 'day', label: 'By year, month, and day' },
+]
+
 const STATUS: Record<string, string> = {
   proposed: 'waiting for you',
   approved: 'approved',
@@ -82,8 +89,9 @@ export function Organizer({
         <Stack gap="var(--s4)">
           <Text size="sm" c="dimmed">
             This folder is xixo's space on its machine. A charter says how it is
-            organized. Each run proposes moves into it, and nothing moves until
-            you approve it here.
+            organized. Each run proposes moves into it, or the removal of a copy
+            the space already holds, and nothing moves until you approve it
+            here.
           </Text>
           <Charter
             space={space}
@@ -119,6 +127,7 @@ function Charter({
   const [mode, setMode] = useState<'propose' | 'organize'>('propose')
   const [moves, setMoves] = useState<number | string>(20)
   const [bytes, setBytes] = useState(BYTES[1].value)
+  const [layout, setLayout] = useState('')
   const save = useAloud(SaveFeedDocument, 'The charter could not be saved.')
   const run = useAloud(RunFeedDocument, 'The charter could not be run.')
 
@@ -129,6 +138,7 @@ function Charter({
     setMoves(held?.schedule?.movesPerRun ?? 20)
     const kept = String(held?.schedule?.bytesPerRun ?? BYTES[1].value)
     setBytes(BYTES.some((held) => held.value === kept) ? kept : BYTES[1].value)
+    setLayout(held?.schedule?.layout ?? '')
   }, [held])
 
   if (key !== '' && loading && !held) return <Loader size="sm" />
@@ -146,6 +156,7 @@ function Charter({
           organizes: mode === 'organize',
           movesPerRun: Number(moves) || null,
           bytesPerRun: bytes,
+          layout,
         })
         const saved = answered?.saveFeed?.feed
         if (saved) {
@@ -202,7 +213,17 @@ function Charter({
             </Group>
           )}
         </Stack>
-        <Group justify="space-between" align="flex-end" wrap="wrap">
+        <Group gap="var(--s3)" align="flex-end" wrap="wrap">
+          <Select
+            label="Layout"
+            description="Where a file lands under the folder the charter names, by the file's own date."
+            data={LAYOUTS}
+            value={layout}
+            onChange={(value) => setLayout(value ?? '')}
+            allowDeselect={false}
+            disabled={!administrator}
+            w={240}
+          />
           <Select
             label="Runs"
             data={INTERVALS}
@@ -212,6 +233,8 @@ function Charter({
             disabled={!administrator}
             w={220}
           />
+        </Group>
+        <Group justify="flex-end" align="flex-end" wrap="wrap">
           <Group gap="var(--s2)">
             {held && (
               <Button
@@ -345,15 +368,19 @@ function Row({
 }) {
   const from = [proposal.fromKey, proposal.fromPath].filter(Boolean).join(':')
   const into = proposal.into ? `${space.key}/${proposal.into}` : space.key
+  const twin = proposal.kind === 'remove'
 
   return (
-    <li className="organizer-row">
+    <li className="organizer-row" data-kind={proposal.kind}>
       <div className="organizer-main">
         <span className="organizer-file">
           {proposal.feed.title || proposal.feed.key}
+          {twin && <span className="organizer-kind">twin</span>}
         </span>
         <span className="organizer-path">
-          {from} → {into}
+          {twin
+            ? `remove ${from}, already at ${space.key}/${proposal.twinPath}`
+            : `${from} → ${into}`}
         </span>
         <span className="organizer-reason">{proposal.reason}</span>
       </div>

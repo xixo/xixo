@@ -592,6 +592,24 @@ class Feed < ApplicationRecord
     analysis&.summary
   end
 
+  OWN_TIME_KEYS = %w[DateTimeOriginal CreateDate MediaCreateDate CreationDate DateCreated].freeze
+
+  def own_time
+    told = analysis&.step_result("metadata").to_h
+    found = OWN_TIME_KEYS.filter_map { |name| Feed.time_told(told[name]) }.first
+    return found if found
+
+    references.originals.where(gone_at: nil).filter_map { |held| Feed.time_told(held.locator.to_h["modified_at"]) }.min || created_at
+  end
+
+  def self.time_told(value)
+    return nil if value.blank?
+
+    Time.zone.parse(value.to_s.sub(/\A(\d{4}):(\d{2}):(\d{2})/, '\1-\2-\3'))
+  rescue ArgumentError
+    nil
+  end
+
   def family_tags
     Feed.family_tags_for([ self ])[id]
   end

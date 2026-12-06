@@ -26,6 +26,9 @@ module Mutations
     argument :moves_per_run, Integer, required: false, description: "For a charter that organizes: the most files one run moves. Null gets 20."
     argument :bytes_per_run, GraphQL::Types::BigInt, required: false,
              description: "For a charter that organizes: the most bytes one run moves. Null gets 2 GB."
+    argument :layout, String, required: false,
+             description: "For a charter: year, month, or day places each move under the folder the charter names by " \
+                          "the file's own date, as 2026, 2026/03, or 2026/03/14. Empty places it in the folder itself."
 
     field :feed, Types::FeedType, null: true
 
@@ -42,7 +45,7 @@ module Mutations
       refused("a view has no prompt") if feed.view? && prompt.present?
       refused(feed.errors.full_messages.join(", ")) unless feed.save
 
-      settle(feed, prompt: prompt, turns: turns, interval: interval, **given.slice(:organizes, :moves_per_run, :bytes_per_run)) unless feed.view?
+      settle(feed, prompt: prompt, turns: turns, interval: interval, **given.slice(:organizes, :moves_per_run, :bytes_per_run, :layout)) unless feed.view?
 
       { feed: feed }
     end
@@ -90,6 +93,7 @@ module Mutations
         held.organizes = organizing[:organizes] == true if organizing.key?(:organizes)
         held.moves_per_run = organizing[:moves_per_run].to_i.positive? ? organizing[:moves_per_run] : nil if organizing.key?(:moves_per_run)
         held.bytes_per_run = organizing[:bytes_per_run].to_i.positive? ? organizing[:bytes_per_run] : nil if organizing.key?(:bytes_per_run)
+        held.layout = organizing[:layout].to_s if organizing.key?(:layout)
 
         refused(held.errors.full_messages.join(", ")) unless held.save
       end

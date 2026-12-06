@@ -944,6 +944,16 @@ pre,
   font-weight: 600;
 }
 
+.organizer-kind {
+  margin-inline-start: var(--s2);
+  padding: 1px var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--t-small);
+  font-weight: 500;
+}
+
 .organizer-path {
   overflow-wrap: anywhere;
   color: var(--muted);

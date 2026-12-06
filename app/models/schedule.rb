@@ -8,6 +8,8 @@ class Schedule < ApplicationRecord
   ARRIVALS_SHOWN = 40
   ARRIVAL_WAIT = 2.minutes
   ARRIVED = "arrived".freeze
+  LAYOUTS = { "" => nil, "year" => "%Y", "month" => "%Y/%m", "day" => "%Y/%m/%d" }.freeze
+  LAYOUT_SAID = { "year" => "by year", "month" => "by year and month", "day" => "by year, month, and day" }.freeze
 
   include TenantScoped
 
@@ -18,6 +20,7 @@ class Schedule < ApplicationRecord
   validates :interval, numericality: { greater_than_or_equal_to: MINIMUM_INTERVAL.to_i },
                        allow_nil: true
   validates :moves_per_run, :bytes_per_run, numericality: { greater_than: 0, only_integer: true }, allow_nil: true
+  validates :layout, inclusion: { in: LAYOUTS.keys }
   validate :only_an_address_runs_itself
 
   before_save :keep_next_run
@@ -32,6 +35,18 @@ class Schedule < ApplicationRecord
   def bytes_allowed = bytes_per_run.presence || BYTES_PER_RUN
 
   def scheduled? = interval.present? && paused_at.nil?
+
+  def laid_out? = LAYOUTS[layout.to_s].present?
+
+  def layout_said = LAYOUT_SAID[layout.to_s]
+
+  def placed(into, feed)
+    pattern = LAYOUTS[layout.to_s]
+    at = feed&.own_time if pattern
+    return into.to_s if at.nil?
+
+    [ into.to_s.presence, at.strftime(pattern) ].compact.join("/")
+  end
 
   def paused? = paused_at.present?
 

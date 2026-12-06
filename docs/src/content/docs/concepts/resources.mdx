@@ -295,14 +295,24 @@ seconds which paths changed, the charter is asked about the new files alone a co
 later, in one run for everything that arrived in that time, with the same tool and the same rules.
 On its schedule it is asked about the whole space.
 
+A space has a layout. With **Layout** set to by year, by year and month, or by year, month, and
+day, each move lands under the folder the charter names in a folder for the file's own date: the
+date a camera or an app wrote into the file, else the file's modified time. A charter that says
+"Screenshots go under Screenshots" with a monthly layout moves a screenshot from March 2026 into
+`Screenshots/2026/03`. A file whose exact bytes the space already holds is a twin. The charter sees
+the path in the space, and proposing it proposes removing the copy outside the space instead of a
+move. An approval asks the machine to remove the copy, which checks its size and hash first, and
+the space keeps its own.
+
 A space says what its charter may do. It starts out proposing, and every move waits for a person.
 Set to organize, each move starts as the charter proposes it, up to the run's caps: 20 files and 2
 GB a run unless you set others. Past a cap the rest of the run's proposals wait in the queue, and
 the queue marks each move the charter made itself. A move the charter could not start, such as one
 into a folder on the same machine, waits for a person too.
 
-The charter chooses and never executes. It cannot write outside the space, delete, rename, or
-reach the web, and a proposal into a path outside the space is refused. Only an administrator
+The charter chooses and never executes. It cannot write outside the space, rename, or reach the
+web, it removes nothing but a twin's copy once a person approves, and a proposal into a path outside
+the space is refused. Only an administrator
 writes a charter, and approving needs `xixo:resources:command` and an operator of both machines, as
 any move does. `setSpace` makes a folder a space, `saveFeed` with `spaceId` writes a charter, `proposals` lists
 the queue, and `decideProposal` approves or declines. See the [GraphQL reference](/reference/graphql/).

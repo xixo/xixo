@@ -17,6 +17,9 @@ module Types
                        "for a person."
     field :moves_per_run, Integer, null: false, description: "For a charter that organizes: the most files one run moves."
     field :bytes_per_run, GraphQL::Types::BigInt, null: false, description: "For a charter that organizes: the most bytes one run moves."
+    field :layout, String, null: false,
+          description: "For a charter: how moves into the space are placed by the file's own date under the folder the " \
+                       "charter names. year, month, or day for 2026, 2026/03, or 2026/03/14, or empty for no date."
 
     field :sources, [ String ], null: false,
           description: "For a charter: the keys of the folders it has looked through, which the space draws from. A " \

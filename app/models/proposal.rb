@@ -2,6 +2,9 @@ class Proposal < ApplicationRecord
   include TenantScoped
 
   STATUSES = %w[proposed approved declined moving done failed].freeze
+  KINDS = %w[move remove].freeze
+  MOVE = "move".freeze
+  REMOVE = "remove".freeze
   OPEN = "proposed".freeze
   MOST_REASON = 500
 
@@ -12,6 +15,7 @@ class Proposal < ApplicationRecord
   belongs_to :from_resource, class_name: "Resource", optional: true
 
   validates :status, inclusion: { in: STATUSES }
+  validates :kind, inclusion: { in: KINDS }
   validates :reason, presence: true, length: { maximum: MOST_REASON }
   validate :the_space_is_one, :the_file_lives_elsewhere, :the_file_lives_on_another_machine, on: :create
 
@@ -22,13 +26,26 @@ class Proposal < ApplicationRecord
   CHARTER = "charter".freeze
 
   def self.propose!(space:, feed:, into:, reason:, analysis: nil)
-    original = feed.references.originals.where(gone_at: nil).first
+    original = feed.references.originals.where(gone_at: nil).where.not(resource_id: space.id).first
+    twin = twin_of(space, original)
     held = open.find_or_initialize_by(space: space, feed: feed)
-    held.assign_attributes(into: into.to_s, reason: reason.to_s.squish.truncate(MOST_REASON), analysis: analysis,
+    held.assign_attributes(kind: twin ? REMOVE : MOVE, into: twin ? "" : placed(space, into, feed),
+                           twin_path: twin&.locator_key, reason: reason.to_s.squish.truncate(MOST_REASON), analysis: analysis,
                            from_resource: original&.resource, from_path: original&.locator_key,
                            size: original&.locator.to_h["size"])
     held.save!
     held
+  end
+
+  def self.placed(space, into, feed)
+    schedule = space.charter&.schedule
+    schedule ? schedule.placed(into, feed) : into.to_s
+  end
+
+  def self.twin_of(space, original)
+    return nil if original.nil? || original.digest.blank? || original.digest == Fingerprint::EMPTY
+
+    Reference.originals.where(resource_id: space.id, gone_at: nil, digest: original.digest).order(:id).first
   end
 
   def self.moved_by(analysis)
@@ -37,8 +54,11 @@ class Proposal < ApplicationRecord
 
   def open? = status == OPEN
 
+  def twin? = kind == REMOVE
+
   def approve!(grant, by: nil)
     raise Resource::Refused, "proposal #{id} was already #{status}" unless open?
+    return removed!(grant, by) if twin?
 
     started = Move.start!(grant: grant, destination: space, into: into.presence, feeds: { "id" => [ feed_id.to_s ] })
     update!(status: "moving", run: started, decided_by: by || grant&.speaks_for, decided_at: Time.current)
@@ -65,18 +85,35 @@ class Proposal < ApplicationRecord
 
   private
 
+    def removed!(grant, by)
+      Move.movable!(from_resource, grant)
+      copy = Reference.originals.find_by(resource_id: from_resource_id, locator_key: from_path, gone_at: nil)
+      raise Resource::Refused, "#{from_path} is gone from #{from_resource.key} already" if copy.nil?
+
+      unless Proposal.twin_of(space, copy)&.locator_key == twin_path
+        raise Resource::Refused, "#{space.key} no longer holds the same bytes at #{twin_path}, so #{from_path} stays"
+      end
+
+      from_resource.removed!(from_path, sha256: copy.digest, size: copy.locator.to_h["size"] || size)
+      copy.update_columns(gone_at: Time.current)
+      update!(status: "done", decided_by: by || grant&.speaks_for, decided_at: Time.current)
+      self
+    rescue Resource::Failed => e
+      raise Resource::Refused, "#{from_path} stays on #{from_resource.key}: #{e.message}"
+    end
+
     def the_space_is_one
       errors.add(:space, "is not a folder a machine gave to xixo") unless space.is_a?(Resource::Filesystem) && space.space?
     end
 
     def the_file_lives_elsewhere
-      return if feed.nil? || space.nil?
+      return if feed.nil? || space.nil? || twin? || from_resource.present?
 
       errors.add(:feed, "already lives in #{space.key}") if feed.references.originals.where(gone_at: nil, resource_id: space_id).exists?
     end
 
     def the_file_lives_on_another_machine
-      return if from_resource.nil? || space.nil? || from_resource.via_id != space.via_id
+      return if twin? || from_resource.nil? || space.nil? || from_resource.via_id != space.via_id
 
       errors.add(:feed, "lives on #{space.machine&.key || 'the same machine'} already, and a move carries files from one machine to another")
     end
