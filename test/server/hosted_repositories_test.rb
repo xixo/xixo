@@ -126,6 +126,12 @@ class HostedRepositoriesTest < ActionDispatch::IntegrationTest
     assert_match %r{refs/heads/main}, listed
     assert_no_match %r{refs/xixo}, listed
 
+    Tenant.switch(@tenant) do
+      held = @repository.held_refs
+      @repository.send(:git, "update-ref", "refs/xixo/checkpoint", "refs/heads/main")
+      assert_equal held, @repository.held_refs, "a catalog sync moving xixo's own refs is no push"
+    end
+
     _out, _err, status = git("push", clone_url(@tenant, "notes"), "main:refs/xixo/head", dir: pushed, tenant: @tenant,
                                                                                          token: admin)
     assert_not status.success?

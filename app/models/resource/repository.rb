@@ -134,7 +134,7 @@ class Resource
     end
 
     def held_refs
-      git("for-each-ref", "--format=%(objectname) %(refname)")
+      git("for-each-ref", "--format=%(objectname) %(refname)").lines.reject { |line| line.include?(" #{HIDDEN}/") }
     end
 
     def pushed!(grant: nil, context: {})
