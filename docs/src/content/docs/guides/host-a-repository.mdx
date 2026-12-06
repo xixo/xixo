@@ -121,6 +121,10 @@ the repository's row to see each sync.
 Deleting it removes the repository from xixo's disk and its files from the catalog. Clone it first
 to keep a copy.
 
+For a repository on another machine, xixo asks xixo link to remove its folder. When the machine is
+offline or the removal fails, xixo asks again each time the machine connects. Settings, then
+**Activity**, lists each removal and each failed one.
+
 ## If it doesn't work
 
 - **The requested URL returned error: 403**: the token lacks the scope, or the repository needs an

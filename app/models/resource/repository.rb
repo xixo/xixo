@@ -72,7 +72,7 @@ class Resource
         "content_type" => content_type.to_s, "encoding" => encoding.to_s, "protocol" => protocol.to_s, "user" => user.to_s
       }
 
-      via.git(self, asked, input: input, within: SERVED_WITHIN)
+      via.git(id, asked, input: input, within: SERVED_WITHIN)
     end
 
     def working_dir
@@ -102,7 +102,7 @@ class Resource
 
     def check!
       if on_machine?
-        via.git(self, { "do" => "init" }, within: RUN_WITHIN).close!
+        via.git(id, { "do" => "init" }, within: RUN_WITHIN).close!
       else
         prepare!
         git("rev-parse", "--git-dir")
@@ -158,7 +158,7 @@ class Resource
       held = on_machine? ? via : working_dir
       places = super
 
-      held.is_a?(Resource::Machine) ? removed_from(held) : FileUtils.rm_rf(held)
+      held.is_a?(Resource::Machine) ? held.remove_repository!(self) : FileUtils.rm_rf(held)
       places
     end
 
@@ -186,17 +186,11 @@ class Resource
       def git(*args, binary: false)
         return run("git", "-C", working_dir, *args, binary: binary) unless on_machine?
 
-        file = via.git(self, { "do" => "run", "args" => args.map(&:to_s) }, within: RUN_WITHIN)
+        file = via.git(id, { "do" => "run", "args" => args.map(&:to_s) }, within: RUN_WITHIN)
         said = file.read
         binary ? said.b : said.force_encoding(Encoding::UTF_8)
       ensure
         file&.close!
-      end
-
-      def removed_from(machine)
-        machine.git(self, { "do" => "delete" }, within: RUN_WITHIN).close!
-      rescue Resource::Failed => e
-        Rails.logger.warn("#{key}: #{machine.key} did not remove the repository: #{e.message}")
       end
 
       def it_lives_where_git_runs

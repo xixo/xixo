@@ -32,6 +32,7 @@ class Resource
     include Tools
     include Updates
     include SharedFolders
+    include Repositories
 
     serves :transport
 
@@ -357,14 +358,10 @@ class Resource
       resource.is_a?(Filesystem) || resource.is_a?(OpenaiCompatible) || (resource.is_a?(Repository) && hosts_git?)
     end
 
-    def hosts_git?
-      machine["git"] == true
-    end
-
-    def git(repository, args, input: nil, within: ANSWERED_WITHIN)
+    def git(repository_id, args, input: nil, within: ANSWERED_WITHIN)
       staged = input.nil? ? {} : upload(input)
 
-      exchanged("git", args.merge(staged).merge("repository" => repository.id.to_s), within: within) do |answer|
+      exchanged("git", args.merge(staged).merge("repository" => repository_id.to_s), within: within) do |answer|
         Reading.new(self, answer.exchange, size: answer.result.to_h["size"]).file
       end
     ensure
@@ -495,6 +492,7 @@ class Resource
       catalog_shared!
       attach_found!
       recheck_carried!
+      RemoveRepositoriesJob.perform_later(id) if owed_removals.any?
       ProveMachineJob.perform_later(id) if Proof.due?(self)
       ResumeParkedJob.perform_later(id) if Analysis.parked.exists?
       announce!

@@ -99,11 +99,55 @@ class RepositoriesOnAMachineTest < ActionDispatch::IntegrationTest
 
     Tenant.switch(@tenant) do
       @repository.update!(archived_at: Time.current)
-      @repository.delete!
+    end
+    perform_enqueued_jobs(only: RemoveRepositoriesJob) { Tenant.switch(@tenant) { @repository.delete! } }
+
+    Tenant.switch(@tenant) do
+      assert_empty @machine.reload.owed_removals
+      assert_equal "media removed the repository photos", AuditEvent.find_by!(action: "repository_removed", status: "ok").told
     end
 
     assert_not File.exist?(File.join(@root, "#{@repository.id}.git"))
     assert_equal({ "repository" => @repository.id.to_s, "do" => "delete" }, MachineGit.asked.last)
+  end
+
+  test "a machine that is away when its repository is deleted removes it when it next connects" do
+    Tenant.switch(@tenant) { @repository.check! }
+    folder = File.join(@root, "#{@repository.id}.git")
+
+    Tenant.switch(@tenant) do
+      @machine.update!(details: @machine.details.deep_merge("machine" => { "connected" => false }))
+      @repository.update!(archived_at: Time.current)
+    end
+    perform_enqueued_jobs(only: RemoveRepositoriesJob) { Tenant.switch(@tenant) { @repository.delete! } }
+
+    Tenant.switch(@tenant) do
+      assert File.directory?(folder)
+      assert_equal({ @repository.id.to_s => "photos" }, @machine.reload.owed_removals)
+      assert_not AuditEvent.exists?(action: "repository_removed")
+    end
+    perform_enqueued_jobs(only: RemoveRepositoriesJob) do
+      Tenant.switch(@tenant) { @machine.greeted!({ "folders" => [ "/srv/media" ], "git" => true }, session: "s2") }
+    end
+
+    Tenant.switch(@tenant) do
+      assert_empty @machine.reload.owed_removals
+      assert AuditEvent.exists?(action: "repository_removed", status: "ok")
+    end
+
+    assert_not File.exist?(folder)
+  end
+
+  test "a machine that refuses the removal is asked again when it next connects" do
+    Tenant.switch(@tenant) do
+      @machine.remove_repository!(@repository)
+      @machine.reload.define_singleton_method(:git) { |*| raise Resource::Machine::Refusal, "media: xixo link said the folder is busy" }
+      @machine.settle_removals!
+
+      assert_equal({ @repository.id.to_s => "photos" }, @machine.reload.owed_removals)
+      assert_match(/did not remove the repository photos, and xixo asks again/,
+                   AuditEvent.find_by!(action: "repository_removed", status: "error").told)
+    end
   end
 
   private

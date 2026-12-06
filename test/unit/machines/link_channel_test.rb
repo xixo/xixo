@@ -267,7 +267,7 @@ class LinkChannelTest < ActionCable::Channel::TestCase
       perform :reply, "request" => asked["request"], "ok" => true, "result" => { "size" => body.bytesize }
     end
 
-    file = Tenant.switch(@tenant) { machine.git(repository, { "do" => "run", "args" => %w[for-each-ref] }) }
+    file = Tenant.switch(@tenant) { machine.git(repository.id, { "do" => "run", "args" => %w[for-each-ref] }) }
     assert_equal body, file.read
   ensure
     file&.close!

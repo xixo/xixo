@@ -5,15 +5,15 @@ module MachineGit
     attr_accessor :root, :asked
   end
 
-  def git(repository, args, input: nil, **options)
+  def git(repository_id, args, input: nil, **options)
     return super if MachineGit.root.nil?
 
-    held = args.merge(input.nil? ? {} : { "upload" => "u", "size" => input.size }).merge("repository" => repository.id.to_s)
+    held = args.merge(input.nil? ? {} : { "upload" => "u", "size" => input.size }).merge("repository" => repository_id.to_s)
     raise ArgumentError, "xixo link would refuse #{held.keys - ASKED}" unless (held.keys - ASKED).empty?
     raise Resource::Offline, "#{key}: xixo link is not connected" unless connected?
 
     MachineGit.asked << held
-    dir = File.join(MachineGit.root, "#{repository.id}.git")
+    dir = File.join(MachineGit.root, "#{repository_id}.git")
     env = Resource::Repository.environment
     Open3.capture3(env, "git", "init", "--bare", "--quiet", "--initial-branch=main", dir) unless File.directory?(File.join(dir, "objects"))
 
