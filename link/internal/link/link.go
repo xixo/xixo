@@ -36,7 +36,6 @@ var (
 	ErrRevoked = errors.New("this machine was unenrolled, so xixo link stops")
 	ErrBusy    = errors.New("xixo link is busy with as much work as it queues; ask again later")
 	ErrNotLent = errors.New("this machine does not lend its files' bytes: its config sets lend to false")
-	ErrOthers  = errors.New("this machine extracts only its own files: its config sets extracts_for_others to false")
 	ErrMoving  = errors.New("the file changed while xixo link read it, so xixo link named no SHA-256; ask again once it settles")
 	ErrDropped = errors.New("xixo stopped waiting for this request")
 	ErrLate    = errors.New("the request's deadline passed")

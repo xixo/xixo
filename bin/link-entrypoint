@@ -64,25 +64,6 @@ if [ -n "${XIXO_LINK_LEND+set}" ]; then
   ceilings="$ceilings, \"lend\": $(flag "$XIXO_LINK_LEND" "XIXO_LINK_LEND")"
 fi
 
-if [ -n "${XIXO_LINK_EXTRACTS_FOR_OTHERS+set}" ]; then
-  ceilings="$ceilings, \"extracts_for_others\": $(flag "$XIXO_LINK_EXTRACTS_FOR_OTHERS" "XIXO_LINK_EXTRACTS_FOR_OTHERS")"
-fi
-
-if [ -n "${XIXO_LINK_TOOLS+set}" ]; then
-  tools=""
-  IFS=,
-  for tool in $XIXO_LINK_TOOLS; do
-    case "$tool" in
-      "") continue ;;
-      browse | search | read | write | extract | models) ;;
-      *) refuse "XIXO_LINK_TOOLS names browse, search, read, write, extract, or models: $tool" ;;
-    esac
-    tools="${tools:+$tools, }\"$tool\""
-  done
-  IFS=$old_ifs
-  ceilings="$ceilings, \"tools\": [$tools]"
-fi
-
 umask 077
 mkdir -p "$state" "$handoff"
 printf '{"xixo": %s, "issuer": %s, "folders": [%s]%s}\n' \
