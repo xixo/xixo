@@ -8,6 +8,8 @@ class Resource
     PREFERRED = %w[main master trunk].freeze
     MAX_PUSH = 1.gigabyte
     HIDDEN = "refs/xixo".freeze
+    RUN_WITHIN = 2.minutes
+    SERVED_WITHIN = 30.minutes
 
     def self.attaching
       {
@@ -17,6 +19,10 @@ class Resource
         names: "A name for the repository",
         fields: []
       }
+    end
+
+    def self.routable?
+      true
     end
 
     def self.root
@@ -54,6 +60,20 @@ class Resource
     end
 
     validate :its_name_is_an_address
+    validate :it_lives_where_git_runs
+
+    def on_machine?
+      via.is_a?(Resource::Machine)
+    end
+
+    def served_on_machine(path:, method:, service:, content_type:, encoding:, protocol:, user:, input:)
+      asked = {
+        "do" => "serve", "path" => path, "method" => method, "service" => service.to_s,
+        "content_type" => content_type.to_s, "encoding" => encoding.to_s, "protocol" => protocol.to_s, "user" => user.to_s
+      }
+
+      via.git(self, asked, input: input, within: SERVED_WITHIN)
+    end
 
     def working_dir
       File.join(self.class.root, Integer(tenant_id).to_s, "#{Integer(id)}.git")
@@ -101,6 +121,7 @@ class Resource
     end
 
     def prepare!
+      return if on_machine?
       return if File.directory?(File.join(working_dir, "objects"))
 
       FileUtils.mkdir_p(File.dirname(working_dir), mode: 0o700)
@@ -129,10 +150,10 @@ class Resource
     end
 
     def delete!
-      held = working_dir
+      held = on_machine? ? via : working_dir
       places = super
 
-      FileUtils.rm_rf(held)
+      held.is_a?(Resource::Machine) ? removed_from(held) : FileUtils.rm_rf(held)
       places
     end
 
@@ -158,7 +179,27 @@ class Resource
       end
 
       def git(*args, binary: false)
-        run("git", "-C", working_dir, *args, binary: binary)
+        return run("git", "-C", working_dir, *args, binary: binary) unless on_machine?
+
+        file = via.git(self, { "do" => "run", "args" => args.map(&:to_s) }, within: RUN_WITHIN)
+        said = file.read
+        binary ? said.b : said.force_encoding(Encoding::UTF_8)
+      ensure
+        file&.close!
+      end
+
+      def removed_from(machine)
+        machine.git(self, { "do" => "delete" }, within: RUN_WITHIN).close!
+      rescue Resource::Failed => e
+        Rails.logger.warn("#{key}: #{machine.key} did not remove the repository: #{e.message}")
+      end
+
+      def it_lives_where_git_runs
+        if persisted? && will_save_change_to_via_id?
+          errors.add(:via, "stays on the machine the repository was made on")
+        elsif via.present? && !(on_machine? && via.hosts_git?)
+          errors.add(:via, "is a machine whose xixo link runs git, or nothing for the server xixo runs on")
+        end
       end
 
       def run(*command, binary: false)

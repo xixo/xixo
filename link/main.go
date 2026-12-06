@@ -339,6 +339,11 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 			Lend:    config.LendCeiling(),
 		}
 
+		running.Repositories, running.Git, running.GitProgram = gitRunner(*stateDir, run)
+		if err := running.GitWorks(ctx); err != nil {
+			running.Git = nil
+		}
+
 		ctx, restart := context.WithCancelCause(ctx)
 		defer restart(nil)
 
@@ -611,6 +616,31 @@ func runner() (extract.Runner, []string) {
 	}
 
 	return extract.Limited{Refused: extract.ErrUnconfined}, []string{"sandbox-exec is missing, so xixo link runs no extraction programs and offers only the extractors that need none"}
+}
+
+func gitRunner(stateDir string, run extract.Runner) (string, *extract.Limited, string) {
+	held, ok := run.(extract.Limited)
+	if !ok || held.Refused != nil {
+		return "", nil, ""
+	}
+
+	root, err := filepath.Abs(filepath.Join(stateDir, "repositories"))
+	if err != nil || os.MkdirAll(root, 0o700) != nil {
+		return "", nil, ""
+	}
+
+	return root, &held, gitProgram()
+}
+
+func gitProgram() string {
+	for _, dir := range append(slices.Clone(state.SearchPath), filepath.SplitList(os.Getenv("PATH"))...) {
+		candidate := filepath.Join(dir, "git")
+		if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 && filepath.IsAbs(candidate) {
+			return candidate
+		}
+	}
+
+	return ""
 }
 
 func searchPath() {

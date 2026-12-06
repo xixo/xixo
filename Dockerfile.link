@@ -23,7 +23,7 @@ FROM docker.io/library/debian:$DEBIAN_VERSION-slim
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y \
       ca-certificates libvips-tools libraw-bin libimage-exiftool-perl libarchive-zip-perl poppler-utils \
-      tesseract-ocr ffmpeg libreoffice-writer libreoffice-calc fonts-liberation && \
+      tesseract-ocr ffmpeg libreoffice-writer libreoffice-calc fonts-liberation git && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 RUN groupadd --system --gid 1000 link && \

@@ -594,6 +594,7 @@ What xixo link on a machine last said about it. Resolves only for a token carryi
 | `gpus` | [`[MachineGpu!]!`](#machinegpu) | The GPUs the machine reports. |
 | `heldBack` | `[String!]!` | What the machine's own config keeps off. Today that is lend, when the config sets it to false. |
 | `hostname` | `String` | The name the machine gives itself. |
+| `hostsGit` | `Boolean!` | Whether xixo link on the machine runs git, so a repository xixo hosts can live on it. The repository is kept in xixo link's own folder on the machine, apart from the folders it shares. |
 | `kind` | `String` | What kind of machine it is: laptop, desktop, all-in-one, or server. Empty when it cannot tell. |
 | `lastRollback` | `String` | What went wrong the last time xixo link could not update, as a sentence. |
 | `lastRollbackAt` | `String` | When that was. |

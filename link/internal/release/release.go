@@ -37,7 +37,7 @@ var (
 
 	Packages = []string{
 		"ca-certificates", "libvips-tools", "libraw-bin", "libimage-exiftool-perl", "libarchive-zip-perl", "poppler-utils",
-		"tesseract-ocr", "ffmpeg", "libreoffice-writer", "libreoffice-calc", "fonts-liberation",
+		"tesseract-ocr", "ffmpeg", "libreoffice-writer", "libreoffice-calc", "fonts-liberation", "git",
 	}
 
 	binaryName  = regexp.MustCompile(`^xixo-link-(linux|darwin)-(amd64|arm64)$`)

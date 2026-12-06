@@ -44,26 +44,29 @@ var (
 const unknownClient = "no client is registered with that client_id"
 
 type Link struct {
-	Xixo     string
-	Version  string
-	Folders  *folders.Folders
-	Machine  *machine.Machine
-	Tokens   masks.TokenSource
-	DPoP     *masks.Key
-	Log      *slog.Logger
-	Every    time.Duration
-	Quiet    time.Duration
-	Drain    time.Duration
-	Grace    time.Duration
-	Parallel int
-	Queue    int
-	Heavy    int
-	Backlog  int
-	Chunk    int
-	Work     string
-	Runner   extract.Runner
-	Digests  *digests.Cache
-	Extract  func(context.Context, extract.Input) (*extract.Output, error)
+	Xixo         string
+	Version      string
+	Folders      *folders.Folders
+	Machine      *machine.Machine
+	Tokens       masks.TokenSource
+	DPoP         *masks.Key
+	Log          *slog.Logger
+	Every        time.Duration
+	Quiet        time.Duration
+	Drain        time.Duration
+	Grace        time.Duration
+	Parallel     int
+	Queue        int
+	Heavy        int
+	Backlog      int
+	Chunk        int
+	Work         string
+	Repositories string
+	Runner       extract.Runner
+	Git          *extract.Limited
+	GitProgram   string
+	Digests      *digests.Cache
+	Extract      func(context.Context, extract.Input) (*extract.Output, error)
 
 	Lend       bool
 	Notices    []string
@@ -693,6 +696,8 @@ func (a *Link) answer(ctx context.Context, asked *Request) {
 		a.write(ctx, asked)
 	case verbRemove:
 		a.remove(ctx, asked)
+	case verbGit:
+		a.git(ctx, asked)
 	case verbBrowse, verbFind, verbPeek, verbPlace, verbExamine, verbModel, verbRelay:
 		a.tool(ctx, asked)
 	default:

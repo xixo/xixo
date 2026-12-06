@@ -27,6 +27,7 @@ class Resource
           "mac_reader" => digest(said["mac_reader"]),
           "updates" => (said["updates"] if UPDATES.include?(said["updates"])),
           "lend" => said["lend"] == true,
+          "git" => said["git"] == true,
           "protocol" => counted(said["protocol"]),
           "release" => digest(said["release"]),
           "serial" => counted(said["serial"]),

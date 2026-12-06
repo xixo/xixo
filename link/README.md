@@ -178,7 +178,7 @@ On Linux xixo link runs as a systemd service:
 | `/usr/local/bin/xixo-link` | A link to the binary. |
 | `/etc/xixo-link/config.json` | The configuration. |
 | `/etc/xixo-link/install.json` | The account xixo link runs as, which root reads when it renders `xixo-link.service`. |
-| `/var/lib/xixo-link/` | The state: `key.json` and `dpop.json`, the keys xixo link signs with, and `registration.json`, its masks client. |
+| `/var/lib/xixo-link/` | The state: `key.json` and `dpop.json`, the keys xixo link signs with, and `registration.json`, its masks client. `repositories/` holds each git repository xixo keeps on the machine, as `<number>.git`. |
 | `/var/cache/xixo-link/work/` | Each extraction's private work folder, emptied when xixo link starts. |
 | `/var/cache/xixo-link/digests.json` | The SHA-256 of each file of 1 MB or more that xixo link read, as in [hashing](#hashing). |
 | `/var/cache/xixo-link-update/` | What the fetch service downloaded: a release under `staged/`, Sigstore's trust files under `mirror/`, and `fetch.json`, how the last fetch went. |
@@ -191,7 +191,7 @@ On macOS xixo link runs as the user whose files it shares:
 | `~/Library/Application Support/xixo-link/bin/` | `xixo-link`, which the launch agent runs, and `xixo-mac-reader`. |
 | `~/Library/Application Support/xixo-link/releases/` | The updates, one folder each. |
 | `~/Library/Application Support/xixo-link/config.json` | The configuration. |
-| `~/Library/Application Support/xixo-link/state/` | The keys, the registration, and the update files. |
+| `~/Library/Application Support/xixo-link/state/` | The keys, the registration, the update files, and `repositories/`, the git repositories xixo keeps on the machine. |
 | `~/Library/Caches/xixo-link/work/` | Each extraction's private work folder, emptied when xixo link starts. |
 | `~/Library/Caches/xixo-link/digests.json` | The SHA-256 of each file of 1 MB or more that xixo link read, as in [hashing](#hashing). |
 | `~/Library/LaunchAgents/network.xixo.link.plist` | The launch agent. |
@@ -342,6 +342,27 @@ each naming a verb:
 | `write`, `remove` | Place a file in a writable folder, and remove one whose size and SHA-256 xixo names. |
 | `browse`, `find`, `peek`, `place`, `examine`, `model` | Answer MCP clients. |
 | `relay` | Pass xixo's own requests on to a model server on the machine. |
+| `git` | Serve a repository xixo keeps on the machine to git's smart HTTP, run a git command its catalog needs, or delete it. |
+
+A `git` request names the repository by its number and runs git in
+`repositories/` under the state folder, never in a shared folder. `hello`
+says `"git": true` when git runs there. xixo link offers no git when git is
+missing, when it fails under the sandbox, or when a writable shared folder
+holds the state folder. Each run sets these, and reads no global or system
+git config:
+
+- hooks off, and `core.fsmonitor` off
+- every pushed object checked, and a push of at most 1 GiB
+- `refs/xixo` hidden from clients, and refused to pushes
+
+`serve` runs `git http-backend` for `info/refs`, `git-upload-pack`, and
+`git-receive-pack`, with the push body fetched as an upload. `run` allows
+`rev-parse`, `symbolic-ref`, `for-each-ref`, `update-ref`, `ls-tree`, `diff`,
+and `cat-file`, each with only the options xixo uses, and `diff` with
+`--no-ext-diff` and `--no-textconv`. On macOS, git runs under `sandbox-exec`
+like an extraction program, with the repositories folder as its work folder,
+and xixo link prefers Homebrew's git, since the one in `/usr/bin` cannot run
+there.
 
 A `model` request to Ollama asks `/api/ps` first. When the model is not loaded,
 xixo link starts loading it with `/api/generate` in the background and answers

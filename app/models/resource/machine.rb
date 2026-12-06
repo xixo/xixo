@@ -354,7 +354,21 @@ class Resource
     end
 
     def carries?(resource)
-      resource.is_a?(Filesystem) || resource.is_a?(OpenaiCompatible)
+      resource.is_a?(Filesystem) || resource.is_a?(OpenaiCompatible) || (resource.is_a?(Repository) && hosts_git?)
+    end
+
+    def hosts_git?
+      machine["git"] == true
+    end
+
+    def git(repository, args, input: nil, within: ANSWERED_WITHIN)
+      staged = input.nil? ? {} : upload(input)
+
+      exchanged("git", args.merge(staged).merge("repository" => repository.id.to_s), within: within) do |answer|
+        Reading.new(self, answer.exchange, size: answer.result.to_h["size"]).file
+      end
+    ensure
+      forget(staged["upload"]) if staged.present?
     end
 
     def reach!(_target)

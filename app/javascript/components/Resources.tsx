@@ -184,6 +184,7 @@ interface Resource {
     plan: PlanLine[]
     waiting: Waiting[]
     linked: boolean
+    hostsGit: boolean
     services: {
       kind: string
       port: number
@@ -403,6 +404,7 @@ function placeOf(machine: Resource | null): Place {
       local: true,
       folders: [],
       services: [],
+      git: false,
     }
 
   return {
@@ -413,6 +415,7 @@ function placeOf(machine: Resource | null): Place {
     local: machine.key === LOCAL,
     folders: machine.machine?.folders ?? [],
     services: machine.machine?.services ?? [],
+    git: machine.machine?.hostsGit ?? false,
   }
 }
 

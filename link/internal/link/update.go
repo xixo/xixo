@@ -20,6 +20,7 @@ func (a *Link) greeting(hello machine.Hello) greeting {
 	held := greeting{
 		Hello: hello, SHA256: a.Identity.SHA256, MacReader: a.Identity.MacReader,
 		Protocol: a.Identity.Protocol, Release: a.Identity.Release, Serial: a.Identity.Serial,
+		Git: a.gitReady() == nil,
 	}
 
 	if a.Updates != nil {

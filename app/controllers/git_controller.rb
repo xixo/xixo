@@ -61,10 +61,8 @@ class GitController < ApplicationController
       Tempfile.create([ "xixo-git", ".in" ], binmode: true) do |input|
         return plain(:payload_too_large, "A push to xixo is at most #{Resource::Repository::MAX_PUSH.to_fs(:human_size)}.") unless staged(input)
 
-        output = Tempfile.new([ "xixo-git", ".out" ], binmode: true)
-        finished = backend(path, input, output)
-
-        return failed(output, finished) unless finished.success?
+        output = @repository.on_machine? ? relayed(path, input) : local(path, input)
+        return if output.nil?
 
         answer(output)
         noted_push(before) if before && response.status == 200
@@ -80,6 +78,25 @@ class GitController < ApplicationController
 
       AuditEvent.record(channel: audit_channel, action: "push", status: "denied", grant: grant, context: audit_context,
                         detail: "git refused every ref the push named", told: "was refused #{named}")
+    end
+
+    def local(path, input)
+      output = Tempfile.new([ "xixo-git", ".out" ], binmode: true)
+      finished = backend(path, input, output)
+      return output if finished.success?
+
+      failed(output, finished)
+      nil
+    end
+
+    def relayed(path, input)
+      input.rewind
+
+      @repository.served_on_machine(
+        path: path, method: request.request_method, service: (service if path == REFS),
+        content_type: request.headers["CONTENT_TYPE"], encoding: request.headers["Content-Encoding"],
+        protocol: protocol["GIT_PROTOCOL"], user: grant.speaks_for, input: (input if request.post?)
+      )
     end
 
     def staged(input)

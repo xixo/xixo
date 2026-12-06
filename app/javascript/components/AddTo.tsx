@@ -11,6 +11,7 @@ export interface Place {
   local: boolean
   folders: string[]
   services: Service[]
+  git: boolean
 }
 
 export interface Service {
@@ -136,6 +137,22 @@ export function AddTo({
                 )
               })}
             </ul>
+          </section>
+        )}
+
+        {!place.local && place.git && administrator && (
+          <section className="addto-part">
+            <h3 className="label addto-label">Kept on {place.name}</h3>
+            <div className="addto-kinds">
+              <button
+                type="button"
+                className="addto-kind"
+                style={{ '--tone': 'var(--k-page)' } as CSSProperties}
+                onClick={() => onForm({ type: 'repository', via: place.key })}
+              >
+                <span className="attach-dot" />A git repository xixo hosts
+              </button>
+            </div>
           </section>
         )}
 

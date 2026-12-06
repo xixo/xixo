@@ -21,6 +21,30 @@ sign-in. A repository everyone can use also needs an administrator.
 The server's card lists the repository under **Repositories** with its address, such as
 `https://xixo.example.com/git/notes.git`. Choose **Copy** to copy it.
 
+## Keep a repository on another machine
+
+A repository can live on a machine that runs xixo link, such as one with more disk than the server.
+Its address stays on xixo, and xixo passes each push and clone to xixo link on that machine.
+
+1. As an administrator, open the machine's card on **Resources**, and choose **Add to** followed by
+   its name.
+2. Choose **A git repository xixo hosts**.
+3. Type a name, choose who can use it, and choose **Attach it**.
+
+The machine's card lists the repository. A repository stays on the machine it was made on.
+
+The choice shows on a machine whose xixo link runs git:
+
+- On Linux with apt, xixo link installs git with the programs it reads files with.
+- On macOS, git comes from Homebrew, and runs under `sandbox-exec` like every other program
+  xixo link runs.
+- xixo link runs no git when a writable shared folder holds its own folder.
+
+xixo link keeps each repository in its own folder on the machine, apart from the folders it
+shares, so xixo cannot write into a repository except through git. It runs `git http-backend` and
+the few git commands the catalog needs, with hooks off. While the machine is offline, a push or
+clone answers **503** and says so.
+
 ## Let git sign in
 
 git signs in with your xixo sign-in. xixo link hands it the token, so git never asks for a
@@ -105,7 +129,10 @@ to keep a copy.
 - **repository not found**: check the name on the server's card. A repository that was put away
   answers as if it were not there.
 - **The requested URL returned error: 413**: the push is over 1 GB. Push fewer commits at a time.
+- **The requested URL returned error: 503**: the repository lives on a machine that is offline, or
+  whose xixo link no longer runs git. Start the machine, or install git on it.
 
 The repositories live on the server under `/rails/storage/repositories`, in the volume the web and
 worker containers share. `XIXO_REPOSITORY_ROOT` moves them. See the
-[environment reference](/reference/environment/).
+[environment reference](/reference/environment/). A repository on another machine lives in xixo
+link's state folder, under `repositories/`.

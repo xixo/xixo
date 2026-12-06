@@ -55,6 +55,7 @@ type greeting struct {
 	Serial       int64          `json:"serial,omitempty"`
 	UpdateResult *update.Result `json:"update_result,omitempty"`
 	Releases     []update.Held  `json:"releases,omitempty"`
+	Git          bool           `json:"git,omitempty"`
 }
 
 func (a *Link) tool(ctx context.Context, asked *Request) {

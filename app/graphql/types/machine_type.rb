@@ -82,6 +82,9 @@ module Types
                        "their program and lends none of its files."
     field :linked, Boolean, null: false,
           description: "Whether xixo link is enrolled as this machine, whether or not it is connected now."
+    field :hosts_git, Boolean, null: false, method: :hosts_git?,
+          description: "Whether xixo link on the machine runs git, so a repository xixo hosts can live on it. The " \
+                       "repository is kept in xixo link's own folder on the machine, apart from the folders it shares."
     field :services, [ Types::MachineServiceType ], null: false,
           description: "Model servers xixo link found listening on the machine."
     field :parts, [ Types::MachinePartType ], null: false,

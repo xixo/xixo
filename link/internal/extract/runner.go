@@ -51,6 +51,7 @@ type Limited struct {
 	Refused error
 	Inherit *os.File
 	Reads   []string
+	Stdin   io.Reader
 }
 
 func Within(run Runner, dir string, budget int64) Runner {
@@ -185,6 +186,7 @@ func (l Limited) RunTo(ctx context.Context, limit time.Duration, stdout io.Write
 	command := exec.Command(argv[0], argv[1:]...)
 	command.Dir = l.Dir
 	command.Env = l.environment()
+	command.Stdin = l.Stdin
 	command.Stdout = stdout
 	stderr := &capped{most: 16 << 10}
 	command.Stderr = stderr

@@ -101,6 +101,7 @@ query Resources($archived: Boolean) {
         count
       }
       linked
+      hostsGit
       services {
         kind
         port
