@@ -79,6 +79,26 @@ class ModelWaitingTest < ActiveSupport::TestCase
     end
   end
 
+  test "the sweep resumes summaries waiting on a machine whose model server is gone, once another answers for the role" do
+    on_laptop
+    asleep!
+    analysis = analyze
+
+    Tenant.switch(@tenant) do
+      ResumeParkedJob.perform_now
+      assert_equal "parked", analysis.reload.status
+      assert_equal @machine.id, analysis.waits_on_id
+
+      Resource::OpenaiCompatible.create!(
+        key: "ollama-media", name: "Ollama on media",
+        details: { "base_url" => @server.base_url, "models" => { "default" => "qwen3:8b" } }
+      ).make_default_inference!
+
+      ResumeParkedJob.perform_now
+      assert_equal "queued", analysis.reload.status
+    end
+  end
+
   test "a resumed summary is written once the model answers" do
     on_laptop
     asleep!

@@ -45,7 +45,19 @@ class ResumeParkedJob < ApplicationJob
       held = waits.filter_map { |on, kinds| served(on, kinds.uniq) }
       held += asked.select { |machine| machine.offers?("models") }.map { |machine| thinking(machine) }
       held << stranded if machine_id.nil?
+      held << thinking_anywhere if machine_id.nil? && answering?
       held.reduce(:or) || Analysis.none
+    end
+
+    def answering?
+      on = Analyzer.serving(Resource.for_role(:smart))
+      return false if on.nil?
+
+      !on.is_a?(Resource::Machine) || on.connected?
+    end
+
+    def thinking_anywhere
+      Analysis.parked.where(waits_for: Analyzer::MODELS)
     end
 
     def stranded

@@ -86,6 +86,11 @@ shared: &shared
     queue: sync
     schedule: every 10 minutes
 
+  summarize_unsummarized:
+    class: SummarizeUnsummarizedJob
+    queue: analysis
+    schedule: every hour at minute 17
+
 development:
   <<: *shared
 
