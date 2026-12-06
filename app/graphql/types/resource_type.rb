@@ -56,6 +56,9 @@ module Types
           description: "Whether somebody has to connect it through masks, or connect it again, before it answers."
     field :connected_by, String,
           description: "The subject of whoever connected it."
+    field :clone_url, String,
+          description: "The address git clones from and pushes to, for a repository xixo hosts. " \
+                       "The password is a xixo sign-in token."
     field :connect_url, String, method: :connect_path,
           description: "Where to send the browser to connect it, for a resource that connects through masks."
     field :via, String,
@@ -88,6 +91,10 @@ module Types
     field :held_credentials, [ String ], null: false,
           description: "The names of the encrypted fields that hold something, so a form can say " \
                        "one is set without saying what it is."
+
+    def clone_url
+      object.clone_url(context[:origin]) if object.is_a?(Resource::Repository)
+    end
 
     def capabilities
       object.capabilities.map(&:to_s)

@@ -29,7 +29,7 @@ class Feed < ApplicationRecord
   RESERVED = %w[
     mcp graphql graphiql auth connect references feeds resources runs settings
     jobs up assets vite rails cable audit uploads share analyses link
-    recede resume refresh
+    recede resume refresh git
   ].freeze
 
   ADDRESS_KEY = %r{\A/[a-z0-9][a-z0-9-]{0,62}\z}

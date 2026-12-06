@@ -42,6 +42,7 @@ query Resources($archived: Boolean) {
     needsConnect
     connectedBy
     connectUrl
+    cloneUrl
     via
     routable
     machineId

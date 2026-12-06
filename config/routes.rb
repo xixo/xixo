@@ -32,6 +32,12 @@ Rails.application.routes.draw do
   get "/resources/:id/connect", to: "resource_connections#show", as: :resource_connect
   get "/connect/callback", to: "resource_connections#callback", as: :resource_connect_callback
 
+  scope "/git/:repository", constraints: { repository: /[a-z0-9][a-z0-9.-]{0,66}/ }, format: false do
+    get "info/refs", to: "git#refs", as: :git_refs
+    post "git-upload-pack", to: "git#upload_pack", as: :git_upload_pack
+    post "git-receive-pack", to: "git#receive_pack", as: :git_receive_pack
+  end
+
   get "/mcp", to: "mcp#stream"
   match "/mcp", to: "mcp#handle", via: %i[post delete]
 
