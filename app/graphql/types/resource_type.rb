@@ -77,6 +77,9 @@ module Types
           description: "Whether it is xixo's space: a writable folder on a machine that keeps files, which an " \
                        "administrator chose with setSpace. xixo organizes a space: a charter proposes moves into it, " \
                        "and a person approves them."
+    field :space_possible, Boolean, null: false,
+          description: "Whether an administrator may make it xixo's space: a writable folder on a machine whose plan " \
+                       "keeps files."
     field :charter, Types::FeedType,
           description: "The address whose schedule holds the space's charter, for a folder that is a space with one."
     field :movable, Boolean, null: false,
@@ -118,6 +121,10 @@ module Types
 
     def space
       object.is_a?(Resource::Filesystem) && object.space?
+    end
+
+    def space_possible
+      object.is_a?(Resource::Filesystem) && object.writable? && object.machine&.keeps? == true
     end
 
     def charter

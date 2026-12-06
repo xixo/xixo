@@ -848,6 +848,7 @@ Resolves only for a token carrying `xixo:resources:read`.
 | `settings` | `JSON!` | What each field the type declares holds, for the fields kept in the clear. Nothing held encrypted is ever read back. |
 | `sight` | `String` | For a model backend, which of its models describes images, or why none does and which model to set. Empty for every other type. |
 | `space` | `Boolean!` | Whether it is xixo's space: a writable folder on a machine that keeps files, which an administrator chose with setSpace. xixo organizes a space: a charter proposes moves into it, and a person approves them. |
+| `spacePossible` | `Boolean!` | Whether an administrator may make it xixo's space: a writable folder on a machine whose plan keeps files. |
 | `syncInterval` | `Int` |  |
 | `syncable` | `Boolean!` | Whether it enumerates what it holds. One that does not, like a browser, can neither be synced nor kept on a schedule. |
 | `syncedAt` | `ISO8601DateTime` |  |

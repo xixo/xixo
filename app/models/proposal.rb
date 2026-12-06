@@ -13,7 +13,7 @@ class Proposal < ApplicationRecord
 
   validates :status, inclusion: { in: STATUSES }
   validates :reason, presence: true, length: { maximum: MOST_REASON }
-  validate :the_space_is_one, :the_file_lives_elsewhere
+  validate :the_space_is_one, :the_file_lives_elsewhere, :the_file_lives_on_another_machine, on: :create
 
   scope :open, -> { where(status: OPEN) }
   scope :newest_first, -> { reorder(id: :desc) }
@@ -49,6 +49,7 @@ class Proposal < ApplicationRecord
     raise Resource::Refused, "proposal #{id} was already #{status}" unless open?
 
     update!(status: "declined", decided_by: grant&.speaks_for, decided_at: Time.current)
+    self
   end
 
   def settle!
@@ -72,5 +73,11 @@ class Proposal < ApplicationRecord
       return if feed.nil? || space.nil?
 
       errors.add(:feed, "already lives in #{space.key}") if feed.references.originals.where(gone_at: nil, resource_id: space_id).exists?
+    end
+
+    def the_file_lives_on_another_machine
+      return if from_resource.nil? || space.nil? || from_resource.via_id != space.via_id
+
+      errors.add(:feed, "lives on #{space.machine&.key || 'the same machine'} already, and a move carries files from one machine to another")
     end
 end

@@ -128,6 +128,7 @@ interface Resource {
   needsConnect: boolean
   movable?: boolean
   space?: boolean
+  spacePossible?: boolean
   charter?: { id: string; key: string } | null
   connectedBy?: string | null
   connectUrl?: string | null
@@ -1468,7 +1469,7 @@ function More({
               Organize…
             </Menu.Item>
           )}
-          {administrator && resource.movable && (
+          {administrator && (resource.space || resource.spacePossible) && (
             <Menu.Item
               leftSection={<IconSparkles size={15} />}
               onClick={() => acts.setSpace(resource, !resource.space)}

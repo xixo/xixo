@@ -50,9 +50,10 @@ class ResumeParkedJob < ApplicationJob
     end
 
     def answering?
-      on = Analyzer.serving(Resource.for_role(:smart))
-      return false if on.nil?
+      inference = Resource.for_role(:smart)
+      return false if inference.nil? || inference.check_error.present?
 
+      on = Analyzer.serving(inference)
       !on.is_a?(Resource::Machine) || on.connected?
     end
 

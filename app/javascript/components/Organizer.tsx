@@ -106,8 +106,9 @@ function Charter({
   administrator: boolean
   onChanged: () => void
 }) {
-  const key = space.charter?.key ?? ''
-  const { data, loading } = useQuery(
+  const [written, setWritten] = useState(space.charter ?? null)
+  const key = written?.key ?? ''
+  const { data, loading, refetch } = useQuery(
     FeedScheduleDocument,
     { key },
     { skip: key === '' },
@@ -138,7 +139,7 @@ function Charter({
       onSubmit={async (event) => {
         event.preventDefault()
         const answered = await save.execute({
-          id: held?.id ?? null,
+          id: held?.id ?? written?.id ?? null,
           spaceId: space.id,
           prompt: prompt.trim(),
           interval: Number(interval),
@@ -146,7 +147,12 @@ function Charter({
           movesPerRun: Number(moves) || null,
           bytesPerRun: bytes,
         })
-        if (answered) onChanged()
+        const saved = answered?.saveFeed?.feed
+        if (saved) {
+          setWritten({ id: saved.id, key: saved.key })
+          if (key !== '') refetch()
+          onChanged()
+        }
       }}
     >
       <Stack gap="var(--s3)">

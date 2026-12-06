@@ -47,6 +47,7 @@ query Resources($archived: Boolean) {
     machineId
     movable
     space
+    spacePossible
     charter {
       id
       key

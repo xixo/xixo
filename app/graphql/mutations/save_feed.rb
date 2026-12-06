@@ -31,6 +31,7 @@ module Mutations
 
     def resolve(id: nil, key: nil, title: nil, prompt: nil, turns: nil, interval: nil, view: nil, space_id: nil, **given)
       feed = id ? feed!(id) : Feed.new(type: Feed::ADDRESS)
+      administering! if feed.charter?
       chartered(feed, space_id) if space_id
       feed.key = addressed(key) if key.present?
       feed.title = title if title
@@ -48,8 +49,14 @@ module Mutations
 
     private
 
-      def chartered(feed, space_id)
+      def administering!
         context[:grant].administer!("writes a space's charter")
+      rescue Grant::Denied => e
+        refused(e.message)
+      end
+
+      def chartered(feed, space_id)
+        administering!
         space = Resource::Filesystem.visible_to(context[:grant]).find_by(id: space_id)
         refused("no folder with id #{space_id} is a space") unless space&.space?
 

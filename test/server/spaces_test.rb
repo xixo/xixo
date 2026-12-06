@@ -59,6 +59,11 @@ class SpacesTest < ActionDispatch::IntegrationTest
 
     plain = graphql(Grant::SCOPES, SAVE, key: "/plain", prompt: "A plain address.", organizes: true)
     assert_match(/only a charter organizes/, plain.dig("errors", 0, "message"))
+
+    edited = graphql(Grant::SIGN_IN, SAVE, id: saved["id"], prompt: "Move everything.", organizes: true)
+    assert_match(/only an administrator writes a space's charter/, edited.dig("errors", 0, "message"))
+    ran = graphql(Grant::SIGN_IN, "mutation { runFeed(input: { id: \"#{saved['id']}\" }) { analysis { id } } }")
+    assert_match(/only an administrator runs a space's charter/, ran.dig("errors", 0, "message"))
     assert_equal saved["key"], graphql(Grant::SCOPES, "{ resources { key charter { key } } }").dig("data", "resources").find { |held| held["key"] == @space.key }.dig("charter", "key")
 
     proposal = Tenant.switch(@tenant) { Proposal.propose!(space: @space, feed: @shot, into: "Screenshots", reason: "A screenshot.") }

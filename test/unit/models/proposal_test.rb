@@ -95,6 +95,28 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
+  test "a proposal settles after its move, is declined after the folder stops being a space, and is refused for a file on the space's machine" do
+    Tenant.switch(@tenant) do
+      moved = Proposal.propose!(space: @space, feed: @shot, into: "Screenshots", reason: "A screenshot.")
+      moved.update_columns(status: "moving", run_id: Run.start!(kind: "move", resource: @space, selector: {}, deadline: 1.hour.from_now).id)
+      moved.run.update_columns(status: "done")
+      @shot.references.update_all(resource_id: @space.id, locator_key: "Screenshots/Screenshot 2026-11-29.png")
+      assert_equal "done", moved.settle!.status
+
+      later = Reference.discover!(resource: @desktop, locator: { "path" => "later.png" }, locator_key: "later.png", mime: "image/png", title: "later.png").feed
+      waiting = Proposal.propose!(space: @space, feed: later, into: "", reason: "Later.")
+      @space.space!(false, grant: grant)
+      assert_equal "declined", waiting.decline!(grant).status
+
+      @space.space!(true, grant: grant)
+      @media.update!(details: @media.details.merge("machine" => @media.machine.merge("folders" => [ "/srv/xixo", "/srv/inbox" ], "writable" => [ "/srv/xixo" ])))
+      inside = Resource::Filesystem.create!(key: "media-inbox", details: { "folder" => "/srv/inbox" }, via: @media.reload)
+      near = Reference.discover!(resource: inside, locator: { "path" => "near.png" }, locator_key: "near.png", mime: "image/png", title: "near.png").feed
+      refused = assert_raises(ActiveRecord::RecordInvalid) { Proposal.propose!(space: @space, feed: near, into: "", reason: "Near.") }
+      assert_match(/lives on media already, and a move carries files from one machine to another/, refused.message)
+    end
+  end
+
   test "approving a proposal starts a move of that file into the space, and declining leaves it" do
     Tenant.switch(@tenant) do
       held = Proposal.propose!(space: @space, feed: @shot, into: "Screenshots/2026-11", reason: "A screenshot.")
