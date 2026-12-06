@@ -1,7 +1,8 @@
 class Proposal < ApplicationRecord
   include TenantScoped
 
-  STATUSES = %w[proposed approved declined moving done failed].freeze
+  STATUSES = %w[proposed approved declined moving done failed returning returned].freeze
+  UNDO_WITHIN = 30.days
   KINDS = %w[move remove].freeze
   MOVE = "move".freeze
   REMOVE = "remove".freeze
@@ -12,6 +13,7 @@ class Proposal < ApplicationRecord
   belongs_to :feed
   belongs_to :analysis, optional: true
   belongs_to :run, optional: true
+  belongs_to :undo_run, class_name: "Run", optional: true
   belongs_to :from_resource, class_name: "Resource", optional: true
 
   validates :status, inclusion: { in: STATUSES }
@@ -72,7 +74,30 @@ class Proposal < ApplicationRecord
     self
   end
 
+  def undo_until
+    decided_at && decided_at + UNDO_WITHIN
+  end
+
+  def undoable?
+    kind == MOVE && status == "done" && undo_until.present? && undo_until.future? && from_resource.present? &&
+      from_path.present? && lives_in_space?
+  end
+
+  def undo!(grant)
+    raise Resource::Refused, "proposal #{id} is #{status}, and only a finished move goes back" unless kind == MOVE && status == "done"
+    raise Resource::Refused, "#{from_path} moved more than 30 days ago, so it stays in #{space.key}" unless undo_until&.future?
+    raise Resource::Refused, "#{from_path} no longer lives in #{space.key}" unless lives_in_space?
+    raise Resource::Refused, "the folder #{from_path} came from is gone" if from_resource.nil? || from_path.blank?
+
+    folder = File.dirname(from_path)
+    started = Move.start!(grant: grant, destination: from_resource, into: folder == "." ? nil : folder,
+                          feeds: { "id" => [ feed_id.to_s ] })
+    update!(status: "returning", undo_run: started, undo_error: nil)
+    self
+  end
+
   def settle!
+    return settled_return! if status == "returning" && undo_run
     return self unless status == "moving" && run
 
     case run.status
@@ -84,6 +109,24 @@ class Proposal < ApplicationRecord
   end
 
   private
+
+    def lives_in_space?
+      feed.references.originals.where(gone_at: nil, resource_id: space_id).exists?
+    end
+
+    def settled_return!
+      moves = Move.where(run_id: undo_run_id, feed_id: feed_id)
+      failed = moves.where.not(status: "done").first
+
+      case undo_run.status
+      when "done"
+        failed ? update!(status: "done", undo_error: failed.error.presence || "the move back did not finish") : update!(status: "returned", undone_at: Time.current)
+      when "failed", "cancelled"
+        update!(status: "done", undo_error: failed&.error.presence || "the move back #{undo_run.status == 'failed' ? 'failed' : 'was cancelled'}")
+      end
+
+      self
+    end
 
     def removed!(grant, by)
       Move.movable!(from_resource, grant)

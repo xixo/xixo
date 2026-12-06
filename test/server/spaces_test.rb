@@ -13,6 +13,7 @@ class SpacesTest < ActionDispatch::IntegrationTest
     }
   GQL
   DECIDE = "mutation($id: ID!, $approve: Boolean!) { decideProposal(input: { id: $id, approve: $approve }) { proposal { id status run { id status } } } }".freeze
+  UNDO = "mutation($id: ID!) { undoProposal(input: { id: $id }) { proposal { id status } } }".freeze
 
   setup do
     @tenant = Tenant.create!(subdomain: "spaces-#{SecureRandom.hex(4)}", name: "Spaces")
@@ -86,6 +87,25 @@ class SpacesTest < ActionDispatch::IntegrationTest
 
     twice = graphql(Grant::SCOPES, DECIDE, id: proposal.id, approve: false)
     assert_match(/already moving/, twice.dig("errors", 0, "message"))
+
+    undone = graphql(Grant::SCOPES, UNDO, id: proposal.id)
+    assert_match(/only a finished move goes back/, undone.dig("errors", 0, "message"))
+
+    Tenant.switch(@tenant) do
+      proposal.update_columns(status: "done", decided_at: 1.day.ago)
+      @shot.references.update_all(resource_id: @space.id, locator_key: "Screenshots/shot.png")
+    end
+    listed = graphql(Grant::SCOPES, "{ proposals(spaceId: \"#{@space.id}\") { undoable undoUntil } }").dig("data", "proposals", 0)
+    assert_equal true, listed["undoable"]
+    assert listed["undoUntil"].present?
+
+    assert graphql(Grant::SIGN_IN - [ "xixo:resources:command" ], UNDO, id: proposal.id)["errors"].any?
+    undone = graphql(Grant::SCOPES, UNDO, id: proposal.id).dig("data", "undoProposal", "proposal")
+    assert_equal "returning", undone["status"]
+    Tenant.switch(@tenant) do
+      event = AuditEvent.where(channel: "graphql").last
+      assert_equal [ "undo_proposal", "mac-desktop", "shot.png" ], [ event.action, *event.arguments.values_at("from", "path") ]
+    end
   end
 
   private

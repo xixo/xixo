@@ -304,6 +304,11 @@ the path in the space, and proposing it proposes removing the copy outside the s
 move. An approval asks the machine to remove the copy, which checks its size and hash first, and
 the space keeps its own.
 
+A move goes back for 30 days. The queue keeps each move with the folder and path the file came from,
+and **Undo** on a moved file starts a move the other way, with the same copy, hash, and remove,
+while the file still lives in the space. A twin's removed copy does not come back, since the space
+keeps the file.
+
 A space says what its charter may do. It starts out proposing, and every move waits for a person.
 Set to organize, each move starts as the charter proposes it, up to the run's caps: 20 files and 2
 GB a run unless you set others. Past a cap the rest of the run's proposals wait in the queue, and
@@ -315,7 +320,7 @@ web, it removes nothing but a twin's copy once a person approves, and a proposal
 the space is refused. Only an administrator
 writes a charter, and approving needs `xixo:resources:command` and an operator of both machines, as
 any move does. `setSpace` makes a folder a space, `saveFeed` with `spaceId` writes a charter, `proposals` lists
-the queue, and `decideProposal` approves or declines. See the [GraphQL reference](/reference/graphql/).
+the queue, `decideProposal` approves or declines, and `undoProposal` sends a moved file back. See the [GraphQL reference](/reference/graphql/).
 
 ### Tools a machine offers
 

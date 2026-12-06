@@ -313,6 +313,59 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
+  test "a finished move goes back to the folder it came from for 30 days, and a twin's removal, an old move, or a file gone from the space do not" do
+    Tenant.switch(@tenant) do
+      moved = Proposal.propose!(space: @space, feed: @shot, into: "Screenshots", reason: "A screenshot.")
+      assert_match(/only a finished move goes back/, assert_raises(Resource::Refused) { moved.undo!(grant) }.message)
+
+      moved.update_columns(status: "done", decided_at: 2.days.ago, decided_by: "alice")
+      @shot.references.update_all(resource_id: @space.id, locator_key: "Screenshots/Screenshot 2026-11-29.png")
+      assert moved.reload.undoable?
+      assert_in_delta 28.days.from_now, moved.undo_until, 60
+
+      assert_enqueued_with(job: PlanMoveJob) { moved.undo!(grant) }
+      assert_equal "returning", moved.status
+      back = moved.undo_run
+      assert_equal [ "move", @desktop.id, "", { "id" => [ @shot.id.to_s ] } ],
+                   [ back.kind, back.resource_id, back.selector["into"], back.selector["feeds"] ]
+      assert_not moved.undoable?
+
+      Move.create!(run: back, source: @space, destination: @desktop, feed: @shot, path: "Screenshots/Screenshot 2026-11-29.png",
+                   target: "Screenshot 2026-11-29.png", size: 10, status: "failed", error: "mac-desktop already holds another file at Screenshot 2026-11-29.png")
+      back.update_columns(status: "done")
+      assert_equal "done", moved.settle!.status
+      assert_match(/already holds another file/, moved.undo_error)
+      assert moved.undoable?
+
+      Move.where(run: back).update_all(status: "done", error: nil)
+      moved.update_columns(status: "returning", undo_error: nil)
+      assert_equal "returned", moved.settle!.status
+      assert moved.undone_at.present?
+      assert_not moved.undoable?
+
+      nested = Reference.discover!(resource: @desktop, locator: { "path" => "Papers/tax.pdf", "size" => 10 }, locator_key: "Papers/tax.pdf",
+                                   mime: "application/pdf", title: "tax.pdf").feed
+      filed = Proposal.propose!(space: @space, feed: nested, into: "Finance", reason: "Tax.")
+      filed.update_columns(status: "done", decided_at: 40.days.ago)
+      nested.references.update_all(resource_id: @space.id, locator_key: "Finance/tax.pdf")
+      assert_not filed.undoable?
+      assert_match(/more than 30 days ago/, assert_raises(Resource::Refused) { filed.undo!(grant) }.message)
+
+      filed.update_columns(decided_at: 1.day.ago)
+      filed.undo!(grant)
+      assert_equal "Papers", filed.undo_run.selector["into"]
+
+      gone = Proposal.propose!(space: @space, feed: @kept.tap { |feed| feed.references.update_all(resource_id: @desktop.id) }, into: "", reason: "x")
+      gone.update_columns(status: "done", decided_at: 1.day.ago)
+      assert_match(/no longer lives in/, assert_raises(Resource::Refused) { gone.undo!(grant) }.message)
+
+      twin = Proposal.new(space: @space, feed: @shot, kind: Proposal::REMOVE, status: "done", decided_at: 1.hour.ago, reason: "x",
+                          from_resource: @desktop, from_path: "copy.png", twin_path: "Screenshots/Screenshot 2026-11-29.png")
+      twin.save!(validate: false)
+      assert_not twin.undoable?
+    end
+  end
+
   private
 
     def propose(feed, into)

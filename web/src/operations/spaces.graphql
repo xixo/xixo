@@ -12,6 +12,9 @@ query Proposals($spaceId: ID!) {
     createdAt
     decidedAt
     decidedBy
+    undoable
+    undoUntil
+    undoError
     feed {
       id
       key
@@ -43,6 +46,15 @@ mutation SetSpace($id: ID!, $space: Boolean!) {
       id
       key
       space
+    }
+  }
+}
+
+mutation UndoProposal($id: ID!) {
+  undoProposal(input: { id: $id }) {
+    proposal {
+      id
+      status
     }
   }
 }

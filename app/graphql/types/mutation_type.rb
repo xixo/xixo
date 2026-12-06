@@ -37,6 +37,7 @@ module Types
     field :export_feeds, mutation: Mutations::ExportFeeds, grants: "xixo:catalog:write"
     field :move_files, mutation: Mutations::MoveFiles, grants: "xixo:resources:command"
     field :decide_proposal, mutation: Mutations::DecideProposal, grants: "xixo:resources:command"
+    field :undo_proposal, mutation: Mutations::UndoProposal, grants: "xixo:resources:command"
     field :set_space, mutation: Mutations::SetSpace, grants: "xixo:resources:command"
     field :cancel_run, mutation: Mutations::CancelRun, grants: "xixo:catalog:write"
     field :cancel_analysis, mutation: Mutations::CancelAnalysis, grants: "xixo:catalog:write"

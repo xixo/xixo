@@ -23,6 +23,9 @@ const proposal = (overrides: Record<string, unknown> = {}) => ({
   createdAt: new Date().toISOString(),
   decidedAt: null,
   decidedBy: null,
+  undoable: false,
+  undoUntil: null,
+  undoError: null,
   feed: { id: '7', key: 'Screenshot 2026-11-29.png', title: null },
   run: null,
   ...overrides,
@@ -73,6 +76,8 @@ describe('the organizer', () => {
             status: 'done',
             decidedAt: new Date().toISOString(),
             decidedBy: 'jon',
+            undoable: true,
+            undoUntil: new Date(Date.now() + 29 * 86_400_000).toISOString(),
           }),
           proposal({
             id: '4',
@@ -95,6 +100,12 @@ describe('the organizer', () => {
               run: { id: '5', status: 'queued' },
             },
           },
+        }
+      },
+      UndoProposal: (variables) => {
+        decided.push({ undo: variables.id })
+        return {
+          undoProposal: { proposal: { id: variables.id, status: 'returning' } },
         }
       },
       SaveFeed: (variables) => ({
@@ -147,6 +158,9 @@ describe('the organizer', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Approve all 3' }))
     expect(decided.length).toBe(5)
+
+    await userEvent.click(within(queue).getByRole('button', { name: 'Undo' }))
+    expect(decided[5]).toEqual({ undo: '3' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Save charter' }))
     const saved = asked.find((held) => held.name === 'SaveFeed')

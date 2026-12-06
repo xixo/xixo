@@ -691,7 +691,10 @@ CREATE TABLE public.proposals (
     updated_at timestamp(6) without time zone NOT NULL,
     size bigint,
     kind character varying DEFAULT 'move'::character varying NOT NULL,
-    twin_path character varying
+    twin_path character varying,
+    undo_run_id bigint,
+    undone_at timestamp(6) without time zone,
+    undo_error character varying
 );
 
 ALTER TABLE ONLY public.proposals FORCE ROW LEVEL SECURITY;
@@ -2893,6 +2896,7 @@ CREATE POLICY tenant_isolation ON public.tallies USING ((tenant_id = (NULLIF(cur
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261206060000'),
 ('20261206050000'),
 ('20261206003000'),
 ('20261205230000'),

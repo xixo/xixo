@@ -19,6 +19,7 @@ import {
   type ProposalsQuery,
   RunFeedDocument,
   SaveFeedDocument,
+  UndoProposalDocument,
 } from 'xixo'
 import { useMutation, useQuery } from 'xixo/react'
 import { ago } from '../when'
@@ -62,6 +63,8 @@ const STATUS: Record<string, string> = {
   moving: 'moving',
   done: 'moved',
   failed: 'did not move',
+  returning: 'going back',
+  returned: 'back where it was',
 }
 
 const EXAMPLE =
@@ -281,6 +284,7 @@ function Queue({ space }: { space: Space }) {
     spaceId: space.id,
   })
   const decide = useAloud(DecideProposalDocument, 'That could not be decided.')
+  const undo = useAloud(UndoProposalDocument, 'That could not go back.')
   const [deciding, setDeciding] = useState<string | null>(null)
   const proposals = data?.proposals ?? []
   const open = proposals.filter((held) => held.status === 'proposed')
@@ -345,11 +349,37 @@ function Queue({ space }: { space: Space }) {
         ))}
         {decided.map((proposal) => (
           <Row key={proposal.id} proposal={proposal} space={space}>
-            <span className="organizer-status" data-status={proposal.status}>
-              {STATUS[proposal.status] ?? proposal.status}
-              {proposal.decidedBy === 'charter' ? ' by the charter' : ''}
-              {proposal.decidedAt ? ` · ${ago(proposal.decidedAt)}` : ''}
-            </span>
+            <Group gap="var(--s2)" wrap="nowrap">
+              <span className="organizer-status" data-status={proposal.status}>
+                {STATUS[proposal.status] ?? proposal.status}
+                {proposal.decidedBy === 'charter' ? ' by the charter' : ''}
+                {proposal.decidedAt ? ` · ${ago(proposal.decidedAt)}` : ''}
+                {proposal.undoError
+                  ? `. It did not go back: ${proposal.undoError}`
+                  : ''}
+              </span>
+              {proposal.undoable && (
+                <Button
+                  size="xs"
+                  variant="default"
+                  loading={deciding === `undo-${proposal.id}`}
+                  disabled={deciding !== null}
+                  title={
+                    proposal.undoUntil
+                      ? `Sends it back to where it came from. Until ${new Date(proposal.undoUntil).toLocaleDateString()}.`
+                      : undefined
+                  }
+                  onClick={async () => {
+                    setDeciding(`undo-${proposal.id}`)
+                    await undo.execute({ id: proposal.id })
+                    setDeciding(null)
+                    refetch()
+                  }}
+                >
+                  Undo
+                </Button>
+              )}
+            </Group>
           </Row>
         ))}
       </ul>
