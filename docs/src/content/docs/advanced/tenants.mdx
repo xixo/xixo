@@ -118,8 +118,9 @@ of its own. See [search](/concepts/search/#tenants).
 - Mission Control at `/jobs` would list every tenant's jobs, because Solid Queue's tables sit outside
   row-level security. xixo sets no user or password for it, so it answers `401`. Leave it closed, or
   block `/jobs` at the proxy.
-- **Settings > Updates** belongs to one tenant. Set `XIXO_UPDATES_TENANT` to its name, and its
-  administrators see and control the server's updates. Without it, no one controls them from xixo.
+- The server's updates belong to one tenant. Set `XIXO_UPDATES_TENANT` to its name, and its
+  administrators see and control them on the server's card on **Resources**. Without it, no one
+  controls them from xixo.
   See [keep xixo up to date](/guides/self-hosting/#keep-xixo-up-to-date).
 
 ## If it doesn't work

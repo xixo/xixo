@@ -6,6 +6,8 @@ import { fakeClient, show } from './support/screen'
 
 const QUIET = {
   LinkRequests: () => ({ linkRequests: [] }),
+  LinkUpdates: () => ({ administrator: true, linkUpdates: null }),
+  ServerUpdates: () => ({ serverUpdates: null }),
 }
 
 const resource = (overrides: Record<string, unknown>) => ({
@@ -64,6 +66,9 @@ const machineSaid = (overrides: Record<string, unknown>) => ({
   updates: true,
   updatesItself: false,
   updateState: 'current',
+  lastUpdatedAt: null,
+  lastRollback: null,
+  lastRollbackAt: null,
   connected: true,
   seenAt: new Date().toISOString(),
   uptime: 90000,
@@ -707,6 +712,7 @@ describe('Resources', () => {
         version: '0.3.0',
         current: false,
         updatesItself: true,
+        updateState: 'updating',
       }),
     })
     const { client, asked } = fakeClient({
@@ -747,6 +753,7 @@ describe('Resources', () => {
         version: '0.4.0',
         current: null,
         updatesItself: false,
+        updateState: 'manual',
       }),
     })
     const { client } = fakeClient({

@@ -4,12 +4,11 @@ import {
   IconActivity,
   IconArrowUpRight,
   IconDatabase,
-  IconRefresh,
   IconUser,
 } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { LinkUpdatesDocument, SetSettingDocument, SettingsDocument } from 'xixo'
+import { SetSettingDocument, SettingsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { useTitle } from '../hooks/useTitle'
 import { Face } from './Face'
@@ -22,17 +21,13 @@ const TABS = [
   { to: '/settings/activity', label: 'Activity', icon: IconActivity },
 ]
 
-const UPDATES = { to: '/settings/updates', label: 'Updates', icon: IconRefresh }
-
 export function Settings() {
   const { pathname } = useLocation()
-  const { data } = useQuery(LinkUpdatesDocument)
-  const tabs = data?.linkUpdates ? [...TABS, UPDATES] : TABS
 
   return (
     <div className="settings">
       <nav className="subnav" aria-label="Settings">
-        {tabs.map(({ to, label, icon: Icon }) => (
+        {TABS.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
             to={to}

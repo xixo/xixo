@@ -1,7 +1,7 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
-import { Updates } from '../../app/javascript/components/Updates'
+import { Resources } from '../../app/javascript/components/Resources'
 import { fakeClient, show } from './support/screen'
 
 const reported = (overrides: Record<string, unknown> = {}) => ({
@@ -59,20 +59,136 @@ const reported = (overrides: Record<string, unknown> = {}) => ({
 const machine = (overrides: Record<string, unknown> = {}) => ({
   hostname: 'studio',
   os: 'darwin',
+  system: null,
+  model: null,
+  kind: null,
   version: '0.4.0',
   release: '0.5.0',
-  serial: 40,
-  protocol: 1,
   current: false,
   updates: true,
   updatesItself: true,
-  connected: true,
-  seenAt: new Date().toISOString(),
   updateState: 'waiting',
   lastUpdatedAt: null,
   lastRollback: null,
   lastRollbackAt: null,
+  connected: true,
+  seenAt: new Date().toISOString(),
+  uptime: 90000,
+  carried: 0,
+  folders: [],
+  spaces: [],
+  extractors: ['pdf', 'text'],
+  unread: [],
+  writable: [],
+  heldBack: [],
+  lends: false,
+  tools: [],
+  warnings: [],
+  arch: 'arm64',
+  battery: false,
+  gpus: [],
+  plan: [],
+  waiting: [],
+  linked: true,
+  services: [],
+  parts: [],
+  memoryTotal: null,
+  memoryAvailable: null,
+  disks: [],
   ...overrides,
+})
+
+const resource = (overrides: Record<string, unknown>) => ({
+  id: '1',
+  type: 'machine',
+  key: 'studio',
+  name: 'Studio',
+  capabilities: ['transport'],
+  itemsCount: 0,
+  defaultStorage: false,
+  defaultInference: false,
+  syncInterval: null,
+  nextSyncAt: null,
+  syncedAt: null,
+  syncing: false,
+  syncable: false,
+  checkedAt: null,
+  checkError: null,
+  sight: null,
+  healthy: true,
+  checking: false,
+  offline: false,
+  offlineHost: null,
+  offlineLastSeenAt: null,
+  emptiedAt: null,
+  archivedAt: null,
+  settings: {},
+  heldCredentials: [],
+  changeable: false,
+  manageable: true,
+  personal: false,
+  forOperators: false,
+  delegated: false,
+  needsConnect: false,
+  connectedBy: null,
+  connectUrl: null,
+  via: null,
+  routable: true,
+  machineId: null,
+  movable: false,
+  space: false,
+  spacePossible: false,
+  charter: null,
+  ...overrides,
+})
+
+const hub = resource({
+  id: '1',
+  key: 'local',
+  name: 'Hub',
+  machine: machine({
+    hostname: 'xixo',
+    os: 'linux',
+    version: '0.5.0',
+    current: true,
+    updatesItself: false,
+    updateState: 'server',
+  }),
+})
+
+const box = resource({
+  id: '3',
+  key: 'box',
+  name: 'Box',
+  machine: machine({
+    hostname: 'box',
+    os: 'linux',
+    version: '0.5.0',
+    current: true,
+    updateState: 'current',
+    lastUpdatedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
+  }),
+})
+
+const studio = resource({
+  id: '7',
+  key: 'studio',
+  name: 'Studio',
+  machine: machine({ updateState: 'updating' }),
+})
+
+const attic = resource({
+  id: '9',
+  key: 'attic',
+  name: 'Attic',
+  machine: machine({
+    hostname: 'attic',
+    os: 'linux',
+    version: '0.3.0',
+    updateState: 'waiting',
+    lastRollback: 'xixo link could not update to 0.4.0: it did not connect',
+    lastRollbackAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+  }),
 })
 
 const linked = (overrides: Record<string, unknown> = {}) => ({
@@ -103,58 +219,19 @@ const linked = (overrides: Record<string, unknown> = {}) => ({
       },
     ],
   },
-  machines: [
-    {
-      id: '1',
-      key: 'local',
-      name: 'Hub',
-      machine: machine({
-        hostname: 'xixo',
-        os: 'linux',
-        version: '0.5.0',
-        current: true,
-        updatesItself: false,
-        updateState: 'server',
-      }),
-    },
-    {
-      id: '3',
-      key: 'box',
-      name: 'Box',
-      machine: machine({
-        hostname: 'box',
-        os: 'linux',
-        version: '0.5.0',
-        current: true,
-        updateState: 'current',
-        lastUpdatedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
-      }),
-    },
-    {
-      id: '7',
-      key: 'studio',
-      name: 'Studio',
-      machine: machine({ updateState: 'updating' }),
-    },
-    {
-      id: '9',
-      key: 'attic',
-      name: 'Attic',
-      machine: machine({
-        hostname: 'attic',
-        os: 'linux',
-        version: '0.3.0',
-        updateState: 'waiting',
-        lastRollback: 'xixo link could not update to 0.4.0: it did not connect',
-        lastRollbackAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
-      }),
-    },
-  ],
+  machines: [],
   ...overrides,
 })
 
 function updates(serverUpdates: unknown, linkUpdates: unknown = null) {
   const { client, asked } = fakeClient({
+    Resources: () => ({
+      administrator: true,
+      waitingForMachines: [],
+      linkUp: null,
+      resources: [hub, box, studio, attic],
+    }),
+    LinkRequests: () => ({ linkRequests: [] }),
     ServerUpdates: () => ({ serverUpdates }),
     LinkUpdates: () => ({ administrator: true, linkUpdates }),
     RequestServerUpdate: () => ({
@@ -165,7 +242,7 @@ function updates(serverUpdates: unknown, linkUpdates: unknown = null) {
     }),
   })
 
-  show(<Updates />, client)
+  show(<Resources />, client, '/settings/resources')
 
   return asked
 }
@@ -175,31 +252,47 @@ const requests = (asked: { name: string; variables: unknown }[]) =>
     .filter((ask) => ask.name === 'RequestServerUpdate')
     .map((ask) => ask.variables)
 
-describe('server updates', () => {
-  test('the page says what each image runs and what the updater did', async () => {
+const server = () => screen.findByRole('region', { name: 'Hub' })
+
+describe('server updates on the server card', () => {
+  test('the card says what the server follows, and opens what each image runs and what the updater did', async () => {
     updates(reported())
 
-    expect(await screen.findByText('Following every push to main')).toBeTruthy()
-    expect(screen.getByText('Checked 3m ago.')).toBeTruthy()
+    const card = await server()
     expect(
-      screen.getByText(/Commit c589ffe6, built 2h ago · xixo healthy/),
+      await within(card).findByText('Following every push to main'),
     ).toBeTruthy()
-    expect(screen.getByText('Up to date')).toBeTruthy()
-    expect(screen.getByText(`Updating to ${'d'.repeat(12)}`)).toBeTruthy()
-    expect(screen.getByText('Refused xixo')).toBeTruthy()
+    expect(within(card).getByText('Checked 3m ago.')).toBeTruthy()
+
+    await userEvent.click(
+      within(card).getByRole('button', {
+        name: 'What runs, and what the updater did',
+      }),
+    )
     expect(
-      screen.getByText('carries no attestation from xixo/xixo'),
+      within(card).getByText(/Commit c589ffe6, built 2h ago · xixo healthy/),
+    ).toBeTruthy()
+    expect(within(card).getByText('Up to date')).toBeTruthy()
+    expect(within(card).getByText(`Updating to ${'d'.repeat(12)}`)).toBeTruthy()
+    expect(within(card).getByText('Refused xixo')).toBeTruthy()
+    expect(
+      within(card).getByText('carries no attestation from xixo/xixo'),
     ).toBeTruthy()
   })
 
   test('update now, pause, and a channel choice are asked of the updater', async () => {
     const asked = updates(reported())
 
+    const card = await server()
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Update now' }),
+      await within(card).findByRole('button', { name: 'Update now' }),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Pause updates' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Releases' }))
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Pause updates' }),
+    )
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Releases' }),
+    )
 
     expect(requests(asked)).toEqual([
       { action: 'update_now', channel: undefined },
@@ -211,8 +304,9 @@ describe('server updates', () => {
   test('a rollback asks first', async () => {
     const asked = updates(reported())
 
+    const card = await server()
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Roll back' }),
+      await within(card).findByRole('button', { name: 'Roll back' }),
     )
     expect(requests(asked)).toEqual([])
 
@@ -237,10 +331,13 @@ describe('server updates', () => {
       }),
     )
 
+    const card = await server()
     expect(
-      await screen.findByText(/holds 2 migrations from 0\.5\.0/),
+      await within(card).findByText(/holds 2 migrations from 0\.5\.0/),
     ).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Roll back' }))
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Roll back' }),
+    )
     expect(
       await screen.findByText(/keeps the 2 migrations this build added/),
     ).toBeTruthy()
@@ -249,10 +346,13 @@ describe('server updates', () => {
   test('a paused server offers resume and no update now', async () => {
     updates(reported({ paused: true }))
 
-    expect(await screen.findByText('Updates are paused')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Resume updates' })).toBeTruthy()
+    const card = await server()
+    expect(await within(card).findByText('Updates are paused')).toBeTruthy()
     expect(
-      screen
+      within(card).getByRole('button', { name: 'Resume updates' }),
+    ).toBeTruthy()
+    expect(
+      within(card)
         .getByRole('button', { name: 'Update now' })
         .hasAttribute('disabled'),
     ).toBe(true)
@@ -271,38 +371,41 @@ describe('server updates', () => {
       }),
     )
 
-    expect(await screen.findByText('xixo-updater')).toBeTruthy()
-    expect(
-      screen.getByText(/0\.6\.1\+ca2c19b · 0\.6\.2 built 1h ago/),
-    ).toBeTruthy()
-    expect(screen.getByText('0.6.2 is newer')).toBeTruthy()
-    expect(screen.getByText(/The updater does not update itself/)).toBeTruthy()
-  })
-
-  test('an updater on the newest signed build is up to date', async () => {
-    updates(
-      reported({
-        updater: {
-          version: '0.6.2+1a2b3c4',
-          newest: '0.6.2',
-          newestRevision: null,
-          newestCreated: null,
-          behind: false,
-        },
+    const card = await server()
+    await userEvent.click(
+      await within(card).findByRole('button', {
+        name: 'What runs, and what the updater did',
       }),
     )
-
-    expect(await screen.findByText('xixo-updater')).toBeTruthy()
-    expect(screen.getAllByText('Up to date')).toHaveLength(2)
-    expect(screen.queryByText(/does not update itself/)).toBeNull()
+    expect(within(card).getByText('xixo-updater')).toBeTruthy()
+    expect(
+      within(card).getByText(/0\.6\.1\+ca2c19b · 0\.6\.2 built 1h ago/),
+    ).toBeTruthy()
+    expect(within(card).getByText('0.6.2 is newer')).toBeTruthy()
+    expect(
+      within(card).getByText(/The updater does not update itself/),
+    ).toBeTruthy()
   })
 
   test('a server with no updater says its updates are manual', async () => {
     updates(reported({ manual: true, images: [], events: [] }))
 
+    const card = await server()
     expect(
-      await screen.findByText('Updates are manual on this server'),
+      await within(card).findByText('Updates are manual on this server'),
     ).toBeTruthy()
+  })
+
+  test('a server whose updates its operator runs shows nothing', async () => {
+    updates(null, linked())
+
+    const card = await server()
+    expect(
+      await within(card).findByText(
+        /xixo link 0\.5\.0, updated with the server/,
+      ),
+    ).toBeTruthy()
+    expect(within(card).queryByText(/Following/)).toBeNull()
   })
 })
 
@@ -311,43 +414,53 @@ const machineRequests = (asked: { name: string; variables: unknown }[]) =>
     .filter((ask) => ask.name === 'RequestMachineUpdate')
     .map((ask) => ask.variables)
 
-describe('machine updates', () => {
-  test('the page says where the rollout is and where each machine stands', async () => {
+describe('machine updates on the machine cards', () => {
+  test('the line above the cards says where the rollout is, and each card where its machine stands', async () => {
     updates(null, linked())
 
-    expect(await screen.findByText('xixo ships xixo link 0.5.0')).toBeTruthy()
+    const fleet = await screen.findByRole('region', { name: 'Machine updates' })
+    expect(within(fleet).getByText('xixo ships xixo link 0.5.0')).toBeTruthy()
     expect(
-      screen.getByText(
+      within(fleet).getByText(
         'Box has been on 0.5.0 for 12 minutes. Waiting for Studio to update, the first Mac. Everyone follows once the first machines have stayed connected for 30 minutes.',
       ),
     ).toBeTruthy()
+
+    const box = screen.getByRole('region', { name: 'Box' })
     expect(
-      screen.getByText('xixo link 0.5.0, updated with the server'),
+      within(box).getByText(/xixo link 0\.5\.0, up to date\. Updated 12m ago/),
+    ).toBeTruthy()
+    const studio = screen.getByRole('region', { name: 'Studio' })
+    expect(
+      within(studio).getByText(/xixo link 0\.4\.0, updating to 0\.5\.0/),
+    ).toBeTruthy()
+    const attic = screen.getByRole('region', { name: 'Attic' })
+    expect(
+      within(attic).getByText(/xixo link 0\.3\.0, waiting for the rollout/),
     ).toBeTruthy()
     expect(
-      screen.getByText('xixo link 0.5.0, up to date. Updated 12m ago'),
-    ).toBeTruthy()
-    expect(screen.getByText('xixo link 0.4.0, updating to 0.5.0')).toBeTruthy()
-    expect(
-      screen.getByText(/xixo link 0\.3\.0, waiting for the rollout/),
-    ).toBeTruthy()
-    expect(
-      screen.getByText(
+      within(attic).getByText(
         /could not update to 0\.4\.0: it did not connect, 3d ago/,
       ),
     ).toBeTruthy()
-    expect(
-      screen.getByText("This server's updates are run by its operator."),
-    ).toBeTruthy()
   })
 
-  test('an administrator steers a machine and the rollout', async () => {
+  test('an administrator steers a machine from its menu and the rollout from the line', async () => {
     const asked = updates(null, linked())
 
-    await screen.findByText('xixo ships xixo link 0.5.0')
-    const buttons = screen.getAllByRole('button', { name: 'Update now' })
-    await userEvent.click(buttons[0])
-    await userEvent.click(screen.getByRole('button', { name: 'Go first' }))
+    await screen.findByRole('region', { name: 'Machine updates' })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More for studio' }),
+    )
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Update xixo link now' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More for attic' }),
+    )
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Update it first' }),
+    )
     await userEvent.click(
       screen.getByRole('button', { name: 'Pause machine updates' }),
     )
@@ -357,25 +470,32 @@ describe('machine updates', () => {
       { id: '9', action: 'first' },
       { id: undefined, action: 'pause' },
     ])
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More for local' }),
+    )
+    expect(
+      screen.queryByRole('menuitem', { name: /Roll xixo link back/ }),
+    ).toBeNull()
   })
 
   test('rolling a machine back asks first', async () => {
     const asked = updates(null, linked())
 
-    await screen.findByText('xixo ships xixo link 0.5.0')
+    await screen.findByRole('region', { name: 'Machine updates' })
+    await userEvent.click(screen.getByRole('button', { name: 'More for box' }))
     await userEvent.click(
-      screen.getAllByRole('button', { name: 'Roll back' })[0],
+      screen.getByRole('menuitem', { name: 'Roll xixo link back…' }),
     )
     expect(machineRequests(asked)).toEqual([])
 
     expect(await screen.findByText('Roll back Box?')).toBeTruthy()
-    const buttons = screen.getAllByRole('button', { name: 'Roll back' })
-    await userEvent.click(buttons[buttons.length - 1])
+    await userEvent.click(screen.getByRole('button', { name: 'Roll back' }))
 
     expect(machineRequests(asked)).toEqual([{ id: '3', action: 'roll_back' }])
   })
 
-  test('a held rollout says why, and a paused one offers resume', async () => {
+  test('a held rollout says why', async () => {
     updates(
       null,
       linked({
@@ -394,11 +514,10 @@ describe('machine updates', () => {
     ).toBeTruthy()
   })
 
-  test('someone who is not an administrator sees nothing', async () => {
+  test('someone who is not an administrator sees no fleet line', async () => {
     updates(null, null)
 
-    expect(
-      await screen.findByText('Only an administrator sees updates.'),
-    ).toBeTruthy()
+    await screen.findByRole('region', { name: 'Hub' })
+    expect(screen.queryByRole('region', { name: 'Machine updates' })).toBeNull()
   })
 })

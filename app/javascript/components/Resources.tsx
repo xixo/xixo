@@ -11,7 +11,9 @@ import {
 import {
   IconArchive,
   IconArchiveOff,
+  IconArrowBackUp,
   IconArrowsMove,
+  IconArrowUpRight,
   IconCheck,
   IconChevronDown,
   IconClock,
@@ -43,6 +45,7 @@ import {
   ArchiveResourceDocument,
   CheckResourceDocument,
   DeleteResourceDocument,
+  LinkUpdatesDocument,
   RequestMachineUpdateDocument,
   ResourcesDocument,
   SetDefaultInferenceDocument,
@@ -93,6 +96,17 @@ import { RunsDialog } from './Runs'
 import { useAloud, useSay } from './Say'
 import { Intro } from './Settings'
 import { Sure } from './Sure'
+import {
+  canGoFirst,
+  canUpdateNow,
+  Fleet,
+  type LinkUpdates,
+  type Rollout,
+  rollbackSaid,
+  ServerUpdates,
+  steerable,
+  updateFact,
+} from './Updating'
 
 interface Resource {
   id: string
@@ -141,6 +155,10 @@ interface Resource {
     current?: boolean | null
     updates: boolean
     updatesItself: boolean
+    updateState: string
+    lastUpdatedAt?: string | null
+    lastRollback?: string | null
+    lastRollbackAt?: string | null
     connected: boolean
     seenAt?: string | null
     uptime?: number | null
@@ -347,7 +365,10 @@ export function partSaid(part: Part) {
   return part.warning ? `${said}: ${part.warning}` : said
 }
 
-function facts(machine: NonNullable<Resource['machine']>, place: Place) {
+function facts(
+  machine: NonNullable<Resource['machine']>,
+  release?: string | null,
+) {
   if (!machine.linked && !machine.connected && !machine.seenAt) return []
 
   return [
@@ -355,28 +376,8 @@ function facts(machine: NonNullable<Resource['machine']>, place: Place) {
     ...machine.parts.map(partSaid),
     heldBack(machine.heldBack),
     waitingOn(machine.waiting, machine.connected),
-    linkVersion(machine, place),
+    updateFact(machine, release ?? machine.release),
   ].filter((line): line is string => Boolean(line))
-}
-
-function linkVersion(machine: NonNullable<Resource['machine']>, place: Place) {
-  if (!machine.version) return null
-
-  const running = `xixo link ${machine.version}`
-  if (!place.local && !machine.updatesItself)
-    return `${running}. Run the link-up command again so it updates itself`
-  if (machine.current === true) return `${running}, up to date`
-  if (machine.current !== false) return running
-
-  const target =
-    machine.release && machine.release !== machine.version
-      ? machine.release
-      : 'the build xixo ships'
-
-  if (place.local) return `${running}, updated with xixo`
-  if (!machine.updates) return `${running}, updates paused`
-
-  return `${running}, updating to ${target}`
 }
 
 const HELD_BACK: Record<string, string> = {
@@ -544,6 +545,13 @@ export function Resources() {
   const [moving, setMoving] = useState<Moving | null>(null)
   const [organizing, setOrganizing] = useState<Resource | null>(null)
   const spacing = useAloud(SetSpaceDocument, 'That could not be changed.')
+  const steering = useAloud(
+    RequestMachineUpdateDocument,
+    'xixo could not steer that update.',
+  )
+  const [backing, setBacking] = useState<Resource | null>(null)
+  const updating = useQuery(LinkUpdatesDocument)
+  const linked = (updating.data?.linkUpdates ?? null) as LinkUpdates | null
   const arrived = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -668,6 +676,18 @@ export function Resources() {
     setSpace: async (resource, space) => {
       const answered = await spacing.execute({ id: resource.id, space })
       if (answered) refetch()
+    },
+    steer: async (resource, action) => {
+      if (action === 'roll_back' && resource) return setBacking(resource)
+
+      const answered = await steering.execute({
+        id: resource?.id,
+        action,
+      })
+      if (!answered) return
+
+      refetch()
+      updating.refetch()
     },
     remove: (resource) => setDeleting(resource),
     showTo: async (resource, everyone) => {
@@ -823,6 +843,14 @@ export function Resources() {
         />
       )}
 
+      {!shelved && linked && (
+        <Fleet
+          linked={linked}
+          busy={steering.loading}
+          onSteer={(action) => acts.steer(null, action)}
+        />
+      )}
+
       {!shelved && administrator && (
         <AskingLine
           requests={asking.requests}
@@ -883,11 +911,39 @@ export function Resources() {
           putting={group.machine ? putting === group.machine.id : false}
           administrator={administrator}
           acts={acts}
+          release={linked?.release}
+          rollout={linked?.rollout}
           onAdd={() => setAdding({ place: group.place.key, choosing: false })}
           onChanged={refetch}
           row={(resource, mode) => row(resource, group, mode)}
         />
       ))}
+
+      {backing && (
+        <Sure
+          opened
+          onClose={() => setBacking(null)}
+          onSure={async () => {
+            const held = backing
+            setBacking(null)
+            const answered = await steering.execute({
+              id: held.id,
+              action: 'roll_back',
+            })
+            if (answered) {
+              refetch()
+              updating.refetch()
+            }
+          }}
+          title={`Roll back ${named(backing)}?`}
+          verb="Roll back"
+          loading={steering.loading}
+        >
+          xixo link on the machine goes back to the release before, which it
+          still holds. xixo offers the current release again at its next
+          rollout.
+        </Sure>
+      )}
 
       {!shelved && administrator && linkUp && (
         <LinkUpTile onLinkUp={() => setLinkingUp(true)} />
@@ -970,6 +1026,7 @@ interface Acts {
   putAway: (resource: Resource, archived: boolean) => void
   remove: (resource: Resource) => void
   showTo: (resource: Resource, everyone: boolean) => void
+  steer: (resource: Resource | null, action: string) => void
 }
 
 function MachineCard({
@@ -979,6 +1036,8 @@ function MachineCard({
   putting,
   administrator,
   acts,
+  release,
+  rollout,
   onAdd,
   onChanged,
   row,
@@ -989,6 +1048,8 @@ function MachineCard({
   putting: boolean
   administrator: boolean
   acts: Acts
+  release?: string | null
+  rollout?: Rollout | null
   onAdd: () => void
   onChanged: () => void
   row: (resource: Resource, mode?: Mode) => ReactNode
@@ -1002,7 +1063,8 @@ function MachineCard({
     resource?.checkError && !resource.checking && !away
       ? humane(resource.checkError)
       : null
-  const said = machine ? facts(machine, place) : []
+  const said = machine ? facts(machine, release) : []
+  const wentBack = machine ? rollbackSaid(machine) : null
   const heard = Boolean(
     machine && (machine.linked || machine.connected || machine.seenAt),
   )
@@ -1066,12 +1128,16 @@ function MachineCard({
               open={open}
               onDetails={() => setOpen((held) => !held)}
               acts={acts}
+              rollout={rollout}
             />
           </div>
         )}
       </header>
 
       {said.length > 0 && <p className="machine-facts">{said.join(' · ')}</p>}
+      {wentBack && <div className="rrow-notice">{wentBack}</div>}
+
+      {place.local && administrator && <ServerUpdates />}
 
       {resource && heard && (
         <Shares
@@ -1398,6 +1464,7 @@ function More({
   open,
   onDetails,
   acts,
+  rollout,
 }: {
   resource: Resource
   administrator: boolean
@@ -1406,7 +1473,11 @@ function More({
   open: boolean
   onDetails: () => void
   acts: Acts
+  rollout?: Rollout | null
 }) {
+  const machine = resource.type === MACHINE ? resource.machine : null
+  const steers = Boolean(administrator && machine && steerable(machine))
+
   return (
     <>
       <button
@@ -1453,6 +1524,33 @@ function More({
           >
             What it has done
           </Menu.Item>
+          {steers && machine && (
+            <>
+              <Menu.Divider />
+              {canUpdateNow(machine) && (
+                <Menu.Item
+                  leftSection={<IconRefresh size={15} />}
+                  onClick={() => acts.steer(resource, 'update_now')}
+                >
+                  Update xixo link now
+                </Menu.Item>
+              )}
+              {canGoFirst(machine, rollout) && (
+                <Menu.Item
+                  leftSection={<IconArrowUpRight size={15} />}
+                  onClick={() => acts.steer(resource, 'first')}
+                >
+                  Update it first
+                </Menu.Item>
+              )}
+              <Menu.Item
+                leftSection={<IconArrowBackUp size={15} />}
+                onClick={() => acts.steer(resource, 'roll_back')}
+              >
+                Roll xixo link back…
+              </Menu.Item>
+            </>
+          )}
           {resource.movable && (
             <Menu.Item
               leftSection={<IconArrowsMove size={15} />}

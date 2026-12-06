@@ -64,6 +64,9 @@ query Resources($archived: Boolean) {
       updates
       updatesItself
       updateState
+      lastUpdatedAt
+      lastRollback
+      lastRollbackAt
       connected
       seenAt
       uptime
