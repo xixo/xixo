@@ -27,7 +27,7 @@ func TestCommands(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := command(context.Background(), nil, nil, out); err != nil || !strings.Contains(out.String(), "  status     Show this machine's name in xixo") {
+	if err := command(context.Background(), nil, nil, out); err != nil || !strings.Contains(out.String(), "  status         Show this machine's name in xixo") {
 		t.Fatalf("no command printed %q, %v", out, err)
 	}
 

@@ -22,9 +22,10 @@ var commands = []about{
 	{"status", "", "Show this machine's name in xixo, its folders, and whether xixo link is running.", true},
 	{"version", "", "Print the version of xixo link.", true},
 	{"help", "", "Show this list.", true},
-	{"login", "--xixo URL", "Sign in to xixo from this computer, to add machines over ssh.", true},
+	{"login", "--xixo URL", "Sign in to xixo from this computer, to add machines over ssh and to push to its repositories.", true},
 	{"add", "HOST [FOLDER[:rw] ...]", "Link up a machine over ssh, from this computer. It installs xixo link there and enrolls it.", true},
 	{"remove", "HOST", "Unlink a machine over ssh: uninstall xixo link there and put the machine away in xixo.", true},
+	{"git-credential", "get", "Hand git the token for a xixo you signed in to. Git runs this as a credential helper.", false},
 	{"setup", "--xixo URL --issuer URL [FOLDER[:rw] ...]", "Save the address of xixo and the folders to share.", false},
 	{"unit", "--template PATH [--user NAME]", "Print the systemd service for this machine.", false},
 	{"up", "", "Link up this machine. It waits until an administrator approves it in xixo.", false},
@@ -54,7 +55,7 @@ func help(out io.Writer) {
 	fmt.Fprintln(out, style.Bold("Commands:"))
 	listed(out, true)
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, style.Bold("The install command and the services run these:"))
+	fmt.Fprintln(out, style.Bold("The install command, the services, and git run these:"))
 	listed(out, false)
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, "Run xixo-link COMMAND -h to see what a command takes.")
@@ -72,7 +73,7 @@ func help(out io.Writer) {
 func listed(out io.Writer, everyday bool) {
 	for _, held := range commands {
 		if held.everyday == everyday {
-			fmt.Fprintf(out, "  %-10s %s\n", held.name, held.says)
+			fmt.Fprintf(out, "  %-14s %s\n", held.name, held.says)
 		}
 	}
 }

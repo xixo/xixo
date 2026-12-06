@@ -448,6 +448,12 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		fmt.Fprintf(stdout, "\nSigned in to %s. The sign-in is kept in %s.\n", strings.TrimSuffix(*xixo, "/"), person.DefaultPath())
 
 		return nil
+	case "git-credential":
+		if err := parse(); err != nil {
+			return err
+		}
+
+		return loginStore().Credential(ctx, dial.Client(dial.Answered), set.Arg(0), stdin, stdout)
 	case "add":
 		xixo := set.String("xixo", "", "the address of xixo, when you are signed in to more than one")
 		user := set.String("user", "", "the account on the machine that owns the folders, by default the one ssh signs in as")
