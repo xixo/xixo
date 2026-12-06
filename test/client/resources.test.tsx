@@ -149,6 +149,14 @@ const studio = resource({
   }),
 })
 
+const open = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name }))
+  return screen.findByRole('dialog', { name })
+}
+
+const close = (name: string) =>
+  userEvent.click(screen.getByRole('button', { name: `Close ${name}` }))
+
 function resources(administrator: boolean) {
   return fakeClient({
     ...QUIET,
@@ -167,6 +175,7 @@ describe('Resources', () => {
       ),
     ).toBeTruthy()
 
+    await open('Hub')
     await userEvent.click(
       screen.getByRole('button', { name: 'More for household' }),
     )
@@ -198,6 +207,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
+    await open('Hub')
     expect(
       await screen.findByText(/found nothing here, so its items stay/),
     ).toBeTruthy()
@@ -206,6 +216,7 @@ describe('Resources', () => {
   test('an administrator sees no such notice', async () => {
     show(<Resources />, resources(true).client, '/settings/resources')
 
+    await open('Hub')
     expect(
       await screen.findByRole('heading', { name: 'Household' }),
     ).toBeTruthy()
@@ -221,6 +232,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
+    await open('Hub')
     await userEvent.click(
       await screen.findByRole('button', { name: 'More for household' }),
     )
@@ -267,23 +279,30 @@ describe('Resources', () => {
     )
     expect(headings).toEqual(['Hub', 'Studio'])
 
-    const server = screen.getByRole('region', { name: 'Hub' })
-    expect(within(server).getByText('Where xixo runs')).toBeTruthy()
+    const tile = screen.getByRole('region', { name: 'Hub' })
+    expect(within(tile).getByText('Where xixo runs')).toBeTruthy()
+    expect(within(tile).getByText('xixo link 0.4.0, up to date')).toBeTruthy()
+    expect(within(tile).getByText('1 folder · Household')).toBeTruthy()
+    expect(within(tile).queryByText('/data/files')).toBeNull()
+    expect(screen.getByText(/Drops land in/).textContent).toBe(
+      'Drops land in Household on Hub',
+    )
+
+    const server = await open('Hub')
     expect(
       within(server).getByText(
         'Reads every kind of file · xixo link 0.4.0, up to date',
       ),
     ).toBeTruthy()
+    expect(within(server).getByText('Folders')).toBeTruthy()
     expect(within(server).getByText('/data/files')).toBeTruthy()
     expect(within(server).queryByText(/Found Ollama/)).toBeNull()
+    expect(within(server).getByText('Storage')).toBeTruthy()
     expect(within(server).getByText('Household')).toBeTruthy()
     expect(within(server).getByText('drops land here')).toBeTruthy()
     expect(
       within(server).getByRole('button', { name: /Add to Hub/ }),
     ).toBeTruthy()
-    expect(screen.getByText(/Drops land in/).textContent).toBe(
-      'Drops land in Household on Hub',
-    )
   })
 
   test('a model server sits under the machine it is reached through, and anything else sits under this server', async () => {
@@ -319,12 +338,19 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const machine = await screen.findByRole('region', { name: 'Studio' })
+    const tile = await screen.findByRole('region', { name: 'Studio' })
+    expect(within(tile).getByText('2 folders · Ollama')).toBeTruthy()
+
+    const machine = await open('Studio')
+    expect(
+      within(machine).getByText('Models', { selector: '.machine-group-label' }),
+    ).toBeTruthy()
     expect(within(machine).getByText('Ollama')).toBeTruthy()
     expect(within(machine).getByText('answers questions')).toBeTruthy()
     expect(within(machine).queryByText(/Found Ollama/)).toBeNull()
+    await close('Studio')
 
-    const server = screen.getByRole('region', { name: 'Hub' })
+    const server = await open('Hub')
     expect(within(server).getByText('A model server')).toBeTruthy()
     expect(screen.getByText(/Questions go to/).textContent).toBe(
       'Questions go to Ollama on Studio',
@@ -363,6 +389,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
+    await open('Studio')
     await userEvent.click(
       await screen.findByRole('button', { name: /Add to Studio/ }),
     )
@@ -552,7 +579,7 @@ describe('Resources', () => {
     ).toEqual({ id: '40', off: [] })
   })
 
-  test('a machine card lists the folders it shares as the folders in the catalog, marks the writable ones, and an administrator turns a line of the plan off', async () => {
+  test('a machine dialog lists the folders it shares as the folders in the catalog, marks the writable ones, and an administrator turns a line of the plan off', async () => {
     const sharing = resource({
       ...studio,
       machine: machineSaid({
@@ -598,7 +625,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const card = await screen.findByRole('region', { name: 'Studio' })
+    const card = await open('Studio')
     const shared = within(card).getByRole('list', {
       name: 'Folders studio shares',
     })
@@ -662,6 +689,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
+    await open('Studio')
     await userEvent.click(
       await screen.findByRole('button', { name: 'More for studio-media' }),
     )
@@ -686,7 +714,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const card = await screen.findByRole('region', { name: 'Studio' })
+    const card = await open('Studio')
     expect(within(card).getByText('/srv/photos')).toBeTruthy()
     expect(within(card).queryByRole('button', { name: /Add to/ })).toBeNull()
   })
@@ -699,12 +727,14 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const card = await screen.findByRole('region', { name: 'Studio' })
+    const card = await open('Studio')
     expect(within(card).getByText('/srv/photos')).toBeTruthy()
+    expect(within(card).getByText('Plan')).toBeTruthy()
+    expect(within(card).getByText('Catalog media and photos.')).toBeTruthy()
     expect(within(card).queryByRole('switch')).toBeNull()
   })
 
-  test('a machine card shows its xixo link version, and an administrator pauses its updates', async () => {
+  test('a machine tile shows its xixo link version, and an administrator pauses its updates', async () => {
     const behind = resource({
       ...studio,
       machine: machineSaid({
@@ -725,19 +755,17 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const card = await screen.findByRole('region', { name: 'Studio' })
+    const tile = await screen.findByRole('region', { name: 'Studio' })
     expect(
-      within(card).getByText(/xixo link 0\.3\.0, updating to 0\.4\.0/),
+      within(tile).getByText(/xixo link 0\.3\.0, updating to 0\.4\.0/),
     ).toBeTruthy()
 
     const server = await screen.findByRole('region', { name: 'Hub' })
     expect(within(server).queryByText(/updating to/)).toBeNull()
-    expect(
-      within(server).queryByLabelText('Update xixo link automatically'),
-    ).toBeNull()
 
+    const card = await open('Studio')
     await userEvent.click(
-      within(card).getByLabelText('Update xixo link automatically'),
+      within(card).getByLabelText(/^Update xixo link automatically/),
     )
 
     expect(
@@ -763,15 +791,17 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const card = await screen.findByRole('region', { name: 'Studio' })
+    const tile = await screen.findByRole('region', { name: 'Studio' })
     expect(
-      within(card).getByText(
+      within(tile).getByText(
         /xixo link 0\.4\.0\. Run the link-up command again so it updates itself/,
       ),
     ).toBeTruthy()
-    expect(within(card).queryByText(/up to date/)).toBeNull()
+    expect(within(tile).queryByText(/up to date/)).toBeNull()
+
+    const card = await open('Studio')
     expect(
-      within(card).queryByLabelText('Update xixo link automatically'),
+      within(card).queryByLabelText(/^Update xixo link automatically/),
     ).toBeNull()
   })
 })

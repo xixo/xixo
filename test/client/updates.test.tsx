@@ -252,9 +252,17 @@ const requests = (asked: { name: string; variables: unknown }[]) =>
     .filter((ask) => ask.name === 'RequestServerUpdate')
     .map((ask) => ask.variables)
 
-const server = () => screen.findByRole('region', { name: 'Hub' })
+const open = async (name: string) => {
+  await userEvent.click(await screen.findByRole('button', { name }))
+  return screen.findByRole('dialog', { name })
+}
 
-describe('server updates on the server card', () => {
+const close = (name: string) =>
+  userEvent.click(screen.getByRole('button', { name: `Close ${name}` }))
+
+const server = () => open('Hub')
+
+describe('server updates in the server dialog', () => {
   test('the card says what the server follows, and opens what each image runs and what the updater did', async () => {
     updates(reported())
 
@@ -414,7 +422,7 @@ const machineRequests = (asked: { name: string; variables: unknown }[]) =>
     .filter((ask) => ask.name === 'RequestMachineUpdate')
     .map((ask) => ask.variables)
 
-describe('machine updates on the machine cards', () => {
+describe('machine updates on the machine tiles', () => {
   test('the line above the cards says where the rollout is, and each card where its machine stands', async () => {
     updates(null, linked())
 
@@ -449,18 +457,22 @@ describe('machine updates on the machine cards', () => {
     const asked = updates(null, linked())
 
     await screen.findByRole('region', { name: 'Machine updates' })
+    await open('Studio')
     await userEvent.click(
       screen.getByRole('button', { name: 'More for studio' }),
     )
     await userEvent.click(
       screen.getByRole('menuitem', { name: 'Update xixo link now' }),
     )
+    await close('Studio')
+    await open('Attic')
     await userEvent.click(
       screen.getByRole('button', { name: 'More for attic' }),
     )
     await userEvent.click(
       screen.getByRole('menuitem', { name: 'Update it first' }),
     )
+    await close('Attic')
     await userEvent.click(
       screen.getByRole('button', { name: 'Pause machine updates' }),
     )
@@ -471,6 +483,7 @@ describe('machine updates on the machine cards', () => {
       { id: undefined, action: 'pause' },
     ])
 
+    await open('Hub')
     await userEvent.click(
       screen.getByRole('button', { name: 'More for local' }),
     )
@@ -483,6 +496,7 @@ describe('machine updates on the machine cards', () => {
     const asked = updates(null, linked())
 
     await screen.findByRole('region', { name: 'Machine updates' })
+    await open('Box')
     await userEvent.click(screen.getByRole('button', { name: 'More for box' }))
     await userEvent.click(
       screen.getByRole('menuitem', { name: 'Roll xixo link back…' }),

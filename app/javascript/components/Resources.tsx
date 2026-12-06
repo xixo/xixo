@@ -4,6 +4,7 @@ import {
   Button,
   Loader,
   Menu,
+  Modal,
   NumberInput,
   Popover,
   Switch,
@@ -40,7 +41,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArchiveResourceDocument,
   CheckResourceDocument,
@@ -86,7 +87,6 @@ import {
   type LinkUpInfo,
   LinkUpTile,
   type PlanLine,
-  PlanLines,
   useLinkRequests,
 } from './LinkUp'
 import { MachineIcon } from './MachineIcon'
@@ -458,10 +458,100 @@ function placed(rows: Resource[]) {
   )
 }
 
+const PLAN_KEYS: Record<string, string> = {
+  catalog: 'Catalog',
+  keep: 'Keep',
+  extract: 'Extract',
+  models: 'Models',
+  updates: 'Updates',
+}
+
+const CHIPS: Record<string, [string, string | null]> = {
+  catalog: ['Catalogs', null],
+  keep: ['Keeps files', 'Keeps nothing'],
+  extract: ['Extracts text', null],
+  models: ['Runs models', null],
+}
+
+function chips(machine: NonNullable<Resource['machine']>) {
+  return machine.plan.flatMap((line) => {
+    const [on, off] = CHIPS[line.key] ?? [line.says, null]
+    const said = line.on && line.possible ? on : off
+
+    return said ? [said] : []
+  })
+}
+
+function sorted(rows: Resource[]) {
+  const folders = rows.filter((resource) => resource.type === 'filesystem')
+  const storage = rows.filter(
+    (resource) =>
+      resource.type !== 'filesystem' &&
+      resource.capabilities.includes('storage'),
+  )
+  const models = rows.filter(
+    (resource) =>
+      !storage.includes(resource) &&
+      resource.type !== 'filesystem' &&
+      resource.capabilities.includes('inference'),
+  )
+  const agents = rows.filter(
+    (resource) =>
+      !folders.includes(resource) &&
+      !storage.includes(resource) &&
+      !models.includes(resource) &&
+      resource.type !== MACHINE,
+  )
+
+  return { folders, storage, models, agents }
+}
+
+function summary(group: Group) {
+  const { folders, storage, models, agents } = sorted(group.rows)
+  const items = folders.reduce((sum, resource) => sum + resource.itemsCount, 0)
+  const shared = Math.max(
+    group.machine?.machine?.folders.length ?? 0,
+    folders.length,
+  )
+
+  return [
+    shared > 0
+      ? `${plural(shared, 'folder')}${items > 0 ? `, ${plural(items, 'item')}` : ''}`
+      : null,
+    storage.length > 0 ? storage.map(named).join(', ') : null,
+    models.length > 0 ? models.map(named).join(', ') : null,
+    agents.length > 0 ? `${plural(agents.length, 'tool')} for agents` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function attention(group: Group) {
+  const { machine: resource } = group
+  const machine = resource?.machine
+  const away = Boolean(machine?.linked && !machine.connected)
+  const problem =
+    resource?.checkError && !resource.checking && !away
+      ? humane(resource.checkError)
+      : null
+
+  return [
+    problem,
+    machine ? rollbackSaid(machine) : null,
+    machine ? warning(machine) : null,
+    ...(machine?.warnings ?? []),
+  ].filter((line): line is string => Boolean(line))
+}
+
 export function Resources() {
   useTitle('Resources')
 
   const { id: landed } = useParams()
+  const navigate = useNavigate()
+  const [opened, setOpened] = useState<{
+    key: string | null
+    landed?: string
+  } | null>(null)
   const [connectError, setConnectError] = useState(() =>
     new URLSearchParams(window.location.search).get('connect_error'),
   )
@@ -553,10 +643,6 @@ export function Resources() {
   const updating = useQuery(LinkUpdatesDocument)
   const linked = (updating.data?.linkUpdates ?? null) as LinkUpdates | null
   const arrived = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    if (landed) arrived.current?.scrollIntoView({ block: 'center' })
-  }, [landed])
 
   const checking = (data?.resources ?? []).some((resource) => resource.checking)
   const administering = data?.administrator ?? false
@@ -706,10 +792,24 @@ export function Resources() {
 
   const drops = resources.find((resource) => resource.defaultStorage)
   const questions = resources.find((resource) => resource.defaultInference)
+  const groupOf = (id?: string | null) =>
+    id
+      ? (groups.find(
+          (group) =>
+            group.machine?.id === id ||
+            group.place.key === id ||
+            group.rows.some((held) => held.id === id),
+        ) ?? null)
+      : null
+  const openGroup =
+    opened && opened.landed === landed ? groupOf(opened.key) : groupOf(landed)
+  const openMachine = (key: string) => setOpened({ key, landed })
+  const closeMachine = () => {
+    setOpened({ key: null, landed })
+    if (landed) navigate('/settings/resources', { replace: true })
+  }
   const goTo = (resource: Resource) =>
-    document
-      .getElementById(`resource-${resource.id}`)
-      ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    openMachine(groupOf(resource.id)?.place.key ?? LOCAL)
 
   const row = (resource: Resource, group?: Group, mode?: Mode) => (
     <ResourceRow
@@ -902,22 +1002,36 @@ export function Resources() {
 
       {pooled && <p className="machine-waiting">{pooled}</p>}
 
-      {groups.map((group) => (
-        <MachineCard
-          key={group.place.key}
-          group={group}
-          landed={group.machine?.id === landed}
-          landedRef={group.machine?.id === landed ? arrived : undefined}
-          putting={group.machine ? putting === group.machine.id : false}
+      {groups.length > 0 && (
+        <div className="machine-grid">
+          {groups.map((group) => (
+            <MachineTile
+              key={group.place.key}
+              group={group}
+              release={linked?.release}
+              onOpen={() => openMachine(group.place.key)}
+            />
+          ))}
+        </div>
+      )}
+
+      {openGroup && (
+        <MachineDialog
+          key={openGroup.place.key}
+          group={openGroup}
+          putting={openGroup.machine ? putting === openGroup.machine.id : false}
           administrator={administrator}
           acts={acts}
           release={linked?.release}
           rollout={linked?.rollout}
-          onAdd={() => setAdding({ place: group.place.key, choosing: false })}
+          onAdd={() =>
+            setAdding({ place: openGroup.place.key, choosing: false })
+          }
           onChanged={refetch}
-          row={(resource, mode) => row(resource, group, mode)}
+          onClose={closeMachine}
+          row={(resource, mode) => row(resource, openGroup, mode)}
         />
-      ))}
+      )}
 
       {backing && (
         <Sure
@@ -1029,65 +1143,38 @@ interface Acts {
   steer: (resource: Resource | null, action: string) => void
 }
 
-function MachineCard({
+function MachineTile({
   group,
-  landed,
-  landedRef,
-  putting,
-  administrator,
-  acts,
   release,
-  rollout,
-  onAdd,
-  onChanged,
-  row,
+  onOpen,
 }: {
   group: Group
-  landed: boolean
-  landedRef?: RefObject<HTMLElement | null>
-  putting: boolean
-  administrator: boolean
-  acts: Acts
   release?: string | null
-  rollout?: Rollout | null
-  onAdd: () => void
-  onChanged: () => void
-  row: (resource: Resource, mode?: Mode) => ReactNode
+  onOpen: () => void
 }) {
-  const [open, setOpen] = useState(false)
   const { machine: resource, place } = group
   const machine = resource?.machine
   const state = resource ? status(resource) : null
   const away = Boolean(machine?.linked && !machine.connected)
-  const problem =
-    resource?.checkError && !resource.checking && !away
-      ? humane(resource.checkError)
-      : null
-  const said = machine ? facts(machine, release) : []
-  const wentBack = machine ? rollbackSaid(machine) : null
-  const heard = Boolean(
-    machine && (machine.linked || machine.connected || machine.seenAt),
-  )
-  const low = machine ? warning(machine) : null
-  const addable =
-    (administrator || place.local) && (place.local || place.services.length > 0)
-  const shared = sharedAs(place.folders, group.rows)
-  const shown = new Set(
-    shared.flatMap(({ held }) => held.map((resource) => resource.id)),
-  )
-  const rest = placed(group.rows.filter((resource) => !shown.has(resource.id)))
-  const writable = new Set(machine?.writable ?? [])
+  const said = summary(group)
+  const link = machine
+    ? [
+        waitingOn(machine.waiting, machine.connected),
+        updateFact(machine, release ?? machine.release),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : null
+  const labels = machine ? chips(machine) : []
 
   return (
     <section
-      ref={landedRef}
-      className="machine-card"
-      data-landed={landed}
+      className="machine-tile"
       data-away={away}
       aria-labelledby={`machine-${place.key}`}
       style={{ '--state': state?.tone } as CSSProperties}
     >
-      <header className="machine-head">
+      <div className="machine-tile-head">
         <span className="machine-icon">
           {place.local ? (
             <IconServer size={20} stroke={1.6} />
@@ -1099,92 +1186,254 @@ function MachineCard({
             />
           )}
         </span>
-
         <div className="machine-name">
           <h2 id={`machine-${place.key}`} className="machine-title">
-            {place.name}
+            <button type="button" className="machine-open" onClick={onOpen}>
+              {place.name}
+            </button>
           </h2>
           <div className="machine-sub">
             {resource ? system(resource) : 'Where xixo runs'}
           </div>
         </div>
+      </div>
 
-        {state?.said && (
-          <span
-            className="machine-state"
-            data-busy={state.busy}
-            title={resource ? told(resource) : undefined}
-          >
-            {state.said}
-          </span>
-        )}
-
-        {resource && (
-          <div className="machine-acts">
-            <More
-              resource={resource}
-              administrator={administrator}
-              putting={putting}
-              open={open}
-              onDetails={() => setOpen((held) => !held)}
-              acts={acts}
-              rollout={rollout}
-            />
-          </div>
-        )}
-      </header>
-
-      {said.length > 0 && <p className="machine-facts">{said.join(' · ')}</p>}
-      {wentBack && <div className="rrow-notice">{wentBack}</div>}
-
-      {place.local && administrator && <ServerUpdates />}
-
-      {resource && heard && (
-        <Shares
-          resource={resource}
-          administrator={administrator}
-          onChanged={onChanged}
+      {state?.said && (
+        <span
+          className="machine-state"
+          data-busy={state.busy}
+          title={resource ? told(resource) : undefined}
         >
-          {shared.length > 0 && (
-            <ul
-              className="machine-rows"
-              aria-label={`Folders ${resource.key} shares`}
-            >
-              {shared.map(({ folder, held }) => {
-                const mode: Mode = writable.has(folder) ? 'write' : 'read'
-
-                return held.length > 0 ? (
-                  held.map((folderResource) =>
-                    row(folderResource, folderResource.space ? 'space' : mode),
-                  )
-                ) : (
-                  <Unheld key={folder} folder={folder} mode={mode} />
-                )
-              })}
-            </ul>
-          )}
-        </Shares>
+          {state.said}
+        </span>
       )}
 
-      {problem && <div className="rrow-error">{problem}</div>}
-      {low && <div className="rrow-notice">{low}</div>}
-      {machine?.warnings.map((held) => (
-        <div key={held} className="rrow-notice">
-          {held}
+      {attention(group).map((line) => (
+        <div key={line} className="rrow-notice">
+          {line}
         </div>
       ))}
 
-      {open && resource && <Details resource={resource} acts={acts} />}
+      {said && <p className="machine-summary">{said}</p>}
+      {link && <p className="machine-facts">{link}</p>}
 
-      <ul className="machine-rows">{rest.map((resource) => row(resource))}</ul>
-
-      {addable && (
-        <button type="button" className="machine-add" onClick={onAdd}>
-          <IconPlus size={15} stroke={2} />
-          Add to {place.name}
-        </button>
+      {labels.length > 0 && (
+        <ul className="machine-chips" aria-label={`What ${place.name} does`}>
+          {labels.map((label) => (
+            <li key={label}>{label}</li>
+          ))}
+        </ul>
       )}
     </section>
+  )
+}
+
+function MachineDialog({
+  group,
+  putting,
+  administrator,
+  acts,
+  release,
+  rollout,
+  onAdd,
+  onChanged,
+  onClose,
+  row,
+}: {
+  group: Group
+  putting: boolean
+  administrator: boolean
+  acts: Acts
+  release?: string | null
+  rollout?: Rollout | null
+  onAdd: () => void
+  onChanged: () => void
+  onClose: () => void
+  row: (resource: Resource, mode?: Mode) => ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const { machine: resource, place } = group
+  const machine = resource?.machine
+  const state = resource ? status(resource) : null
+  const away = Boolean(machine?.linked && !machine.connected)
+  const said = machine ? facts(machine, release) : []
+  const heard = Boolean(
+    machine && (machine.linked || machine.connected || machine.seenAt),
+  )
+  const addable =
+    (administrator || place.local) && (place.local || place.services.length > 0)
+  const shared = sharedAs(place.folders, group.rows)
+  const shown = new Set(
+    shared.flatMap(({ held }) => held.map((resource) => resource.id)),
+  )
+  const rest = sorted(
+    placed(group.rows.filter((resource) => !shown.has(resource.id))),
+  )
+  const writable = new Set(machine?.writable ?? [])
+  const folders = shared.length > 0 || rest.folders.length > 0
+
+  return (
+    <Modal.Root opened onClose={onClose} size={760} radius="lg">
+      <Modal.Overlay />
+      <Modal.Content
+        className="machine-dialog"
+        data-away={away}
+        style={{ '--state': state?.tone } as CSSProperties}
+      >
+        <Modal.Header className="machine-dialog-head">
+          <div className="machine-head">
+            <span className="machine-icon">
+              {place.local ? (
+                <IconServer size={20} stroke={1.6} />
+              ) : (
+                <MachineIcon
+                  os={machine?.os}
+                  system={machine?.system}
+                  kind={machine?.kind}
+                />
+              )}
+            </span>
+
+            <div className="machine-name">
+              <Modal.Title className="machine-title">{place.name}</Modal.Title>
+              <div className="machine-sub">
+                {resource ? system(resource) : 'Where xixo runs'}
+              </div>
+            </div>
+
+            {state?.said && (
+              <span
+                className="machine-state"
+                data-busy={state.busy}
+                title={resource ? told(resource) : undefined}
+              >
+                {state.said}
+              </span>
+            )}
+
+            <div className="machine-acts">
+              {resource && (
+                <More
+                  resource={resource}
+                  administrator={administrator}
+                  putting={putting}
+                  open={open}
+                  onDetails={() => setOpen((held) => !held)}
+                  acts={acts}
+                  rollout={rollout}
+                />
+              )}
+              <Modal.CloseButton aria-label={`Close ${place.name}`} />
+            </div>
+          </div>
+        </Modal.Header>
+
+        <Modal.Body className="machine-dialog-body">
+          {said.length > 0 && (
+            <p className="machine-facts">{said.join(' · ')}</p>
+          )}
+
+          {attention(group).map((line) => (
+            <div key={line} className="rrow-notice">
+              {line}
+            </div>
+          ))}
+
+          {open && resource && <Details resource={resource} acts={acts} />}
+
+          {place.local && administrator && <ServerUpdates />}
+
+          {resource && heard && (
+            <Plan
+              resource={resource}
+              administrator={administrator}
+              onChanged={onChanged}
+            />
+          )}
+
+          {resource && heard && (
+            <Grouping label="Folders">
+              {folders ? (
+                <ul
+                  className="machine-rows"
+                  aria-label={`Folders ${resource.key} shares`}
+                >
+                  {shared.map(({ folder, held }) => {
+                    const mode: Mode = writable.has(folder) ? 'write' : 'read'
+
+                    return held.length > 0 ? (
+                      held.map((folderResource) =>
+                        row(
+                          folderResource,
+                          folderResource.space ? 'space' : mode,
+                        ),
+                      )
+                    ) : (
+                      <Unheld key={folder} folder={folder} mode={mode} />
+                    )
+                  })}
+                  {rest.folders.map((resource) => row(resource))}
+                </ul>
+              ) : (
+                <p className="machine-shares-none">
+                  {resource.key === LOCAL
+                    ? 'Shares no folders yet.'
+                    : 'Shares no folders yet. Run the link-up command on the machine again with the folders to share.'}
+                </p>
+              )}
+            </Grouping>
+          )}
+
+          {!resource && rest.folders.length > 0 && (
+            <Grouping label="Folders">
+              <ul className="machine-rows">
+                {rest.folders.map((resource) => row(resource))}
+              </ul>
+            </Grouping>
+          )}
+
+          {rest.storage.length > 0 && (
+            <Grouping label="Storage">
+              <ul className="machine-rows">
+                {rest.storage.map((resource) => row(resource))}
+              </ul>
+            </Grouping>
+          )}
+
+          {rest.models.length > 0 && (
+            <Grouping label="Models">
+              <ul className="machine-rows">
+                {rest.models.map((resource) => row(resource))}
+              </ul>
+            </Grouping>
+          )}
+
+          {rest.agents.length > 0 && (
+            <Grouping label="For agents">
+              <ul className="machine-rows">
+                {rest.agents.map((resource) => row(resource))}
+              </ul>
+            </Grouping>
+          )}
+
+          {addable && (
+            <button type="button" className="machine-add" onClick={onAdd}>
+              <IconPlus size={15} stroke={2} />
+              Add to {place.name}
+            </button>
+          )}
+        </Modal.Body>
+      </Modal.Content>
+    </Modal.Root>
+  )
+}
+
+function Grouping({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="machine-group">
+      <span className="machine-group-label">{label}</span>
+      {children}
+    </div>
   )
 }
 
@@ -1210,16 +1459,14 @@ function Unheld({ folder, mode }: { folder: string; mode: Mode }) {
   )
 }
 
-function Shares({
+function Plan({
   resource,
   administrator,
   onChanged,
-  children,
 }: {
   resource: Resource
   administrator: boolean
   onChanged: () => void
-  children: ReactNode
 }) {
   const plan = useAloud(SetMachinePlanDocument, 'That could not be changed.')
   const pause = useAloud(
@@ -1230,47 +1477,73 @@ function Shares({
   const machine = resource.machine
   if (!machine) return null
 
+  const lines: PlanLine[] = [
+    ...machine.plan,
+    ...(machine.updatesItself
+      ? [
+          {
+            key: 'updates',
+            says: 'Update xixo link automatically.',
+            why: machine.updates ? null : 'Updates are paused.',
+            on: machine.updates,
+            possible: true,
+          },
+        ]
+      : []),
+  ]
+  if (lines.length === 0) return null
+
+  const flip = async (line: PlanLine, on: boolean) => {
+    setSwitching(line.key)
+    const answered =
+      line.key === 'updates'
+        ? await pause.execute({
+            id: resource.id,
+            action: on ? 'resume' : 'pause',
+          })
+        : await plan.execute({ id: resource.id, key: line.key, on })
+    setSwitching(null)
+    if (answered) onChanged()
+  }
+
   return (
-    <div className="machine-shares">
-      {machine.folders.length === 0 ? (
-        <p className="machine-shares-none">
-          {resource.key === LOCAL
-            ? 'Shares no folders yet.'
-            : 'Shares no folders yet. Run the link-up command on the machine again with the folders to share.'}
-        </p>
-      ) : (
-        children
-      )}
-      {administrator && machine.linked && (
-        <div className="machine-switches">
-          <PlanLines
-            lines={machine.plan}
-            busy={switching}
-            onChange={async (key, on) => {
-              setSwitching(key)
-              const answered = await plan.execute({ id: resource.id, key, on })
-              setSwitching(null)
-              if (answered) onChanged()
-            }}
-          />
-          {machine.updatesItself && (
-            <Switch
-              size="xs"
-              label="Update xixo link automatically"
-              checked={machine.updates}
-              disabled={pause.loading}
-              onChange={async (event) => {
-                const answered = await pause.execute({
-                  id: resource.id,
-                  action: event.currentTarget.checked ? 'resume' : 'pause',
-                })
-                if (answered) onChanged()
-              }}
-            />
-          )}
-        </div>
-      )}
-    </div>
+    <Grouping label="Plan">
+      <ul className="plan-grid" aria-label="What xixo does with it">
+        {lines.map((line) => {
+          const on = line.possible && line.on
+
+          return (
+            <li
+              key={line.key}
+              className="plan-row"
+              data-possible={line.possible}
+              data-on={on}
+            >
+              <span className="plan-key">
+                {PLAN_KEYS[line.key] ?? line.key}
+              </span>
+              <div className="plan-main">
+                <div className="plan-says">{line.says}</div>
+                {line.why && <div className="plan-why">{line.why}</div>}
+              </div>
+              {administrator && machine.linked ? (
+                <Switch
+                  size="xs"
+                  aria-label={line.says}
+                  checked={on}
+                  disabled={!line.possible || switching === line.key}
+                  onChange={(event) => flip(line, event.currentTarget.checked)}
+                />
+              ) : (
+                <span className="plan-state">
+                  {line.possible ? (on ? 'on' : 'off') : 'not possible'}
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </Grouping>
   )
 }
 
@@ -1310,7 +1583,9 @@ function ResourceRow({
   return (
     <li
       ref={(node) => {
-        if (landedRef) landedRef.current = node
+        if (!landedRef) return
+        landedRef.current = node
+        node?.scrollIntoView?.({ block: 'center' })
       }}
       id={`resource-${resource.id}`}
       className="rrow"

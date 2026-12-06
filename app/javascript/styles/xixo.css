@@ -1190,6 +1190,201 @@ pre,
   line-height: 1.5;
 }
 
+.machine-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--s3);
+}
+
+.machine-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--sheen);
+  transition: border-color 0.15s ease;
+}
+
+.machine-tile:hover,
+.machine-tile:focus-within {
+  border-color: var(--accent-dim);
+}
+
+.machine-tile[data-away="true"] .machine-icon {
+  background: var(--lifted);
+  color: var(--muted);
+}
+
+.machine-tile[data-away="true"] .machine-title {
+  color: var(--soft);
+}
+
+.machine-tile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.machine-tile-head .machine-name {
+  flex: 1;
+}
+
+.machine-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.machine-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.machine-open:focus-visible {
+  outline: none;
+}
+
+.machine-tile:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.machine-tile > .machine-state {
+  grid-area: auto;
+  justify-self: start;
+  white-space: normal;
+}
+
+.machine-summary {
+  margin: 0;
+  color: var(--soft);
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
+
+.machine-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.machine-chips li {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--lifted);
+  color: var(--soft);
+  font-size: var(--t-micro);
+  font-weight: 500;
+}
+
+.machine-dialog {
+  background: var(--raised);
+}
+
+.machine-dialog-head {
+  display: block;
+  padding: var(--s4) var(--s5) var(--s3);
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.machine-dialog-head .machine-head {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.machine-dialog-body {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s3) var(--s5) var(--s4);
+}
+
+.machine-group {
+  display: grid;
+  gap: var(--s1);
+}
+
+.machine-group-label {
+  color: var(--muted);
+  font-size: var(--t-micro);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.machine-group .machine-rows > .rrow:first-child {
+  border-top: 0;
+}
+
+.plan-grid {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.plan-row:first-child {
+  border-top: 0;
+}
+
+.plan-key {
+  padding-top: 1px;
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.plan-says {
+  color: var(--text);
+  font-size: var(--t-small);
+}
+
+.plan-row[data-possible="false"] .plan-says {
+  color: var(--muted);
+}
+
+.plan-why,
+.plan-state {
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.plan-state {
+  padding-top: 1px;
+}
+
+@media (max-width: 560px) {
+  .plan-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .plan-key {
+    display: none;
+  }
+}
+
 .machine-waiting {
   margin: 0 0 var(--s3);
   color: var(--soft);
