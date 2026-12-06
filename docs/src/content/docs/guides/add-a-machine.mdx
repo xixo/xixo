@@ -156,8 +156,8 @@ A change takes effect at once, without touching the machine. xixo plans again ea
 connects, so a reader you install or a model server you start shows up on its own. See [what xixo
 does with a machine](/concepts/resources/#what-xixo-does-with-a-machine).
 
-The machine's own config can keep its files' bytes on the machine with `lend`. Then the card says
-"Its own config holds back whole files". See
+The machine's own config can keep its files' bytes on the machine with `lend`. Then the open card
+says "Its own config holds back whole files". See
 [tools a machine offers](/concepts/resources/#tools-a-machine-offers).
 
 ## Folders it shares
@@ -211,8 +211,8 @@ machine by itself and keeps it running:
 2. It starts Ollama on its own port, so a copy you installed by hand keeps port 11434, and waits
    for it to answer.
 3. It pulls the models the machine's memory allows: `qwen3:8b`, `gemma3:4b`, and
-   `nomic-embed-text` on an 8 GB card, and larger ones with more memory. The card shows each pull's
-   progress, such as "Ollama 0.40.6 is running, pulling qwen3:8b 40%".
+   `nomic-embed-text` on an 8 GB card, and larger ones with more memory. The open card shows each
+   pull's progress, such as "Ollama 0.40.6 is running, pulling qwen3:8b 40%".
 4. xixo attaches it as **Ollama on** the machine's name, with a model named for each role, and makes
    it the default for inference when there is no other.
 
@@ -331,12 +331,12 @@ xixo link goes back to the one before it, and tries again after six hours.
 A release reaches the machines in steps. The server runs it first. Once the server has been healthy
 for 15 minutes, one machine per platform updates, and the rest follow once that machine has stayed
 connected for 30 minutes. On **Resources**, the line above the machine cards shows where the rollout
-is, and each card says where its machine stands. From a card's menu an administrator can update the
-machine now, choose it as the machine that goes first, and roll it back to the release it ran
-before. The line pauses every machine at once.
+is, and each card says where its machine stands. Open a card, and from its menu an administrator
+can update the machine now, choose it as the machine that goes first, and roll it back to the
+release it ran before. The line pauses every machine at once.
 
-- To hold a machine at the release it runs, turn off **Update xixo link automatically** on its
-  card. Turn it on again to update at once.
+- To hold a machine at the release it runs, open its card and turn off **Update xixo link
+  automatically** in its plan. Turn it on again to update at once.
 - A Linux machine linked up before xixo link installed releases as root takes the first release
   only through the [link-up command](#link-up-a-machine). Run it once more. It keeps the link, and
   every release after that arrives by itself.

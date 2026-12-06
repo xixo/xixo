@@ -572,7 +572,7 @@ refused, and the refusal is logged.
    ```
 
 5. Give `xixo` the updater's state to read and a folder to leave requests in, so
-   the server's card on **Resources** shows and steers its updates:
+   the server's card on **Resources** opens to its updates:
 
    ```yaml
    xixo:
@@ -610,8 +610,8 @@ stays.
 A rollback starts the build before on the database the newer build migrated. A release adds tables
 and columns and removes them one release later, and CI rehearses the rollback of every build: it
 starts the last release, migrates with the new build, and starts the last release again.
-The server's card on **Resources** says what a rollback keeps, and after one, what the database
-holds from the newer build. Back up before you follow a channel, and see
+Open the server's card on **Resources** to read what a rollback keeps, and after one, what the
+database holds from the newer build. Back up before you follow a channel, and see
 [restore](/guides/back-up-and-restore/#restore) when a rollback does not come up.
 
 ### Settings
@@ -621,13 +621,13 @@ holds from the newer build. Back up before you follow a channel, and see
 | `XIXO_UPDATES_CHANNEL` | `releases` | `releases` follows the highest `x.y.z` tag, signed by `release.yml`. `main` follows `:main`, signed by `ci.yml` after the tests pass. Set on `updater`. |
 | `XIXO_UPDATES_KINDS` | `xixo,xixo-link` | What the gate keeps up to date. Add `masks` when a [masks server of your own](/advanced/own-masks/) runs on the same host, and label its container `network.xixo.updates: masks`. Set on `updater-gate`. |
 
-The server's card on **Resources** shows what the server follows, with **Update now**, **Pause
-updates**, **Roll back**, and the channel, and opens to what each image runs and the last ten
-events. Administrators see it. A request goes to the updater through `request.json`, which the
+Open the server's card on **Resources** to see what the server follows, with **Update now**,
+**Pause updates**, **Roll back**, and the channel, and under them what each image runs and the
+last ten events. Administrators see it. A request goes to the updater through `request.json`, which the
 updater reads and never writes back to, and each one is in the audit log.
 
 The updater does not update itself. Each check also looks up the newest signed `xixo-updater`
-build on the channel, and the server's card says when it is newer than the one running. To
+build on the channel, and the server's open card says when it is newer than the one running. To
 take it, change the image tag of `updater` and `updater-gate` in the compose file and run
 `docker compose up -d updater updater-gate`. The build the gate pinned stays where it is.
 

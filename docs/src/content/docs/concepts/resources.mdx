@@ -199,7 +199,9 @@ with, and whether the machine is connected. Discovery changes nothing.
 
 A `machine` resource stands for a machine running xixo link, the program in `link/`. The
 **Resources** page shows a card for each machine, with xixo link beside the server first as **This
-server**. Every other resource sits on the card of the machine it lives on or is reached through.
+server**. A card names the machine, its state, what lives on it, and what it does. Opening a card
+shows the machine's plan and every resource that lives on it or is reached through it, grouped as
+folders, storage, models, and tools for agents.
 
 A machine links itself up, and an administrator approves it:
 
@@ -255,28 +257,28 @@ switches:
 
 A line that is not possible stays off, and its reason says why, such as "Its NVIDIA GeForce GTX
 1070 has no driver, so models run on another machine." Every possible line starts on. An
-administrator turns a line off at approval or on the card, and the change takes effect at once,
+administrator turns a line off at approval or in the open card, and the change takes effect at once,
 without touching the machine. xixo plans again on every hello, so a reader installed later or a
 model server started later shows up by itself. xixo counts each day it hears from a machine, and a
 machine that reaches nine days of the last ten gains the Keep line on its next hello.
 
 Every byte that goes from one machine to another passes through the server: a file one machine
 reads for another, and a file a move copies. xixo counts those bytes for each machine, and the
-card shows the last 30 days under **Carried**. Machines never talk to each other directly, and this
+machine's details show the last 30 days under **Carried**. Machines never talk to each other directly, and this
 count says whether direct transfers would be worth building.
 
 The machine decides the rest. The link-up command names the folders it shares, and a folder followed
 by `:rw` is writable. xixo writes only into a writable folder. The shared folders, and which of them
 are writable, are set only on the machine, and nothing xixo sends changes them. The machine's own
-configuration can also keep its files' bytes on the machine with `lend`, and the card says when
-it does.
+configuration can also keep its files' bytes on the machine with `lend`, and the open card says
+when it does.
 
 ### Spaces
 
 A space is a folder xixo organizes as its own. A machine that keeps files, as its Keep line says,
 hosts spaces. An administrator makes one of its writable folders a space with **Make it xixo's
-space** in the folder's menu on **Resources**, and takes it back with **Stop organizing it**. On
-the card the folder reads **xixo's space**, and **Organize…** in its menu opens its charter and its
+space** in the folder's menu on **Resources**, and takes it back with **Stop organizing it**. In
+the open card the folder reads **xixo's space**, and **Organize…** in its menu opens its charter and its
 queue. The machine still decides what is writable, so a folder shared read-only cannot be a space.
 
 A charter is an address whose prompt says, in your words, how the space is organized and which
