@@ -3,164 +3,136 @@ title: Analysis
 description: How xixo reads a feed, recorded as one row with its steps, its turns, and its log.
 ---
 
-Each time xixo reads a [feed](/concepts/feeds/), it writes one analysis. The analysis holds the
-cause, the status, each step's result, every turn a model took, and a log. A feed's current analysis
-is its last one that finished as `done` or `failed`. A new analysis starts with a copy of the
-current one's steps, so xixo does not repeat work whose result is still valid.
+Each time xixo reads a [feed](/concepts/feeds/), it writes one analysis: the cause, the status, each
+step's result, every model turn, and a log.
+
+```text
+extract on a machine ─▶ catalog children ─▶ analyze ─▶ summarize ─▶ file and place
+```
+
+A feed's current analysis is its last one that ended `done` or `failed`. A new analysis starts with a
+copy of the current one's steps, so xixo does not repeat work that is still valid.
+
+## Causes and statuses
 
 | Cause | Raised by |
 | --- | --- |
-| `upload` | an upload, a note, or a fetched URL, as described in [adding things](/concepts/adding/) |
-| `sync` | a sync, a snapshot, an extracted child, or a parent whose children have all finished |
-| `keep` | the `resource` tool's `keep`, for one object that was not yet analyzed |
+| `upload` | an upload, a note, or a fetched URL. See [adding things](/concepts/adding/). |
+| `sync` | a sync, a snapshot, an extracted child, or a parent whose children all finished |
+| `keep` | the `resource` tool's `keep`, for an object not yet analyzed |
 | `schedule` | an address's schedule coming due |
 | `manual` | `runFeed`, `analyzeFeed`, or the `feed` tool's `analyze` |
-| `ask` | `askCatalog`, as described in [asking](/concepts/agents/#asking) |
+| `ask` | `askCatalog`. See [asking](/concepts/agents/#asking). |
 | `arrival` | files arriving in a folder a [charter](/concepts/resources/#spaces) draws from |
 
 | Status | Means |
 | --- | --- |
-| `queued`, `running` | The analysis is open. |
-| `parked` | It waits for a machine that can read the file, as described in [extraction](#extraction), or for a model server to answer. The item page shows **waiting**. After 12 tries with no answer from a model server, the analysis fails. |
-| `done`, `failed` | It finished. A finished analysis is indexed again for [search](/concepts/search/). |
-| `cancelled` | Someone pressed **Stop**, called `cancelAnalysis`, or it passed its deadline. |
-| `gated` | A [gate](/concepts/agents/#budgets-and-gates) stopped it. |
+| `queued`, `running` | open |
+| `parked` | waiting for a machine that can read the file, or for a model server. The item page shows **waiting**. After 12 tries with no answer from a model server, it fails. |
+| `done`, `failed` | finished, and indexed again for [search](/concepts/search/) |
+| `cancelled` | someone pressed **Stop** or called `cancelAnalysis`, or it passed its deadline |
+| `gated` | a [gate](/concepts/agents/#budgets-and-gates) stopped it |
 
-A queued analysis has no deadline, so a file waits in line however long the line is. Once it
-starts, it runs for its feed's timeout, as described in [after the analyzer](#after-the-analyzer).
+A queued analysis has no deadline. Its [timeout](#timeouts-and-limits) starts when it runs.
 
 ## Steps
 
-A step is a named piece of work whose result the analysis keeps. A step that raised an error keeps
-the error and no result, so the next analysis runs it again. A saved result is reused, and logged as
-`cached`, unless the step was forced, its bytes changed after it ran, or the prompt or the inference
-resource it used changed after it ran.
+A step keeps its result, or its error and no result. A saved result is reused and logged as `cached`
+unless the step was forced, or its bytes, prompt, or inference resource changed since it ran.
 
-A feed's text is what its source says, and nothing a model wrote about it. It joins the `text`,
-`ocr`, `transcript`, `conversation`, and `place` steps. Search indexes it as the body, and the
-`feed` tool reads and searches it.
+| Step | Holds |
+| --- | --- |
+| `text`, `ocr`, `transcript`, `conversation`, `place` | the feed's text, which is only what its source says |
+| `caption`, `scenes` | what a model saw in a picture or video, kept apart from the text |
+| `dropped` | what was left out, such as comments past the first 50 of a GitHub issue, or text past 200,000 characters |
 
-What a model saw in a picture or a video is kept apart, in the `caption` and `scenes` steps. Search
-finds a feed by them along with its summary, and an answer reads them as what a model described.
-
-The item page shows the steps under **Details**, grouped by the step that produced them. When a
-resource or an analyzer reads only part of something, such as the first 50 comments of a GitHub
-issue or the first 200,000 characters of a text, the `dropped` step records what was left out, and
-**Details** shows it under **Left out**.
+The item page shows the steps under **Details**, and `dropped` under **Left out**.
 
 ## Extraction
 
-The server never opens a file's bytes. [xixo link](/concepts/resources/#machines-and-xixo-link)
-reads them and answers with the steps that describe the file. A parser that a hostile file breaks
-runs inside xixo link's sandbox, away from the catalog, its database, and its keys. Every install
-runs one xixo link beside the server, and each linked machine runs another.
+The server never opens a file's bytes. [xixo link](/concepts/resources/#machines-and-xixo-link) reads
+them inside its sandbox, away from the catalog, its database, and its keys. Every install runs one
+xixo link beside the server.
 
-xixo picks an analyzer by the feed's mime type, and the analyzer asks for the matching extractor.
-Which machine reads the file depends on where it lives:
-
-- A file in a folder a machine shares is read on that machine, where it lies, when the machine has
-  the extractor. xixo link makes no copy, so a file of any size is read. Only what xixo link
-  extracted and the file's SHA-256 reach xixo.
-- When the machine lacks the extractor and lends its files, the file goes to the pool. A machine
-  lends unless its own configuration sets `lend` to false. When it does not lend, or the file is
-  larger than 4 GB, the file waits until that machine has the extractor.
-- An upload, a mail attachment, a file in a cloud resource, and anything else with no machine of its
-  own goes to the pool.
+| The file is | Read by |
+| --- | --- |
+| in a folder a machine shares, and the machine has the extractor | that machine, in place, at any size. Only what it extracted and the file's SHA-256 reach xixo. |
+| on a machine without the extractor, which lends its files | the pool |
+| on a machine without the extractor, which sets `lend` to false or holds a file over 4 GB | that machine, once it has the extractor. The analysis waits. |
+| an upload, a mail attachment, a cloud file, or anything without a machine | the pool. A file over 4 GB fails. |
 
 The pool is every connected machine whose plan has **Extract text from documents, and from files
-other machines lend it** on, and that has read xixo's small test file. On each hello that brings new
-readers or a new version of xixo link, xixo sends the machine a short text file and asks it to
-extract it. Until the text comes back, the machine reads nothing, its own files included, and the
-plan's Extract line says xixo is checking. A machine that fails the check is asked again ten
-minutes later, twice, and on its next hello, and the line says what it answered. xixo link beside
-the server comes first, since the bytes are already on the server. Otherwise the machine with the fewest questions open is asked, and it fetches the
-bytes once over HTTPS.
+other machines lend it** on, and that has passed xixo's test file.
 
-When no machine can read the file now, the analysis is parked. The machine's card on the
-**Resources** page counts the files waiting for it. When a machine says hello, xixo queues the
-parked analyses it can now serve, and it checks again every ten minutes. Analyzing a file again
-cancels its parked analysis. See [files a machine cannot
-read](/guides/add-a-machine/#files-a-machine-cannot-read).
+- The test runs on a hello that brings new readers or a new xixo link. Until it passes, the machine
+  reads nothing, its own files included. A failed test is tried again twice, ten minutes apart, and on
+  the next hello.
+- xixo link beside the server goes first. Otherwise the machine with the fewest open questions
+  fetches the bytes once over HTTPS.
+
+When no machine can read the file, the analysis is parked, and the machine's card on **Resources**
+counts it. A hello, or a check every ten minutes, queues it again. Analyzing the file again cancels the
+parked analysis. See [files a machine cannot read](/guides/add-a-machine/#files-a-machine-cannot-read).
 
 The [extraction README](https://github.com/xixo/xixo/tree/main/link/internal/extract#extractors)
-lists each extractor, the types it reads, and the steps it returns. A few results are worth knowing:
+lists every extractor. A few results:
 
-- A PDF with less than 40 characters of text a page is read as a scan, by OCR on its first 30 pages.
-- An email's quoted history goes under a section named **Earlier in the thread**, so the summary is
-  written from the message itself. Each attachment becomes a child feed. Messages that share a
-  Message-ID, In-Reply-To, or References header are one thread, which the item page lists.
-- A workbook, a CSV file, and a TSV file keep their rows as tables, up to 5,000 rows a sheet, so an
-  answer can work out totals and counts over them.
-- A calendar, a vCard file, a workbook, and a document with headings are cut into sections, so a
-  passage and an answer can hold one event, contact, sheet, or section.
-- Images, video, audio, PDFs, and page captures get a thumbnail and a hi-res image, sized by the
-  [settings](/concepts/settings/). Audio is drawn as its waveform.
+| File | Result |
+| --- | --- |
+| PDF with under 40 characters of text a page | read as a scan, by OCR on its first 30 pages |
+| email | quoted history under **Earlier in the thread**, each attachment a child feed, and a thread by Message-ID, In-Reply-To, or References |
+| workbook, CSV, TSV | rows kept as tables, up to 5,000 a sheet, so an answer can total and count them |
+| calendar, vCard, workbook, document with headings | cut into sections: one event, contact, sheet, or heading each |
+| image, video, audio, PDF, page capture | a thumbnail and a hi-res image, sized in [settings](/concepts/settings/). Audio gets a waveform. |
 
 ## The analyzer
 
-Every analyzer runs the same sequence:
-
-1. **Extract** on a machine, as described above.
-2. **Catalog children**, such as an email's attachments, when the feed is less than four levels
-   deep. At most 100 children are cataloged from one file. The analyzer stops until every child
-   has been analyzed, and then xixo analyzes the parent again.
+1. **Extract** on a machine, as above.
+2. **Catalog children**, such as attachments, when the feed is less than four levels deep. At most 100
+   children come from one file. The parent waits for every child, then is analyzed again.
 3. **Analyze** what needs a model or another resource:
-   - An image is described by the model that serves the `vision` role. It gets the hi-res image with
-     its metadata removed, and the text OCR read off it to help. A GIF, WebP, or APNG sends several
-     frames, as the [settings](/concepts/settings/) say. With no model that reads images,
-     the image gets no summary, and its item page says which model to set.
-   - A photo with a GPS position is named by a **Places** resource that has **Name where photos were
-     taken** on.
-   - Audio and video are transcribed when a resource serves the `transcription` role. Each line
-     opens with its moment in the recording, such as `[00:03:12]`. A recording up to an hour long
-     is heard whole. A longer one is heard as six ten-minute parts spread across it, so the
-     transcript of a 2.5-hour film covers its beginning, middle, and end. Each part is its own
-     request to the transcription resource.
-   - Video frames are captioned when a resource serves the `vision` role.
-4. **Summarize** with the inference [resource](/concepts/resources/) that serves the analyzer's
-   role: `vision` for images and pages, `fast` for email and the fallback, `agent` for an asked
-   note's conversation, and `smart` for the rest. The summary reads the first 10,000 characters of
-   the text. A file with tables, such as a workbook, is summarized from its tables. The prompt
-   fences the text and tells the model to treat it as data. The model returns up to 30 entities, a summary, and up
-   to 8 tags, and the feed is [filed under](/concepts/feeds/#edges) the tags. The call is sent with
-   the model backend's **Effort on routine work**, and an asked note's with **Effort on questions**. With no resource for the role, there is no summary and no tags.
+   - The `vision` model describes an image from its hi-res copy without metadata, plus any OCR text.
+     A GIF, WebP, or APNG sends several frames. With no `vision` model, the page names the model to set.
+   - **Places**, with **Name where photos were taken** on, names where a photo with a GPS position
+     was taken.
+   - The `transcription` resource transcribes audio and video, with a moment such as `[00:03:12]` on
+     each line. Up to an hour (`XIXO_TRANSCRIBE_SECONDS`) is heard whole. A longer recording is heard
+     as six ten-minute parts spread across it.
+   - The `vision` model captions video frames.
+4. **Summarize** with the model for the role: `vision` for images and pages, `fast` for email and
+   files with no analyzer of their own, `agent` for an asked note, and `smart` for the rest. The model
+   reads the first 10,000 characters of the text, or the file's tables. It returns up to 30 entities,
+   a summary, and up to 8 tags, and the feed is [filed under](/concepts/feeds/#edges) the tags.
 
-When extract, analyze, or summarize fails, xixo skips that part and continues. A failed summary ends
-the analysis as `failed`, with the reason on the item page until a later analysis writes one. Every
-hour, and whenever a shared inference resource is added or changed, xixo analyzes again every file
-that was read but has no summary and no analysis open or parked.
+The prompt fences the text as data. The call uses the backend's **Effort on routine work**, or
+**Effort on questions** for an asked note. With no model for the role, there is no summary and no tags.
+
+A failed extract or analyze step is skipped. A failed summary ends the analysis as `failed`, with the
+reason on the item page. Every hour, and when a shared inference resource is added or changed, xixo
+analyzes again every file with no summary and no open or parked analysis.
 
 ## After the analyzer
 
-After the analyzer, xixo:
+| Step | What happens |
+| --- | --- |
+| File | The feed is connected to the `xixo:mime` feed for its content type. |
+| Consider | The [agent](/concepts/agents/#the-agent) runs an address's prompt, or files a staged file and may [place](/concepts/adding/#placement) it. A synced file is filed by its summary's tags alone. |
+| Settle | A staged file the agent did not place goes to the default storage. |
 
-- **Files** the feed under the `xixo:mime` feed for its content type.
-- **Considers** an address or a staged file with the [agent](/concepts/agents/#the-agent). For an
-  address, the agent runs the schedule's prompt. For a staged file, it connects the feed to the tags
-  and feeds it belongs with, and may choose where to [place](/concepts/adding/#placement) it. A file
-  synced from a resource is filed by its summary's tags alone.
-- **Settles** a staged file that the agent did not place into the default storage.
+An `ask` analysis skips these steps and answers the question instead.
 
-An `ask` analysis skips all of this, and answers the question instead.
+## Timeouts and limits
 
-An analysis runs for its feed's timeout, ten minutes by default. `setFeedTimeout`, or the feed form,
-sets any value from one minute to one day. An `ask` with no timeout set starts with the **Time per
-ask** of the model backend that serves the `agent` role, or two minutes. An agent that needs longer
-asks for more, up to one day from the start.
-
-Analysis jobs run at most `ANALYSIS_PER_TENANT` at a time in each tenant, 2 by default. A failed
-call to a resource is retried four more times, with longer waits, before the analysis fails.
+| | |
+| --- | --- |
+| Timeout | ten minutes by default. `setFeedTimeout` or the feed form sets one minute to one day. |
+| `ask` timeout | with no timeout set on the note, the **Time per ask** of the `agent` model backend, or two minutes |
+| More time | an agent may ask for more, up to one day from the start |
+| At once | `ANALYSIS_PER_TENANT` analysis jobs per tenant, 2 by default |
+| Retries | a failed call to a resource is tried four more times, with longer waits |
 
 ## One model at a time
 
-Loading a model is slow, and two models that do not fit in memory together unload each other on
-every call. So xixo orders bulk work by the model it needs:
-
-- An analysis caused by a sync reads its file in a job whose priority comes from the model that
-  summarizes it. Roles that one model serves share a priority.
-- One that still needs the agent, such as a file that is not yet placed, hands its filing to a
-  second job at the priority of the `agent` model, which always comes last.
-
-A large sync therefore summarizes everything with one model, then the next, and files with the
-agent's model last. Every other cause runs at the highest priority, ahead of bulk work, because
-someone is waiting for it.
+A `sync` analysis runs at the priority of the model that summarizes it, so a large sync uses one model,
+then the next. Filing that needs the agent runs last, in a second job at the `agent` model's priority.
+Every other cause runs first.

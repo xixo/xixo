@@ -3,20 +3,19 @@ title: Tag items
 description: Tag an item from its page, remove a tag, and tag what an answer drew on.
 ---
 
-At the end of this guide, the items you chose are filed under a tag of your own, and the tag's page
-lists them. Analysis also tags every item it reads. A tag you add stays when the item is analyzed
-again. See [edges](/concepts/feeds/#edges).
+This guide files items under a tag of your own. A tag you add stays when the item is analyzed again.
+See [edges](/concepts/feeds/#edges).
 
 ## Tag an item
 
 1. Open the item's page.
-2. Open the menu beside the item's title and choose **Tag**. When the item already has tags, the
-   field that reads **Add a tag** is already open under them.
-3. Type the tag's name. The field suggests the tags that already exist.
+2. Open the menu beside the title and choose **Tag**. On an item with tags, the **Add a tag** field
+   is already open.
+3. Type the tag's name. The field suggests existing tags.
 4. Choose **Tag**.
 
-A tag that does not exist yet is created. Case does not matter, and underscores read as spaces, so
-`Mortgage_Statement` and `mortgage statement` are one tag.
+A new name creates the tag. Case is ignored and underscores read as spaces, so `Mortgage_Statement`
+and `mortgage statement` are one tag.
 
 ## Remove a tag
 
@@ -26,22 +25,16 @@ A tag that does not exist yet is created. Case does not matter, and underscores 
 ## Tag what an answer drew on
 
 1. Open the note that holds the answer.
-2. Under **What it drew on**, choose **Tag these**. Every file and note in the list is checked.
-3. Uncheck the items you want to leave out.
-4. Type the tag's name in the field that reads **Tag the ones you have checked**.
-5. Choose **Tag**. With more than one item checked, it reads **Tag** and the count, such as
-   **Tag 3**.
-
-Only files and notes can be checked. To stop without tagging, choose **Cancel**.
+2. Under **What it drew on**, choose **Tag these**. Every file and note is checked.
+3. Uncheck the items to leave out.
+4. Type the tag's name in **Tag the ones you have checked**.
+5. Choose **Tag**, which shows the count when more than one item is checked, such as **Tag 3**.
 
 ## Find what a tag holds
 
 Choose a tag on any item's page. The tag's page lists everything filed under it.
 
 ## Over GraphQL
-
-`tagFeeds` takes up to 200 item ids and a tag's name. It needs `xixo:catalog:write`. Pass
-`tagged: false` to remove the tag instead.
 
 ```graphql
 mutation {
@@ -51,12 +44,14 @@ mutation {
 }
 ```
 
-The `feeds` query takes a tag's name as `tag` and lists the items under it. See the
-[GraphQL reference](/reference/graphql/).
+`tagFeeds` takes up to 200 ids and needs `xixo:catalog:write`. `tagged: false` removes the tag. The
+`feeds` query takes `tag` and lists the items under it. See the [GraphQL reference](/reference/graphql/).
 
 ## If it doesn't work
 
-- **`a tag, type or address cannot itself be tagged`.** One of the ids is a tag, a content type, or
-  an address. Only files and notes take tags.
-- **`no more than 200 items can be tagged at once`.** Split the ids into several calls.
-- **A removed tag comes back.** The item was analyzed again, and the analysis found the same tag.
+| You see | Cause and fix |
+| --- | --- |
+| `a tag, type or address cannot itself be tagged` | Remove the id of the tag, content type, or address. Only files and notes take tags. |
+| `no more than 200 items can be tagged at once` | Split the ids into several calls. |
+| `no feed with id 41` | Check the id. The token can only tag items it can read. |
+| A removed tag comes back. | The item was analyzed again, and analysis found the same tag. |

@@ -3,51 +3,51 @@ title: Signing in
 description: How xixo signs people in through masks, how it connects to masks the first time, and what makes a token acceptable.
 ---
 
-xixo has no accounts of its own. It is a client of a [masks](https://github.com/masksrb/masks)
-tenant, and by default it serves that masks itself at `/id` on its own origin, so
-`xixo.example.com` signs in at `xixo.example.com/id`. The built-in masks runs in xixo's processes,
-with its own database, session cookie, and keys. The masks tenant has the same name as xixo's
-catalog, which `XIXO_TENANT` names. The dev stack names it `xixo`.
+xixo signs people in through a [masks](https://github.com/masksrb/masks) tenant and has no accounts
+of its own.
 
-`MASKS_ISSUER_TEMPLATE` names a masks server run apart from xixo instead. See
-[a masks server of your own](/advanced/own-masks/).
+| Setup | masks is at |
+| --- | --- |
+| default | `https://xixo.example.com/id`, served from xixo's processes with its own database, session cookie, and keys |
+| `MASKS_ISSUER_TEMPLATE` set | a masks server of its own. See [a masks server of your own](/advanced/own-masks/). |
+
+The masks tenant takes the catalog's name from `XIXO_TENANT`, which is `xixo` in the dev stack.
 
 ## Connecting to masks
 
-A new xixo has no client in masks. Connecting one starts a handshake at `/auth/handshake`:
+1. `/auth/handshake` sends the browser to masks with xixo's name, resource URL, redirect URIs, and
+   scopes.
+2. A masks account that may approve connections approves it.
+3. xixo redeems the one-time initial access token at masks' registration endpoint, server to server.
 
-1. xixo sends the browser to masks with its name, its resource URL, its redirect URIs, and the
-   scopes it uses.
-2. A masks account that may approve connections approves the request.
-3. masks returns a one-time initial access token, and xixo redeems it at masks' registration
-   endpoint, server to server.
-
-xixo stores the client's id and secret and its registration token, with the secret and the token
-encrypted. Disconnecting deletes the registration in masks. Until someone signs in holding
-`xixo:settings:admin`, every sign-in asks for that scope too, so the account that owns the masks
-tenant becomes xixo's first administrator.
+xixo stores the client id, and encrypts the secret and the registration token. Disconnecting deletes
+the registration in masks. Until someone signs in holding `xixo:settings:admin`, every sign-in asks
+for it, so the owner of the masks tenant becomes the first administrator.
 
 ## The session
 
-`GET /auth/session` returns the signed-in account, or a `401` whose `error` is `handshake_required`
-or `login_required`, which tells the browser which button to show. Signing in asks for every `xixo:`
-scope except `xixo:settings:admin`. `/auth?privilege=admin` signs in again asking for that scope
-too, and masks grants it only to a person whose scopes in masks cover it. See [who changes a
-resource](/concepts/resources/#who-changes-a-resource) and the [scopes
-reference](/reference/scopes/).
+| `GET /auth/session` | Means |
+| --- | --- |
+| `200` | the signed-in account |
+| `401`, `handshake_required` | xixo is not connected to masks |
+| `401`, `login_required` | nobody is signed in |
+
+Signing in asks for every `xixo:` scope except `xixo:settings:admin`. `/auth?privilege=admin` asks for
+it too, and masks grants it only when the person's scopes in masks cover it. See
+[who changes a resource](/concepts/resources/#who-changes-a-resource) and the
+[scopes reference](/reference/scopes/).
 
 ## Tokens
 
-`/graphql`, `/mcp`, `/uploads`, `/share`, item content, and git requests to hosted repositories all
-verify a masks access token. The browser's token comes from
-its session, and other clients send `Authorization: Bearer`. A token is accepted only when:
+| Claim | Must be |
+| --- | --- |
+| issuer | xixo's masks issuer |
+| audience | `XIXO_PUBLIC_ORIGIN` followed by `/mcp` |
+| `tenant`, if present | xixo's catalog |
 
-- it was issued by xixo's masks issuer,
-- its audience is xixo's resource URL, which is `XIXO_PUBLIC_ORIGIN` followed by `/mcp`, and
-- any `tenant` claim it carries names xixo's catalog.
+`/graphql`, `/mcp`, `/uploads`, `/share`, item content, and git requests to hosted repositories
+accept a masks access token in `Authorization: Bearer`, or the browser's session. One token works on
+every path, and its scopes decide what it reaches. See [security](/concepts/security/#tokens).
 
-The browser's session asks for the same audience, so one token works on every path. A token's
-scopes decide what it reaches. See [security](/concepts/security/#tokens).
-
-When one xixo serves several catalogs, each has its own masks tenant, issuer, and audience. See
+With several catalogs, each has its own masks tenant, issuer, and audience. See
 [multiple tenants](/advanced/tenants/#signing-in).

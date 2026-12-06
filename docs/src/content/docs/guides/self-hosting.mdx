@@ -3,132 +3,97 @@ title: Self-hosting
 description: Run xixo in production with Postgres, OpenSearch, storage, and sign-in through masks.
 ---
 
-xixo ships as a container image. Point it at Postgres and OpenSearch, and it migrates itself on
-boot. Sign-in is built in: xixo serves its own [masks](https://github.com/masksrb/masks) at `/id`.
-
-## What it runs
+xixo runs from one container image, migrates itself on boot, and serves its own
+[masks](https://github.com/masksrb/masks) at `/id` for sign-in.
 
 | | |
 | --- | --- |
-| Web | The image's default command, `./bin/thrust ./bin/rails server`, on port 80 |
-| Worker | `./bin/jobs`, from the same image |
-| xixo link beside the server | `ghcr.io/xixo/xixo-link`, which reads and writes the server's files |
-| Postgres | `xixo_production`, `xixo_production_cache`, `xixo_production_queue`, `xixo_production_cable`, and `xixo_production_masks` for the built-in masks |
-| OpenSearch | The search index |
+| Web | `ghcr.io/xixo/xixo`, default command `./bin/thrust ./bin/rails server`, port 80 |
+| Worker | the same image, command `./bin/jobs` |
+| xixo link | `ghcr.io/xixo/xixo-link`, which reads and writes the server's files |
+| Postgres | `xixo_production`, `xixo_production_cache`, `xixo_production_queue`, `xixo_production_cable`, and `xixo_production_masks` |
+| OpenSearch | the search index |
 
-When the container runs the web command, `bin/docker-entrypoint` runs these before the server
-starts:
-
-- `bin/rails db:prepare` creates or migrates the databases.
-- `bin/rails xixo:tenants` creates the catalog named in `XIXO_TENANT`, in xixo and in the built-in
-  masks.
-- `bin/rails xixo:resources` declares the resources in `config/resources.yml`.
-
-Any other command starts without them.
+On the web command, `bin/docker-entrypoint` runs `bin/rails db:prepare`, `bin/rails xixo:tenants`,
+and `bin/rails xixo:resources` before the server starts. Any other command skips them.
 
 ## Image tags
 
 | Tag | Pushed on |
 | --- | --- |
-| `:<version>`, such as `:0.2.0`, and `:<major>.<minor>`, such as `:0.2` | each server release |
-| `:main`, `:sha-<full commit sha>`, and `:latest` | every push to main |
+| `:<version>` and `:<major>.<minor>`, such as `:0.6.1` and `:0.6` | each server release, tagged `server-v<version>` |
+| `:main`, `:latest`, `:sha-<full commit sha>` | every push to main |
 
-`ghcr.io/xixo/xixo` is built for amd64. `ghcr.io/xixo/xixo-link` and `ghcr.io/xixo/xixo-updater` are built
-for amd64 and arm64. Each image carries a build attestation, which `gh attestation verify
-oci://ghcr.io/xixo/xixo:main --repo xixo/xixo` checks.
+`ghcr.io/xixo/xixo` is amd64. `ghcr.io/xixo/xixo-link` and `ghcr.io/xixo/xixo-updater` are amd64
+and arm64. Check an image's build attestation:
 
-A server release has a `server-v<version>` tag and its changes in `CHANGELOG.md`. An image built
-from main holds the same xixo link builds and mac reader as a release, and names its commit after
-the release it follows, such as `0.2.0+1a2b3c4`. A machine on `0.2.0` takes that build, and takes
-`0.2.1` after it. Pin a version in production and read the changelog before you change it, or
-follow `:main` to run every push. `:latest` follows main.
+```sh
+gh attestation verify oci://ghcr.io/xixo/xixo:main --repo xixo/xixo
+```
+
+Pin a version in production and read `CHANGELOG.md` before you change it.
 
 ## The database role
 
-In production xixo always connects as the role `xixo`, with the password in
-`XIXO_DATABASE_PASSWORD`. `POSTGRES_USER` is not read there. The official Postgres image makes
-`POSTGRES_USER` a superuser, so xixo cannot use it.
+```sql
+CREATE ROLE xixo WITH LOGIN PASSWORD 'change-me' CREATEDB;
+SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'xixo';
+```
 
-1. Connect to Postgres as an administrator and create the role:
+Production always connects as `xixo`, with the password in `XIXO_DATABASE_PASSWORD`. Both columns
+must be `f`. A superuser or `BYPASSRLS` role skips row-level security, and xixo refuses to serve as one.
 
-   ```sql
-   CREATE ROLE xixo WITH LOGIN PASSWORD 'change-me' CREATEDB;
-   ```
-
-   `CREATEDB` lets `db:prepare` create the databases on first boot. To create them yourself, create
-   each one with `OWNER xixo` and leave `CREATEDB` off.
-
-2. Check that the role holds neither `SUPERUSER` nor `BYPASSRLS`:
-
-   ```sql
-   SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'xixo';
-   ```
-
-   Both must be `f`. Every table in the catalog is behind a row-level security policy, and a role
-   with either attribute skips it. xixo and the built-in masks refuse to serve requests as such a
-   role.
+`CREATEDB` lets `db:prepare` create the databases. To create them yourself, make each one
+`OWNER xixo` and leave `CREATEDB` off.
 
 ## Encryption and secrets
 
-The database holds every resource's credentials and the masks client secret. xixo
-encrypts those columns with Active Record Encryption. The built-in masks derives its own keys from
-`SECRET_KEY_BASE`.
+```sh
+bin/rails secret
+bin/rails db:encryption:init
+```
 
-| Secret | Protects |
-| --- | --- |
-| `SECRET_KEY_BASE` | Session cookies, and every key the built-in masks uses. Anyone who holds it can forge a session. Changing it signs everyone out of masks and makes its encrypted columns unreadable. |
-| `ENCRYPTION_PRIMARY_KEY`, `ENCRYPTION_DETERMINISTIC_KEY`, `ENCRYPTION_KEY_DERIVATION_SALT` | xixo's encrypted columns. |
+Run both in a xixo checkout and set what they print:
 
-1. Generate `SECRET_KEY_BASE` in a xixo checkout:
+| Printed | Variable | Protects |
+| --- | --- | --- |
+| `bin/rails secret` | `SECRET_KEY_BASE` | session cookies, and every key the built-in masks derives |
+| `primary_key` | `ENCRYPTION_PRIMARY_KEY` | each resource's credentials and the masks client secret |
+| `deterministic_key` | `ENCRYPTION_DETERMINISTIC_KEY` | the same |
+| `key_derivation_salt` | `ENCRYPTION_KEY_DERIVATION_SALT` | the same |
 
-   ```sh
-   bin/rails secret
-   ```
-
-2. Generate the encryption keys in the same checkout:
-
-   ```sh
-   bin/rails db:encryption:init
-   ```
-
-3. Set the three values it prints as variables:
-
-   | Printed as | Variable |
-   | --- | --- |
-   | `primary_key` | `ENCRYPTION_PRIMARY_KEY` |
-   | `deterministic_key` | `ENCRYPTION_DETERMINISTIC_KEY` |
-   | `key_derivation_salt` | `ENCRYPTION_KEY_DERIVATION_SALT` |
-
-Production refuses to boot when any of the four is unset or starts with `dev_only_`, the prefix of
-the development values in `.env.example` and `compose.yml`.
+Production refuses to boot when one is unset or starts with `dev_only_`, the prefix of the
+development values. Anyone who holds `SECRET_KEY_BASE` can forge a session.
 
 :::caution
-Keep the keys with your database backups, and never change them. Losing them makes every resource
-credential and the connection to masks unreadable, for good.
+Keep the four values with your backups and never change them. Losing the encryption keys makes every
+resource credential and the connection to masks unreadable for good. Changing `SECRET_KEY_BASE`
+signs everyone out and makes the built-in masks' encrypted columns unreadable.
 :::
 
 ## Name, host, and origin
 
-1. Set `XIXO_TENANT` to a name for the catalog, such as `xixo`. The built-in masks names its tenant
-   the same, and the folders xixo link beside the server uses are named after it. Without it, every
-   page answers `404 Unknown tenant`.
-2. Set `XIXO_HOST_SUFFIX` to the domain xixo answers under, such as `xixo.example.com`. Rails then
-   answers `403` to any other `Host`, except at `/up`. Unset, Rails accepts every host.
-3. Set `XIXO_PUBLIC_ORIGIN` to the origin browsers use, such as `https://xixo.example.com`.
-   Production refuses to boot without it.
-4. Point DNS for the host at your reverse proxy.
+```sh
+XIXO_TENANT=xixo
+XIXO_HOST_SUFFIX=xixo.example.com
+XIXO_PUBLIC_ORIGIN=https://xixo.example.com
+```
 
-The proxy must terminate TLS and pass the original `Host` header. `RAILS_ASSUME_SSL` and
-`RAILS_FORCE_SSL` default to `true`.
+| | |
+| --- | --- |
+| `XIXO_TENANT` | The catalog's name. The built-in masks and xixo link's folders use it too. Unset, every page answers `404 Unknown tenant`. |
+| `XIXO_HOST_SUFFIX` | Any other `Host` gets `403`, except at `/up`. Unset, every host is accepted. |
+| `XIXO_PUBLIC_ORIGIN` | The origin browsers use. Production refuses to boot without it. |
 
-One xixo can also serve several separate catalogs, each at its own host. See
+The reverse proxy terminates TLS and passes the original `Host`. `RAILS_ASSUME_SSL` and
+`RAILS_FORCE_SSL` default to `true`. To serve several catalogs, see
 [multiple tenants](/advanced/tenants/).
 
 ## Example `compose.yml`
 
 ```yaml
 x-xixo: &xixo
-  image: ghcr.io/xixo/xixo:0.2
+  image: ghcr.io/xixo/xixo:0.6
   restart: unless-stopped
   environment:
     POSTGRES_HOST: postgres
@@ -189,7 +154,7 @@ services:
         condition: service_healthy
 
   link:
-    image: ghcr.io/xixo/xixo-link:0.2
+    image: ghcr.io/xixo/xixo-link:0.6
     restart: unless-stopped
     environment:
       XIXO_LINK_XIXO: https://xixo.example.com
@@ -268,9 +233,7 @@ volumes:
   caddy-data:
 ```
 
-`initdb/01-xixo.sql` holds the `CREATE ROLE` statement from [the database role](#the-database-role),
-with the password in `XIXO_DATABASE_PASSWORD`. Postgres runs it when its volume is first created.
-The `Caddyfile` sends the host to xixo:
+`Caddyfile`:
 
 ```
 xixo.example.com {
@@ -278,170 +241,120 @@ xixo.example.com {
 }
 ```
 
-Notes on the file:
+`initdb/01-xixo.sql` holds the `CREATE ROLE` from [the database role](#the-database-role), with the
+password from `XIXO_DATABASE_PASSWORD`. Postgres runs it once, on a new volume.
 
-- `OPENSEARCH_INITIAL_ADMIN_PASSWORD` sets the `admin` password when the volume is first created.
-  OpenSearch refuses to start when it is weak.
-- Traffic between the containers is plain HTTP. Keep Postgres and OpenSearch on a network that only
-  xixo reaches, and publish no port for either.
-- masks sends invitations, password resets, and sign-in codes from `MASKS_MAIL_FROM` through the
-  `MASKS_SMTP_` server. Without them, masks sends no mail.
-- The worker waits for the web container to report healthy, so it never runs before the migrations.
-- OpenSearch gets three times its heap. xixo link gets 6 GB, because a program it runs on one file
-  may use up to 4 GB, and exiftool up to 6 GB.
-- Chromium in the worker keeps its sandbox. Leave `XIXO_CHROME_NO_SANDBOX` unset, and never run the
-  worker privileged.
+- `OPENSEARCH_INITIAL_ADMIN_PASSWORD` sets the `admin` password on a new volume. OpenSearch refuses
+  a weak one.
+- Traffic between containers is plain HTTP. Publish no port for Postgres or OpenSearch.
+- Without the `MASKS_SMTP_` settings, masks sends no invitations, password resets, or sign-in codes.
+- xixo link gets 6 GB because exiftool may use up to 6 GB on one file.
+- Leave `XIXO_CHROME_NO_SANDBOX` unset and never run the worker privileged, so Chromium keeps its
+  sandbox.
 
 ## Sign in for the first time
 
-xixo signs people in through masks, and by default it serves that masks itself at `/id`, such as
-`https://xixo.example.com/id`. See [signing in](/concepts/signing-in/).
+```sh
+docker compose up -d
+docker compose logs xixo | grep "masks:"
+```
 
-1. Start the stack:
+1. Copy the setup token from the log. It prints while masks has no account. To choose it yourself,
+   set `MASKS_SETUP_TOKEN` to at least 24 characters before the first start.
+2. Open xixo and click **Get started…**.
+3. Enter the setup token and create the first account.
+4. Approve **xixo** when masks asks.
 
-   ```sh
-   docker compose up -d
-   ```
+The first account owns the masks tenant and becomes xixo's administrator. Invite everyone else at
+`/id/manage`.
 
-2. Find the setup token that `xixo:tenants` prints while masks has no account yet:
-
-   ```sh
-   docker compose logs xixo | grep "masks:"
-   ```
-
-   To choose the token yourself, set `MASKS_SETUP_TOKEN` to at least 24 characters before you
-   start.
-
-3. Open xixo in a browser and click **Get started…**.
-4. Enter the setup token when masks asks for it.
-5. Create the first account. That account owns the masks tenant.
-6. Approve **xixo** when masks asks. You are signed in.
-
-The account that owns the masks tenant becomes xixo's administrator on its first sign-in. Invite
-everyone else from masks at `/id/manage`.
-
-The built-in masks reads the other variables a masks server reads, such as `MASKS_SMTP_PORT`. See
-the [masks ENV vars](https://masks.pages.dev/reference/environment/). It ignores `MASKS_TENANT`,
-`MASKS_TENANTS`, and `MASKS_PUBLIC_ORIGIN_TEMPLATE`, because xixo sets them from its own variables.
-
-To sign in through a masks server that runs apart from xixo, see
+The built-in masks reads the other [masks variables](https://masks.pages.dev/reference/environment/),
+such as `MASKS_SMTP_PORT`. It ignores `MASKS_TENANT`, `MASKS_TENANTS`, and
+`MASKS_PUBLIC_ORIGIN_TEMPLATE`, which xixo sets. To sign in through a separate masks, see
 [a masks server of your own](/advanced/own-masks/).
 
 ## xixo link beside the server
 
-xixo opens no file itself. The `link` container runs xixo link, which reads every file for the
-server, writes uploads into the `files` volume, and runs the programs that read documents, images,
-and recordings. See [machines](/concepts/resources/#what-xixo-does-with-a-machine).
-
-It takes these settings:
-
 | | |
 | --- | --- |
-| `XIXO_LINK_XIXO` | xixo's origin. |
-| `XIXO_LINK_ISSUER` | xixo's masks issuer: the origin followed by `/id` with the built-in masks. |
-| `XIXO_LINK_HANDOFF` | `/handoff/xixo`, the folder named after `XIXO_TENANT` in the volume the web and worker containers mount at `XIXO_LOCAL_LINK`. |
-| `XIXO_LINK_WRITABLE` | Folders it may read and write, separated by colons. Each one is created on boot when it is missing. |
-| `XIXO_LINK_FOLDERS` | Folders it may only read, separated by colons. Mount each one read-only. |
-| `XIXO_LINK_NAME` | The name it enrolls with. The default is `the machine beside the server`. |
-| `XIXO_LINK_LEND` | `true` or `false`. With `false`, xixo cannot read a shared file's bytes for a download, a preview, or an extraction on another machine. The default is `true`. |
+| `XIXO_LINK_XIXO` | xixo's origin. Required. |
+| `XIXO_LINK_ISSUER` | The masks issuer, `<origin>/id` with the built-in masks. Required. |
+| `XIXO_LINK_HANDOFF` | `/handoff/<XIXO_TENANT>`, in the volume mounted at `XIXO_LOCAL_LINK` on the web and worker. Required. |
+| `XIXO_LINK_WRITABLE` | Folders it reads and writes, separated by colons. Each is created on boot. |
+| `XIXO_LINK_FOLDERS` | Folders it only reads, separated by colons. Mount each one read-only. |
+| `XIXO_LINK_NAME` | Its name. Default `the machine beside the server`. |
+| `XIXO_LINK_LEND` | `false` stops xixo from reading a shared file's bytes for a download, a preview, or extraction on another machine. Default `true`. |
 
-It enrolls itself after the first sign-in connects xixo to masks:
+xixo opens no file itself. This container reads and writes every file, and runs the readers for
+documents, images, and recordings. After the first sign-in, the worker leaves it a single-use
+enrollment token in the handoff folder.
 
-1. xixo link leaves a request in `/handoff/xixo`.
-2. The worker answers with a single-use enrollment token.
-3. xixo link registers its own key with masks, and keeps it in its state volume.
-
-Deleting the state volume makes it enroll again. It shows on the **Resources** page as **Hub**. Each folder it shares joins the catalog by itself. A folder the deployment declares,
-such as `files`, is everyone's, and any other is held for the administrator who signs in first. xixo
-may do everything with the folders it shares, and writes into the ones named in
-`XIXO_LINK_WRITABLE`.
+It shows on **Resources** as **Hub**. Deleting `link-state` makes it enroll again. A folder the
+deployment declares, such as `files`, is everyone's. Any other folder goes to the first
+administrator who signs in.
 
 ## Storage
 
-xixo uses storage in three places.
+| | Where | Setting |
+| --- | --- | --- |
+| Staged uploads | `/rails/storage`, shared by web and worker | `XIXO_STAGING_SERVICE=s3` and the [staging variables](/reference/environment/#storage) stage in a bucket |
+| Placed files | **Files**, at `/data/files/<XIXO_TENANT>` on Hub | must be in `XIXO_LINK_WRITABLE`, on a volume mounted into `link` |
+| Hosted git repositories | `/rails/storage/repositories` | `XIXO_REPOSITORY_ROOT` |
 
-- **Staging.** Uploads wait in Active Storage until a job places them. The default,
-  `XIXO_STAGING_SERVICE=local`, writes to `/rails/storage`, so the web and worker containers must
-  share it. To stage in S3-compatible storage, set `XIXO_STAGING_SERVICE=s3` and the other
-  `XIXO_STAGING_` variables on the [ENV vars](/reference/environment/#storage) page.
-- **Catalog storage.** `config/resources.yml` declares a `filesystem` resource named **Files** as
-  the default storage, at `/data/files/xixo` on xixo link beside the server, the folder named after
-  `XIXO_TENANT`. That folder must be in `XIXO_LINK_WRITABLE`, on a volume mounted into the `link`
-  container. Until xixo link connects, a placed upload waits. To keep files somewhere else, see
-  [attaching a resource](/guides/attach-a-resource/).
-- **Repositories.** The git repositories xixo hosts live under `/rails/storage/repositories`, in
-  the volume the web and worker containers share. Set `XIXO_REPOSITORY_ROOT` to keep them
-  somewhere else. See [host a repository](/guides/host-a-repository/).
+A placed upload waits until Hub connects. To keep files elsewhere, see
+[attach a resource](/guides/attach-a-resource/).
 
 ## Private networks
 
-xixo refuses to reach a private, loopback, or link-local address for a resource. List the origins of
-services on your own network, separated by commas:
+| Variable | Lets through | Example |
+| --- | --- | --- |
+| `XIXO_S3_ORIGINS` | an `s3` endpoint at a private address | `http://minio:9000` |
+| `XIXO_MCP_ORIGINS` | an MCP server at a private address | |
+| `XIXO_SEARCH_ORIGINS` | a self-hosted web search backend | |
+| `XIXO_INFERENCE_ORIGINS` | every model server, public or private | `https://api.openai.com,http://ollama:11434` |
 
-| Variable | Lets through |
-| --- | --- |
-| `XIXO_S3_ORIGINS` | An `s3` endpoint, such as a MinIO container at `http://minio:9000` |
-| `XIXO_MCP_ORIGINS` | An MCP server attached as a resource |
-| `XIXO_SEARCH_ORIGINS` | A self-hosted web search backend |
-| `XIXO_INFERENCE_ORIGINS` | Every model server, public or private, such as `https://api.openai.com,http://ollama:11434` |
-
-A model server whose origin is not in `XIXO_INFERENCE_ORIGINS` is unusable, unless xixo reaches it
-through a machine running xixo link. See [security](/concepts/security/).
+Resources may not reach private, loopback, or link-local addresses unless the origin is listed,
+separated by commas. A model server outside `XIXO_INFERENCE_ORIGINS` works only through a machine
+running xixo link. See [security](/concepts/security/).
 
 ## Transcription
 
-Audio and video are transcribed by a resource that serves the `transcription` role. Without one,
-each recording is analyzed without a transcript. Any server that answers OpenAI's
-`/audio/transcriptions` works, such as whisper.cpp's `whisper-server`:
+```sh
+curl -fL -o ggml-base.en.bin \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
+whisper-server -m ggml-base.en.bin --host 0.0.0.0 --port 11435 \
+  --inference-path /v1/audio/transcriptions
+```
 
-1. Download a model on the machine with the best GPU. `ggml-base.en.bin` transcribes English, and
-   the models without `.en` transcribe other languages.
+1. Run whisper.cpp's `whisper-server` on the machine with the best GPU. Models without `.en`
+   transcribe other languages.
+2. Attach an `openai-compatible` resource with base URL `http://<host>:11435/v1` and any
+   **Transcription model** name.
+3. Add the origin to `XIXO_INFERENCE_ORIGINS`, or reach it through a machine running xixo link.
 
-   ```sh
-   curl -fL -o ggml-base.en.bin \
-     https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
-   ```
-
-2. Start the server:
-
-   ```sh
-   whisper-server -m ggml-base.en.bin --host 0.0.0.0 --port 11435 \
-     --inference-path /v1/audio/transcriptions
-   ```
-
-3. Attach an `openai-compatible` resource with the base URL `http://<host>:11435/v1`. Give it any
-   name as its **Transcription model**, because whisper.cpp answers with the model it started with.
-4. Add the origin to `XIXO_INFERENCE_ORIGINS`, or reach the server through a machine running
-   xixo link.
+Any server that answers OpenAI's `/audio/transcriptions` works. Without one, recordings are analyzed
+without a transcript.
 
 ## The worker
-
-`./bin/jobs` starts Solid Queue, which runs every job and the schedule in `config/recurring.yml`.
-`BULK_CONCURRENCY`, `ANALYSIS_CONCURRENCY`, and `ANALYSIS_THREADS` size its pools. See
-[jobs](/reference/environment/#jobs).
-
-- Raise `ANALYSIS_CONCURRENCY` when analyses wait in the queue. Chromium holds a core while it
-  renders a snapshot.
-- On a small host, set `SOLID_QUEUE_IN_PUMA=true` on the web container and run no worker.
-- Syncs and exports save their place as they go, so a restarted worker carries on from there.
-- `XIXO_ITERATORS_DISABLED=true` stops every sync, analysis, export, and reindex.
-
-Follow job progress in the worker's log:
 
 ```sh
 docker compose logs -f worker
 ```
 
-### Mission Control at /jobs
+| | |
+| --- | --- |
+| `ANALYSIS_CONCURRENCY` | Raise it when analyses wait in the queue. |
+| `BULK_CONCURRENCY`, `ANALYSIS_THREADS` | Pool sizes. See [jobs](/reference/environment/#jobs). |
+| `SOLID_QUEUE_IN_PUMA=true` | Runs jobs in the web container, for a small host with no worker. |
+| `XIXO_ITERATORS_DISABLED=true` | Stops every sync, analysis, export, and reindex. |
 
-Mission Control is mounted at `/jobs`. Its HTTP basic authentication is on, and xixo sets no user
-or password for it, so it answers `401` to every request. Leave it closed, or block `/jobs` at the
-proxy.
+`./bin/jobs` runs every job and the schedule in `config/recurring.yml`. Syncs and exports resume
+where they stopped after a restart.
+
+Mission Control at `/jobs` has basic authentication on and no user or password, so it answers `401`.
+Leave it that way, or block `/jobs` at the proxy.
 
 ## Health check
-
-`GET /up` checks the database, the search index, the queue, and the workers. It skips the host
-check and is not logged.
 
 ```sh
 docker compose exec -T xixo curl -fsS http://localhost/up
@@ -453,262 +366,179 @@ docker compose exec -T xixo curl -fsS http://localhost/up
 
 | Check | Fails when |
 | --- | --- |
-| `database` | The primary database does not answer. |
-| `search` | OpenSearch does not answer within two seconds, or its cluster is red. |
-| `queue` | A job has waited more than ten minutes for a worker. |
-| `worker` | No worker has sent a heartbeat in `XIXO_WORKER_QUIET_SECONDS`, 300 by default. It always passes with `SOLID_QUEUE_IN_PUMA` set. |
+| `database` | the primary database does not answer |
+| `search` | OpenSearch does not answer within 2 seconds, or the cluster is red |
+| `queue` | a job has waited more than 10 minutes |
+| `worker` | no worker heartbeat in `XIXO_WORKER_QUIET_SECONDS` (300). Passes with `SOLID_QUEUE_IN_PUMA`. |
 
-`/up` answers `503` when `database` or `search` fails, and `200` otherwise. A late queue or a quiet
-worker shows in the body without failing, so a slow worker does not restart the web container.
-
-`bin/jobs-healthy` checks the worker. It exits `0` when a worker on the same host sent a heartbeat
-within the same window, and `1` with the reason when none did.
+`/up` answers `503` only when `database` or `search` fails. `bin/jobs-healthy` exits `1` when no
+worker on its host sent a heartbeat in that window.
 
 ## Upgrade
 
-1. Read `CHANGELOG.md` for every release between the one you run and the one you move to.
-2. Back up the catalog. Starting the old image again does not undo a migration. See
-   [back up](/guides/back-up-and-restore/#back-up).
-3. Change the image tags in `compose.yml` to the new version.
-4. Pull the images and recreate the containers:
+```sh
+docker compose pull
+docker compose up -d
+```
 
-   ```sh
-   docker compose pull
-   docker compose up -d
-   ```
+1. Read `CHANGELOG.md` for each release you skip.
+2. [Back up](/guides/back-up-and-restore/#back-up). Starting the old image does not undo a migration.
+3. Change the image tags, then pull and start.
 
-The web container applies new migrations on start, and the worker starts after it reports healthy.
 To go back, [restore](/guides/back-up-and-restore/#restore) the backup and start the old version.
+
+### From 0.1
+
+```sh
+docker compose run --rm --user root --entrypoint chown link -R 1000:1000 /data/files
+```
+
+1. Mount the old `/data/files` volume into `link` at `/data/files`, read-write.
+2. Set `XIXO_LINK_WRITABLE=/data/files/xixo`.
+3. Run the `chown` above. xixo link runs as uid 1000.
+4. Remove the `/data/files` mount from web and worker.
+5. After the migration ran, remove `XIXO_FILESYSTEM_ROOTS` from web and worker.
+
+A `filesystem` resource rooted elsewhere moves to that path. Mount it into `link` at the same path
+and list it in `XIXO_LINK_FOLDERS` or `XIXO_LINK_WRITABLE`, or the resource stays unusable.
 
 ## Keep xixo up to date
 
-xixo-updater keeps the server on builds that xixo's CI built and signed. It runs as two containers
-from `ghcr.io/xixo/xixo-updater`:
+```yaml
+x-xixo: &xixo
+  image: xixo-updates/xixo:current
+  pull_policy: never
+
+services:
+  xixo:
+    labels:
+      network.xixo.updates: xixo
+      network.xixo.updates.order: "1"
+    depends_on:
+      updater-gate:
+        condition: service_healthy
+    volumes:
+      - storage:/rails/storage
+      - link-handoff:/handoff
+      - updater-state:/var/lib/xixo-updates/state:ro
+      - updater-requests:/run/xixo-updates/requests
+
+  worker:
+    labels:
+      network.xixo.updates: xixo
+      network.xixo.updates.order: "2"
+
+  link:
+    image: xixo-updates/xixo-link:current
+    pull_policy: never
+    labels:
+      network.xixo.updates: xixo-link
+
+  updater-gate:
+    image: ghcr.io/xixo/xixo-updater:0.6
+    command: ["gate"]
+    user: root
+    network_mode: none
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - updater-gate:/run/xixo-updates/gate
+      - updater-tuf:/run/xixo-updates/tuf:ro
+      - updater-gate-cache:/var/lib/xixo-updates/cache
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/xixo-updater", "ready"]
+      interval: 30s
+      start_period: 30m
+      start_interval: 5s
+
+  updater:
+    image: ghcr.io/xixo/xixo-updater:0.6
+    command: ["watch"]
+    restart: unless-stopped
+    environment:
+      XIXO_UPDATES_CHANNEL: releases
+    volumes:
+      - updater-gate:/run/xixo-updates/gate
+      - updater-tuf:/run/xixo-updates/tuf
+      - updater-state:/var/lib/xixo-updates/state
+      - updater-cache:/var/lib/xixo-updates/cache
+      - updater-requests:/run/xixo-updates/requests:ro
+
+volumes:
+  updater-gate:
+  updater-tuf:
+  updater-gate-cache:
+  updater-state:
+  updater-cache:
+  updater-requests:
+```
+
+Merge this into the example compose file and run `docker compose up -d`. The `volumes` under `xixo`
+replace the ones from `x-xixo`, so it lists all four.
 
 | | |
 | --- | --- |
-| `updater` | Checks the registry every 15 minutes. It has network access and no Docker socket. |
-| `updater-gate` | Pulls images and replaces containers. It has the Docker socket and no network. |
+| `updater` | Checks the registry every 15 minutes. Network access, no Docker socket. |
+| `updater-gate` | Pulls images and replaces containers. Docker socket, no network. |
 
-Each image CI pushes carries a build attestation, signed through Sigstore, that names the
-repository, workflow, and commit that built it. The updater checks it before asking for an update,
-and the gate checks it again offline before it pulls or replaces anything. An image without one is
-refused, and the refusal is logged.
-
-### Set it up
-
-1. In `x-xixo`, change the image to a local tag that only the gate moves:
-
-   ```yaml
-   x-xixo: &xixo
-     image: xixo-updates/xixo:current
-     pull_policy: never
-   ```
-
-2. Do the same for `link`:
-
-   ```yaml
-   link:
-     image: xixo-updates/xixo-link:current
-     pull_policy: never
-     labels:
-       network.xixo.updates: xixo-link
-   ```
-
-3. Label `xixo` and `worker`, and make `xixo` wait for the gate:
-
-   ```yaml
-   xixo:
-     labels:
-       network.xixo.updates: xixo
-       network.xixo.updates.order: "1"
-     depends_on:
-       updater-gate:
-         condition: service_healthy
-
-   worker:
-     labels:
-       network.xixo.updates: xixo
-       network.xixo.updates.order: "2"
-   ```
-
-4. Add the two updater services and their volumes:
-
-   ```yaml
-   services:
-     updater-gate:
-       image: ghcr.io/xixo/xixo-updater:0.6
-       command: ["gate"]
-       user: root
-       network_mode: none
-       restart: unless-stopped
-       volumes:
-         - /var/run/docker.sock:/var/run/docker.sock
-         - updater-gate:/run/xixo-updates/gate
-         - updater-tuf:/run/xixo-updates/tuf:ro
-         - updater-gate-cache:/var/lib/xixo-updates/cache
-       healthcheck:
-         test: ["CMD", "/usr/local/bin/xixo-updater", "ready"]
-         interval: 30s
-         start_period: 30m
-         start_interval: 5s
-
-     updater:
-       image: ghcr.io/xixo/xixo-updater:0.6
-       command: ["watch"]
-       restart: unless-stopped
-       environment:
-         XIXO_UPDATES_CHANNEL: releases
-       volumes:
-         - updater-gate:/run/xixo-updates/gate
-         - updater-tuf:/run/xixo-updates/tuf
-         - updater-state:/var/lib/xixo-updates/state
-         - updater-cache:/var/lib/xixo-updates/cache
-         - updater-requests:/run/xixo-updates/requests:ro
-
-   volumes:
-     updater-gate:
-     updater-tuf:
-     updater-gate-cache:
-     updater-state:
-     updater-cache:
-     updater-requests:
-   ```
-
-5. Give `xixo` the updater's state to read and a folder to leave requests in, so
-   Hub's card on **Resources** opens to its updates. A `volumes` key under `xixo` replaces the one
-   it takes from `x-xixo`, so list all four:
-
-   ```yaml
-   xixo:
-     volumes:
-       - storage:/rails/storage
-       - link-handoff:/handoff
-       - updater-state:/var/lib/xixo-updates/state:ro
-       - updater-requests:/run/xixo-updates/requests
-   ```
-
-6. Start the stack:
-
-   ```sh
-   docker compose up -d
-   ```
-
-On the first start, the updater fetches the newest signed build and the gate tags it as
-`xixo-updates/xixo:current` and `xixo-updates/xixo-link:current`. The other containers wait until
-the gate reports healthy, which it does once it holds a build of each. After that,
-`docker compose up -d` keeps the build the gate pinned, because the tag never changes.
+Both check each image's Sigstore build attestation, which names the repository, workflow, and commit
+that built it, and refuse an image without one. On first start, the other containers wait until the
+gate tags the newest signed build as `:current`.
 
 ### What an update does
 
-1. The gate pulls every new image by digest.
-2. It replaces each labeled container, lowest `network.xixo.updates.order` first. It keeps the
-   container's own settings, volumes, and networks, changes only the image, and waits until Docker
-   reports the container healthy. The web container runs the migrations, so it goes first.
-3. The updater watches the containers for five minutes.
+1. The gate pulls each new image by digest.
+2. It replaces each labeled container, lowest `network.xixo.updates.order` first, and waits until
+   Docker reports it healthy. Only the image changes.
+3. The updater watches the containers for 5 minutes.
 
-When a container does not come up, or turns unhealthy while it is watched, every container goes back
-to the build before it, tagged `xixo-updates/xixo:previous`. That build is marked bad and is not
-tried again. A newer build is. The gate refuses a build older than the one running. After each swap
-or rollback, the gate removes the images of builds it no longer keeps: any build of its kinds that
-is neither the current one nor the one before and that no container runs. A tag you pulled by hand
-stays.
+If a container fails or turns unhealthy, every container goes back to the `:previous` build, and the
+failed build is never tried again. A rollback runs the older build on the database the newer build
+migrated, which CI rehearses for every build. Back up before you follow a channel.
 
-A rollback starts the build before on the database the newer build migrated. A release adds tables
-and columns and removes them one release later, and CI rehearses the rollback of every build: it
-starts the last release, migrates with the new build, and starts the last release again.
-Open Hub's card on **Resources** to read what a rollback keeps, and after one, what the
-database holds from the newer build. Back up before you follow a channel, and see
-[restore](/guides/back-up-and-restore/#restore) when a rollback does not come up.
+Five minutes after a new build starts, xixo checks the database, search, the queue, a test file read
+by Hub, the default storage, and the analysis model server. Hub's card on **Resources** shows the
+result.
 
 ### Settings
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `XIXO_UPDATES_CHANNEL` | `releases` | `releases` follows the highest `x.y.z` tag, signed by `release.yml`. `main` follows `:main`, signed by `ci.yml` after the tests pass. Set on `updater`. |
-| `XIXO_UPDATES_KINDS` | `xixo,xixo-link` | What the gate keeps up to date. Add `masks` when a [masks server of your own](/advanced/own-masks/) runs on the same host, and label its container `network.xixo.updates: masks`. Set on `updater-gate`. |
+| Variable | Default | Set on | |
+| --- | --- | --- | --- |
+| `XIXO_UPDATES_CHANNEL` | `releases` | `updater` | `releases` follows the highest `x.y.z` tag, signed by `release.yml`. `main` follows `:main`, signed by `ci.yml` after the tests pass. |
+| `XIXO_UPDATES_KINDS` | `xixo,xixo-link` | `updater-gate` | Add `masks` to update [a masks server of your own](/advanced/own-masks/) on the same host, labeled `network.xixo.updates: masks`. |
 
-Open Hub's card on **Resources** to see what the server follows, with **Update now**,
-**Pause updates**, **Roll back**, and the channel, and under them what each image runs and the
-last ten events. Administrators see it. A request goes to the updater through `request.json`, which the
-updater reads and never writes back to, and each one is in the audit log.
+Administrators use Hub's card on **Resources** for **Update now**, **Pause updates**, **Roll back**,
+and the channel. Each request is in the audit log.
 
-Five minutes after xixo starts on a new build, it checks that build for real, once, and Hub's open
-card lists what happened. It checks that:
+```sh
+docker compose logs updater updater-gate
+```
 
-- the database and search answer,
-- no job has waited more than ten minutes,
-- Hub's xixo link reads a test file,
-- the default storage answers its check, and
-- the model server analysis uses answers its check.
+`status.json` and `events.jsonl` (the last 1,000 events) are in `/var/lib/xixo-updates/state` in
+`updater`.
 
-The card says **Every check passed on** and the version, or how many failed, with the reason for
-each one. The checks run on a server updated by hand too.
-
-The updater does not update itself. Each check also looks up the newest signed `xixo-updater`
-build on the channel, and the server's open card says when it is newer than the one running. To
-take it, change the image tag of `updater` and `updater-gate` in the compose file and run
-`docker compose up -d updater updater-gate`. The build the gate pinned stays where it is.
-
-`/var/lib/xixo-updates/state` in the `updater` container holds `status.json`, with each image's
-digest, commit, and containers, the updater's own version and the newest signed one, and
-`events.jsonl`, with the last 1,000 checks, pulls, swaps, rollbacks, and refusals.
-`docker compose logs updater updater-gate` shows the same events.
-
-Every administrator sees the line above the machine cards on **Resources**, which shows the rollout
-of xixo link to the linked machines, and steers each machine from its card, as
-[add a machine](/guides/add-a-machine/#keep-xixo-link-up-to-date) describes.
-
-### Upgrading from 0.1
-
-From 0.2, xixo link beside the server reads and writes the `files` resource. A migration moves every
-`filesystem` resource to a folder on xixo link beside the server, at the path the server used, so
-`files` becomes `/data/files/xixo`, named after `XIXO_TENANT`. Before you upgrade:
-
-1. Mount the volume that held `/data/files` into the `link` container at `/data/files`, read-write.
-2. Set `XIXO_LINK_WRITABLE` to `/data/files/xixo` on xixo link beside the server.
-3. Give xixo link, which runs as uid 1000, ownership of the files:
-
-   ```sh
-   docker compose run --rm --user root --entrypoint chown link -R 1000:1000 /data/files
-   ```
-
-4. Remove the `/data/files` mount from the web and worker containers.
-5. Remove `XIXO_FILESYSTEM_ROOTS` from the web and worker containers after the migration ran. The
-   migration reads it to find where the files were.
-
-A `filesystem` resource with a root in another directory moves to that path. Mount the directory
-into the `link` container at the same path, and name it in `XIXO_LINK_FOLDERS` or
-`XIXO_LINK_WRITABLE`. Until you do, the resource is unusable.
+The updater does not update itself. Hub's card says when a newer signed `xixo-updater` exists.
+Change the tag of `updater` and `updater-gate`, then run `docker compose up -d updater updater-gate`.
 
 ## If it doesn't work
 
-- **Every page answers `404 Unknown tenant`**: `XIXO_TENANT` is not set.
-- **Requests answer `403`**: the request's host is outside `XIXO_HOST_SUFFIX`.
-- **`Tenant::Exposed`, naming the role**: the database role holds `SUPERUSER` or `BYPASSRLS`. Remove
-  them with `ALTER ROLE xixo NOSUPERUSER NOBYPASSRLS;`.
-- **The container exits with `XIXO_PUBLIC_ORIGIN is not set`**: set it to the origin browsers use.
-- **The container exits with `Switch::Invalid`**: a switch holds a value other than `1`, `true`, `yes`,
-  `on`, `0`, `false`, `no`, or `off`. The error names it.
-- **No setup token in the logs**: the masks tenant already has an account. Sign in with it, or set
-  `MASKS_RECOVER` as the masks docs describe.
-- **Uploads stage but never land**: the worker is not running, or it cannot read the web
-  container's `/rails/storage`. Check `docker compose ps` and `docker compose logs worker`.
-- **"shares /data/files/xixo read-only"** or **"no longer shares"**: xixo link beside the
-  server does not list the folder in `XIXO_LINK_WRITABLE`, or its volume is not mounted into the
-  `link` container.
-- **An `s3` resource on your network fails its check**: add its origin to `XIXO_S3_ORIGINS`.
-- **Many files failed while a model server was away**: once it answers again, start them over. Each
-  file whose last analysis failed or ran out of time waits for the model server again, and xixo
-  starts them 50 at a time. Pass `since:` to go back only so far. `xixo` is the name in
-  `XIXO_TENANT`.
+| You see | Do this |
+| --- | --- |
+| `404 Unknown tenant` on every page | Set `XIXO_TENANT`. |
+| `403` | Add the host to `XIXO_HOST_SUFFIX`. |
+| `Tenant::Exposed`, naming the role | `ALTER ROLE xixo NOSUPERUSER NOBYPASSRLS;` |
+| `XIXO_PUBLIC_ORIGIN is not set` | Set it to the origin browsers use. |
+| `... is unset or a published development value` | Generate the named secret as in [encryption and secrets](#encryption-and-secrets). |
+| `Switch::Invalid` | The named switch takes `1`, `true`, `yes`, `on`, `0`, `false`, `no`, or `off`. |
+| No setup token in the log | masks already has an account. Sign in with it, or set `MASKS_RECOVER` as the masks docs describe. |
+| Uploads stage but never land | Start the worker, and give it the web container's `/rails/storage`. |
+| **shares /data/files/xixo read-only** or **no longer shares** | Add the folder to `XIXO_LINK_WRITABLE` and mount its volume into `link`. |
+| An `s3` resource on your network fails its check | Add its origin to `XIXO_S3_ORIGINS`. |
+| Many files failed while a model server was away | Run the command below once it answers. |
 
-  ```sh
-  docker compose exec xixo bin/rails runner 'Tenant.switch(Tenant.find_by!(subdomain: "xixo")) { puts Analysis.retry_failed!(since: 2.days.ago) }'
-  ```
+```sh
+docker compose exec xixo bin/rails runner 'Tenant.switch(Tenant.find_by!(subdomain: "xixo")) { puts Analysis.retry_failed!(since: 2.days.ago) }'
+```
 
-## Next steps
-
-- [Attach a resource](/guides/attach-a-resource/) to catalog files from another place.
-- [Add a machine](/guides/add-a-machine/) to read the files on a computer.
-- [Connect an agent](/guides/connect-an-agent/) to search the catalog from an MCP client.
+It queues each file whose last analysis failed or timed out, 50 at a time. `xixo` is the
+`XIXO_TENANT` name, and `since:` limits how far back it goes.

@@ -3,184 +3,140 @@ title: Agents and MCP
 description: The five tools at /mcp, how the token's scopes select them, and the agent loop that runs over the same tools.
 ---
 
-`/mcp` is a Model Context Protocol endpoint over streamable HTTP. It accepts the same masks access
-token as the browser app, as described in [signing in](/concepts/signing-in/). A request
-without a token gets `401` and a `WWW-Authenticate` challenge that names
-`/.well-known/oauth-protected-resource`. That document lists the masks issuer and the `xixo:` scopes
-the tools check, so an OAuth client can find masks and request a token. See
-[connect an agent](/guides/connect-an-agent/).
+An agent calls xixo's tools at `/mcp` with the same masks access token the browser app uses.
 
-- Calls are limited per token, or per IP address without one, to `XIXO_MCP_LIMIT` a minute (120 by
-  default).
-- xixo answers every call with one JSON reply and keeps no stream open. A `GET /mcp` gets `405`, and
-  xixo sends no notifications.
+```json
+{ "name": "search", "arguments": { "query": "lease renewal", "kind": "pdf" } }
+```
 
-## Five tools
+```json
+{ "count": 1, "total": 1, "feeds": [{
+  "id": "412", "title": "lease-2026.pdf",
+  "passage": { "from": 8120, "text": "This lease renews on September 1..." } }] }
+```
 
-| Tool | Scope to see it | Purpose |
-| --- | --- | --- |
-| `search` | `xixo:catalog:read` | searches the whole catalog, or lists the newest feeds of a type |
-| `feed` | `xixo:catalog:read` | reads one [feed](/concepts/feeds/) in full. With `do`, it changes one, such as adding a note or analyzing it again. |
-| `connect` | `xixo:catalog:write` | connects two feeds, or disconnects them |
-| `resource` | `xixo:resources:read` | lists the [resources](/concepts/resources/), and sends a command to one |
-| `move` | `xixo:resources:command` | moves files between machines. See [move files between machines](/guides/move-files/). |
+The tools are `search`, `feed`, `connect`, `resource`, and `move`. The [MCP reference](/reference/mcp/)
+lists each tool, its inputs, and its scope. See [connect an agent](/guides/connect-an-agent/).
 
-A token sees only the tools and commands its scopes allow, and xixo checks the scope again on each
-call:
+## The endpoint
 
-- The `feed` tool's changing verbs need `xixo:catalog:write`.
-- A `resource` command that changes something, such as `sync`, `export`, or `attach`, needs
-  `xixo:resources:command`. `xixo:web:keep` alone allows `snapshot` through a `web` resource.
-- A command that reaches the web, such as a web search or fetching a page, needs `xixo:web:read`.
-- A machine's commands are described in [tools a machine
-  offers](/concepts/resources/#tools-a-machine-offers).
-- `xixo:mcp:call` adds the tools of every MCP server attached as a resource, passed through
-  unchanged.
+| | |
+| --- | --- |
+| Transport | Streamable HTTP. Each call gets one JSON reply. No stream stays open, no notifications are sent, and `GET /mcp` gets `405`. |
+| No token | `401`, naming `/.well-known/oauth-protected-resource`, which lists the masks issuer and the scopes. |
+| Rate limit | `XIXO_MCP_LIMIT` calls a minute per token, or per IP address without one. 120 by default. |
+| Scopes | A token sees only the tools and commands its [scopes](/reference/scopes/) reach. xixo checks the scope again on each call. |
+| Web | A command that reaches the web needs `xixo:web:read`. `xixo:web:keep` alone allows `snapshot` through a `web` resource. |
+| Attached MCP servers | `xixo:mcp:call` adds their tools, under their own names. |
 
-The [MCP reference](/reference/mcp/) lists every verb, command, and input.
+A machine's commands are in [tools a machine offers](/concepts/resources/#tools-a-machine-offers).
 
 ## The agent
 
-xixo runs an agent of its own when it analyzes an address, files a staged file, runs a space's
-charter, or looks up a question about the world. The agent runs a prompt against the inference resource that serves the
-`agent` role, and offers the `search`, `feed`, `connect`, and `resource` tools, as far as its scopes
-allow. Without such a resource, xixo skips the agent.
-
-- A run takes six turns by default, or the number an address's schedule sets, up to 32.
-- A reply with no tool calls is the answer.
-- A call to an unknown tool, or with arguments the tool's schema refuses, goes back to the model as
-  an error it can correct.
-- Three failed calls in a row end the run.
-- The last turn offers no tools and asks for an answer from what the agent has read.
-- A run is told how much time it has. It may ask for more, up to one day from the start.
-- A run whose analysis is cancelled or past its deadline stops at its next turn.
-
-The agent never uses a person's token. Each run gets a grant whose subject is `feed:` followed by
-the feed's key, with fixed scopes:
+xixo runs its own agent over `search`, `feed`, `connect`, and `resource`, with the model that serves
+the `agent` role. Without that model, xixo skips the agent.
 
 | Run | Scopes |
 | --- | --- |
 | An address | `xixo:catalog:read`, `xixo:catalog:write`, `xixo:web:read`, `xixo:resources:read` |
 | Filing a staged file | `xixo:catalog:read`, `xixo:catalog:write`, `xixo:resources:read` |
-| A space's [charter](/concepts/resources/#spaces) | `xixo:catalog:read`, `xixo:catalog:write`, `xixo:resources:read`, with only the `search`, `feed`, and `space` tools |
-| Looking up a question about the world | `xixo:web:read`, `xixo:web:keep`, `xixo:resources:read` |
+| A space's [charter](/concepts/resources/#spaces) | `xixo:catalog:read`, `xixo:catalog:write`, `xixo:resources:read`, with only `search`, `feed`, and `space` |
+| A question about the world | `xixo:web:read`, `xixo:web:keep`, `xixo:resources:read` |
 
-So the agent can search, read, file, and place feeds, and send read-only commands to resources. It
-cannot sync, export, write into a resource, call an attached MCP server, or change settings. A file
-synced from a resource is filed by its summary's tags, with no agent. See
-[analysis](/concepts/analysis/).
+| Limit | Value |
+| --- | --- |
+| Turns | 6, or what an address's schedule sets, up to 32 |
+| Failed calls in a row | 3 end the run |
+| Last turn | offers no tools |
+| Time | told to the model, which may ask for more, up to one day from the start |
+| Cancelled or past its deadline | stops at the next turn |
 
-The agent's changing verbs work only on the feeds its run made, and on the feed a filing or address
-run is for. A run makes only notes, never a scheduled feed.
+- The agent never uses a person's token. Its grant's subject is `feed:` and the feed's key.
+- It cannot sync, export, write into a resource, call an attached MCP server, or change settings.
+- It changes only the feeds its run made and the feed the run is for. It makes only notes.
+- A bad tool call goes back to the model as an error to correct.
 
 ### Catalog or web
 
-An agent's run reads from the catalog or from the web, never both. The first call that reaches
-either side decides which, and xixo refuses the other side for the rest of the run.
+A run reads from the catalog or from the web, never both. The first call to either side locks the run
+to that side.
 
-- Reading the catalog includes searching it, reading a feed the run did not make, and reading a
-  resource's files.
-- Reaching the web includes a web search, fetching a page, a snapshot, and sending a file or a
-  question to a machine.
+| Catalog | Web |
+| --- | --- |
+| searching the catalog, or reading a feed the run did not make | a web search, fetching a page, or a snapshot |
+| reading a resource's files | sending a file or a question to a machine |
 
-A file or a page can hold text that tells the agent to read something private and send it to an
-address. A run that has read the catalog can no longer reach that address, and a run that has
-fetched the page can no longer read the catalog. A person's token is not limited this way.
+So a page that tells the agent to send private data somewhere cannot reach that data. A person's
+token has no such limit.
 
 ### Whose resources a run reaches
 
-An analysis records the person whose request started it, such as an upload, `runFeed`,
-`analyzeFeed`, `askCatalog`, or the `feed` tool called with a person's token. Its agent reaches the
-resources everyone can use and that person's own
-[personal resources](/concepts/resources/#only-mine-or-everyones), and reads only the feeds that
-person can read.
+| Started by | Reaches |
+| --- | --- |
+| a person: an upload, `runFeed`, `analyzeFeed`, `askCatalog`, or the `feed` tool with a person's token | shared resources, that person's [personal resources](/concepts/resources/#only-mine-or-everyones), and the feeds that person can read |
+| a charter | the same, for the administrator who saved it |
+| a sync, a schedule, or another agent | shared resources only |
 
-An analysis started by a sync, a schedule, or another agent records nobody, except a charter's
-runs, which record the administrator who saved the charter. Its agent reaches only
-what everyone can use. Starting a run on somebody else's feed reaches your resources, never theirs.
-The grant's subject stays `feed:` and the key either way, so the audit trail and the run budget name
-the feed.
+Running somebody else's feed reaches your resources, never theirs.
 
 ## Asking
 
-A question asked of the catalog is saved as a note keyed by the question, and answered by an
-analysis with the cause `ask`. The answer shows as soon as it is saved. Then the model titles the
-note, such as "Toronto today: 18°C and rain", and rolls the conversation into the note's analysis,
-so search finds the note by everything asked and answered in it. See
-[ask the catalog](/guides/ask/).
+A question is kept as a note keyed by the question and answered by an analysis with the cause `ask`.
+See [ask the catalog](/guides/ask/).
 
-An answer has four parts. Only the second and fourth call a model.
+| Step | What happens |
+| --- | --- |
+| Evidence | xixo searches by the question's words and meaning. It reads up to five feeds in full: the item asked about, what earlier answers drew on, and the best matches. Up to 20 more matches follow as one line each. |
+| Answer | The `agent` model gets a count of the catalog, the evidence, the conversation, today's date, and the question. It is one call with no tools, at temperature 0, with the backend's **Effort on questions**. It cites feeds as `[feed 12]`. |
+| Compute | For a table, the model asks xixo for a sum, count, average, smallest, or largest over rows that pass tests on its columns. |
+| Check | An answer that leaves out the computed figure, or gives a number found nowhere in the evidence, is sent back once. |
 
-1. **Evidence.** xixo searches the catalog by the question's words and meaning, and reads up to five
-   feeds in full: the item the question was asked about, the feeds earlier answers drew on, and the
-   best matches. A long feed is read by the sections nearest the question. Up to 20 more matches
-   follow as one line each, so a question about how many or which items can see past those five. A
-   note that was itself asked is never read as a source.
-2. **Answer.** The model that serves the `agent` role reads a count of the catalog, the evidence,
-   the conversation so far, today's date, and the question, in one call with no tools. It cites the
-   feeds it used, such as `[feed 12]`. The call is sent at temperature 0, with the model backend's
-   **Effort on questions** as its reasoning effort.
-3. **Compute.** When the evidence holds a table, the model asks xixo for a sum, count, average,
-   smallest, or largest over its rows, narrowed by tests on its columns. xixo works it out over the
-   rows the analyzer kept.
-4. **Check.** An answer that leaves out the computed figure, or gives a number that appears nowhere
-   in the evidence, the question, earlier answers, or a computed result, is sent back once.
-
-When the evidence does not answer a question about the world as it is now, such as the weather or a
-price, the question goes to the agent with the tenant's web resources. Without a web resource, the
-question is answered from the catalog alone.
-
-`askCatalog` with the note's `feedId` asks a follow-up in the same conversation, once the previous
-question has an answer. A follow-up sees up to eight earlier questions and their answers. **Ask
-again** asks the latest question again. Each answer records the feeds it cited, the note's page
-lists them under the answer, and the note is connected to them. When an answer read a personal
-file, the note becomes readable only by the person who asked.
+- A long feed is read by its sections nearest the question. An asked note is never evidence.
+- A question about the world now, such as the weather, goes to the agent when the tenant has
+  **Web search**, **Fetch a page**, **Weather**, or **Places**.
+- A follow-up sees up to eight earlier questions and answers.
+- The note is connected to every feed the answer cited. When the answer read a personal file, only
+  the person who asked can read the note.
 
 ## Feedback
 
-A `feedback` resource collects what an agent wanted and could not get. Its one command, `ask`, takes
-a `question`, and optionally the `context` and what was `wanted`. It always answers that it cannot
-help, and keeps the request as a note titled "Wanted:" and the question, connected to the
-`/feedback` address and to the feed the caller was working on.
+```json
+{ "name": "resource", "arguments": { "key": "feedback", "do": "ask",
+  "input": { "question": "What did the March electric bill cost?", "wanted": "the utility account" } } }
+```
 
-Attaching a feedback resource makes the `/feedback` address. Once a week its agent groups what was
-wanted by what would provide it, such as a resource to attach or a change to xixo, and keeps a note
-titled "Feedback review". The `resource` tool tells every MCP client to use feedback for anything no
-tool could answer or do. When an answer from the catalog finds nothing, xixo files what the model
-said would have answered it. A tenant without a feedback resource keeps nothing.
+A `feedback` resource answers that it cannot help and keeps a note titled "Wanted:" and the question,
+connected to `/feedback` and to the feed the caller was working on. When an answer from the catalog
+finds nothing, xixo files what the model said would have answered it.
+
+Once a week, `/feedback` groups what was wanted into a note titled "Feedback review". A tenant without
+a feedback resource keeps nothing.
 
 ## Budgets and gates
 
-Work that can run for a long time spends from a budget: the `feed` tool's `analyze`, the `resource`
-tool's `sync` and `export`, and the `move` tool. Each subject in a tenant may start
-`XIXO_RUN_BUDGET` of these per clock hour, 20 by default. `0` removes the limit. A feed's agent
-spends from its own subject's budget.
+| | |
+| --- | --- |
+| Run budget | `XIXO_RUN_BUDGET` long runs per subject per clock hour, 20 by default. `0` removes the limit. Long runs are `feed` `analyze`, `resource` `sync` and `export`, and `move`. A feed's agent spends from its own subject's budget. |
+| Gate | Stops `sync`, `export`, `move`, or `reindex`, for the whole tenant or one record, such as one resource. The record's gate wins. |
+| Closed | The run is marked `gated` and does nothing. Closing a gate stops a run in progress. |
+| Open and not live | A sync or reindex walks and counts without writing. |
+| `XIXO_ITERATORS_DISABLED` | Closes every gate. |
 
-A gate stops a kind of job: `sync`, `export`, `move`, or `reindex`. A gate covers the whole tenant
-or one record, such as one resource for `sync`, and the record's gate wins. A closed gate marks the
-run as gated and does nothing. A gate that is open but not live lets a sync or a reindex walk and
-count without writing. A run reads its gate again as it goes, so closing a gate stops a run in
-progress. `XIXO_ITERATORS_DISABLED` closes every gate at once. Gates have no screen. Set one with
-`Gate.set!` from a Rails console.
+Gates have no screen. Set one with `Gate.set!` from a Rails console.
 
 ## Audit
 
-Every tool call writes an audit event, and so do refused authorizations, rate-limited calls, and
-some GraphQL mutations. An event records:
+Every tool call, refused authorization, rate-limited call, and some GraphQL mutations write an event.
 
-- the tool, the scope, and the result: `ok`, `error`, or `denied`;
-- the actor: a `person` and the client they asked through, a `client` acting for itself, the
-  `agent` and the analysis it ran for, or `nobody` when no token was accepted;
-- a sentence about the call, such as "filed invoice.pdf under receipts", and the feed it was about;
-- the IP address, the request id, and the duration;
-- a summary of the arguments. Long strings are cut, and the value of any key that names a secret,
-  password, token, credential, authorization, or access key is replaced with `[redacted]`. See
-  [errors](/concepts/security/#errors).
+| Field | Holds |
+| --- | --- |
+| Result | `ok`, `error`, or `denied`, with the tool and the scope |
+| Actor | a `person` and their client, a `client`, the `agent` and its analysis, or `nobody` |
+| Said | a sentence such as "filed invoice.pdf under receipts", and the feed |
+| Request | IP address, request id, and duration |
+| Arguments | a summary with long strings cut. Keys that name a secret, password, token, credential, authorization, or access key show `[redacted]`. See [errors](/concepts/security/#errors). |
 
-The **Activity** page in **Settings** opens with how the catalog was used over the past 7 or 30
-days: questions, searches, calls from agents, what was added, and what waits. Below that it lists
-the events, newest first, which can be narrowed to **allowed**, **refused**, or **failed**, and to
-people, agents, clients, or nobody. Each analysis is one entry. The
-`auditEvents` query returns them to a token with `xixo:catalog:read`, leaving out events about feeds
-the token cannot read. A daily job deletes events older than `XIXO_AUDIT_RETENTION_DAYS`, 90 by
-default, and `0` keeps them forever.
+**Settings**, then **Activity**, shows usage over the past 7 or 30 days and the events, newest first,
+narrowed by result and actor. The `auditEvents` query needs `xixo:catalog:read` and leaves out feeds
+the token cannot read. Events older than `XIXO_AUDIT_RETENTION_DAYS`, 90 by default, are deleted
+daily. `0` keeps them forever.

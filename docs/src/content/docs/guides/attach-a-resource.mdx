@@ -3,155 +3,122 @@ title: Attach a resource
 description: Add storage, a model backend, a mailbox, a web source, or another resource from the browser app.
 ---
 
-At the end of this guide, a new [resource](/concepts/resources/) is attached, checked, and in use.
-You need `xixo:resources:command`, which the browser app asks for at sign-in. A resource everyone
-can use also needs an administrator. See
-[who changes a resource](/concepts/resources/#who-changes-a-resource).
+Attach a bucket, a mailbox, a model backend, or another [resource](/concepts/resources/) from
+**Resources**, and xixo checks it right away.
 
-**Resources** shows one card per machine. **Hub**, the machine xixo runs on, comes first, then
-each [linked machine](/guides/add-a-machine/). Choose a machine's name to open its card and see the
-folders and model servers on it. A bucket, a mailbox, the web, and most other types are reached
-from **Hub**, and their rows are in Hub's open card.
+- You need `xixo:resources:command`, which the browser app asks for at sign-in.
+- A resource for **Everyone here** needs an
+  [administrator](/concepts/resources/#who-changes-a-resource).
 
 ## Attach it
 
 1. Choose your avatar in the top right corner, then **Resources**.
-2. Choose **Add** at the top of the page and pick **Hub**. You can also open Hub's card and choose
-   **Add to Hub** at its foot.
-3. Under **Reached from here**, choose a group, such as **Where your files live**, **The web**,
-   **Mail, calendars and contacts**, **Models and tools**, or **Where you work**, or choose
-   **Everything**. Then choose a type.
-4. Under **Name it**, fill in the first field. The name must be unique among resources of that type,
-   and it cannot be changed later.
-5. Optionally, fill in **Called**, the name shown in listings.
-6. Under **Who can use it**, choose **Everyone here** or **Only me**. See
-   [a personal resource](#a-personal-resource).
-7. Fill in the fields under **Connection**, or **Before you connect** for a type connected through
-   masks. Required fields are marked with an asterisk. Every
-   type's fields are in the [resource reference](/reference/resources/).
-8. Choose **Attach it**.
+2. Choose **Add**, then **Hub**.
+3. Under **Reached from here**, choose a group or **Everything**, then a type.
+4. Under **Name it**, fill in the first field, such as the bucket's name. This key cannot be
+   changed later. **Called** is an optional name for lists.
+5. Under **Who can use it**, choose **Everyone here** or **Only me**.
+6. Fill in the fields under **Connection**, listed for each type in the
+   [resource reference](/reference/resources/).
+7. Choose **Attach it**.
 
-Nothing is added on a linked machine from here. A folder it shares joins the catalog by itself, and
-its plan adds the model servers it found, which **Model servers it found** lists with the key each
-was added as. See [folders it shares](/guides/add-a-machine/#folders-it-shares).
-
-xixo checks the resource right away. When the check passes, the dialog closes. When it fails, the
-resource is still attached, and the dialog shows **Attached, but it did not answer** with the error.
-See [if it doesn't work](#if-it-doesnt-work).
+When the check passes, the dialog closes. When it fails, the resource stays attached and the dialog
+shows **Attached, but it did not answer** with the error.
 
 :::note
 **Places** with **Name where photos were taken** turned on sends each photo's coordinates to its
-search server. It is off until you turn it on.
+search server. It starts off.
 :::
 
 ## Connect an account through masks
 
 **Google Drive**, **OneDrive**, and **An MCP server** with **Authentication** set to **Your own
-account, through masks** use your own account. See
-[resources connected through masks](/concepts/resources/#resources-connected-through-masks).
+account, through masks** use your own account. Nobody enters a secret into xixo.
 
 1. Attach it as above. The button reads **Attach and connect**.
 2. Approve the connection in masks, and sign in to the provider if it asks.
 
-The browser returns to **Resources**, and the resource syncs from then on. A resource that has not
-finished connecting shows **not connected** and a **Connect** button. When the account stops
-working, it shows **needs reconnecting** and a **Reconnect** button.
+A row that shows **not connected** or **needs reconnecting** has a **Connect** or **Reconnect**
+button. See [resources connected through masks](/concepts/resources/#resources-connected-through-masks).
 
 ## A resource on a machine
 
-A model server on a machine running xixo link is attached by itself when the machine's plan runs
-models. See [a model server it found](/guides/add-a-machine/#a-model-server-it-found). To attach
-one by hand, set **Reached through** to the machine under **Connection**, and give the address the
-server answers at on the machine itself, such as `http://127.0.0.1:11434/v1`.
+A folder a [linked machine](/guides/add-a-machine/) shares joins the catalog by itself, and so does
+a model server its plan runs. To attach a model server by hand, set **Reached through** to the
+machine and enter the address it answers at on that machine, such as `http://127.0.0.1:11434/v1`.
+
+On a machine with git, an administrator adds **A git repository xixo hosts** from the machine's
+**Add to** button.
 
 ## Check it
 
-Open the card of the machine the resource lives on or is reached through. A bucket, a mailbox, or
-the web is on Hub's card. Each row shows a resource's name and what it does. A storage resource also shows how many items it
-holds. A row shows a state only when something needs you, such as **not working**, **offline**, or
-**checking**, with the error below it.
+Choose **Check** from the **⋯** menu on the resource's row.
 
-1. Choose **Check** from the **⋯** menu on the resource's row.
-
-A model server reads **checking** while xixo tries its models, and the row updates when that
-finishes. xixo also checks every resource every six hours, and a failing or offline one every ten
-minutes. **Details** on a row shows its key, type, what it does, its sync schedule, and when it was
-last checked.
+A row shows **not working**, **offline**, or **checking** only when something needs you. xixo also
+checks each resource every six hours, and a failing or offline one every ten minutes.
 
 ## Choose the defaults
 
-A tenant has one default storage and one default model backend. The line at the top of
-**Resources** names both, such as **Drops land in Files on Hub** and **Questions go to Local
-models on Hub**. Only an administrator
-changes them, and a personal resource cannot be a default.
+| | |
+| --- | --- |
+| **Take drops** | Storage for uploads no agent placed, and for web snapshots. |
+| **Take questions** | The model backend used when more than one could answer. |
 
-- To make a storage resource the default, choose **Take drops** from its **⋯** menu. Uploads that no
-  agent placed, and snapshots from the web, land there.
-- To make a model backend the default, choose **Take questions** from its **⋯** menu. xixo prefers
-  it when more than one resource could serve a role, and uses another while its check is failing.
+Both are in the **⋯** menu, and only an administrator sees them. A personal resource cannot be a
+default.
 
 ## Schedule syncs
 
 1. Choose **Details** on the resource's row.
-2. Choose the schedule, such as **on demand**. A **Sync every** field opens.
-3. Enter a number of minutes, or leave it empty to sync on demand only.
+2. Choose the schedule, such as **on demand**.
+3. Under **Sync every**, enter a number of minutes. Leave it empty to sync on demand only.
 4. Choose **Keep**.
 
-To sync now, choose **Sync now** from the **⋯** menu. See [syncing](/concepts/resources/#syncing).
+**Sync now** in the **⋯** menu syncs at once. See [syncing](/concepts/resources/#syncing).
 
 ## Change it
 
-1. Choose **Change** from the **⋯** menu on the resource's row.
-2. Edit **Called** or any field under **Connection**. A secret left empty keeps the value it holds.
+1. Choose **Change** from the **⋯** menu.
+2. Edit **Called** or the fields under **Connection**. A secret left empty keeps its value.
 3. Choose **Save it**.
 
-The type and the name cannot be changed. xixo checks the resource again after saving.
+The type and the key cannot be changed. xixo checks the resource again after saving.
 
 ## Watch pages on the web
 
-A `web` resource takes each address on its **Watchlist** again every time it syncs. A page that
-changed becomes a new version of its item.
-
-1. Choose **Change** from the **⋯** menu on the web resource's row.
-2. Enter `http` or `https` addresses under **Watchlist**, one per line, up to 100.
+1. Choose **Change** on the web resource.
+2. Under **Watchlist**, enter `http` or `https` addresses, one per line, up to 100.
 3. Choose **Save it**.
-4. [Schedule syncs](#schedule-syncs) for the resource.
+4. [Schedule syncs](#schedule-syncs).
 
-An address taken off the watchlist is marked gone after the next sync. An agent adds an address
-with the `resource` tool's `watch` command and takes one off with `unwatch`.
+Each sync takes every page again and keeps a changed one as a new version. A removed address is
+marked gone after the next sync.
 
 ## A personal resource
 
-Choose **Only me** under **Who can use it** while attaching. You cannot change this later. The row
-shows **only you**.
+Choose **Only me** under **Who can use it**. It cannot be changed later.
 
-- Nobody else sees the resource or reaches it through a tool.
-- What it syncs is cataloged for you alone.
-- An agent uses it only in a run you started, and what that agent writes is cataloged for everyone.
+- Nobody else sees the resource or what it syncs. An agent uses it only in a run you started.
+- **Google Drive** and **OneDrive** start as **Only me**. Without an administrator, it is the only
+  choice.
 
-**Google Drive** and **OneDrive** start as **Only me**. Without an administrator, **Only me** is the
-only choice. See [only mine, or everyone's](/concepts/resources/#only-mine-or-everyones).
+See [only mine, or everyone's](/concepts/resources/#only-mine-or-everyones).
 
 ## Put it away
 
-Choose **Put away** from the **⋯** menu on the resource's row. The resource stops syncing and is no
-longer a default. What it cataloged stays searchable.
+Choose **Put away** from the **⋯** menu. The resource stops syncing and is no longer a default. What
+it cataloged stays searchable.
 
-To bring it back:
-
-1. Choose **Put away** at the top of the page.
-2. Choose **Put back** on its row.
+To bring it back, choose **Put away** at the top of the page, then **Put back** on its row.
 
 ## Delete it
 
 1. [Put the resource away](#put-it-away).
 2. Choose **Put away** at the top of the page.
-3. Choose **Delete** on the resource's row.
-4. Read what it removes, then choose **Delete it**.
+3. Choose **Delete** on the resource's row, then **Delete it**.
 
-xixo stops pointing at what the resource cataloged and frees its key. An item found nowhere else is
-forgotten, unless it has a note, a lifetime, or a tag or connection someone made. The files in the
-source stay where they are. A resource that another resource is reached through cannot be deleted.
+The files in the source stay where they are. An item found nowhere else is forgotten, unless it has
+a note, a lifetime, or a tag or connection someone made.
 
 :::caution
 A `database` resource keeps its files in xixo, so deleting it deletes them.
@@ -159,19 +126,15 @@ A `database` resource keeps its files in xixo, so deleting it deletes them.
 
 ## Over GraphQL and MCP
 
-`attachResource` takes `type`, `key`, an optional `name`, `settings` with one entry per field,
-`personal`, and `via`. `resourceTypes` lists each type's fields.
-
 ```graphql
 mutation {
   attachResource(input: {
     type: "s3"
     key: "photos"
     settings: {
-      endpoint: "http://minio:9000"
-      force_path_style: true
-      access_key_id: "xixo"
-      secret_access_key: "xixoxixo"
+      endpoint: "https://s3.example.com"
+      access_key_id: "AKIAEXAMPLE"
+      secret_access_key: "example-secret"
     }
   }) {
     resource { id key healthy }
@@ -181,21 +144,21 @@ mutation {
 }
 ```
 
-For a type connected through masks, `connectUrl` is where to send the browser. The other buttons
-have mutations of their own. See the [GraphQL reference](/reference/graphql/). Over MCP, the
-`resource` tool lists and checks resources, and attaches one that needs no secret. See the
-[MCP reference](/reference/mcp/#resource).
+`personal: true` makes it **Only me**, `via` names a transport, and `resourceTypes` lists each
+type's fields. Send the browser to `connectUrl` for a type connected through masks.
+
+The MCP [`resource` tool](/reference/mcp/#resource) attaches, changes, checks, and syncs resources.
+It refuses any field that holds a credential.
 
 ## If it doesn't work
 
-- **`no inference origins are permitted — set XIXO_INFERENCE_ORIGINS`** or **`... is not one of
-  XIXO_INFERENCE_ORIGINS`.** A model backend's **Base URL** must use an origin listed in
-  `XIXO_INFERENCE_ORIGINS`. Add it, restart xixo, then choose **Check**.
-- **`... does not serve ...`.** The model backend does not have a model it was given. Pull the model
-  into the backend, or correct the name with **Change**.
-- **`... resolves to ..., which is not a public address`.** xixo refuses private and local
-  addresses. For object storage on a private network, list its origin in `XIXO_S3_ORIGINS`. See the
-  [environment reference](/reference/environment/).
-- **`... is needed`.** A required field was left empty.
-- **That did not connect.** masks refused the connection, you declined it, or masks could not be
-  reached. The message says which. Choose **Connect** to try again.
+| You see | Do this |
+| --- | --- |
+| `no inference origins are permitted — set XIXO_INFERENCE_ORIGINS` or `... is not one of XIXO_INFERENCE_ORIGINS` | List the **Base URL**'s origin in `XIXO_INFERENCE_ORIGINS`, restart xixo, and choose **Check**. |
+| `... does not serve ...` | Pull the model into the backend, or fix its name with **Change**. |
+| `... resolves to ..., which is not a public address` | For object storage on a private network, list its origin in `XIXO_S3_ORIGINS`. See the [environment reference](/reference/environment/). |
+| `... which is not an address its transport reaches` | Use the address the server answers at on the machine, such as `127.0.0.1`. |
+| `... is needed` | Fill in the required field. |
+| `only an administrator attaches a place everyone shares` | Choose **Only me**, or ask an administrator. |
+| `... is reached through ..., which is down` | Fix the transport it names. Its error follows. |
+| **That did not connect** | The message says whether masks refused, you declined, or masks did not answer. Choose **Connect** again. |

@@ -3,72 +3,45 @@ title: Ask the catalog
 description: Ask a question from the search bar, follow it up, and keep what the answer found.
 ---
 
-At the end of this guide, you have an answer kept as a note, with links to what it drew on. You need
-a model backend with an **Agent model**. See [attach a resource](/guides/attach-a-resource/).
-For how an answer is worked out, see [asking](/concepts/agents/#asking).
+A question becomes a note that holds the answer and links to what it drew on.
 
-## Ask a question
+1. Press `/` and type the question, up to 500 characters.
+2. Choose **Ask about** followed by your question. `Tab` or `Down` moves to it, and `Enter` asks.
 
-1. Type the question in the search bar, where it reads **Search, ask, or paste an address**. Press
-   `/` to reach it from anywhere. A question can be up to 500 characters.
-2. Wait for the results. Above them, a row reads **Ask about** followed by your question.
-3. Choose that row. From the search bar, `Tab` or `Down` moves to it and `Enter` asks.
-
-xixo creates a note keyed by the question and opens its page. The question appears under **The
-conversation**, with progress while the answer is worked out. When the answer is in, the note is
-titled with what it found.
+The note opens and shows progress under **The conversation**. You need a model backend with an
+**Agent model**. See [asking](/concepts/agents/#asking) for how an answer is worked out.
 
 ## Ask about one item
 
-1. Open the item's page and choose **Ask about this**.
-2. Type the question, and choose **Ask**.
-
-The note is connected to the item, and the answer reads that item first, so "this" and "it" mean
-that item. **Ask about this** does not appear on a note that was itself asked, or on the page of a
-tag or a content type.
+On the item's page, choose **Ask about this**, type the question, and choose **Ask**. "This" and "it"
+then mean the item, and the note is connected to it.
 
 ## Read the answer
 
-The conversation lists the newest question first. Each item the answer cites is a link to that
-item's page, and a page it read on the web is a link to that page. Below the answer, **What it drew
-on** lists every item it cited. The note is connected to each of them.
+The newest question is on top. Each cited item and web page is a link. **What it drew on** lists every
+cited item.
 
-## Follow up
+## Follow up or ask again
 
-1. On the note's page, type in the field that reads **Ask a follow-up**.
-2. Choose **Ask**.
-
-A follow-up starts from the earlier questions, their answers, and what they drew on. The field is
-disabled while an answer is still being worked out.
-
-## Ask again
-
-1. Open the menu beside the note's title.
-2. Choose **Ask again**.
-
-xixo asks the latest question again and adds the new answer at the top.
+| To | Do this |
+| --- | --- |
+| Follow up | Type in **Ask a follow-up** and choose **Ask**. A follow-up reads the earlier questions and answers. |
+| Ask the latest question again | Open the **⋯** menu beside the title and choose **Ask again**. |
+| Forget the note | Open the **⋯** menu, choose **Forget**, then **Forget it**. |
 
 ## Keep what the answer found
 
-When the answer read one of your personal files, only you can read the note. The note lasts until
-you forget it. A note or page snapshot the agent made while answering lasts 30
-days. See [lifetime](/concepts/feeds/#lifetime).
+A note or page snapshot the agent made while answering lasts 30 days. Its page shows **forgotten** and
+the date.
 
-1. Open the item from **What it drew on**. Its page shows **forgotten** followed by the date.
+1. Open the item from **What it drew on**.
 2. Choose **Keep forever**.
 
-To tag what the answer drew on, see [tag items](/guides/tag/#tag-what-an-answer-drew-on).
-
-## Forget the note
-
-1. Open the menu beside the note's title.
-2. Choose **Forget**.
-3. Choose **Forget it**.
+The asked note itself lasts until you forget it. When the answer read one of your personal files, only
+you can read the note. See [lifetime](/concepts/feeds/#lifetime) and
+[tag what an answer drew on](/guides/tag/#tag-what-an-answer-drew-on).
 
 ## Over GraphQL
-
-`askCatalog` takes a `question` and returns the note as `feed` and the analysis that answers it as
-`analysis`. It needs `xixo:catalog:write`.
 
 ```graphql
 mutation {
@@ -79,19 +52,16 @@ mutation {
 }
 ```
 
-Watch the analysis with the `analysisProgressed` subscription. When it is done, `said` holds the
-answer and `drewOn` holds what it drew on. Pass the note's id as `feedId` to follow up, or an item's
-id as `aboutId` to ask about it. See the [GraphQL reference](/reference/graphql/).
+`askCatalog` needs `xixo:catalog:write`. Pass `feedId` to follow up, or `aboutId` to ask about an
+item. Watch the analysis with `analysisProgressed`. When it is done, `said` holds the answer and
+`drewOn` holds what it drew on.
 
 ## If it doesn't work
 
-- **No Ask about row.** The search bar treats text that looks like an address as something to keep,
-  and offers that instead.
-- **`no inference resource serves the agent role`.** No model backend names an **Agent model**. On
-  **Resources**, open the backend's **More** menu, choose **Change**, and fill in **Agent model**.
-- **`... is still being answered`.** Wait for the previous answer to finish, then follow up or ask
-  again.
-- **The answer names nothing from the web.** The tenant has no **Web search**, **Fetch a page**, or
-  **The web** resource, so only the catalog was asked.
-- **An error about `XIXO_INFERENCE_ORIGINS`.** The model backend's origin is not allowed. See
-  [attach a resource](/guides/attach-a-resource/#if-it-doesnt-work).
+| You see | Do this |
+| --- | --- |
+| No **Ask about** row | The search bar read the text as an address. Reword it. |
+| `no inference resource serves the agent role` | On **Resources**, open the model backend's **⋯** menu, choose **Change**, and fill in **Agent model**. |
+| `... is still being answered` | Wait for the answer, then try again. |
+| The answer uses nothing from the web. | Attach **Web search**, **Fetch a page**, **Weather**, or **Places**. Without one, only the catalog is asked. |
+| An error about `XIXO_INFERENCE_ORIGINS` | The backend's origin is not allowed. See [attach a resource](/guides/attach-a-resource/#if-it-doesnt-work). |

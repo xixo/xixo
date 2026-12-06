@@ -1,145 +1,86 @@
 ---
 title: Quickstart
-description: The ways to use xixo, and where to go next for each.
+description: Run xixo on your own machine, sign in, and add the first file.
 ---
 
-xixo is an indexer for personal data. Try it on your own machine with `./dev`, run its container
-image on a server, point an MCP client at it, or build on its GraphQL API.
-
-## Try it locally
-
-`./dev` runs the whole stack in containers. It needs Docker with Compose, Ruby, and a masks
-checkout beside xixo for sign-in.
-
-1. Clone both repositories side by side:
-
-   ```sh
-   git clone https://github.com/xixo/xixo.git
-   git clone https://github.com/masksrb/masks.git
-   ```
-
-2. Start masks:
-
-   ```sh
-   masks/dev
-   ```
-
-3. Start xixo in another terminal:
-
-   ```sh
-   xixo/dev
-   ```
-
-xixo answers at `http://xixo.localhost:8180`, and these docs at `http://xixo.localhost:8181`.
-`*.localhost` already resolves, so there is no `/etc/hosts` to edit. The stack serves one catalog,
-named `xixo`. See [development](/reference/development/) for the other commands, the ports, and
-`./dev --multi`.
-
-### Sign in
-
-xixo has no accounts of its own. It signs people in through the masks dev stack at
-`http://masks.localhost:12345`, whose setup token is `masks-dev`.
-
-1. Open `http://xixo.localhost:8180`.
-2. Click **Get started…**.
-3. Sign in to masks with an account that may approve connections. On a fresh masks, enter the setup
-   token `masks-dev` and create the first account.
-4. Approve **xixo** when masks asks. You are signed in.
-
-On later visits the button reads **Sign in**.
-
-`xixo/dev --embedded` serves masks from xixo itself at `/id`, the way a self-hosted install does, so
-the masks dev stack is not needed.
-
-Until storage, a model server, and an MCP client are in place, the catalog opens with **Getting set
-up**, a checklist of the three. Click **Hide** to put it away. **Settings** brings it back.
-
-### Resources
-
-The first time the stack starts, `db/seeds.rb` attaches resources to the tenant. They include
-**Default storage**, which keeps uploads in Postgres up to 64 MB each, **Object storage**, a MinIO
-bucket, **Snapshots**, **Places**, **Weather**, and **Local models**, which is Ollama on the host.
-With `WHISPER_URL` set, they also include **Transcription**.
-
-To see them all, click your avatar in the header, then **Resources**. To add another, click
-**Add**, and see [attaching a resource](/guides/attach-a-resource/). `./dev seed` runs the seeds
-again without deleting anything.
-
-### Models
-
-The models run on the host, outside the containers. `brew bundle` installs Ollama.
-
-1. Start Ollama with a context large enough for the agent. The default of 4,096 tokens makes the
-   agent lose the start of its prompt.
-
-   ```sh
-   OLLAMA_CONTEXT_LENGTH=32768 ollama serve
-   ```
-
-2. Pull the models the seeds name:
-
-   ```sh
-   ollama pull gemma3:4b
-   ollama pull llama3.1:8b
-   ollama pull qwen3:8b
-   ollama pull nomic-embed-text
-   ```
-
-3. On the **Resources** page, open Hub's card and click **Check** in the **⋯** menu on **Local
-   models**. The check names any model that is
-   still missing.
-
-Until the check passes, xixo analyzes files without summaries.
-
-### The first file
-
-Drop a file anywhere on the catalog. xixo stages it, analyzes it, and places it in a resource that
-accepts it. The file's page shows the analysis as it runs. See [adding things](/concepts/adding/)
-and [analysis](/concepts/analysis/).
-
-## Run it with Docker
-
-xixo ships as a container image, `ghcr.io/xixo/xixo`, which runs both the web process and the
-worker. It needs Postgres and OpenSearch, and serves its own masks at `/id`. See
-[self-hosting](/guides/self-hosting/).
-
-## Connect an agent
-
-Point an MCP client that supports OAuth at `/mcp`:
-
 ```sh
-claude mcp add --transport http xixo http://xixo.localhost:8180/mcp
+git clone https://github.com/xixo/xixo.git
+git clone https://github.com/masksrb/masks.git
+masks/dev
+xixo/dev
 ```
 
-The client registers with masks and requests a token itself, so the masks tenant must allow dynamic
-client registration. The tools the client sees depend on the scopes it is granted. See
-[connecting an agent](/guides/connect-an-agent/) and the [MCP reference](/reference/mcp/).
+Run `masks/dev` and `xixo/dev` in separate terminals. You need Docker with Compose, and Ruby.
 
-## Build on the API
+| | |
+| --- | --- |
+| xixo | `http://xixo.localhost:8180` |
+| These docs | `http://xixo.localhost:8181` |
+| masks | `http://masks.localhost:12345`, setup token `masks-dev` |
 
-Everything the browser app does goes through `/graphql`. On a page that xixo serves, the `xixo`
-package sends the session cookie and has a typed document for every operation the app uses:
+`*.localhost` resolves without editing `/etc/hosts`. The stack serves one catalog, named `xixo`.
+`xixo/dev --embedded` serves masks from xixo at `/id`, so `masks/dev` is not needed. See
+[development](/reference/development/) for the other commands.
+
+## Sign in
+
+1. Open `http://xixo.localhost:8180` and click **Get started…**.
+2. Sign in to masks. On a fresh masks, enter the setup token `masks-dev` and create the first account.
+3. Approve **xixo** when masks asks.
+
+The catalog opens with **Getting set up**, a checklist for storage, a model server, and an MCP
+client. **Hide** puts it away, and **Settings** brings it back.
+
+## Start the models
 
 ```sh
-npm install xixo graphql
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+ollama pull gemma3:4b
+ollama pull llama3.1:8b
+ollama pull qwen3:8b
+ollama pull nomic-embed-text
 ```
 
-```ts
-import { createXixo, metaCSRFToken, SearchDocument } from "xixo";
+`brew bundle` installs Ollama. The default context of 4,096 tokens is too small for the agent.
 
-const client = createXixo({ url: "/graphql", csrfToken: metaCSRFToken });
+On **Resources**, open the **⋯** menu on **Local models** and click **Check**. The check names any
+model still missing. Until it passes, xixo analyzes files without summaries.
 
-const { data } = await client.query(SearchDocument, { query: "lease" }).toPromise();
-```
+## Add the first file
 
-Any other client sends a masks access token as `Authorization: Bearer`. The token's audience is
-xixo's origin followed by `/mcp`, the same as an MCP client's token:
+Drop a file anywhere on the catalog. xixo analyzes it and stores it in a resource that accepts it.
+The file's page shows the analysis as it runs.
+
+The seeds attach **Default storage** (Postgres, up to 64 MB a file), **Object storage** (a MinIO
+bucket), **Snapshots**, **Places**, **Weather**, and **Local models**. With `WHISPER_URL` set they
+also attach **Transcription**. `./dev seed` runs the seeds again without deleting anything.
+
+## Call the API
 
 ```sh
-curl https://xixo.example.com/graphql \
+curl http://xixo.localhost:8180/graphql \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"query": "{ search(query: \"lease\") { nodes { id title } } }"}'
 ```
 
-See the [GraphQL reference](/reference/graphql/) for every field and the scope it needs.
+The token is a masks access token whose audience is xixo's origin followed by `/mcp`. On a page
+xixo serves, the `xixo` npm package sends the session cookie instead and has a typed document for
+each operation the app uses:
+
+```ts
+import { createXixo, metaCSRFToken, SearchDocument } from "xixo";
+
+const client = createXixo({ url: "/graphql", csrfToken: metaCSRFToken });
+const { data } = await client.query(SearchDocument, { query: "lease" }).toPromise();
+```
+
+## Next
+
+| | |
+| --- | --- |
+| Run it on a server | [Self-hosting](/guides/self-hosting/) |
+| Add a folder, bucket, or mailbox | [Attach a resource](/guides/attach-a-resource/) |
+| Link a machine | [Add a machine](/guides/add-a-machine/) |
+| Use it from Claude Code or another MCP client | [Connect an agent](/guides/connect-an-agent/) |
+| Every field and the scope it needs | [GraphQL reference](/reference/graphql/) |

@@ -3,140 +3,106 @@ title: Host a git repository
 description: Make a git repository in xixo, push to it, and clone from it with ordinary git over HTTPS.
 ---
 
-At the end of this guide, xixo holds a git repository that you push to and clone from, and its
-files are in the catalog. You need `xixo:resources:command`, which the browser app asks for at
-sign-in. A repository everyone can use also needs an administrator.
-
-## Make the repository
-
-1. Choose your avatar in the top right corner, then **Resources**.
-2. Open the card of the server xixo runs on, and choose **Add to** followed by its name.
-3. Choose **Where you work**, then **A git repository xixo hosts**.
-4. Under **A name for the repository**, type a name such as `notes`. The name is the repository's
-   address, so it uses lowercase letters, digits, dots, and dashes, starts with a letter or a digit,
-   and does not end in `.git`. It cannot be changed later.
-5. Under **Who can use it**, choose **Everyone here** or **Only me**.
-6. Choose **Attach it**.
-
-The server's card lists the repository under **Repositories** with its address, such as
-`https://xixo.example.com/git/notes.git`. Choose **Copy** to copy it.
-
-## Keep a repository on another machine
-
-A repository can live on a machine that runs xixo link, such as one with more disk than the server.
-Its address stays on xixo, and xixo passes each push and clone to xixo link on that machine.
-
-1. As an administrator, open the machine's card on **Resources**, and choose **Add to** followed by
-   its name.
-2. Choose **A git repository xixo hosts**.
-3. Type a name, choose who can use it, and choose **Attach it**.
-
-The machine's card lists the repository. A repository stays on the machine it was made on.
-
-The choice shows on a machine whose xixo link runs git:
-
-- On Linux with apt, xixo link installs git with the programs it reads files with.
-- On macOS, git comes from Homebrew, and runs under `sandbox-exec` like every other program
-  xixo link runs.
-- xixo link runs no git when a writable shared folder holds its own folder.
-
-xixo link keeps each repository in its own folder on the machine, apart from the folders it
-shares, so xixo cannot write into a repository except through git. It runs `git http-backend` and
-the few git commands the catalog needs, with hooks off. While the machine is offline, a push or
-clone answers **503** and says so.
-
-## Let git sign in
-
-git signs in with your xixo sign-in. xixo link hands it the token, so git never asks for a
-password.
-
-1. Install xixo link on your computer, and sign in once, as in
-   [link a machine over SSH](/guides/add-a-machine/#link-a-machine-over-ssh):
-
-   ```sh
-   xixo-link login --xixo https://xixo.example.com
-   ```
-
-2. Tell git to ask xixo link for the password of this xixo:
-
-   ```sh
-   git config --global credential.https://xixo.example.com.helper '!xixo-link git-credential'
-   ```
-
-xixo link refreshes the token when it is about to end. When the sign-in itself has ended, git stops
-with a message that says to run `xixo-link login` again.
-
-Any other client works the same way: the user name can be anything, and the password is a token
-masks issued for xixo.
-
-## Push and clone
-
-Push an existing repository:
+xixo hosts git repositories over HTTPS, and the files at the tip of the default branch join the
+catalog.
 
 ```sh
 git remote add xixo https://xixo.example.com/git/notes.git
 git push xixo main
-```
-
-Clone it anywhere you are signed in:
-
-```sh
 git clone https://xixo.example.com/git/notes.git
 ```
 
-The first branch you push becomes the default branch, the one a clone checks out. When that push has more
-than one, `main` comes first, then `master`, then `trunk`, then the first by name.
+You need `xixo:resources:command`, which the browser app asks for at sign-in. A repository everyone
+uses, or one on another machine, needs an administrator.
+
+## Make the repository
+
+1. On **Resources**, open the server's card and choose **Add to** followed by its name.
+2. Choose **Where you work**, then **A git repository xixo hosts**.
+3. Under **A name for the repository**, type a name such as `notes`.
+4. Under **Who can use it**, choose **Everyone here** or **Only me**.
+5. Choose **Attach it**.
+
+The card lists the repository under **Repositories**. **Copy** copies its address.
+
+A name has up to 63 lowercase letters, digits, dots, and dashes. It starts with a letter or a digit,
+does not end in `.git`, and cannot change later.
+
+## Keep a repository on another machine
+
+1. As an administrator, open a machine's card on **Resources** and choose **Add to** followed by its
+   name.
+2. Choose **A git repository xixo hosts**, and continue as above.
+
+The address stays on xixo, which passes each push and clone to xixo link. The repository lives in
+`repositories/` under xixo link's state folder, `/var/lib/xixo-link` on Linux, and never moves.
+
+The choice shows when the machine runs git. On Linux, apt installs it with the readers. On macOS it
+comes from Homebrew. xixo link runs no git when a writable shared folder holds its repositories.
+
+## Let git sign in
+
+```sh
+xixo-link login --xixo https://xixo.example.com
+git config --global credential.https://xixo.example.com.helper '!xixo-link git-credential'
+```
+
+xixo link hands git your token and refreshes it. Another client can use any user name, with a masks
+token for xixo as the password. See
+[link a machine over SSH](/guides/add-a-machine/#link-a-machine-over-ssh) to install xixo link.
 
 ## Who can push and clone
 
-|  |  |
-| --- | --- |
-| Clone and fetch | Anyone who can see the repository: everyone here, or only you for one that is yours. The token needs `xixo:resources:read`. |
-| Push | An administrator for a repository everyone uses, or you for one that is yours. The token needs `xixo:resources:command`. |
+| | Who | Token scope |
+| --- | --- | --- |
+| Clone and fetch | anyone who sees the repository | `xixo:resources:read` |
+| Push | an administrator for an **Everyone here** repository, and the owner for an **Only me** one | `xixo:resources:command` |
 
-A repository someone else keeps for themselves, or one in another tenant, answers as if it were not
-there. Settings, then **Activity**, lists each push and each refused push or clone.
+A repository you cannot see answers as if it were not there. Settings, then **Activity**, lists each
+push and each refused push or clone.
 
 ## What the catalog holds
 
-After each push, xixo syncs the tip of the default branch. Each file of 2 MB or less is an item,
-gets a summary, and shows up in search and answers. A later push reads only the files it changed,
-and a file a push deleted leaves the catalog 30 days later. Choose **What it has done** in the menu on
-the repository's row to see each sync.
+| | |
+| --- | --- |
+| Synced | the tip of the default branch, after each push |
+| Each file of 2 MB or less | an item with a summary, in search and answers |
+| A file a push deletes | leaves the catalog 30 days later |
+| Default branch | the first branch pushed. From several: `main`, `master`, `trunk`, then the first by name. |
+
+**What it has done** in the repository's menu shows each sync.
 
 ## Limits
 
-- One push is at most 1 GB.
+- A push is at most 1 GB.
 - Hooks do not run, and xixo checks every object a push sends.
 - Refs under `refs/xixo` are xixo's own. A clone does not see them, and a push to one is refused.
-- xixo serves git over HTTPS. SSH, a web view of the history, pull requests, mirroring to GitHub,
-  and Git LFS are not supported yet.
+- SSH, a web view of history, pull requests, mirroring, and Git LFS are not supported.
 
 ## Delete a repository
 
-1. Open the menu on the repository's row and choose **Put away**.
-2. Choose **Put away** at the top of **Resources**, open the server's card, and choose **Delete** on
-   the repository's row.
+1. Choose **Put away** in the repository's menu.
+2. Choose **Put away** at the top of **Resources**, open the card it lived on, and choose **Delete** on
+   its row.
 
-Deleting it removes the repository from xixo's disk and its files from the catalog. Clone it first
-to keep a copy.
+:::caution
+Deleting a repository removes it from disk and its files from the catalog. Clone it first to keep a
+copy.
+:::
 
-For a repository on another machine, xixo asks xixo link to remove its folder. When the machine is
-offline or the removal fails, xixo asks again each time the machine connects. Settings, then
-**Activity**, lists each removal and each failed one.
+On another machine, xixo asks xixo link to remove the repository. When the machine is offline or the
+removal fails, xixo asks again each time the machine connects. **Activity** lists each removal and
+each failure.
 
 ## If it doesn't work
 
-- **The requested URL returned error: 403**: the token lacks the scope, or the repository needs an
-  administrator to push. Sign in again with `xixo-link login`, or ask an administrator.
-- **Authentication failed**: the sign-in ended. Run `xixo-link login` again.
-- **repository not found**: check the name on the server's card. A repository that was put away
-  answers as if it were not there.
-- **The requested URL returned error: 413**: the push is over 1 GB. Push fewer commits at a time.
-- **The requested URL returned error: 503**: the repository lives on a machine that is offline, or
-  whose xixo link no longer runs git. Start the machine, or install git on it.
+| You see | Do this |
+| --- | --- |
+| `error: 403` | Run `xixo-link login` again, or ask an administrator to push. |
+| "the sign-in to … has ended" | Run `xixo-link login` again. |
+| `repository not found` | Check the name. A repository put away is not found. |
+| `error: 413` | The push is over 1 GB. Push fewer commits at a time. |
+| `error: 503` | Start the machine the repository lives on, or install git on it. |
 
-The repositories live on the server under `/rails/storage/repositories`, in the volume the web and
-worker containers share. `XIXO_REPOSITORY_ROOT` moves them. See the
-[environment reference](/reference/environment/). A repository on another machine lives in xixo
-link's state folder, under `repositories/`.
+On the server, repositories live in `/rails/storage/repositories`, in the volume the web and worker
+containers share. `XIXO_REPOSITORY_ROOT` moves them. See the [environment reference](/reference/environment/).

@@ -3,115 +3,101 @@ title: Search
 description: The OpenSearch index over every feed, and how lexical and semantic results are combined.
 ---
 
-Every [feed](/concepts/feeds/) is a document in OpenSearch, at `OPENSEARCH_URL`. xixo indexes a feed
-again whenever it or one of its [references](/concepts/references/) is saved, and whenever an
-[analysis](/concepts/analysis/) of it finishes. The index is a copy. Postgres holds the records, and
-a search returns ids that xixo loads from Postgres in ranked order.
+Every [feed](/concepts/feeds/) is a document in the OpenSearch index at `OPENSEARCH_URL`.
 
-A document holds the feed's type, mime type, tags, key, title, note, summary, text, and the paths
-and resources of its originals. A file's tags, summaries, and text include those of its extracted
-children. Paths, keys, titles, and tags are split on slashes, dashes, underscores, dots, and spaces,
-so a search for `acme` finds `invoices/2026/acme-q3.pdf`.
+| Query | Finds |
+| --- | --- |
+| `acme` | `invoices/2026/acme-q3.pdf`. Paths, keys, titles, and tags split on `/`, `-`, `_`, `.`, and spaces. |
+| `invoices` | `invoice`, by its stem |
+| `acme inv` | a feed with `acme` and a word that starts with `inv` |
+| `notes on the boiler repair` | the feeds closest in meaning, by [semantic search](#semantic-search) |
+
+Postgres holds the records. A search returns ids, and xixo loads them from Postgres in ranked order.
+A feed is indexed again when it or a [reference](/concepts/references/) is saved, and when its
+[analysis](/concepts/analysis/) finishes.
 
 ## Lexical search
 
-A query with text matches the title, key, and tags most strongly, then the note and summary, then
-the paths and the text. Words in the title, note, summary, and text also match by their stems, so
-`invoices` finds `invoice`. Common words such as `the` and `what` are left out of the query.
+| Field | Weight |
+| --- | --- |
+| title, key, tags | highest |
+| note, summary | middle |
+| paths, text | lowest |
 
-- Every word has to match, and the last word may match as the start of a word. A query of
-  `acme inv` finds a feed that holds `acme` and `invoice`.
-- When that does not fill the page and the query has three or more words, a looser search requires
-  60% of the words. Its results follow the strict ones.
-- A query with no text matches everything.
-
-The `type`, `mime`, and `tag` facets narrow the results, and each takes one value or a list.
+- Every word must match, and the last word may match the start of a word.
+- When the page is not full and the query has three or more words, results that match 60% of the
+  words follow.
+- Common words such as `the` and `what` are dropped. A query with no text matches everything.
+- A file's tags, summaries, and text include those of its extracted children.
 
 ## Semantic search
 
-Semantic search is added when the query has text, an inference resource names an `embedding` model,
-and the page ends within the first 200 results.
+Semantic search joins when the query has text, an inference resource names an `embedding` model, and
+the page ends within the first 200 results. Otherwise, or when embedding the query fails, search is
+lexical only.
 
-xixo embeds the query and asks for the 200 nearest feeds. It keeps those whose cosine similarity is
-at least `XIXO_SEMANTIC_FLOOR`, 0.55 by default, and within 0.12 of the best match, so a query whose
-meaning matches nothing well adds nothing. When no facet is set, xixo also asks for the 200 nearest
-[passages](#passages) and ranks their feeds by their best passage. This finds a long document by
-something said deep inside it. The `search` tool shows each result found this way with its passage.
-
-The lexical and semantic lists are fused by reciprocal rank fusion, which uses only each result's
-rank in each list, since the two engines score on different scales.
-
-Search is lexical only past the first 200 results, when no resource serves the `embedding` role, or
-when embedding the query fails.
-
-## Listing without the index
-
-The `feeds` query lists feeds from Postgres, newest first, without OpenSearch. It narrows by type,
-mime type, resource, tag, the feed it is connected to, and whether a feed was extracted from
-another. The catalog uses it to list the feeds connected to the one selected. See the [GraphQL
-reference](/reference/graphql/).
+- xixo asks for the 200 nearest feeds and keeps those with a cosine similarity of at least
+  `XIXO_SEMANTIC_FLOOR` (0.55 by default) and within 0.12 of the best match.
+- With no facet set, it also ranks feeds by their best of the 200 nearest [passages](#passages). The
+  `search` tool shows such a result with its passage.
+- Reciprocal rank fusion merges the lexical and semantic lists by rank alone.
 
 ## Filters
 
-The catalog has four filters below the saved feeds. Each one is a chip that opens a short menu,
-and each choice in a menu shows how many items it would list.
-
 | Filter | Narrows to |
 | --- | --- |
-| Where | One machine, or one resource on it, such as a folder the machine shares. |
-| Analysis | Analyzed, waiting for analysis, waiting for a machine or a model server, or failed, by each item's latest analysis. |
-| Kind | One kind of file, by its content type: images, PDFs, spreadsheets, text, and so on. |
-| When | Items added in the past day, week, month, or year. |
+| **Where** | one machine, or one resource on it |
+| **Analysis** | analyzed, waiting, waiting for a machine or a model server, or failed |
+| **Kind** | one kind of file, such as images, PDFs, or spreadsheets |
+| **When** | added in the past day, week, month, or year |
 
-The filters combine with each other, with the type menu, with a saved feed, and with a search. A
-row that waits for a machine or a model server says what it waits for. The filters are kept in the
-address of the page, so a filtered list can be bookmarked, and moving to a saved feed keeps them.
+Filters combine with each other, the type menu, a saved feed, and a search, and stay in the page's
+address. GraphQL takes them as `slice` on `feeds` and `search`. The `search` tool takes them as
+`machine_id`, `resource_id`, `analysis`, `kind`, `since`, and `before`. A filtered search keeps to
+its best 200 matches.
 
-The `feeds` and `search` queries take the same filters as a `slice` argument, and the
-`sliceCounts` query returns the counts the menus show. The `search` tool takes them as
-`machine_id`, `resource_id`, `analysis`, `kind`, `since`, and `before`, so a person and an agent ask
-for the same slice. A search narrowed by a filter keeps to its best 200 matches.
+The `feeds` query lists from Postgres, newest first, without the index. See the
+[GraphQL reference](/reference/graphql/).
 
 ## Embeddings
 
-Every minute, xixo embeds the feeds that changed since they were last embedded. A feed's vector is
-made from its title, tags, summaries, note, and the first 2,000 characters of its text, up to
-8,000 characters in all. Each run lasts up to 50 seconds. Changing a title or a note,
-finishing an analysis, or saving a reference embeds the feed again, unless that text is the same.
+| | |
+| --- | --- |
+| When | every minute, for changed feeds, up to 50 seconds a run |
+| Text | title, tags, summaries, note, and the first 2,000 characters of the text, up to 8,000 in all |
+| Length | `XIXO_EMBEDDING_DIMENSIONS`, 768 by default. The model must return that many. |
+| Prefixes | the ones `nomic-embed-text`, e5, mxbai, bge, and snowflake-arctic-embed expect, unless the backend sets **Query prefix** and **Document prefix** |
 
-Some embedding models match poorly without a prefix on each text. xixo adds the ones that
-`nomic-embed-text`, e5, mxbai, bge, and snowflake-arctic-embed expect. A model backend's **Query
-prefix** and **Document prefix** replace them.
-
-Vectors made by two models, or with two prefixes, cannot be compared. When the model or a prefix
-changes, xixo embeds every feed and passage in the tenant again. The vector's length is
-`XIXO_EMBEDDING_DIMENSIONS`, 768 by default, and the embedding model must return that many.
+Changing the model or a prefix embeds every feed and passage in the tenant again.
 
 ## Passages
 
-A feed whose text is longer than 1,500 characters is also cut into passages of up to 1,500
-characters. A passage never crosses into the next section of the feed's outline, such as a sheet of
-a workbook, a heading, an event in a calendar, a page of a PDF, or a minute of a transcript. Within
-a section, a passage ends at a paragraph, a line, or a sentence when it can, and the next one starts
-up to 200 characters before it ends. A feed is cut again only when its text changes.
+```text
+elm-street-pantry-plan.xlsx › Buy List
+```
 
-Each passage is embedded with its feed's title and its section's name, such as
-`elm-street-pantry-plan.xlsx › Buy List`, and kept in an index of its own. The `feed` tool's `find`
-returns a long document's passages that hold the words asked for, together with the passages nearest
-in meaning.
+Text longer than 1,500 characters is cut into passages of up to 1,500 characters. Each is embedded
+with its feed's title and section name, as above, in an index of its own.
+
+- A passage stays inside one section, such as a sheet, a heading, an event, a PDF page, or a minute
+  of a transcript.
+- It ends at a paragraph, a line, or a sentence when it can. The next one overlaps it by up to 200
+  characters.
+- The `feed` tool's `find` returns the passages that hold the words or are nearest in meaning.
 
 ## Tenants
 
-When one xixo serves [several tenants](/advanced/tenants/), their documents share one index. Each tenant searches through its own alias, which filters on
-the tenant, and the nearest-neighbor query repeats that filter. xixo refuses a search with no
-tenant. Each document also lists its readers, and every query filters by them, so a person's
-[personal files](/concepts/resources/#only-mine-or-everyones) never reach anyone else's results.
+[Tenants](/advanced/tenants/) share one index. Each searches through its own alias, which filters on
+the tenant, and the nearest-neighbor query repeats the filter. A search with no tenant is refused.
+Every query also filters by each document's readers, so
+[personal files](/concepts/resources/#only-mine-or-everyones) reach only their owner.
 
 ## Rebuilding
 
-xixo stores a stamp of the index's settings and mapping in the index itself. Every ten minutes, when
-the stamp has changed or the index is missing, xixo builds a new index and reindexes every tenant
-into it, under a run of kind `reindex`. It promotes the new index only when it holds as many
-documents as there are feeds. Promotion moves every alias at once and deletes the old index. If it
-fails, the old index keeps serving. Feeds that changed during the rebuild are indexed again
-afterward.
+Every ten minutes, xixo checks the index against a stamp of its settings and mapping. When the stamp
+changed or the index is missing, a `reindex` run builds a new index.
+
+- The new index is promoted only when it holds one document for every feed.
+- Promotion moves every alias at once and deletes the old index. On failure, the old index keeps
+  serving.
+- Feeds that changed during the rebuild are indexed again afterward.

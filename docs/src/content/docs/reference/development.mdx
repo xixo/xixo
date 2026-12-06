@@ -3,10 +3,14 @@ title: Development
 description: The dev stack, its commands and test suites, and the ENV vars it reads.
 ---
 
-`./dev` runs xixo for development. It needs Docker with Compose, and Ruby. It runs Rails, Vite, the
-worker, xixo link beside the server, the documentation site, PostgreSQL, OpenSearch, MinIO, and a
-test MCP server in the foreground. Rails, Vite, the worker, and the docs reload when you edit a
-file.
+```sh
+./dev
+./dev test server
+./dev --multi
+./dev --embedded
+```
+
+`./dev` runs the stack with Docker Compose. It needs Docker with Compose, and Ruby.
 
 ## Commands
 
@@ -17,118 +21,127 @@ file.
 | `./dev reset` | Deletes the volumes and starts over. |
 | `./dev logs [service]` | Follows one service, or all of them. |
 | `./dev ps` | Lists what is running. |
-| `./dev psql` | Opens a shell on PostgreSQL. |
+| `./dev psql` | Opens a PostgreSQL shell. |
 | `./dev console` | Opens a Rails console. |
 | `./dev seed` | Runs the seeds again. |
-| `./dev corpus [group]` | Indexes the reference corpus in a tenant of its own, then asks it `cases.yaml` and scores the answers. |
+| `./dev corpus [group]` | Indexes the reference corpus in its own tenant, asks it `cases.yaml`, and scores the answers. |
 | `./dev test [suite]` | Runs one test suite, or all of them. |
-| `./dev reference` | Writes the generated pages under `reference/` from the code, and checks the ENV vars on this page and on [ENV vars](/reference/environment/) against the code. |
+| `./dev reference` | Writes the generated pages under `reference/` and checks both ENV var pages against the code. |
 | `./dev delegation` | Connects an MCP server through masks and runs the whole delegation flow. |
-| `./dev fmt [--check]` | Formats everything, or checks it. |
+| `./dev fmt [--check]` | Formats everything, or checks it. Needs `shfmt` and `shellcheck`. |
 
-Every command takes these flags:
+## Ports
+
+| Variable | Default | |
+| --- | --- | --- |
+| `XIXO_PORT` | `8180` | xixo, at `http://xixo.localhost:8180`. |
+| `XIXO_DOCS_PORT` | `8181` | These docs, at `http://xixo.localhost:8181`. |
+| `XIXO_VITE_PORT` | `8182` | The Vite dev server. |
+| `XIXO_POSTGRES_PORT` | `5434` | PostgreSQL. |
+| `XIXO_OPENSEARCH_PORT` | `9201` | OpenSearch. |
+| `XIXO_MINIO_PORT` | `9000` | MinIO's S3 API. |
+| `XIXO_MINIO_CONSOLE_PORT` | `9001` | MinIO's console. |
+| `XIXO_MCP_OAUTH_PORT` | `8190` | The test MCP server, at `http://mcp.localhost:8190`. Compose lists it in `XIXO_MCP_ORIGINS`. |
+| `XIXO_OLLAMA_PORT` | `11434` | Ollama on the host. Compose sets `OLLAMA_URL` and `XIXO_INFERENCE_ORIGINS` from it. |
+| `XIXO_WHISPER_PORT` | `11435` | `whisper-server` on the host. Compose sets `WHISPER_URL` and `XIXO_INFERENCE_ORIGINS` from it. |
+
+Set a variable in your shell to move a port. masks runs at `http://masks.localhost:12345` from
+`../masks/dev`. `*.localhost` resolves without editing `/etc/hosts`.
+
+## Multi-tenant and embedded modes
 
 | Flag | |
 | --- | --- |
-| `--multi` | Declares the tenants `demo` and `acme`, at `demo.xixo.localhost:8180` and `acme.xixo.localhost:8180`. Without it, one tenant named `xixo` answers at `xixo.localhost:8180`. |
-| `--embedded` | Serves masks inside xixo at `/id`, the way a self-hosted install does. Without it, xixo signs in through the masks dev stack at `http://masks.localhost:12345`, which `../masks/dev` runs. |
+| none | One tenant, `xixo`, at `xixo.localhost:8180`. |
+| `--multi` | Two tenants, `demo` and `acme`, at `demo.xixo.localhost:8180` and `acme.xixo.localhost:8180`. |
+| `--embedded` | xixo serves masks at `/id`, as a self-hosted install does. `../masks/dev` is not needed. |
 
-`*.localhost` already resolves, so there is no `/etc/hosts` to edit.
+The stack commands take both flags, such as `./dev test --multi`.
 
 ### Before `--embedded`
 
-The built-in masks comes from the masks checkout beside xixo, at `../masks/engine`. Its sign-in pages
-need assets that a checkout does not hold. Build them once, and again after masks' frontend changes:
+The built-in masks comes from `../masks/engine`. Build its assets once, and again after the masks
+frontend changes:
 
 ```sh
 (cd ../masks/server && bin/rake masks:engine_assets)
 ```
 
-`./dev --embedded` and `./dev test embedded` stop with that command when the assets are missing.
+`./dev --embedded` and `./dev test embedded` stop and print this command when the assets are missing.
 
 ## Test suites
 
 | Suite | |
 | --- | --- |
-| `unit` | Everything below the HTTP layer, under `test/unit`. |
-| `server` | Requests to the Rails app, under `test/server`, signing in through a fake masks issuer. |
-| `embedded` | The built-in masks, under `test/embedded`. It boots xixo with masks mounted at `/id` and walks a fresh install from masks' first-run setup to a signed-in session. |
-| `corpus` | The summary of the reference corpus, under `test/corpus`. |
+| `unit` | Everything below the HTTP layer, in `test/unit`. |
+| `server` | Requests to the Rails app, in `test/server`, against a fake masks issuer. |
+| `embedded` | The built-in masks, in `test/embedded`, from first-run setup to a signed-in session. |
+| `corpus` | Summaries of the reference corpus, in `test/corpus`. |
 | `client` | The TypeScript client and the browser app, with `npm test`. |
 
-The Rails suites clear `XIXO_TENANT` and `XIXO_TENANTS`, so they run against several tenants whichever
-way the stack was started. CI runs each suite through `./dev test`.
+The Rails suites clear `XIXO_TENANT` and `XIXO_TENANTS` and run against several tenants. CI runs
+each suite through `./dev test`.
 
-CI also runs `script/rollback-rehearsal <last release image> <this build's image>`, which needs
-Docker. It starts the last release, migrates with this build, starts the last release again, and
-fails when `/up` fails or when a table or column the last release has is gone.
+```sh
+script/rollback-rehearsal <last release image> <this build's image>
+```
+
+CI also runs this. It starts the last release, migrates with this build, and starts the last release
+again. It fails when `/up` fails or a table or column the last release has is gone.
 
 ## ENV vars
 
-Read by `./dev`, the compose files, the seeds, and the test suite. A deployed server ignores them.
+A deployed server ignores these. The ports are under [ports](#ports).
 
 ### The dev stack
 
-`./dev` and the compose files read these from your shell. Compose also passes your shell's
-`XIXO_TENANT` to the containers, defaulting to `xixo`, and `compose.multi.yml` clears it and sets
-`XIXO_TENANTS=demo,acme`. `./dev --embedded` adds `compose.embedded.yml`, which clears
-`MASKS_ISSUER_TEMPLATE` so xixo serves its own masks at `/id`.
-
 | Variable | Default | |
 | --- | --- | --- |
-| `XIXO_PORT` | `8180` | The host port of the app, at `http://xixo.localhost:8180`. |
-| `XIXO_DOCS_PORT` | `8181` | The host port of the docs site. |
-| `XIXO_VITE_PORT` | `8182` | The host port of the Vite dev server. |
-| `XIXO_POSTGRES_PORT` | `5434` | The host port of PostgreSQL. |
-| `XIXO_OPENSEARCH_PORT` | `9201` | The host port of OpenSearch. |
-| `XIXO_MINIO_PORT` | `9000` | The host port of MinIO's S3 API. |
-| `XIXO_MINIO_CONSOLE_PORT` | `9001` | The host port of MinIO's console. |
-| `XIXO_MCP_OAUTH_PORT` | `8190` | The host port of the test MCP server that signs in with OAuth, at `http://mcp.localhost:8190`. Compose lists it in `XIXO_MCP_ORIGINS`. |
-| `XIXO_MCP_OAUTH_LIFETIME` | `120` | How many seconds the test MCP server's access tokens last. |
-| `XIXO_OLLAMA_PORT` | `11434` | The port of Ollama on the host. Compose points `OLLAMA_URL` and `XIXO_INFERENCE_ORIGINS` at it. |
-| `XIXO_WHISPER_PORT` | `11435` | The port of whisper.cpp's `whisper-server` on the host. Compose points `WHISPER_URL` and `XIXO_INFERENCE_ORIGINS` at it. |
-| `MASKS_ISSUER` | `http://masks.localhost:12345` | The masks issuer. Compose sets `MASKS_ISSUER_TEMPLATE` from it, and `compose.multi.yml` defaults it to `http://%{subdomain}.masks.localhost:12345`. |
-| `MASKS_CLIENT_DIR` | `../masks/client` | The masks client checkout that compose builds and mounts into the containers. |
-| `MASKS_CLIENT_PATH` | none | Where the `Gemfile` finds the masks client. When that directory holds a `masks.gemspec`, the gem comes from it. Otherwise the gem comes from RubyGems, or from `../masks/client` under `Gemfile.local`. Compose sets it to `/masks/client` as a build argument. |
-| `MASKS_SERVER_DIR` | `../masks/engine` | The masks engine checkout that compose builds and mounts into the containers, for the built-in masks. |
-| `MASKS_SERVER_PATH` | none | Where the `Gemfile` finds the masks engine for the built-in masks. When that directory holds a `masks-server.gemspec`, the gem comes from it, and its pages need the assets that `bin/rake masks:engine_assets` builds in masks' `server/`. Otherwise the gem comes from RubyGems. Compose sets it to `/masks/engine` as a build argument. |
-| `XIXO_LINK_FOLDER` | `./tmp/link-folder` | The folder on the host that compose shares read-only with xixo link beside the server, at `/folders`. |
-| `XIXO_LINK_HOST` | `xixo.localhost` | The host the dev stack's xixo link signs in through with `./dev --embedded`. `./dev --multi --embedded` sets it to `demo.xixo.localhost`. |
-| `MASKS_CONTAINER` | `masks-masks-1` | The masks container that `./dev delegation` runs its setup in. |
-| `MASKS_TENANT` | `masks` | The masks tenant that `./dev delegation` signs in through. |
-| `DEV_ALLOWED_HOSTS` | none | Hosts the Vite and Astro dev servers answer, separated by commas. Set by compose. |
-| `DEV_CLIENT_PORT` | none | The port the browser uses to reach the Vite or Astro dev server for live reload. Set by compose. |
-| `VITE_RUBY_HOST` | `localhost` | Where Rails finds the Vite dev server. Read by `vite_ruby`, and set by compose. |
-| `VITE_RUBY_SKIP_PROXY` | `false` | Read by `vite_ruby`, and set by compose. |
-| `DOCS_SITE` | `https://docs.xixo.network` | The docs site's published URL, for canonical links and the sitemap. The docs workflow sets it for preview deploys. |
+| `MASKS_ISSUER` | `http://masks.localhost:12345` | The masks issuer. `--multi` defaults it to `http://%{subdomain}.masks.localhost:12345`. |
+| `MASKS_CLIENT_DIR` | `../masks/client` | The masks client checkout that compose builds and mounts. |
+| `MASKS_CLIENT_PATH` | none | Where the `Gemfile` finds the masks client. Compose sets it to `/masks/client`. |
+| `MASKS_SERVER_DIR` | `../masks/engine` | The masks engine checkout that compose builds and mounts. |
+| `MASKS_SERVER_PATH` | none | Where the `Gemfile` finds the masks engine. Compose sets it to `/masks/engine`. |
+| `XIXO_LINK_FOLDER` | `./tmp/link-folder` | The host folder shared read-only with xixo link, at `/folders`. |
+| `XIXO_LINK_HOST` | `xixo.localhost` | The host xixo link signs in through with `--embedded`. `--multi --embedded` sets `demo.xixo.localhost`. |
+| `XIXO_MCP_OAUTH_LIFETIME` | `120` | Seconds the test MCP server's access tokens last. |
+| `MASKS_CONTAINER` | `masks-masks-1` | The masks container `./dev delegation` sets up in. |
+| `MASKS_TENANT` | `masks` | The masks tenant `./dev delegation` signs in through. |
+| `DEV_ALLOWED_HOSTS` | none | Hosts the Vite and Astro dev servers answer. Set by compose. |
+| `DEV_CLIENT_PORT` | none | The port the browser uses for live reload. Set by compose. |
+| `VITE_RUBY_HOST` | `localhost` | Where Rails finds the Vite dev server. Set by compose. |
+| `VITE_RUBY_SKIP_PROXY` | `false` | Read by `vite_ruby`. Set by compose. |
+| `DOCS_SITE` | `https://docs.xixo.network` | The docs site's URL, for canonical links and the sitemap. |
+
+Compose passes `XIXO_TENANT` from your shell, `xixo` by default. `--multi` clears it and sets
+`XIXO_TENANTS=demo,acme`. `--embedded` clears `MASKS_ISSUER_TEMPLATE`.
 
 ### Seeds
 
-`bin/rails db:seed` attaches a few resources to each tenant. These variables add the `s3` and
-`openai-compatible` ones.
+`bin/rails db:seed` attaches resources to each tenant. These variables add three more.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `S3_ENDPOINT` | none | The endpoint of the seeded `s3` resource. Set, the seeds attach it as `items-` and the tenant's subdomain. Compose sets it to `http://minio:9000`. |
+| `S3_ENDPOINT` | none | When set, the seeds attach **Object storage**, key `items-` and the subdomain. Compose sets `http://minio:9000`. |
 | `S3_REGION` | `us-east-1` | Its region. |
-| `S3_ACCESS_KEY_ID` | `items` | Its access key. Compose sets it to `xixo`. |
+| `S3_ACCESS_KEY_ID` | `items` | Its access key. Compose sets `xixo`. |
 | `S3_SECRET_ACCESS_KEY` | `xixoxixo` | Its secret key. |
-| `OLLAMA_URL` | none | The base URL of an OpenAI-compatible server, such as `http://host.docker.internal:11434/v1`. Set, the seeds attach it as `ollama` and make it the default inference resource. |
-| `OLLAMA_FAST_MODEL` | `gemma3:4b` | The model for the `fast` role. |
-| `OLLAMA_SMART_MODEL` | `llama3.1:8b` | The model for the `smart` role. |
-| `OLLAMA_VISION_MODEL` | `gemma3:4b` | The model for the `vision` role. |
-| `OLLAMA_AGENT_MODEL` | `qwen3:8b` | The model for the `agent` role. |
-| `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` | The model for the `embedding` role. Its vectors must have `XIXO_EMBEDDING_DIMENSIONS` dimensions. |
-| `WHISPER_URL` | none | The base URL of a server that answers `/audio/transcriptions`, such as `http://host.docker.internal:11435/v1`. Set, the seeds attach it as `whisper`, serving the `transcription` role. |
-| `WHISPER_MODEL` | `whisper-1` | The model the `whisper` resource names. whisper.cpp's server answers with the model it was started with, whatever is named. |
+| `OLLAMA_URL` | none | When set, the seeds attach **Local models**, key `ollama`, the default inference resource if there is none. |
+| `OLLAMA_FAST_MODEL` | `gemma3:4b` | The `fast` model. |
+| `OLLAMA_SMART_MODEL` | `llama3.1:8b` | The `smart` model. |
+| `OLLAMA_VISION_MODEL` | `gemma3:4b` | The `vision` model. |
+| `OLLAMA_AGENT_MODEL` | `qwen3:8b` | The `agent` model. |
+| `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` | The `embedding` model. Its vectors must have `XIXO_EMBEDDING_DIMENSIONS` dimensions. |
+| `WHISPER_URL` | none | When set, the seeds attach **Transcription**, key `whisper`, for the `transcription` role. |
+| `WHISPER_MODEL` | `whisper-1` | The model name **Transcription** sends. whisper.cpp ignores it. |
 
 ### Tests
 
 | Variable | Default | |
 | --- | --- | --- |
-| `XIXO_TEST_SEARCH_ENGINE` | none | The URL of a real OpenSearch server for the tests. Unset, the tests use an in-process fake and skip the ones that assert what OpenSearch itself does. |
-| `TEST_ENV_NUMBER` | none | Added to the search index's alias, such as `xixo_test_2`, so parallel test workers do not share an index. The test suite sets it for each worker. |
-| `CI` | unset | Eager loads the application in tests, as production does. |
-| `REHEARSAL_PORT` | `18080` | The port on `127.0.0.1` where `script/rollback-rehearsal` publishes each xixo container it starts. |
-| `REHEARSAL_WITHIN` | `300` | How many seconds `script/rollback-rehearsal` waits for Postgres, OpenSearch, and each xixo container to answer. |
-| `REHEARSAL_OLD_PLATFORM` | none | The platform of the last release's image, such as `linux/amd64`, when it differs from the machine running `script/rollback-rehearsal`. CI leaves it unset. |
+| `XIXO_TEST_SEARCH_ENGINE` | none | A real OpenSearch for the tests. Unset, the tests use a fake and skip OpenSearch-only cases. |
+| `TEST_ENV_NUMBER` | none | Added to the search alias, such as `xixo_test_2`. Set for each parallel worker. |
+| `CI` | unset | Eager loads the app in tests, as production does. |
+| `REHEARSAL_PORT` | `18080` | The `127.0.0.1` port where `script/rollback-rehearsal` publishes each xixo container. |
+| `REHEARSAL_WITHIN` | `300` | Seconds `script/rollback-rehearsal` waits for each service. |
+| `REHEARSAL_OLD_PLATFORM` | none | The last release image's platform, such as `linux/amd64`, when it differs from this machine. |

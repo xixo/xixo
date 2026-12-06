@@ -3,401 +3,301 @@ title: Resources
 description: The places xixo reads from, writes to, and sends requests to.
 ---
 
-A resource is one instance of a type, such as a bucket, a folder, a mailbox, a model backend, or an
-MCP server. Its key is unique within its tenant and type. The [resource
-reference](/reference/resources/) lists every type, what it serves, what it accepts, and what it
-needs. This page covers what all types share.
+A resource is one place xixo reads from, writes to, or sends requests to, such as a bucket, a
+folder, a mailbox, a model backend, or an MCP server.
 
-## What a type serves
+| | |
+| --- | --- |
+| Type | the kind of place, such as `s3`, `imap`, or `openai-compatible` |
+| Key | its name, unique for its type, and fixed once attached |
+| Serves | `storage`, `inference`, `browser`, `fetch`, `search`, `tools`, `transport`, or nothing |
+| Credentials | its secrets, encrypted in the database. The form shows only which ones are set. |
 
-A type serves capabilities, such as `storage`, `inference`, `browser` for rendering pages, `fetch`
-for reading a page's text, `search`, `tools` for an MCP server, or `transport`. A storage type also
-says which mime types it accepts and the largest file it takes. Types such as git, IMAP, RSS, and
-CalDAV serve no capability. xixo reads them by syncing.
+The [resource reference](/reference/resources/) lists every type with its fields and commands. A
+type that serves nothing, such as git, IMAP, or RSS, is only read by syncing.
 
-A tenant has at most one default storage and one default inference resource. Only an administrator
-chooses them. Snapshots go to the default storage unless the `web` resource names another, and so
-does an upload that nothing else placed. Inference uses the default when more than one resource
-serves a role. When the default is down, because its last check failed, its machine is offline, or
-it needs connecting again, inference uses the first other resource for that role that is up. It
-returns to the default once a check passes. Embeddings never move this way, because a different
-embedding model makes every vector useless.
+## Defaults
 
-A model backend's **Model** serves every role the backend names no model for, except `embedding` and
-`transcription`. It serves `vision` only when its server says the model reads images, which Ollama
-and LM Studio do. When **Vision model** is empty, a check picks one the server says reads images. A
-**Vision model** the server says cannot read images fails the check. The backend's card says which
-model describes images, or why none does.
+| | |
+| --- | --- |
+| Default storage | takes an upload nothing else placed, and web snapshots unless the `web` resource names another |
+| Default inference | answers when more than one model backend serves a role |
+
+A tenant has at most one of each. Only an administrator chooses them, and a personal resource is
+never one.
+
+When the default model backend is down, xixo uses the first other backend for that role that is
+up, and returns once a check passes. Down means its last check failed, its machine is offline, or
+it needs connecting again. Embeddings never move, because vectors from another model do not match.
 
 ## Where they come from
 
-`config/resources.yml` declares resources, with hosts and secrets read from the environment. The shipped file declares a `files` folder as the default storage. Each boot creates or
-updates every declared resource and never deletes one, so a resource removed from the file stays
-attached. A declared default takes effect only while the catalog has none, so a default chosen in the
-app survives every boot. The development stack attaches a few more, as described in the
-[quickstart](/quickstart/#resources).
+```yaml
+production:
+  files:
+    type: filesystem
+    name: Files
+    default_storage: true
+    via: local
+    settings:
+      folder: "/data/files/%{tenant}"
+```
 
-People attach everything else in the browser, from a form that each type describes. Each value goes
-into the resource's details, or into its encrypted credentials when the field is a secret. Attaching
-runs a first check and reports the result. The same form changes a resource later. A secret left
-empty keeps its value, and the form reads back only the names of the secrets that are set. See
-[attach a resource](/guides/attach-a-resource/).
+`config/resources.yml` declares resources, with secrets read from the environment. Each boot creates
+or updates every declared resource and never deletes one. A declared default applies only while the
+tenant has none.
 
-A `filesystem` resource is a folder on a machine that runs xixo link, the server's own included. It
-names one of the folders xixo link shares, and xixo link lists, reads, hashes, and writes its files.
-A folder is storage only when the machine's configuration marks it writable. The shipped `files`
-resource is `/data/files/xixo` on xixo link beside the server, named after `XIXO_TENANT`.
+People attach the rest in the browser app. See [attach a resource](/guides/attach-a-resource/).
 
-Each folder a machine shares joins the catalog by itself. On each hello, xixo makes sure every
-shared folder has a `filesystem` resource reached through that machine, keyed by the machine and the
-folder's name, such as `media-documents`. A folder already attached is used, never doubled. A new
-folder syncs at once and then every hour. When the machine stops sharing a folder, xixo puts its
-resource away and keeps its items, and it brings the resource back when the folder is shared again.
-A folder somebody put away stays put away. Putting the machine away puts its folders away with it.
+### Shared folders
 
-A walk skips version control folders such as `.git`, dependency folders such as `node_modules`, and
-files an operating system leaves behind, such as `.DS_Store`. **Also skip** adds names or patterns
-of its own. xixo link also watches its shared folders. For a folder resource with a sync interval,
-it tells xixo which paths changed a couple of seconds after they settle, so a new or removed file
-shows up without waiting for the next sync. The scheduled sync still runs to catch anything a watch
-missed. See [the xixo link README](https://github.com/xixo/xixo/tree/main/link#readme).
+Each folder a machine running xixo link shares joins the catalog by itself as a `filesystem`
+resource, keyed by the machine and the folder, such as `studio-documents`.
+
+| When the machine | xixo |
+| --- | --- |
+| shares a new folder | attaches it, syncs it at once, then every hour |
+| stops sharing it | puts it away and keeps its items |
+| shares it again | brings it back, unless a person put it away |
+| is put away | puts its folders away |
+
+A folder is storage only when the machine marks it writable. A walk skips `.git`, `node_modules`,
+`.DS_Store`, and the like, plus **Also skip**. xixo link reports changed paths a couple of seconds
+after they settle, and the scheduled sync catches the rest.
 
 ## Resources connected through masks
 
-Google Drive, OneDrive, and an MCP server whose authentication is `masks` use a person's own
+**Google Drive**, **OneDrive**, and an MCP server with `masks` authentication use a person's own
 account. Nobody enters a secret into xixo.
 
-1. **Attach** it. It starts out not connected.
-2. **Connect** it. The browser goes to masks, which asks for the person's consent, signs them in to
-   the provider if needed, and comes back.
-3. From then on it syncs and answers requests with nobody signed in.
-4. If the person revokes xixo's access in masks, the resource shows **Reconnect** and stops syncing
-   until somebody reconnects it.
+1. A person attaches it, and it shows **not connected**.
+2. **Connect** sends the browser to masks, which asks for consent and signs in to the provider.
+3. It syncs and answers from then on, with nobody signed in.
+4. If the person revokes access in masks, it shows **Reconnect** and stops syncing.
 
-masks keeps the provider's tokens. xixo keeps a
-[delegation](https://masks.pages.dev/guides/connecting-via-sdk/#delegation), a secret encrypted in
-the resource's credentials that xixo trades for a new provider token when the last one expires.
-masks revokes a delegation secret that is used twice, so only one worker renews a resource's token
-at a time.
+masks keeps the provider's tokens. xixo keeps an encrypted
+[delegation](https://masks.pages.dev/guides/connecting-via-sdk/#delegation) secret and trades it for
+a new provider token when one expires. masks revokes a secret used twice, so one worker renews at a
+time.
 
-- Connecting needs `xixo:resources:command`, and the caller must
-  [manage the resource](#who-changes-a-resource).
-- The callback refuses a request this browser did not start, one that somebody already finished,
-  and a connection masks made for a different person.
-- When masks refuses, the resource needs connecting again and its syncs stop without retrying. When
-  masks does not answer, the sync is retried as usual.
+- Connecting needs `xixo:resources:command` and the right to
+  [change the resource](#who-changes-a-resource).
+- The callback refuses a request this browser did not start, one already finished, and a
+  connection made for someone else.
+- When masks refuses, syncs stop without retrying. When masks does not answer, the sync retries.
+- Deleting the resource leaves its connection in masks.
 
 ## Only mine, or everyone's
 
-The person who attaches a resource chooses who can use it. **Everyone here** is the default for an
-administrator. **Only me** is the default for anyone else, who cannot attach a shared one. A type
-connected through masks starts as **Only me**.
+| | Who sees it and what it syncs |
+| --- | --- |
+| **Everyone here** | everyone in the tenant. The default for an administrator. |
+| **Only me** | the person who attached it. The default, and the only choice, for anyone else. |
+| Held for operators | the people under the machine's **Who operates it** |
 
-A folder a machine shares starts out held for the machine's operators, the masks subjects under
-**Who operates it**. The approving administrator is the first. Only they see the folder and what it
-syncs, and its feeds' readers are those operators. When the list changes, xixo changes the readers
-to match. An administrator who operates the machine can show the folder to everyone, or keep it for
-the operators again, with **Show to everyone** and **Keep for its operators** in the folder's menu,
-or with `setFolderForEveryone`. An administrator who is not an operator does not
-see the folder or its items.
+A type connected through masks starts as **Only me**. A folder a machine shares starts held for its
+operators. An administrator who operates the machine switches it with **Show to everyone** or
+**Keep for its operators**. An administrator who is not an operator does not see the folder.
 
-A personal resource is hidden from everybody but its owner: from the resources query, every mutation
-and tool that names a resource, and the tools a personal MCP server offers.
-
-What a personal resource syncs is its owner's to read. Each feed records its readers. A feed is
-everyone's when a shared resource holds it, or when nothing holds it. Otherwise its readers are the
-owners of the personal resources that hold it. An extracted child has the readers of the file it
-came from.
-
-xixo checks readers everywhere a feed is read: every query, mutation, and tool that names a feed,
-search and the passage index, `/references/:id/content`, the evidence an answer reads, the counts a
-model is told, exports, and subscriptions. A feed lists only the references in resources its reader
-can reach. A personal resource is never the default for uploads or questions. An agent reaches a
-personal resource only in a run its owner started. See
+A feed is everyone's when a shared resource holds it, or nothing does. Otherwise only the owners of
+the personal resources holding it read it. xixo checks this on every query, mutation, tool, search,
+export, and subscription. An agent reaches a personal resource only in a run its owner started. See
 [whose resources a run reaches](/concepts/agents/#whose-resources-a-run-reaches).
 
 ## Who changes a resource
 
-A resource everyone shares belongs to the tenant, so only an administrator changes it. A token with
-`xixo:settings:admin` attaches a shared resource, changes it, puts it away, deletes it, connects it,
-sets its schedule, and changes a `web` resource's watchlist. It also chooses the default storage and
-the default inference. A token with `xixo:resources:command` and no admin scope does all of these to
-its own personal resources, and checks or syncs any resource it can see. The `manageable` field on a
-resource says whether the asking token may change it.
+| Token | Can |
+| --- | --- |
+| `xixo:settings:admin` | attach, change, put away, delete, connect, and schedule a shared resource, edit a watchlist, and choose the defaults |
+| `xixo:resources:command` | do the same to its own personal resources, and check or sync any resource it can see |
 
-Signing in never asks for `xixo:settings:admin`. masks grants it only to a person whose scopes in
-masks cover it, which the person who connected xixo to masks has from the start. The `administrator`
-query says whether the current token carries it. See [signing in](/concepts/signing-in/).
+The `manageable` field says whether the token may change a resource. Signing in never asks for
+`xixo:settings:admin`. masks grants it only to a person whose masks scopes cover it. See
+[signing in](/concepts/signing-in/).
 
 ## Syncing
 
-A type that can list what its source holds can sync. A `web` resource syncs only while its
-**Watchlist** holds an address. A sync interval is at least one minute, and xixo checks every minute
-for resources that are due. See [schedule syncs](/guides/attach-a-resource/#schedule-syncs).
+| | |
+| --- | --- |
+| Shortest interval | one minute |
+| Syncs at once per resource | one |
+| A stuck sync is given up | after six hours |
+| Tries for a failed request | five |
+| Next sync | one interval after this one finishes |
 
-- Only one sync runs for a resource at a time. A sync whose worker died is given up after six hours,
-  and another can start.
-- A sync walks the resource page by page, records a [reference](/concepts/references/) for each
-  object, and [analyzes](/concepts/adding/#sync) what needs it. After a deploy it resumes where it
-  was.
-- An object whose version has not changed, and which has been analyzed since, is only marked seen,
-  so a sync of a large resource that barely changed costs little more than its listing.
-- A failed request to the source gets five attempts before the run fails.
-- A run can be cancelled, and it stops when it passes its deadline.
-- When a sync finishes, the next one is due one interval later, skipping any times that were missed.
+A sync walks the resource page by page, records a [reference](/concepts/references/) for each
+object, and [analyzes](/concepts/adding/#sync) what changed. An object analyzed at its current
+version is only marked seen. A sync resumes after a deploy.
 
-A type that can ask its source for only what changed, such as git, IMAP, GitHub, OneDrive, Google
-Drive, Notion, or Slack, keeps a checkpoint. The next sync walks only what changed since it, as long
-as a full walk finished within the last day. Otherwise, or when the checkpoint cannot be used, such
-as after history was rewritten, it walks everything. A checkpoint is saved only when a walk
-finishes. A folder, a bucket, and a WebDAV share walk everything on every sync.
+Git, IMAP, GitHub, OneDrive, Google Drive, Notion, and Slack walk only what changed since their
+last checkpoint. They walk everything when no full walk finished in the last day, or the checkpoint
+is unusable. Folders, buckets, and WebDAV walk everything each time. A `web` resource syncs only
+while its **Watchlist** holds an address.
 
 A Google document, spreadsheet, presentation, or drawing syncs as the Word, Excel, PDF, or PNG file
-Drive exports it to, so the analyzers read it like any other file.
+Drive exports.
 
 ## Reaching through another resource
 
-A resource can be reached through a transport, set as **Reached through** in the app or `via` in
-GraphQL and `config/resources.yml`. A `machine` is a transport. It reaches its shared folders as
-`filesystem` resources, and a model server on it as an `openai-compatible` resource at `127.0.0.1`.
-xixo link passes on only a model server's own requests, such as chat and embeddings, to a port
-where it found a model server, and only while the machine's plan runs models. It carries no audio,
-so it cannot transcribe.
+```graphql
+mutation {
+  attachResource(input: {
+    type: "openai-compatible"
+    key: "studio-ollama"
+    via: "studio"
+    settings: { base_url: "http://127.0.0.1:11434/v1" }
+  }) {
+    resource { key healthy }
+  }
+}
+```
 
-A resource reached through a transport connects only to addresses the transport covers. The address
-check runs as usual, with the transport's ranges in place of the public internet, so a public
-address is refused as firmly as a loopback one. `XIXO_ALLOW_PRIVATE_FETCH` and the `_ORIGINS` lists
-do not widen it. A `git` resource behind a transport takes only an `http` or `https` URL. The
-[resource reference](/reference/resources/) says which types can be reached through a transport.
+`via`, or **Reached through** in the app, sends a resource's requests through a transport such as a
+`machine`. The resource then connects only to addresses the transport covers.
 
-Checking such a resource checks the transport first. When the transport fails, the resource fails
-with `<key> is reached through <transport>, which is down`, followed by the transport's error. A
-transport cannot be put away or deleted while another resource is reached through it.
+- A public address is refused there as firmly as a loopback one. `XIXO_ALLOW_PRIVATE_FETCH` and
+  the `_ORIGINS` lists do not widen it.
+- A `git` resource behind a transport takes only an `http` or `https` URL.
+- xixo link passes only a model server's own requests, while the plan's **Models** line is on. It
+  carries no audio, so it cannot transcribe.
+- A chain of transports is at most four hops.
+
+A check tests the transport first and fails with `<key> is reached through <transport>, which is
+down`, followed by its error. A transport cannot be deleted while a resource is reached through it.
+The `discovered` query lists what a machine shares, and changes nothing.
 
 ### A machine that is offline
 
-Before a check or a sync reaches a resource through a machine, xixo asks whether the machine is
-connected. When it is offline, xixo dials nothing. The app shows the resource as **offline**, with
-when the machine was last seen.
+xixo dials nothing through an offline machine. Its resources show **offline** with when the machine
+was last seen.
 
-- A sync that finds the machine offline fails once without retrying, and no sync is scheduled while
-  it stays offline.
-- xixo checks again ten minutes after the last check. When the machine is back, a scheduled sync
-  starts at once.
-- Inference passes over a model server that is offline, the same way it passes over one that failed
-  its check.
-
-A resource reached directly is never offline. It fails its check with the error the connection
-raised.
-
-### What a transport reaches
-
-The `discovered` query, and the `resource` tool's `discover` command, list what a transport
-reaches. For a machine these are the folders it shares, each with the type and address to attach it
-with, and whether the machine is connected. Discovery changes nothing.
+- A sync fails once without retrying, and none is scheduled while the machine stays offline.
+- xixo checks again every ten minutes, and a due sync starts once the machine is back.
+- Inference passes over an offline model server.
 
 ## Machines and xixo link
 
-A `machine` resource stands for a machine running xixo link, the program in `link/`. The
-**Resources** page shows a card for each machine, with xixo link beside the server first as **Hub**.
-A card names the machine, its state, what lives on it, and what it does. Choosing its name opens
-the card, which shows the machine's plan and every resource that lives on it or is reached through
-it, grouped as **Folders**, **Storage**, **Models**, **Repositories**, and **For agents**. Hub's open
-card also holds what xixo reaches directly, such as a bucket or a mailbox.
+A `machine` resource stands for a computer running xixo link. **Resources** shows a card for each,
+with **Hub**, the xixo link beside the server, first.
 
-A machine links itself up, and an administrator approves it:
+1. An administrator runs the command from **Resources** on the machine. The script holds no
+   secret, and checks each download's SHA-256.
+2. xixo link makes its own keys and prints a code such as `WDJB-MJHT`.
+3. An administrator matches the code on **Resources** and approves.
+4. xixo link registers a masks client with a one-time token. Its private key never leaves the
+   machine.
+5. xixo creates the `machine`, keyed by the first part of its host name, with the approver as its first operator.
 
-1. An administrator copies one command from **Resources** and runs it on the machine. The script it
-   fetches holds no secret. It downloads the build for the machine, and on a Mac the mac reader, and
-   checks each against its SHA-256.
-2. xixo link makes its own keys, and asks to link up with the machine's description: its name,
-   system, hardware, GPUs, disks, folders, the readers installed on it, and the model servers found
-   on it. It prints a user code, such as `WDJB-MJHT`.
-3. The request appears to every administrator on **Resources**, with the same code and the address
-   it came from. The code is how the administrator matches the request with the machine in front of
-   them.
-4. On approval, xixo hands xixo link a one-time enrollment token from masks. xixo link registers
-   itself with masks and gets a client whose private key never leaves the machine.
-5. xixo creates the `machine`, named and keyed by the first label of the host name, and makes the
-   approving administrator its first operator. It answers xixo link with the machine's name and
-   the address of its card, which xixo link prints.
+| | |
+| --- | --- |
+| A request expires | after ten minutes |
+| Requests waiting | three from one address, twenty in a tenant |
+| Running the command again | updates xixo link and keeps the approval |
+| Offline | after three minutes without a word |
 
-A request runs out after ten minutes, and each address and tenant can have only a few waiting at
-once. Running the command again on a linked machine updates xixo link and its configuration, and keeps
-the approval. A
-machine cannot be attached by hand. See [add a machine](/guides/add-a-machine/) for the steps.
-
-An administrator also links a machine from their own computer with `xixo-link add`, over their own
-`ssh`. `xixo-link login` signs them in first: xixo starts masks' device grant with its own client
-and hands the command line the person's tokens, so the command line holds no client of its own.
-`add` copies the build xixo serves to the machine after checking its SHA-256, runs `xixo-link
-describe` there, and posts the description to xixo. xixo makes the plan, approves the request as
-that administrator, and answers at once with the plan, the enrollment token, and the device code.
-The command then installs xixo link on the machine, enrolls it with the token, and starts it. xixo
-never holds an ssh key, and a machine's own token cannot add a machine. See [link a machine over
-SSH](/guides/add-a-machine/#link-a-machine-over-ssh).
-
-xixo link connects to xixo over a WebSocket, with a DPoP-bound masks token that carries `xixo:link`.
-xixo takes the connection only from the client of an active machine in the tenant, and closes it
-when the token expires or the machine is put away. xixo never connects to the machine. On each
-hello, xixo link reports its version, folders, its description, whether it lends its files, and any
-warnings, which show on its card. Every minute it adds its uptime, load, memory, and disks. A
-machine not heard from for three minutes is offline.
+xixo link dials xixo over a WebSocket with a DPoP-bound masks token that carries `xixo:link`. xixo
+never connects to the machine, and a machine cannot be attached by hand. `xixo-link add` links one
+over the administrator's own `ssh`, and xixo never holds an ssh key. See
+[add a machine](/guides/add-a-machine/).
 
 ### What xixo does with a machine
 
-xixo plans what a machine does from the machine's description, with fixed rules. The plan has
-four lines, each with a reason, and the approval page and the machine's open card show them as
-switches. On a machine whose xixo link updates itself, the open card adds a fifth switch,
-**Update xixo link automatically**:
-
-| Line | When it is possible | What it does |
+| Line | Possible when the machine | Does |
 | --- | --- | --- |
-| Catalog | The machine shares folders. | Each shared folder joins the catalog by itself, read only or read and write as the machine says. |
-| Keep | The machine shares a folder writable, and it is the server's own machine, a server, or a machine that has been online nine of the last ten days. | Its writable folders serve storage: they take [drops](/concepts/adding/#placement) and exports, and one can be the default storage. The machine hosts [spaces](#spaces). A laptop that comes and goes catalogs its folders and takes moves and the `write` tool, and keeps nothing for xixo. |
-| Extract | The machine has readers installed. It counts once the machine has read a small test file xixo sends on hello. | The machine reads its own files, and joins the pool that reads uploads, mail attachments, cloud files, web pages, and the files machines lend, as described in [extraction](/concepts/analysis/#extraction). |
-| Models | A model server answers on the machine, or it has a GPU xixo can run models on. | xixo attaches the model server through the machine, and makes it the default for inference when there is no other. Without one, xixo link installs and runs Ollama as the `models` part. See [run models on a machine](/guides/add-a-machine/#run-models-on-a-machine). |
+| Catalog | shares folders | catalogs each one |
+| Keep | shares a writable folder and is the server's machine, a server, or online nine of the last ten days | takes [drops](/concepts/adding/#placement) and exports, and hosts [spaces](#spaces) |
+| Extract | has readers installed and reads xixo's test file | reads its own files and ones others lend. See [extraction](/concepts/analysis/#extraction). |
+| Models | runs Ollama or LM Studio, or has an NVIDIA GPU with a driver and 4 GB, or an Apple chip with 16 GB | serves models. See [run models on a machine](/guides/add-a-machine/#run-models-on-a-machine). |
 
-A line that is not possible stays off, and its reason says why, such as "Its NVIDIA GeForce GTX
-1070 has no driver, so models run on another machine." Every possible line starts on. An
-administrator turns a line off at approval or in the open card, and the change takes effect at once,
-without touching the machine. xixo plans again on every hello, so a reader installed later or a
-model server started later shows up by itself. xixo counts each day it hears from a machine, and a
-machine that reaches nine days of the last ten gains the Keep line on its next hello.
+Every possible line starts on. An impossible line stays off with a reason, such as "Its NVIDIA
+GeForce GTX 1070 has no driver, so models run on another machine." xixo plans again on every hello.
 
-Every byte that goes from one machine to another passes through the server: a file one machine
-reads for another, and a file a move copies. xixo counts those bytes for each machine, and the
-machine's details show the last 30 days under **Carried**. Machines never talk to each other directly, and this
-count says whether direct transfers would be worth building.
-
-The machine decides the rest. The link-up command names the folders it shares, and a folder followed
-by `:rw` is writable. xixo writes only into a writable folder. The shared folders, and which of them
-are writable, are set only on the machine, and nothing xixo sends changes them. The machine's own
-configuration can also keep its files' bytes on the machine with `lend`, and the open card says
-when it does.
+The machine decides what it shares. A folder named with `:rw` in the link-up command is writable,
+and nothing xixo sends changes that. `lend` set to false keeps its files' bytes on it. Bytes between
+machines pass through the server, and **Carried** shows a machine's last 30 days.
 
 ### Spaces
 
-A space is a folder xixo organizes as its own. A machine that keeps files, as its Keep line says,
-hosts spaces. An administrator opens the machine's card on **Resources** and makes one of its
-writable folders a space with **Make it xixo's space** in the folder's menu, and takes it back with
-**Stop organizing it**. The folder then reads **xixo's space**, and **Organize…** in its menu opens
-its charter and its queue. The machine still decides what is writable, so a folder shared read-only cannot be a space.
+```text
+Screenshots from the Mac's Desktop go under Screenshots by month.
+```
 
-A charter is an address whose prompt says, in your words, how the space is organized and which
-folders it draws from, such as "Screenshots from the Mac's Desktop go under Screenshots by month."
-It runs by hand or on a schedule, with the `space` tool and the catalog's read tools, and it speaks
-for the administrator who wrote it, so it sees what they see. Each run looks at the space's folders
-and the folders the charter names, and proposes moves: one file, the folder inside the space it
-belongs in, and a sentence of reason. Nothing moves until a person approves a proposal, one at a
-time or all at once, from the queue. An approval starts a [move](/guides/move-files/), which copies
-the file, checks the hashes on both machines, and removes the original. A declined proposal stays
-declined, and a later run may propose the same file again. A file with an open proposal is not
-proposed again, and a file already on the space's own machine is never proposed.
+A space is a writable folder, on a machine with the Keep line, that xixo organizes by a charter like
+this one. An administrator turns it on with **Make it xixo's space**, and **Organize…** opens the
+charter and its queue.
 
-A space learns which folders it draws from: each folder the charter looks through becomes one of its
-sources, up to the 20 most recent, and the dialog lists them. When a file arrives in a source,
-whether xixo link reported it or a sync found it, the charter is asked about the new files alone two
-minutes later, up to 40 at a time, with the same tool and the same rules. The rest follow in later
-runs two minutes apart, and xixo keeps the 200 newest files waiting. On its schedule it is asked
-about the whole space.
+Each run proposes moves: a file, a folder in the space, and a reason. An approved proposal starts a
+[move](/guides/move-files/), which copies the file, checks hashes on both machines, and removes the
+original.
 
-A space has a layout. With **Layout** set to by year, by year and month, or by year, month, and
-day, each move lands under the folder the charter names in a folder for the file's own date: the
-date a camera or an app wrote into the file, else the file's modified time, else when xixo added it.
-Left at **In the folder itself**, a move adds no date folder. A charter that says
-"Screenshots go under Screenshots" with a monthly layout moves a screenshot from March 2026 into
-`Screenshots/2026/03`. A file whose exact bytes the space already holds is a twin. The charter sees
-the path in the space, and proposing it proposes removing the copy outside the space instead of a
-move. An approval asks the machine to remove the copy, which checks its size and hash first, and
-the space keeps its own.
+| Setting | Choices | Default |
+| --- | --- | --- |
+| **What it may do** | **Propose, and I approve**, or **Organize on its own** | **Propose, and I approve** |
+| **Moves a run** | 1 to 1,000 | 20 |
+| **Bytes a run** | 500 MB, 2 GB, 10 GB, or 100 GB | 2 GB |
+| **Runs** | **Only when run by hand**, **Every hour**, **Every day**, or **Every week** | **Only when run by hand** |
+| **Layout** | **In the folder itself**, **By year**, **By year and month**, or **By year, month, and day** | **In the folder itself** |
 
-A move goes back for 30 days. The queue keeps each move with the folder and path the file came from,
-and **Undo** on a moved file starts a move the other way, with the same copy, hash, and remove,
-while the file still lives in the space. A twin's removed copy does not come back, since the space
-keeps the file.
+- A move past a cap, or one xixo cannot start, waits for a person.
+- A layout files by the file's own date, then its modified time, then when xixo added it.
+- Two minutes after files arrive in a folder the charter draws from, the charter is asked about up
+  to 40 of them.
+- Approving a twin, a file the space already holds, removes the copy outside the space.
+- **Undo** moves a file back within 30 days.
 
-A space says what its charter may do under **What it may do**. It starts out at **Propose, and I
-approve**, and every move waits for a person. Set to **Organize on its own**, each move starts as
-the charter proposes it, up to the run's caps: **Moves a run**, 20 by default, and **Bytes a run**,
-2 GB by default. Past a cap the rest of the run's proposals wait in the queue, and the queue marks
-each move the charter made itself. A move the charter could not start, such as one out of a folder
-shared read-only, waits for a person too. **Runs** sets the schedule: only by hand, every hour,
-every day, or every week. With more than one move waiting, **Approve all** approves them together.
-
-The charter chooses and never executes. It cannot write outside the space, rename, or reach the
-web, it removes nothing but a twin's copy once a person approves, and a proposal into a path outside
-the space is refused. Only an administrator
-writes a charter, and approving needs `xixo:resources:command` and an operator of both machines, as
-any move does. `setSpace` makes a folder a space, `saveFeed` with `spaceId` writes a charter, `proposals` lists
-the queue, `decideProposal` approves or declines, and `undoProposal` sends a moved file back. See the [GraphQL reference](/reference/graphql/).
+Only an administrator writes a charter, and it speaks for them. It cannot write outside the space, rename,
+or reach the web. Approving needs `xixo:resources:command` and an operator of both machines.
 
 ### Tools a machine offers
 
-A machine offers MCP clients these tools. A client reaches them as commands on the machine through
-the `resource` tool at `/mcp`, never through a port on the machine. `write` needs a folder the
-machine shares writable, and `chat` needs the plan's **Models** line on.
-
-| Tool | Command | Does |
+| Tool | Does | Who |
 | --- | --- | --- |
-| `browse` | `browse` | Lists the shared folders, or the files in one. |
-| `search` | `search` | Finds files by xixo's index of the machine's folders, then by their paths on the machine. |
-| `read` | `read` | Sends up to 256 KiB of a file. |
-| `write` | `write` | Writes a file of at most 1 MiB into a writable folder. It overwrites a file only when asked to. |
-| `extract` | `extract` | Runs the machine's extractors on a file and answers with what they read. |
-| `models` | `chat` | Asks a model server on the machine one question. |
+| `browse` | lists shared folders, or up to 200 files in one | operators |
+| `search` | finds files in xixo's index, and by path on the machine for operators | anyone |
+| `read` | sends up to 256 KiB of a file, or what analysis drew out | anyone |
+| `write` | writes up to 1 MiB into a writable folder, overwriting only when asked | operators, with `xixo:resources:command` |
+| `extract` | runs the machine's extractors on a file | operators |
+| `models` | asks a model server on the machine one question, as the `chat` command | operators |
 
-- Every command needs `xixo:resources:read`, and `write` also needs `xixo:resources:command`.
-- `browse`, `write`, `extract`, `chat`, and the walk of the machine's folders answer only the
-  machine's operators and administrators. The operators are the masks subjects listed under **Who
-  operates it**. Anyone else gets `search` over xixo's index, and `read` of what analysis drew out
-  of the file.
-- `read` sends the file's bytes unless the machine's configuration sets `lend` to false. From such a
-  machine, or one that is offline, it answers with what analysis drew out of the file.
-- `chat` sends the question only to a model server on the machine's own loopback address. It takes
-  no address and follows no redirect. When Ollama does not have the model loaded, xixo link starts
-  loading it and answers at once that it is loading, and the call is made again once it is.
-- One call that waits on a machine runs on it at a time, and one for each person across every
-  machine. Another is told the machine is busy.
-- A folder attached as one person's `filesystem`, and a folder that holds a file kept to one person,
-  are out of reach of every other person's token. A folder held for the machine's operators is out
-  of reach of every token that is not an operator's, an administrator's included.
-- `browse`, `search`, `read`, and `extract` count as reading the catalog, and `write` and `chat` as
-  reaching outward, for an agent's [catalog or web](/concepts/agents/#catalog-or-web) rule.
+An MCP client calls these through the `resource` tool at `/mcp`, never a port on the machine. Each
+needs `xixo:resources:read`, and the machine's configuration must allow it. Administrators count as
+operators.
 
-No tool takes a command line, a program, or an address. xixo records each call in the audit log. See
-[what xixo does with a machine](/guides/add-a-machine/#what-xixo-does-with-a-machine).
+- `read` gives only what analysis drew out to a non-operator, when `lend` is false, or when the
+  machine is offline.
+- `chat` reaches only a model server on the machine's loopback address.
+- One waiting call runs per machine, and one per person. Another is told the machine is busy.
+- A folder held for one person, or for operators, is out of reach of every other token.
+
+No tool takes a command line, a program, or an address. Each call is in the audit log. For the
+[catalog or web](/concepts/agents/#catalog-or-web) rule, `write` and `chat` reach outward.
 
 ### xixo link beside the server
 
-Every install runs xixo link beside the server, as the `xixo-link` service of the example compose.
-It has no database, and sees only its own state and the folders mounted into it. It enrolls itself
-through a folder it shares with the worker, so it needs no link-up command. Deleting its state
-volume enrolls it again. See [xixo link beside the
-server](/guides/self-hosting/#xixo-link-beside-the-server).
+Every install runs xixo link beside the server, as the `xixo-link` service in the example compose.
+It sees only its state and the folders mounted into it, and enrolls itself. Deleting its state
+volume enrolls it again. See [xixo link beside the server](/guides/self-hosting/#xixo-link-beside-the-server).
 
 ## Health, internal stores, archiving, and deleting
 
-A check tests that a resource answers, and records when it ran and any error. A resource is healthy
-when it has been checked and the last check passed. A model backend's check also tries tool calls,
-the context window, embeddings, and transcription in the background, and reads as checking until
-that finishes. Every ten minutes, xixo checks each resource that was never checked, was last checked
-more than six hours ago, or failed a check more than ten minutes ago, except one that is syncing.
-Checking an MCP server asks it again for its tools.
+| | |
+| --- | --- |
+| Healthy | checked, the last check passed, and not offline |
+| Checked again | every six hours, or ten minutes after a failure |
+| Model backend | also tries tools, context, embeddings, and transcription, and shows **checking** until done |
+| MCP server | lists its tools again |
 
-xixo keeps two stores for itself: `children`, for files extracted from other files, and `derived`,
-for previews, thumbnails, and frames. Neither is offered for an upload, listed, archived, synced, or
-made a default.
+xixo keeps two stores for itself, `children` for extracted files and `derived` for previews. Neither
+takes uploads, syncs, or becomes a default.
 
-**Put away** archives a resource and deletes nothing. An archived resource is left out of placement,
-the defaults, and the sync schedule, and can be brought back. Only an archived resource can be
-deleted, so deleting always takes two steps. Deleting is refused while a run is open.
+**Put away** archives a resource and deletes nothing. It leaves placement, the defaults, and the
+sync schedule. Only an archived resource can be deleted, and not while a run is open.
 
-Deleting removes the resource's references, its runs, and its row, so its key is free again. Each
-file left with no originals is then forgotten, unless a note, an expiry, or an edge someone made
-keeps it. See [noticing what is gone](/concepts/references/#noticing-what-is-gone). The deletion and
-each feed it forgets are recorded in the audit log.
+Deleting removes the resource's references and runs, and frees its key. A file left with no
+original is forgotten unless a note, an expiry, or an edge someone made keeps it. See
+[noticing what is gone](/concepts/references/#noticing-what-is-gone). The audit log records each.
 
-Deleting does not reach into the source, so the files in a bucket, a folder, or a mailbox stay where
-they are. A `database` resource is the exception, because its files live in xixo's own database. A
-resource connected through masks keeps its connection in masks until it is removed there.
+:::caution
+Deleting leaves the files in a bucket, a folder, or a mailbox. A `database` resource keeps its
+files in xixo, so deleting it deletes them.
+:::

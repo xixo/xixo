@@ -1,32 +1,46 @@
 ---
 title: Overview
-description: What xixo catalogs, where it reads from, and the two interfaces to it.
+description: What xixo catalogs, where it reads from, and the two ways in.
 ---
 
-xixo catalogs files and records that already live somewhere else. You attach the places they live,
-such as folders on your machines, buckets, mailboxes, calendars, RSS feeds, Notion, and git
-repositories. xixo reads each one and builds a single index over all of them. You can search that
-index, ask questions of it, and export from it. The bytes stay in their original places. xixo stores
-where each thing lives and what its analysis found.
+xixo builds one searchable index over the places your files and records already live.
 
-Two interfaces reach the same catalog. The browser app uses [GraphQL](/reference/graphql/), and
-AI agents use the [MCP endpoint](/concepts/agents/). Both accept the same access token, which
-[masks](https://github.com/masksrb/masks) issues.
+```text
+folders on your machines ─┐
+buckets and mailboxes    ─┼─▶  xixo  ─▶  search, ask, tag, export, move
+calendars, RSS, Notion   ─┤
+git repositories         ─┘
+```
 
-## Key concepts
+- The bytes stay where they are. xixo stores where each thing lives and what analysis found in it.
+- The browser app talks to [GraphQL](/reference/graphql/). AI agents talk to the
+  [MCP endpoint](/concepts/agents/). Both take the same [masks](https://github.com/masksrb/masks)
+  access token.
+- Analysis runs on a model server you attach, such as Ollama on one of your machines.
+
+## Where to start
 
 | | |
 | --- | --- |
-| [Feeds](/concepts/feeds/) | the record for each file, note, address, tag, and content type, and the edges between them |
-| [References](/concepts/references/) | where a feed's bytes live, and how xixo notices a change to them |
-| [Adding things](/concepts/adding/) | uploads, notes, fetched pages, snapshots, and syncs, and how xixo chooses where a file is stored |
-| [Analysis](/concepts/analysis/) | how xixo reads a feed: the steps, its text, what a model described, and the summary |
-| [Resources](/concepts/resources/) | the places xixo reads from, writes to, and sends requests to, and the machines that run xixo link |
-| [Search](/concepts/search/) | the index, and how lexical and semantic results are combined |
-| [Agents and MCP](/concepts/agents/) | the five tools, the agent that calls them, and how a question is answered |
-| [Signing in](/concepts/signing-in/) | how xixo connects to masks, and what makes a token acceptable |
-| [Settings](/concepts/settings/) | the personal and shared settings, and what each one changes |
-| [Security](/concepts/security/) | each threat xixo defends against, and the defense |
+| Try it | [Quickstart](/quickstart/) |
+| Run it for real | [Self-hosting](/guides/self-hosting/) |
+| Add your files | [Attach a resource](/guides/attach-a-resource/) or [add a machine](/guides/add-a-machine/) |
+| Use it from an AI agent | [Connect an agent](/guides/connect-an-agent/) |
 
-Start with the [quickstart](/quickstart/). The reference pages are generated from the code, or
-checked against it, so they match the running version.
+## How it works
+
+| | |
+| --- | --- |
+| [Feeds](/concepts/feeds/) | the record for each file, note, address, tag, and content type |
+| [References](/concepts/references/) | where a feed's bytes live, and how xixo notices a change |
+| [Adding things](/concepts/adding/) | uploads, notes, snapshots, and syncs, and where a file is stored |
+| [Analysis](/concepts/analysis/) | the steps that read a feed and summarize it |
+| [Resources](/concepts/resources/) | the places xixo reads from and writes to, and the machines that run xixo link |
+| [Search](/concepts/search/) | the index, and how lexical and semantic results combine |
+| [Agents and MCP](/concepts/agents/) | the tools an agent calls, and how a question is answered |
+| [Signing in](/concepts/signing-in/) | how xixo connects to masks |
+| [Settings](/concepts/settings/) | the personal and shared settings |
+| [Security](/concepts/security/) | each threat, and the defense |
+
+The reference pages are generated from the code or checked against it, so they match the running
+version.

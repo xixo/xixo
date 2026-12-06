@@ -3,8 +3,7 @@ title: Security
 description: What xixo protects, the defense for each threat, and where each is described in full.
 ---
 
-xixo reads other people's files, fetches pages from the web, and hands text to models that call
-tools. Each of those is a way in. This page lists the threats and the defense for each.
+xixo reads other people's files, fetches web pages, and gives text to models that call tools.
 
 | Threat | Defense | Described in |
 | --- | --- | --- |
@@ -24,176 +23,143 @@ tools. Each of those is a way in. This page lists the threats and the defense fo
 
 ## Tokens
 
-`/graphql`, `/mcp`, `/uploads`, `/share`, and `/references/:id/content` each verify a masks access
-token, as described in [signing in](/concepts/signing-in/#tokens). Production refuses to boot
-without `XIXO_PUBLIC_ORIGIN`, so a request's `Host` header never chooses the token's audience.
-
-- A token's scopes decide what it reaches. A GraphQL field that names a scope refuses a token
-  without it, and an MCP tool the token cannot use is left out of `tools/list`. See the [scopes
-  reference](/reference/scopes/).
-- The session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
-- A browser request that carries the session cookie also needs the page's CSRF token. A request with
-  a bearer token does not.
-- `POST /share` receives a phone's share sheet, which sends no CSRF token. It accepts a request with
-  only the cookie when the browser marks it `Sec-Fetch-Site: none` or `same-origin` and any `Origin`
-  it sends is this tenant's origin. A post from another site, another tenant's subdomain included,
-  is refused.
-- A page on another site may call `/mcp` and read `/.well-known/oauth-protected-resource`, so an MCP
-  client that runs in a browser can connect. The browser sends no cookies on those calls, so the
-  page acts only with a token it holds.
-- An `Mcp-Session-Id` belongs to the subject that opened it. xixo refuses it from anyone else.
-
-## Secrets at rest
-
-Active Record Encryption encrypts every secret xixo stores:
-
-- `resources.credentials`, which holds every secret a resource was attached with, such as access
-  keys, API keys, passwords, and delegation secrets.
-- `tenants.client_secret` and `tenants.registration_access_token`, which belong to the tenant's
-  masks client.
-
-The resource form reads back only the names of the secret fields that have a value. The audit log
-records which fields were set and never their values. Rails filters secrets, tokens, and passwords
-from the request log. For a resource connected through masks, masks keeps the provider's tokens. See
-[resources connected through masks](/concepts/resources/#resources-connected-through-masks) and
-[encryption and secrets](/guides/self-hosting/#encryption-and-secrets).
-
-## Reaching addresses
-
-xixo checks every address it reaches for someone: downloads, snapshots, feeds, WebDAV, search, MCP
-servers, git over HTTPS, and IMAP.
-
-- Only `http` and `https` are accepted.
-- The host is resolved, and the address is refused if any result is loopback, private, link-local,
-  shared, documentation, multicast, or otherwise reserved, for IPv4 or IPv6. An IPv4 address inside
-  an IPv6 address is checked as IPv4. A host that does not resolve is refused.
-- xixo connects to the address it checked and does not look the name up again, so a resolver cannot
-  answer the check with a public address and the connection with a private one. The `Host` header
-  and the TLS certificate still use the name.
-- Each redirect is resolved and checked again.
-- A response from a download, a web API, or a model server is read with a size limit, so an answer
-  that never ends fails before it fills memory.
-
-An operator opens private addresses by service:
+`/graphql`, `/mcp`, `/uploads`, `/share`, and `/references/:id/content` verify a masks access token.
+See [signing in](/concepts/signing-in/#tokens).
 
 | | |
 | --- | --- |
-| `XIXO_S3_ORIGINS` | S3 endpoints at a private address. An endpoint not listed is also checked on the address that answers. |
-| `XIXO_MCP_ORIGINS` | MCP servers at a private address. |
-| `XIXO_SEARCH_ORIGINS` | Search APIs at a private address. |
-| `XIXO_INFERENCE_ORIGINS` | Every model server a tenant may use, public ones included. A model server not listed is refused. |
-| `XIXO_ALLOW_PRIVATE_FETCH` | Lifts the range check for every address except search APIs and model servers. It does not allow another scheme. |
+| Audience | Built from `XIXO_PUBLIC_ORIGIN`. Production refuses to boot without it, so the `Host` header never chooses. |
+| Scopes | A GraphQL field refuses a token without its scope. `tools/list` leaves out MCP tools the token cannot use. See [scopes](/reference/scopes/). |
+| Session cookie | `HttpOnly`, `SameSite=Lax`, and `Secure` in production. It also needs the page's CSRF token. A bearer token does not. |
+| `POST /share` | Takes the cookie without a CSRF token only when `Sec-Fetch-Site` is `none` or `same-origin` and any `Origin` is this tenant's. Posts from other sites, other tenants included, are refused. |
+| Cross-site calls | Other sites may call `/mcp` and read `/.well-known/oauth-protected-resource`. The browser sends no cookies there, so the page acts only with its own token. |
+| `Mcp-Session-Id` | Refused from anyone but the subject that opened it. |
 
-A resource reached through a machine running xixo link connects only to the machine's own
-loopback address, and none of these settings widen that. See
-[reaching through another resource](/concepts/resources/#reaching-through-another-resource) and
-[outbound connections](/reference/environment/#outbound-connections).
+## Secrets at rest
 
-A git resource accepts only the protocols in `XIXO_GIT_PROTOCOLS`, `https` by default. It runs git
-with no `file` protocol, no credential helper, no global or system config, and no redirects, and
-refuses a URL with a name or token in it.
+Active Record Encryption encrypts `resources.credentials`, `tenants.client_secret`, and
+`tenants.registration_access_token`.
+
+- The resource form reads back only the names of filled secret fields.
+- The audit log records which fields were set, never their values.
+- Rails filters secrets, tokens, and passwords from the request log.
+- masks keeps the provider tokens of [a resource connected through masks](/concepts/resources/#resources-connected-through-masks).
+
+See [encryption and secrets](/guides/self-hosting/#encryption-and-secrets).
+
+## Reaching addresses
+
+Downloads, snapshots, feeds, WebDAV, search, MCP servers, git over HTTPS, and IMAP all go through
+the same check.
+
+- Only `http` and `https` pass.
+- The host is resolved. Any loopback, private, link-local, shared, documentation, multicast, or
+  reserved result is refused, IPv4 or IPv6. An IPv4 address inside IPv6 is checked as IPv4. A host
+  that does not resolve is refused.
+- xixo connects to the checked address without a second lookup. `Host` and TLS still use the name.
+- Each redirect is checked again.
+- Downloads, web APIs, and model servers are read with a size limit.
+
+| Opens private addresses for | |
+| --- | --- |
+| `XIXO_S3_ORIGINS` | S3 endpoints. An endpoint not listed is also checked on the address that answers. |
+| `XIXO_MCP_ORIGINS` | MCP servers. |
+| `XIXO_SEARCH_ORIGINS` | Search APIs. |
+| `XIXO_INFERENCE_ORIGINS` | Model servers, public ones included. A model server not listed is refused. |
+| `XIXO_ALLOW_PRIVATE_FETCH` | Everything except search APIs and model servers. It allows no other scheme. |
+
+A resource reached through xixo link connects only to that machine's loopback address, whatever
+these say. See [reaching through another resource](/concepts/resources/#reaching-through-another-resource)
+and [outbound connections](/reference/environment/#outbound-connections).
+
+git accepts only `XIXO_GIT_PROTOCOLS`, `https` by default. It runs with no `file` protocol, no
+credential helper, no global or system config, and no redirects. A URL with a name or token in it
+is refused.
 
 ## Rendering pages
 
 A [snapshot](/concepts/adding/#snapshots) renders an untrusted page in headless Chrome.
 
-- The page opens in an incognito window. xixo turns the same-origin policy and site isolation back
-  on, which the browser library turns off by default.
+- The page opens in an incognito window with the same-origin policy and site isolation on.
 - New windows, permission prompts, the file system, notifications, speech, and pings are blocked.
-- xixo intercepts every request the page makes. `data:` and `blob:` pass. `http` and `https` pass
-  only if the address check allows them. Every other scheme, `file://` included, is aborted.
-- All traffic goes through a proxy on loopback that resolves, checks, and pins each connection. QUIC
-  and WebRTC outside the proxy are off, so no connection skips it.
+- `data:` and `blob:` requests pass. `http` and `https` pass the address check or abort. Every other
+  scheme, `file://` included, aborts.
+- All traffic goes through a loopback proxy that checks and pins each connection. QUIC and WebRTC
+  outside it are off.
 - A render has 120 seconds. The picture stops at 20,000 pixels high and 25 MB.
 
 ## The app's pages
 
-Every page xixo serves carries a `Content-Security-Policy`:
+Every page sends a `Content-Security-Policy`.
 
-- Script runs only from xixo's own origin, or inline with a nonce made for each page.
-- Pictures load from xixo, `data:` and `blob:` addresses, and the tenant's masks issuer, which
-  serves avatars. Requests go only to xixo.
-- No plugin loads, `<base>` cannot move relative links, and no other site may frame a page.
-- Inline styles are allowed, since the interface library sets them.
+| | |
+| --- | --- |
+| Script | xixo's origin, or inline with a per-page nonce. |
+| Pictures | xixo, `data:`, `blob:`, and the tenant's masks issuer. |
+| Requests | xixo only. |
+| Plugins, `<base>`, framing by other sites | None. |
+| Inline styles | Allowed, for the interface library. |
 
 ## Serving files
 
-`/references/:id/content` streams a file's bytes and needs `xixo:catalog:read`. A file can be an
-HTML page someone kept, an SVG from an email, or anything a sync found, so xixo treats every file as
-hostile.
+`/references/:id/content` needs `xixo:catalog:read` and treats every file as hostile.
 
-- Every response carries `X-Content-Type-Options: nosniff` and a `Content-Security-Policy` of
-  `sandbox`, which runs no script and gives the document an opaque origin.
-- Raster images, video, audio, PDF, plain text, markdown, CSV, and JSON open in the browser. Every
-  other type, HTML and SVG included, downloads.
-- A PDF is served without the sandbox, because Chrome refuses to start its viewer inside one.
+| | |
+| --- | --- |
+| Every response | `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`, which runs no script and gives an opaque origin. |
+| Opens in the browser | Raster images, video, audio, PDF, plain text, markdown, CSV, and JSON. |
+| Downloads | Everything else, HTML and SVG included. |
+| PDF | No sandbox, because Chrome's viewer refuses to start in one. |
 
 Active Storage's own routes are not drawn, so staged bytes are reached only through xixo.
 
 ## Paths
 
-- Every path is cleaned before anything is stored. Backslashes become slashes, control characters
-  are removed, and empty, `.`, and `..` segments are dropped, so a key cannot point outside the
-  place it is stored.
+- Every path is cleaned before it is stored. Backslashes become slashes, control characters are
+  removed, and empty, `.`, and `..` segments are dropped.
 - A resource reads only what it was attached to. Its prefix, folder, repositories, channels,
-  mailbox, or query bound every command and every sync, even where its credential reaches further.
-- An id or path a caller names is sent percent-encoded, one segment at a time. A `.` or `..` segment
-  is refused before any request is made.
-- A folder on a machine is read and written only by xixo link, inside the folders its own
-  configuration shares. xixo link refuses a link anywhere on a path and writes only to a folder the
-  configuration marks writable.
+  mailbox, or query bounds every command and sync, even where its credential reaches further.
+- A caller's id or path is sent percent-encoded, one segment at a time. A `.` or `..` segment is
+  refused first.
+- Only xixo link reads and writes a machine's folders, inside the ones it shares. It refuses a link
+  anywhere on a path and writes only to folders marked writable.
 
 ## Reading files
 
-The server never parses a file's bytes. [xixo link](/concepts/analysis/#extraction) does, so a file
-built to exploit a parser reaches nothing of the catalog or its database. xixo link runs in a
-container or a systemd sandbox. On macOS, each program it runs on a file runs under `sandbox-exec`,
-and without `sandbox-exec` xixo link runs no programs at all. git, for a repository xixo keeps on a
-machine, runs the same way, with hooks off and only the commands xixo needs. Every program it runs
-on a file, such as `ffmpeg` or `tesseract`, has these limits:
+The server never parses a file. [xixo link](/concepts/analysis/#extraction) does, in a container or
+a systemd sandbox. On macOS each program runs under `sandbox-exec`, and without it xixo link runs no
+programs. git on a machine runs the same way, with hooks off and only the commands xixo needs.
 
-- 4 GiB of memory, or 6 GiB for `exiftool`. Linux enforces the limit strictly, and macOS applies it
-  where the system allows.
-- 4 GiB for any file it writes, and a work folder it cannot overfill.
-- A deadline, 10 minutes unless the step sets its own. Past it, the program is killed with
-  everything it started.
+| Each program, such as `ffmpeg` | |
+| --- | --- |
+| Memory | 4 GiB, 6 GiB for `exiftool`. Strict on Linux, best effort on macOS. |
+| Files | 4 GiB per file, in a work folder it cannot overfill. |
+| Time | 10 minutes unless the step sets its own. Then it is killed with everything it started. |
 
-The server keeps only the steps it knows from xixo link's answer, and cuts long text itself.
+The server keeps only the steps it knows from the answer, and cuts long text itself.
 
-xixo link updates only to a build xixo serves. It downloads from the xixo address in its own
-configuration, follows no redirect, checks the SHA-256 xixo sent, and refuses an older version
-unless xixo says it is rolling back. On Linux a second system user owns the binary, so a program a
-file took over cannot replace xixo link. See [the xixo link
-README](https://github.com/xixo/xixo/tree/main/link#readme).
+xixo link updates only to a build xixo serves, from the address in its own configuration. It
+follows no redirect, checks the SHA-256 xixo sent, and refuses an older version unless xixo is
+rolling back. On Linux a second system user owns the binary, so a program a file took over cannot replace it. See
+[the xixo link README](https://github.com/xixo/xixo/tree/main/link#readme).
 
 ## Models and prompt injection
 
-A file, a page, or an email can hold text written to steer a model. xixo limits what that text can
-do:
-
-- The summary prompt fences the file's text and tells the model it is data. The prompt that answers
-  a question fences the question and the evidence the same way.
-- A question about the catalog is answered with no tools. Arithmetic over a table runs in xixo, and
-  the model only names the operation. xixo sends back once an answer with a number that is not in
-  the evidence.
-- Each agent run has a grant of its own with narrow scopes. No agent can sync, export, write into a
-  resource, call an attached MCP server, or change settings. See [the
-  agent](/concepts/agents/#the-agent).
-- An agent run reads from the catalog or from the web, never both, so text that tells it to send
-  what it read somewhere has nothing to send or nowhere to send it. See [catalog or
-  web](/concepts/agents/#catalog-or-web).
-- An agent's writing tools change only the feeds its run made, and the feed a filing or scheduled
-  run is for. A page that tells the agent to rewrite a note has no effect.
-- A [machine's tools](/concepts/resources/#tools-a-machine-offers) take no command line, program, or
-  address.
+- Prompts fence file text, questions, and evidence, and tell the model they are data.
+- A catalog question is answered with no tools. xixo does table arithmetic, and the model only names
+  the operation. An answer with a number missing from the evidence goes back once.
+- Each agent run has its own grant with narrow scopes. No agent can sync, export, write into a
+  resource, call an attached MCP server, or change settings. See [the agent](/concepts/agents/#the-agent).
+- A run reads the catalog or the web, never both. See [catalog or web](/concepts/agents/#catalog-or-web).
+- Writing tools change only the feeds the run made, and the feed a filing or scheduled run is for.
+- A [machine's tools](/concepts/resources/#tools-a-machine-offers) take no command line, program,
+  or address.
 
 ## Errors
 
-An error often names the address it failed on, and an address can hold a credential. xixo removes
-the name and password from every address in an error, and replaces the value of every query
-parameter whose name contains `token`, `key`, `sig`, `secret`, `passw`, `pwd`, `credential`, `auth`,
-`session`, or `code` with `[redacted]`.
+Every address in an error loses its name and password. A query parameter whose name contains
+`token`, `key`, `sig`, `secret`, `passw`, `pwd`, `credential`, `auth`, `session`, or `code` becomes
+`[redacted]`.
 
-Errors are scrubbed when xixo raises them, and again wherever xixo keeps or sends one, so an error
-from a library is covered too. That includes check errors, run and analysis errors and logs, audit
-events, MCP tool errors, GraphQL errors, and failed downloads.
+Errors are scrubbed when raised, and again wherever xixo keeps or sends one: checks, runs, analyses
+and their logs, audit events, MCP tool errors, GraphQL errors, and failed downloads.

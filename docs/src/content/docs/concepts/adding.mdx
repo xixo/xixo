@@ -3,13 +3,8 @@ title: Adding things
 description: How a file, a note, a page, a question, or a synced record enters the catalog, and where its bytes are stored.
 ---
 
-Something enters the catalog in one of two ways:
-
-- A file you hand to xixo is staged, analyzed, and then placed in a resource.
-- A record that a [resource](/concepts/resources/) already holds gets a reference to where it is.
-  xixo never moves it.
-
-Both ways end in an [analysis](/concepts/analysis/).
+A file handed to xixo is staged and then placed in a resource. A record a resource already holds
+gets a reference where it is. Both end in an [analysis](/concepts/analysis/).
 
 | Way in | Lands as |
 | --- | --- |
@@ -17,90 +12,83 @@ Both ways end in an [analysis](/concepts/analysis/).
 | `POST /share` | a staged file under `shared/`, a note, a download, or a snapshot |
 | `addNote` | a staged markdown file under `notes/` |
 | `fetchUrl` | a staged file under `downloads/` |
-| `snapshotUrl`, or the `resource` tool's `snapshot` | a picture and the text of a page, written to storage |
-| `askCatalog` | a note keyed by the question, answered as described in [asking](/concepts/agents/#asking) |
-| the `resource` tool's `keep` | a reference to one object in a resource, without a sync |
+| `snapshotUrl`, or the `resource` tool's `snapshot` | a picture and the text of a page |
+| `askCatalog` | a note keyed by the question. See [asking](/concepts/agents/#asking). |
+| the `resource` tool's `keep` | a reference to one object, without a sync |
 | a sync | a reference for each object in the resource |
 
-The routes and mutations need `xixo:catalog:write`. `keep` needs `xixo:resources:command`, and
-`snapshot` needs that or `xixo:web:keep`. See the [scopes reference](/reference/scopes/).
+The routes and mutations need `xixo:catalog:write`. `keep` needs `xixo:resources:command`, and the
+tool's `snapshot` needs that or `xixo:web:keep`. See the [scopes reference](/reference/scopes/).
 
 ## Staging
 
-A staged file waits in xixo until a resource takes it. xixo holds the bytes with Active Storage, on
-disk in development and in the service that `XIXO_STAGING_SERVICE` names in production.
+```sh
+curl https://xixo.example.com/uploads \
+  -H "Authorization: Bearer $TOKEN" \
+  -F file=@lease.pdf -F path=leases/lease.pdf
+```
 
-`POST /uploads` takes a multipart `file` and an optional `path`. It answers `202` with the feed id,
-type, mime type, path, and analysis id before any byte reaches a resource.
+```json
+{ "feed_id": 41, "type": "xixo:file", "mime": "application/pdf", "path": "leases/lease.pdf", "analysis_id": 90 }
+```
 
-- The mime type comes from the path's extension. xixo ignores the type the client declared.
-- A path already stored or staged reuses its feed.
-- When the same bytes are already on one of the tenant's shared resources, or already staged, the
-  file is not staged again. The request answers `200` with `duplicate: true`, the matching
-  `feed_id`, and its path or title as `twin`. The name does not matter. An original that is gone or
-  kept apart does not count.
+xixo answers `202` before any byte reaches a resource. Staged bytes wait in Active Storage, in the
+service `XIXO_STAGING_SERVICE` names in production.
 
-The request is refused with `422` when no file was sent, when the path is empty after
-[cleaning](/concepts/security/#paths) or longer than 900 bytes, or when no active store accepts that
-mime type at that size.
+| Case | Result |
+| --- | --- |
+| any upload | the mime type comes from the path's extension, and the declared type is ignored |
+| a path already stored or staged | reuses its feed |
+| the same bytes already staged or on a shared resource | `200` with `duplicate: true`, `feed_id`, and `twin` |
+| no file sent | `422`, `no file was sent` |
+| a path empty after [cleaning](/concepts/security/#paths), or over 900 bytes | `422` |
+| no active store accepts the type at that size | `422` |
 
-`addNote` refuses an empty body and a body over one megabyte. An untitled note takes its first line
-as its title.
+| Mutation or route | Limits |
+| --- | --- |
+| `addNote` | refuses an empty body or one over 1 MB. An untitled note takes its first line as its title. |
+| `fetchUrl` | needs storage. 100 MB, four redirects, 5 seconds to connect, 30 to read, and a success status. |
+| `POST /share` | stages files, downloads a URL that names a file, snapshots other URLs, and keeps text as a note |
 
-`fetchUrl` checks the address, refuses when the tenant has no storage, and starts a `fetch` run. The
-download allows 100 MB, four redirects, five seconds to connect, and thirty to read. It fails on any
-status that is not a success. The file is named from `Content-Disposition` or the URL's path, with
-an extension added from the content type when the name has none. The final URL is kept as the
-file's source. See [reaching addresses](/concepts/security/#reaching-addresses) for the address
-checks.
-
-`POST /share` takes what a phone's share sheet sends. Files are staged like uploads. A URL is
-downloaded when it names a file and the tenant has storage, and otherwise snapshotted through a
-`web` resource. With neither, or with only text, xixo keeps a note. See [install on a
-phone](/guides/install-on-a-phone/).
+A download keeps its final URL as its source. See
+[reaching addresses](/concepts/security/#reaching-addresses) and
+[install on a phone](/guides/install-on-a-phone/).
 
 ## Placement
 
-Placement decides where a staged file is stored. The candidates are the active, shared resources
-that serve storage, accept the file's mime type, and allow its size. A file is placed at one of
-three points in its analysis:
+| Step | When | Goes to |
+| --- | --- | --- |
+| `return` | before the analyzer runs | the resource already holding this path, if it still accepts the file |
+| `agent` | during the analysis | the resource the [agent](/concepts/agents/#the-agent) picks with `feed` and `do: "place"` |
+| `default` | after the agent | the default storage, or the first candidate by key |
 
-1. **Return.** Before the analyzer runs, a file already stored at this path goes back to the same
-   resource, if that resource still accepts it. The steps that described the old bytes run again.
-2. **Agent.** A file that is still staged is offered to the [agent](/concepts/agents/#the-agent),
-   which may call `feed` with `do: "place"`, a resource key, and a one-sentence reason.
-3. **Default.** After the agent, a file that is still staged goes to the default storage if that is
-   a candidate, and otherwise to the first candidate by key. With no candidates, the analysis fails
-   and the file stays staged.
+A candidate is an active, shared storage resource that accepts the file's type and size. With none,
+the analysis fails and the file stays staged.
 
-Each placement records a `placement` step with the resource, the path, who placed it (`return`,
-`agent`, or `default`), and the reason. When another feed already holds that path, xixo adds the
-feed's id to the file name so neither file is overwritten. Once the file is stored, xixo deletes
-the staged copy.
+Each placement records a `placement` step with the resource, path, step, and reason. When another
+feed holds the path, xixo adds the feed's id to the name, as `lease-41.pdf`. The staged copy is then
+deleted.
 
 ## Snapshots
 
-A snapshot needs a `web` resource. It renders the page in headless Chrome and stores a PNG and the
-page's text under `snapshots/`, in the storage the `web` resource names or in the default storage.
-The window is 1280 pixels wide unless **Render width** says otherwise. Snapshots skip staging,
-because a second visit would render a different page. The reference is keyed by the URL without its
-fragment, and the feed takes the page's title. See [rendering
-pages](/concepts/security/#rendering-pages) for how the browser is locked down.
+| | |
+| --- | --- |
+| Needs | a `web` resource |
+| Stores | a PNG and the page's text under `snapshots/`, in the `web` resource's storage or the default |
+| Width | 1280 pixels, or **Render width** |
+| Key | the URL without its fragment |
 
-A `web` resource's **Watchlist** holds addresses to snapshot again on every sync. A page that
-renders differently becomes a new version of the same item and is analyzed again. An address that
-fails to render is skipped, and the sync moves on. See [watch pages on the
-web](/guides/attach-a-resource/#watch-pages-on-the-web).
+Snapshots skip staging. A `web` resource's **Watchlist** snapshots each address again on every sync.
+See [rendering pages](/concepts/security/#rendering-pages) and
+[watch pages on the web](/guides/attach-a-resource/#watch-pages-on-the-web).
 
 ## Sync
 
-A sync records a [reference](/concepts/references/) for each object it finds. xixo analyzes the
-feed only when all of these are true:
+A sync records a [reference](/concepts/references/) for each object it finds, and never places
+anything. xixo analyzes a feed only when:
 
 - the reference has not been analyzed since it last changed;
-- no analysis of the feed is still open;
+- no analysis of the feed is open;
 - no analysis of the feed failed in the last day.
 
-After a failure, xixo waits for the bytes to change or for a day to pass, so a file that breaks the
-analyzer is not retried on every sync. Synced records already have a place, so xixo never places
-them. See [syncing](/concepts/resources/#syncing) for how a sync walks a resource.
+See [syncing](/concepts/resources/#syncing).

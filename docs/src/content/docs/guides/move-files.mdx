@@ -3,84 +3,8 @@ title: Move files between machines
 description: Move a folder or a selection of files from one machine running xixo link to another, and remove each original only after its copy checks out.
 ---
 
-This guide moves files from a folder on one machine to a folder on another. Both machines run
-[xixo link](/guides/add-a-machine/). You need `xixo:resources:command`, and you must be an
-administrator or an operator of both machines.
-
-## What a move does
-
-xixo copies each file to the machine it goes to. Both machines compute the file's SHA-256, and the
-original is removed only when the two match. Folders the move leaves empty are removed too.
-
-- A file the catalog already knows keeps its item and its analysis. Its reference moves to the new
-  path.
-- The files do not have to be synced first, and a move queues no analysis. The next sync of the
-  folder the files went to finds the files that are new to the catalog.
-- The two folders must be on different machines. A move from the catalog skips the files that
-  already live on the destination's machine.
-- An ordinary move cannot be undone. A move a [space](/concepts/resources/#spaces) approved can be
-  sent back with **Undo** for 30 days.
-- xixo link never reads the [names it skips](https://github.com/xixo/xixo/tree/main/link#the-conversation-with-xixo),
-  such as `.git` and `node_modules`. A move leaves those where they are.
-
-Paths keep their shape:
-
-| Moved | Into | `Photos/2019/a.jpg` lands at |
-| --- | --- | --- |
-| The folder `Photos/2019` | `Archive` | `Archive/2019/a.jpg` |
-| Everything in the folder | `Archive` | `Archive/Photos/2019/a.jpg` |
-| Everything in the folder | the top | `Photos/2019/a.jpg` |
-| A selection of files | `Inbox` | `Inbox/a.jpg` |
-
-A move never overwrites a file:
-
-- When the new path already holds the same bytes, the original is removed. This is how a move that
-  stopped part way finishes.
-- When the new path holds other bytes, both files stay.
-- When the copy does not match the original, the copy is removed and the original stays.
-- A file another move is carrying stays where it is.
-
-The run's log names each file that stayed, and why.
-
-## Prepare the machines
-
-1. Share both folders writable. On each machine, run the link-up command again with every folder it
-   shares, and end each folder a move reads from or writes to with `:rw`:
-
-   ```sh
-   curl -fsSL https://xixo.example.com/link.sh | sh -s -- ~/Documents ~/Pictures:rw
-   ```
-
-   The list replaces the folders the machine shared before. A folder must exist before it is shared,
-   and xixo link's user must be able to write into it.
-2. On **Resources**, open each machine's card and check that the folder reads **Read and write**. Each
-   folder joins the catalog by itself. See [folders it shares](/guides/add-a-machine/#folders-it-shares).
-
-## Move from the app
-
-1. On **Resources**, open the card of the machine the files leave, open the **⋯** menu of the
-   folder, and choose **Move files…**. The menu shows it only for a folder its machine shares writable.
-2. Under **Folder or file**, type a path inside the folder, such as `Photos/2019`. Left empty,
-   everything in the folder moves.
-3. Under **Move to**, pick the folder the files go to.
-4. Under **Into**, type a folder inside it if you want one. Left empty, the files land at its top.
-5. Choose **Move**.
-
-The dialog shows how many files and bytes have moved. The move keeps going after you choose
-**Close**. **Stop the move** stops it after the files it is moving.
-
-To move files from the catalog, pick a type, type a search, or set filters, then choose
-**Move these…** in the **More** menu. The dialog says which filters it keeps. On a view's page, the
-move takes what the view lists. On a file's own page, choose **Move to…** in the menu beside its
-title.
-
-When the run ends, **What it has done** in the **⋯** menu of the folder the files went to shows it.
-
-## Move over GraphQL
-
-`moveFiles` takes `destinationId` and an optional `into`. Name the files with `sourceId` and an
-optional `path`, or with `feedIds`, `query`, `type`, and `slice`. `slice` narrows the files the way
-the catalog's filters do.
+A move copies files from a folder on one machine to a folder on another, and removes each original
+once both machines compute the same SHA-256.
 
 ```graphql
 mutation {
@@ -90,46 +14,99 @@ mutation {
 }
 ```
 
-Query `run` with the run's id for its `status` and its `moved` counts, and call `cancelRun` to stop
-it. See the [GraphQL reference](/reference/graphql/).
+You need `xixo:resources:command`, and you must be an administrator or an operator of both machines.
+
+## What a move does
+
+| Moved | Into | `Photos/2019/a.jpg` lands at |
+| --- | --- | --- |
+| The folder `Photos/2019` | `Archive` | `Archive/2019/a.jpg` |
+| Everything in the folder | `Archive` | `Archive/Photos/2019/a.jpg` |
+| Everything in the folder | the top | `Photos/2019/a.jpg` |
+| A selection of files | `Inbox` | `Inbox/a.jpg` |
+
+| When | The result |
+| --- | --- |
+| The new path holds the same bytes | The original is removed. A move that stopped part way finishes this way. |
+| The new path holds other bytes | Both files stay. |
+| The copy does not match | The copy is removed, and the original stays. |
+| Another move is carrying the file | It stays. |
+
+- A move never overwrites a file. The run's log names each file that stayed, and why.
+- A file the catalog knows keeps its item and analysis, and its reference moves to the new path.
+- A move queues no analysis. The next sync of the destination finds the files new to the catalog.
+- Folders the move empties are removed.
+- xixo link skips the [names it never reads](https://github.com/xixo/xixo/tree/main/link#the-conversation-with-xixo),
+  such as `.git` and `node_modules`.
+
+:::caution
+An ordinary move cannot be undone. Only a move a [space](/concepts/resources/#spaces) approved has
+**Undo**, for 30 days.
+:::
+
+## Prepare the machines
+
+```sh
+curl -fsSL https://xixo.example.com/link.sh | sh -s -- ~/Documents ~/Pictures:rw
+```
+
+Run the link-up command again on each machine, with every folder it shares, and `:rw` on each folder
+a move reads from or writes to. The list replaces the folders shared before. Each folder's card then
+reads **Read and write**. See [folders it shares](/guides/add-a-machine/#folders-it-shares).
+
+## Move from the app
+
+1. On **Resources**, open the card of the machine the files leave, and choose **Move files…** in the
+   folder's **⋯** menu.
+2. Under **Folder or file**, type a path such as `Photos/2019`, or leave it empty to move everything.
+3. Under **Move to**, pick the destination folder.
+4. Under **Into**, type a folder inside it, or leave it empty for its top.
+5. Choose **Move**.
+
+The move keeps going after **Close**. **Stop the move** stops it after the files in flight. **What it
+has done** in the destination folder's menu shows the finished run.
+
+| Start from | Choose |
+| --- | --- |
+| A search, a type, or filters in the catalog | **Move these…** in the **More** menu |
+| A view's page | **Move these…**, which takes what the view lists |
+| A file's page | **Move to…** in the menu beside its title |
+
+## Move over GraphQL
+
+`moveFiles` takes `destinationId` and an optional `into`. Name the files with `sourceId` and an
+optional `path`, or with `feedIds`, `query`, `type`, and `slice`. Query `run` for its `status` and
+`moved` counts, and call `cancelRun` to stop it. See the [GraphQL reference](/reference/graphql/).
 
 ## Move over MCP
 
-1. Call the `move` tool with the key of the folder the files leave, a path inside it, and the key of
-   the folder they go to:
+```json
+{ "from": "pictures", "path": "Photos/2019", "to": "archive", "into": "Archive" }
+```
 
-   ```json
-   { "from": "pictures", "path": "Photos/2019", "to": "archive", "into": "Archive" }
-   ```
+```json
+{ "run": "55" }
+```
 
-   Without `from`, name the files with `ids`, `query`, `type`, `machine_id`, `analysis`, and `kind`.
-2. Call it with the run's id to see how far the move has come:
+```json
+{ "run": "55", "stop": true }
+```
 
-   ```json
-   { "run": "55" }
-   ```
-
-3. To stop the move, add `"stop": true` to the same call.
-
-Moves count against the [MCP run budget](/guides/export/#export-over-mcp). See the
-[MCP reference](/reference/mcp/).
+Call the `move` tool to start, check on, and stop a move. Without `from`, name the files with `ids`,
+`query`, `type`, `machine_id`, `analysis`, and `kind`. Moves count against the
+[MCP run budget](/guides/export/#export-over-mcp). See the [MCP reference](/reference/mcp/).
 
 ## If it doesn't work
 
-- **"shares `<folder>` read-only"**: share the folder writable, as in
-  [prepare the machines](#prepare-the-machines). Nothing has moved.
-- **"leaves write out of tools"**: the machine's configuration lists `tools` without `write`. Add
-  `write` to `tools` in xixo link's configuration on the machine, or remove `tools` to allow every
-  tool. Nothing has moved.
-- **"are both on `<machine>`"**: pick a folder on another machine. Nothing has moved.
-- **"none of those files lives in a folder on another machine running xixo link"**: every file you
-  chose already lives on the destination's machine. Nothing has moved.
-- **The run ends `gated`**: a `move` gate is closed for the tenant.
-- **"only an operator of `<machine>`"**: an administrator opens the machine's card and adds you to
-  **Who operates it** under **Change** in the menu at its top.
-- **The run ends `failed` with "N of M files stayed where they were"**: read the log, fix the cause,
-  and start the same move again. Only the files that stayed move.
-- **A machine is not connected**: the move tries again every two minutes for an hour, then fails.
-  Start it again once both machines are connected.
-- **The run stays `queued`**: no worker is running. See
-  [self-hosting](/guides/self-hosting/#the-worker).
+| You see | Do this |
+| --- | --- |
+| "… shares … read-only, so files cannot move in or out of …" | Share the folder writable, as in [prepare the machines](#prepare-the-machines). |
+| "… are both on …" | Pick a folder on another machine. |
+| "none of those files lives in a folder on another machine running xixo link" | The files already live on the destination's machine. |
+| "only an operator of … moves files in or out of …" | Ask an administrator to add you under **Who operates it**. See [change the name or the operators](/guides/add-a-machine/#change-the-name-or-the-operators). |
+| The run ends `failed` with "N of M files stayed where they were" | Read the log, fix the cause, and start the same move again. Only the files that stayed move. |
+| The run ends `gated` | A `move` gate is closed for the tenant. |
+| A machine is not connected | The move tries every two minutes for an hour, then fails. Start it again once both are connected. |
+| The run stays `queued` | No worker is running. See [self-hosting](/guides/self-hosting/#the-worker). |
+
+The first four refuse the move before any file moves.

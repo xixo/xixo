@@ -3,118 +3,95 @@ title: References
 description: Where a feed's bytes live, how xixo notices a change, and what xixo deletes.
 ---
 
-A feed does not hold bytes. A reference points to them. It names a
-[resource](/concepts/resources/) and the place of the bytes inside it. A feed can have several
-references, such as the same file in a bucket and in an export of that bucket.
+A reference points a feed at its bytes in a [resource](/concepts/resources/). A feed can have
+several.
+
+```text
+feed 41  invoice.pdf
+  original   photos    2024/invoice.pdf
+  original   archive   photos/2024/invoice.pdf
+  thumbnail  derived   41/thumbnail.jpg
+```
 
 ## Roles
 
-| Role | What it points to |
+| Role | Points to |
 | --- | --- |
-| `original` | the file or record itself, wherever it was synced from or placed |
-| `preview` | the hi-res JPEG that a thumbnail opens and the vision model reads |
+| `original` | the file or record itself |
+| `preview` | the hi-res JPEG a thumbnail opens and the vision model reads |
 | `thumbnail` | the small JPEG the catalog shows |
-| `frame` | a frame taken from an animation or a video for the vision model |
+| `frame` | a frame of an animation or a video, for the vision model |
 
-Analysis renders the derived roles into the internal `derived` store. Their sizes are
-[settings](/concepts/settings/). Everything that counts a feed's places, such as search and
-`forgetFeed`, counts originals only. Serving a thumbnail passes the same grant check as any other
-bytes.
+Analysis renders the last three into the internal `derived` store, at the sizes in
+[settings](/concepts/settings/). Search and `forgetFeed` count originals only.
 
 ## Locators
 
-A reference's `locator` is whatever the resource needs to find the bytes again, such as a bucket and
-a key, a path, or a mailbox uid. Its `locator_key` is the path a person would recognize, and it is
-unique within a resource. So one object in one place has exactly one reference, and syncing it again
-finds that reference.
+A reference's `locator` is what the resource needs to find the bytes, such as a bucket and key, a
+path, or a mailbox uid. Its `locator_key`, such as `2024/invoice.pdf`, is unique within a resource,
+so a sync finds the same reference again.
 
 ## Noticing change
 
-A reference's `version` is what the resource gives for this revision of the bytes, such as an ETag,
-a git commit, a Notion edit time, or the digest of a web capture. When a sync reports a different
-version, xixo marks the reference changed and analyzes the feed again. Every cached analysis step
-that finished before the change runs again, so an analysis never describes old bytes.
+| Resource | `version` |
+| --- | --- |
+| bucket | the ETag |
+| git | the commit |
+| Notion | the edit time |
+| web capture | the digest |
+| folder a machine shares | size and modification time, to the nanosecond |
 
-In a folder a machine shares, the version is the file's size and its modification time to the
-nanosecond. xixo link also names each file by its device and inode. When a file's version changes:
+A new version marks the reference changed, and xixo analyzes the feed again from the start.
 
-- xixo asks xixo link for the file's SHA-256 before it analyzes anything. When the bytes are the
-  ones xixo analyzed, as after a copy that kept the bytes or a touch, the analysis stands.
-- Only new bytes are analyzed again.
-
-A renamed file keeps its feed and its analysis. It has the same device, inode, size, and time, so
-xixo moves the reference to the new path and gives the feed the new name. A second hard link to a
-file joins the same feed without a new analysis.
-
-When an export copies a feed into another resource, the copy records the version of the original it
-came from. The next export copies the file again only when the original has changed.
+In a folder a machine shares, xixo asks xixo link for the SHA-256 first, and unchanged bytes keep
+their analysis. A renamed file keeps its feed, because xixo link reports the same device and inode.
+A second hard link joins the same feed. An export copies a file again only after its original
+changes.
 
 ## Noticing what is gone
 
-Every object a sync walks past is marked seen. When a full sync finishes, each original in that
-resource that was not seen is marked gone. Nothing is deleted then. The feed, its analysis, and its
-notes stay, and the item page says where the file is no longer found. A later sync or `keep` that
-finds the file again clears the mark.
-
-A sync marks nothing gone when:
+When a full sync ends, each original it did not see is marked gone. Nothing is deleted then, and a
+later sync or `keep` that finds the file clears the mark. A sync marks nothing gone when:
 
 - it was cancelled, ran past its deadline, was gated, or was a dry run;
-- it walked only what changed, unless the source reports deletions itself, as git commits and a
-  OneDrive or Google Drive change list do;
+- it walked only changes, unless the source reports deletions, as git, OneDrive, and Google Drive do;
 - a filesystem walk could not read a directory;
-- the resource is RSS, where an entry that scrolls out of the feed has not been removed;
-- it found nothing at all, as when a disk is not mounted. The resource's card says so instead.
+- the resource is RSS;
+- it found nothing, as when a disk is not mounted.
 
-A reference that was only kept by hand, and never seen by a sync, is never marked gone.
+A reference kept by hand and never seen by a sync is never marked gone.
 
-Every day at 4:50 a.m., xixo forgets each file whose originals have all been gone for more than 30
-days, and records each one in the audit log. A file is kept when it has:
-
-- a note, which a person or an agent wrote;
-- an expiry, which it follows instead;
-- an edge a person or an agent made, such as a tag, or a question's answer that drew on it;
-- an analysis still open;
-- a parent, which it goes with.
-
-A kept file stays in the catalog with its places marked gone.
+Every day at 4:50 a.m., xixo forgets each file whose originals have all been gone for over 30 days,
+and records it in the audit log. A file is kept when it has a note, an expiry, a hand-made edge
+(such as a tag or an answer that drew on it), an open analysis, or a parent.
 
 ## Joining the same bytes
 
-Every original gets a SHA-256 digest. An analysis computes it before it reads anything, an upload
-carries the one it arrived with, and xixo link reports it for a file in a folder a machine shares,
-so the bytes never cross to xixo for it.
+Two originals with the same SHA-256 share one feed. xixo link computes the digest on the machine,
+so the bytes do not cross to xixo for it. Shared resources join each other, and a
+person's own resources join only that person's. Empty files, gone or kept-apart originals,
+originals on archived resources, extracted children, and renders never join.
 
-Two originals with the same digest share a feed. A tenant's shared resources join each other, and a
-person's own resources join only that person's, so a feed never lists a personal place beside a
-shared one. Empty files, gone originals, originals on archived resources, extracted children, and previews and
-thumbnails never join.
+The oldest feed stays. It takes the other's edges, note, and the longer lifetime. The other feed's
+analyses, renders, and children are destroyed, and the join is recorded in the audit log.
 
-When two feeds join, the oldest one stays. It takes the other's connections and note, and the later
-of the two expiries. The other feed's analyses, renders, and extracted children are destroyed,
-because they describe the same bytes. Each join is recorded in the audit log.
-
-When a sync reports a new version for an original on a feed with other originals, that original
-moves to a feed of its own before it is analyzed. A file saved again with the same bytes joins its
-old feed, and a file whose bytes changed stays on its own. In a folder a machine shares, the original
-moves only once its new SHA-256 shows new bytes.
+An original that gets a new version on a feed with other originals moves to a feed of its own. In a
+folder a machine shares, it moves only once its SHA-256 shows new bytes.
 
 ## Keeping apart
 
-On the item page, **Storage** lists each original. One whose digest matches another original of the
-same feed says **the same bytes as another place**. On a feed with more than one original, **Keep
-apart** moves one to a feed of its own, which calls the `splitReference` mutation. The new feed
-keeps the title, expiry, connections, and note. A kept-apart original never joins, until a new
-version clears the mark.
+**Keep apart** under **Storage** on the item page, or `splitReference`, moves one original to a new
+feed with the same title, expiry, edges, and note. It stays apart until its next new version.
 
 ## What xixo deletes
 
-Forgetting a feed destroys the feed, its references, analyses, schedule, edges, and extracted
-children. It does not touch the resources its originals live in, so the files stay where they are.
+| Action | Deletes | Leaves |
+| --- | --- | --- |
+| forgetting a feed | the feed, its references, analyses, schedule, edges, and children | the files in their resources |
+| destroying a render or child in an internal store | its bytes | |
+| forgetting an upload never placed | its staged bytes | |
+| deleting a resource | every reference into it | the files in the resource |
 
-The exception is bytes that xixo made. A render or an extracted child in an internal store deletes
-its bytes when it is destroyed, and a file that was uploaded and never placed is deleted with its
-feed.
-
-Deleting a resource removes every reference into it. A file left with no originals is then forgotten
-at once, by the same rules as a file that is gone, except that an open analysis does not keep it.
-See [archiving and deleting](/concepts/resources/#health-internal-stores-archiving-and-deleting).
+After a resource is deleted, a file with no originals left is forgotten at once by the rules above.
+An open analysis does not keep it. See
+[archiving and deleting](/concepts/resources/#health-internal-stores-archiving-and-deleting).

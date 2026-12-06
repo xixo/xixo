@@ -17,6 +17,31 @@ organized by [Diátaxis](https://diataxis.fr/).
 Keep each page in its mode. A concept page links to a guide for the steps. A
 guide links to a concept page for the why.
 
+## Example first
+
+Each section opens with what the reader runs, pastes, or
+clicks: a command, a config block, a code sample, a table, or numbered steps.
+At most two short sentences follow it.
+
+- A table replaces a paragraph of options, limits, defaults, or URLs.
+- Keep every fact a reader needs to act or to trust xixo: limits, defaults,
+  exact error messages, and anything that loses data or weakens security.
+- Cut reasons, history, restatement, and what the reader can already see on
+  screen.
+- If a section needs a paragraph to be understood, the example is wrong.
+
+### Page shapes
+
+A guide opens with the finished result in one line, then the command or the
+steps. Requirements go in a short list. Failures go last, in a table of what the
+reader sees and what to do.
+
+A concept page opens with one sentence and a diagram, a table, or an example.
+Each section after it stands alone, so a reader can skip to it.
+
+[Overview](src/content/docs/overview.mdx) and
+[quickstart](src/content/docs/quickstart.mdx) show both shapes.
+
 ## Wording
 
 - Write simple, declarative sentences. Get to the point.

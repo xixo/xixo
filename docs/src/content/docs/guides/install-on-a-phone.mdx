@@ -3,51 +3,35 @@ title: Install xixo on a phone
 description: Add xixo to a phone's home screen and share files, links, and text to it.
 ---
 
-At the end of this guide, xixo opens from your phone's home screen in a window of its own. On
-Android, it is also listed in the share sheet. A phone installs xixo only over `https`, so open your
-xixo's public origin. See [self-hosting](/guides/self-hosting/).
+xixo opens from the home screen in its own window. On Android, it is also in the share sheet.
 
-## Install on Android
+| Phone | Steps |
+| --- | --- |
+| Android | Open xixo in Chrome and sign in. Open the menu, choose **Add to home screen**, then **Install**. |
+| iPhone or iPad | Open xixo in Safari and sign in. Choose the share button, **Add to Home Screen**, then **Add**. |
 
-1. Open your xixo in Chrome and sign in.
-2. Open the menu and choose **Add to home screen**.
-3. Choose **Install**.
-
-## Install on an iPhone or iPad
-
-1. Open your xixo in Safari and sign in.
-2. Choose the share button, then **Add to Home Screen**.
-3. Choose **Add**.
-
-Safari does not list installed web apps in the share sheet, so sharing to xixo works on Android
-only.
-
-When the phone is offline or the server does not answer, the installed app shows **xixo is out of
-reach**. It opens again when the phone is back online, or when you choose **Try again**.
+A phone installs xixo only over `https`, from its [public origin](/guides/self-hosting/). Sharing
+works on Android only, because Safari does not list web apps in the share sheet.
 
 ## Share to xixo
 
-1. In another app, choose **Share**.
-2. Choose **xixo**.
+In another app, choose **Share**, then **xixo**.
 
-xixo opens and says what it kept:
+| Shared | Lands as |
+| --- | --- |
+| One file | An item, added like a dropped file. A file already in the catalog is not stored again. |
+| Several files | Items. The home page counts those kept, already there, and with nowhere to go. |
+| A link to a page | A rendered page, when a `web` resource is attached. Otherwise a note. |
+| A link to a file, such as a PDF | The file, fetched into storage. |
+| Text | A note, named by the shared title or its first line. |
 
-- A file is added the way a dropped file is, and xixo opens on its item. A file already in the
-  catalog is not stored again. Several files open xixo's home page, which says how many were kept,
-  were already there, or had nowhere to go.
-- A link to a page is rendered when a `web` resource is attached. A link to a file, such as a PDF,
-  is fetched into storage.
-- Text, and a link that cannot be rendered or fetched, is kept as a note. The note is named by the
-  shared title, or by its first line.
-
-The same limits apply as for an upload. See [staging](/concepts/adding/#staging).
+The [upload limits](/concepts/adding/#staging) apply. Sharing needs `xixo:catalog:write`.
 
 ## If a share does not land
 
-- **The sign-in page opens.** The phone was not signed in, and the share was not kept. Sign in,
-  then share again.
-- **Your sign-in may read the catalog but not add to it.** Sharing needs `xixo:catalog:write`.
-- **That share could not be kept.** No attached storage accepts it, or the text is too long for a
-  note. See [attach a resource](/guides/attach-a-resource/).
-- **Nothing came with that share.** The app shared no file, text, or link. Share again from the
-  item itself.
+| You see | Do this |
+| --- | --- |
+| The sign-in page | The share was not kept. Sign in, then share again. |
+| **Your sign-in may read the catalog but not add to it.** | Sign in with an account that has `xixo:catalog:write`. |
+| **That share could not be kept.** | [Attach storage](/guides/attach-a-resource/) that accepts it, or shorten the text. |
+| **Nothing came with that share.** | Share again from the item itself. |
