@@ -245,9 +245,9 @@ class FakeIssuer
 
       {
         "access_token" => mint(subdomain: subdomain, subject: held[:approved][:subject], scopes: held[:approved][:scopes], audience: audience),
-        "refresh_token" => "refresh-#{SecureRandom.hex(8)}",
+        "refresh_token" => ("refresh-#{SecureRandom.hex(8)}" if held[:scopes].include?("offline_access")),
         "token_type" => "Bearer", "scope" => held[:approved][:scopes].join(" "), "expires_in" => 3600
-      }
+      }.compact
     end
 
     def refreshed(subdomain, form)

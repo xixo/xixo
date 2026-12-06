@@ -1,5 +1,6 @@
 class LinkCliController < ActionController::API
   PENDING = %w[authorization_pending slow_down].freeze
+  OFFLINE = "offline_access".freeze
 
   rate_limit to: 30, within: 1.minute, by: -> { request.remote_ip },
              with: -> { refused("slow_down", "too many tries from this address. Wait a minute", :too_many_requests) }
@@ -12,7 +13,7 @@ class LinkCliController < ActionController::API
                                             "A manager of masks adds the device grant to its client", :service_unavailable)
     end
 
-    device = session.device_authorization(scope: Grant::SCOPES, resource: Tenant.resource_url(request))
+    device = session.device_authorization(scope: Grant::SCOPES + [ OFFLINE ], resource: Tenant.resource_url(request))
 
     render json: {
       device_code: device.device_code, user_code: device.user_code, verification_uri: device.verification_uri,
