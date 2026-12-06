@@ -138,7 +138,7 @@ func updated(ctx context.Context, configPath, requests, results string) error {
 		Requests: requests,
 		Results:  results,
 		Vouch: &update.Vouch{
-			Offline: true, Mirror: filepath.Join(update.Cache, update.MirrorDir), Trust: layout.Trust(),
+			Offline: true, Mirror: filepath.Join(update.Cache, update.MirrorDir), Trust: filepath.Join(results, update.TrustDir),
 			Floor: layout.Floor(), Running: running, Unsigned: config.Unsigned(),
 		},
 	}

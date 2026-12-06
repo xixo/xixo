@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -309,6 +310,16 @@ func (i *Installer) retire(ctx context.Context) {
 
 	if _, _, err := i.lookup(Updater); err == nil {
 		i.run(ctx, "userdel", Updater)
+	}
+
+	if i.Root == "" {
+		filepath.WalkDir(held.Lib(), func(path string, _ fs.DirEntry, err error) error {
+			if err == nil {
+				os.Lchown(path, 0, 0)
+			}
+
+			return nil
+		})
 	}
 }
 
