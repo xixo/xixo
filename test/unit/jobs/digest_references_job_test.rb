@@ -36,6 +36,23 @@ class DigestReferencesJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "a run goes on past one batch until nothing waits or its budget is spent" do
+    Tenant.switch(@tenant) do
+      (DigestReferencesJob::BATCH + 3).times do |n|
+        @storage.upload("note-#{n}.txt", "note #{n}")
+        reference("note-#{n}.txt")
+      end
+      @notes.update_columns(locator: { "key" => "missing.txt" })
+    end
+
+    DigestReferencesJob.perform_now
+
+    Tenant.switch(@tenant) do
+      assert_equal [ @notes.id ], Reference.where(digest: nil).pluck(:id)
+      assert_equal DigestReferencesJob::BATCH + 4, Reference.where.not(digest: nil).count
+    end
+  end
+
   test "one already fingerprinted is left alone" do
     Tenant.switch(@tenant) { @notes.update_columns(digest: "kept") }
 

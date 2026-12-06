@@ -15,22 +15,33 @@ class DigestReferencesJob < ApplicationJob
 
     def sweep
       stop = BUDGET.from_now
+      passed = []
 
-      Reference.originals.where(digest: nil, gone_at: nil, resource: Resource.active)
-               .order(:updated_at, :id).limit(BATCH).each do |reference|
-        break if Time.current > stop
+      loop do
+        batch = waiting.where.not(id: passed).limit(BATCH).to_a
+        break if batch.empty?
 
-        fingerprint(reference)
+        batch.each do |reference|
+          return if Time.current > stop
+
+          passed << reference.id unless fingerprint(reference)
+        end
       end
     end
 
+    def waiting
+      Reference.originals.where(digest: nil, gone_at: nil, resource: Resource.active).order(:updated_at, :id)
+    end
+
     def fingerprint(reference)
-      return unless reference.fingerprint!
+      return false unless reference.fingerprint!
 
       reference.reconsider!
       reference.settle!
+      true
     rescue StandardError => e
       Reference.where(id: reference.id).update_all(updated_at: Time.current)
       Rails.logger.warn("#{Current.tenant.subdomain} could not fingerprint reference #{reference.id}: #{e.class}: #{e.message.truncate(200)}")
+      false
     end
 end
