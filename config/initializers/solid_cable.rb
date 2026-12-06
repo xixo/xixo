@@ -15,6 +15,8 @@ module CableListenerKeepsListening
       sleep(pause)
       retry
     end
+  rescue ActionCable::SubscriptionAdapter::SolidCable::Listener::Stop
+    nil
   end
 end
 
