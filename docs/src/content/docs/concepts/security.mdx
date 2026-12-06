@@ -147,7 +147,8 @@ Active Storage's own routes are not drawn, so staged bytes are reached only thro
 
 The server never parses a file's bytes. [xixo link](/concepts/analysis/#extraction) does, so a file
 built to exploit a parser reaches nothing of the catalog or its database. xixo link runs in a
-container, a systemd sandbox, or on macOS under `sandbox-exec`. Every program it runs on a file, such
+container or a systemd sandbox. On macOS, each program it runs on a file runs under `sandbox-exec`,
+and without `sandbox-exec` xixo link runs no programs at all. Every program it runs on a file, such
 as `ffmpeg` or `tesseract`, has these limits:
 
 - 4 GiB of memory, or 6 GiB for `exiftool`. Linux enforces the limit strictly, and macOS applies it

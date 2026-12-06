@@ -124,7 +124,8 @@ xixo link writes `/run/xixo-link/parts/NAME`, and the service exits on its own
 when that file goes away. The service runs as the system user
 `xixo-link-part`, which the install makes, with its own state under
 `/var/lib/xixo-link-part/NAME` and the GPU devices allowed. The system is
-read-only to it, home folders are hidden from it, and it runs with no
+read-only to it. Home folders, `/srv`, `/mnt`, `/media`, `/opt`, and the rest of
+`/var/lib` are hidden from it, and it runs with no
 capabilities, at `Nice=10`, `CPUWeight=50`, and `IOWeight=50`. It has no memory
 cap. On macOS, `xixo-link run` runs the
 part as its child, as the user, under `~/Library/Application Support/xixo-link/parts/NAME`.

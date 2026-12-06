@@ -135,8 +135,8 @@ whole files for downloads and previews, runs the machine's readers, and writes i
 machine shares writable.
 
 The machine decides which folders are writable. End a folder with `:rw` in the link-up command, such
-as `/srv/inbox:rw`. Any other folder is read only. A folder name with a quote, a backslash, or a
-colon cannot be shared. Choose the machine's name on **Resources** to open its card, which lists
+as `/srv/inbox:rw`. Any other folder is read only. A folder name with a quotation mark, an apostrophe,
+a backslash, a colon, or a control character cannot be shared. Choose the machine's name on **Resources** to open its card, which lists
 each folder it shares, marked **Read and write**, **Read only**, or **xixo's space**. To give xixo a
 writable folder as a [space](/concepts/resources/#spaces) it organizes, choose **Make it xixo's
 space** in that folder's menu. To change a folder, run the link-up command on the machine again with
@@ -220,7 +220,8 @@ machine by itself and keeps it running:
    it the default for inference when there is no other.
 
 On Linux the part runs as a service of its own, `xixo-link-part@models`, as the system user
-`xixo-link-part`, with the GPU devices allowed, the system read-only, and no view of home folders.
+`xixo-link-part`, with the GPU devices allowed, the system read-only, and no view of home
+folders or of folders under `/srv`, `/mnt`, or `/media`.
 On a Mac it runs as a child of xixo link, as you. A version that fails its health check is rolled
 back to the one before it, and the open card shows the older version running.
 
