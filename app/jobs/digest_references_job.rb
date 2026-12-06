@@ -1,5 +1,5 @@
 class DigestReferencesJob < ApplicationJob
-  queue_as :analysis
+  queue_as :sync
   across_tenants!
 
   BATCH = 20
