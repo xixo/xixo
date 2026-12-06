@@ -109,8 +109,8 @@ class Resource
       end
 
       def last_rollback
-        held = details.to_h["rollback"]
-        held if held.is_a?(Hash)
+        held = noted_rollback
+        held unless held.nil? || superseded?(held)
       end
 
       def on?(rollout)
@@ -161,7 +161,7 @@ class Resource
 
         unmerge_details!("offered") if arrived || offered["back"] == true && offered["sha256"] == machine["sha256"]
 
-        return if said.nil? || said["ok"] || said["at"].blank? || said["at"] == last_rollback.to_h["at"]
+        return if said.nil? || said["ok"] || said["at"].blank? || said["at"] == noted_rollback.to_h["at"]
 
         merge_details!("rollback" => said.slice("at", "version", "sha256", "error"))
         AuditEvent.record(channel: "link", action: "link_update_failed", status: "error",
@@ -170,6 +170,18 @@ class Resource
       end
 
       private
+
+        def noted_rollback
+          held = details.to_h["rollback"]
+          held if held.is_a?(Hash)
+        end
+
+        def superseded?(failure)
+          updated = last_updated_at
+          updated.present? && Time.iso8601(failure["at"].to_s) < updated
+        rescue ArgumentError
+          false
+        end
 
         def offered_recently?
           at = Time.iso8601(details.to_h.dig("offered", "at").to_s)

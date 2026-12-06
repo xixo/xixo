@@ -197,6 +197,12 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
     assert_nil fresh.details["offered"]
     assert_equal "current", fresh.update_state
     Tenant.switch(@tenant) { assert_equal 1, AuditEvent.where(action: "link_updated").count }
+
+    assert_nil fresh.last_rollback
+    assert_equal failed["at"], fresh.details.dig("rollback", "at")
+
+    greeted("version" => SHIPPED, "sha256" => Digest::SHA256.hexdigest("linux binary"), "updates" => "systemd", "update_result" => failed)
+    Tenant.switch(@tenant) { assert_equal 1, AuditEvent.where(action: "link_update_failed").count }
   end
 
   private
