@@ -71,7 +71,7 @@ class UpdateCheck < ApplicationRecord
     end
 
     def models
-      answered(Resource.default_inference, "No model server takes questions.")
+      answered(Resource.for_role(:smart), "No model server takes questions.")
     end
 
     def answered(resource, missing)

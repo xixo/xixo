@@ -53,6 +53,20 @@ class UpdateCheckTest < ActiveSupport::TestCase
     end
   end
 
+  test "the model server analysis uses is asked, marked as the default or not" do
+    Tenant.switch(@tenant) do
+      Resource::OpenaiCompatible.create!(
+        key: "ollama", name: "Local models",
+        details: { "base_url" => "http://127.0.0.1:9", "models" => { "default" => "llama3.1:8b" } }
+      )
+      held = UpdateCheck.run!.checks.find { |line| line["key"] == "models" }
+
+      assert_equal false, held["ok"]
+      assert_match(/\ALocal models (is offline|did not answer)/, held["says"])
+      assert Resource.find_by(key: "ollama").checked_at.present?
+    end
+  end
+
   test "a tenant keeps the last twenty" do
     Tenant.switch(@tenant) do
       21.times { |index| UpdateCheck.create!(version: "0.0.#{index}", started_at: index.minutes.ago) }
