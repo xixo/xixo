@@ -31,6 +31,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | [`slack`](#slack) | — | yes |
 | [`microsoft-graph`](#microsoft-graph) | `integration` | yes |
 | [`git`](#git) | — | yes |
+| [`repository`](#repository) | — | yes |
 | [`weather`](#weather) | `weather` |  |
 | [`places`](#places) | `places` |  |
 | [`feedback`](#feedback) | `feedback` |  |
@@ -593,6 +594,32 @@ A git repository. Every file at the tip of one branch, each one an item. The clo
 | `url` | Repository URL | string | yes |  |  |  |
 | `ref` | Branch | string |  |  |  | The default branch unless you name another. |
 | `token` | Access token | string |  | encrypted |  | Only for a private repository. It travels through an askpass helper, never in the URL or the command line. |
+
+### Commands
+
+| Command | Arguments |
+| --- | --- |
+| `list` | `prefix: string?` `limit: integer?` |
+| `get` | `path: string` |
+| `keep` | `path: string` |
+
+## repository
+
+A git repository xixo hosts. Push to it and clone from it with git, using your sign-in to xixo. Every file at the tip of its default branch is an item.
+
+|  |  |
+| --- | --- |
+| Serves | — |
+| Accepts | — |
+| Up to | — |
+| Syncs | yes |
+| Connected through masks | no |
+| Reached through a transport | no |
+| Attached from the app | yes |
+
+### Fields
+
+None.
 
 ### Commands
 

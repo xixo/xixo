@@ -1,0 +1,111 @@
+---
+title: Host a git repository
+description: Make a git repository in xixo, push to it, and clone from it with ordinary git over HTTPS.
+---
+
+At the end of this guide, xixo holds a git repository that you push to and clone from, and its
+files are in the catalog. You need `xixo:resources:command`, which the browser app asks for at
+sign-in. A repository everyone can use also needs an administrator.
+
+## Make the repository
+
+1. Choose your avatar in the top right corner, then **Resources**.
+2. Open the card of the server xixo runs on, and choose **Add to** followed by its name.
+3. Choose **Where you work**, then **A git repository xixo hosts**.
+4. Under **A name for the repository**, type a name such as `notes`. The name is the repository's
+   address, so it uses lowercase letters, digits, dots, and dashes, starts with a letter or a digit,
+   and does not end in `.git`. It cannot be changed later.
+5. Under **Who can use it**, choose **Everyone here** or **Only me**.
+6. Choose **Attach it**.
+
+The server's card lists the repository under **Repositories** with its address, such as
+`https://xixo.example.com/git/notes.git`. Choose **Copy** to copy it.
+
+## Let git sign in
+
+git signs in with your xixo sign-in. xixo link hands it the token, so git never asks for a
+password.
+
+1. Install xixo link on your computer, and sign in once, as in
+   [link a machine over SSH](/guides/add-a-machine/#link-a-machine-over-ssh):
+
+   ```sh
+   xixo-link login --xixo https://xixo.example.com
+   ```
+
+2. Tell git to ask xixo link for the password of this xixo:
+
+   ```sh
+   git config --global credential.https://xixo.example.com.helper '!xixo-link git-credential'
+   ```
+
+xixo link refreshes the token when it is about to end. When the sign-in itself has ended, git stops
+with a message that says to run `xixo-link login` again.
+
+Any other client works the same way: the user name can be anything, and the password is a token
+masks issued for xixo.
+
+## Push and clone
+
+Push an existing repository:
+
+```sh
+git remote add xixo https://xixo.example.com/git/notes.git
+git push xixo main
+```
+
+Clone it anywhere you are signed in:
+
+```sh
+git clone https://xixo.example.com/git/notes.git
+```
+
+The first branch you push becomes the default branch, the one a clone checks out. When that push has more
+than one, `main` comes first, then `master`, then `trunk`, then the first by name.
+
+## Who can push and clone
+
+|  |  |
+| --- | --- |
+| Clone and fetch | Anyone who can see the repository: everyone here, or only you for one that is yours. The token needs `xixo:resources:read`. |
+| Push | An administrator for a repository everyone uses, or you for one that is yours. The token needs `xixo:resources:command`. |
+
+A repository someone else keeps for themselves, or one in another tenant, answers as if it were not
+there. Settings, then **Activity**, lists each push and each refused push or clone.
+
+## What the catalog holds
+
+After each push, xixo syncs the tip of the default branch. Each file of 2 MB or less is an item,
+gets a summary, and shows up in search and answers. A later push reads only the files it changed,
+and a file a push deleted leaves the catalog 30 days later. Choose **What it has done** in the menu on
+the repository's row to see each sync.
+
+## Limits
+
+- One push is at most 1 GB.
+- Hooks do not run, and xixo checks every object a push sends.
+- Refs under `refs/xixo` are xixo's own. A clone does not see them, and a push to one is refused.
+- xixo serves git over HTTPS. SSH, a web view of the history, pull requests, mirroring to GitHub,
+  and Git LFS are not supported yet.
+
+## Delete a repository
+
+1. Open the menu on the repository's row and choose **Put away**.
+2. Choose **Put away** at the top of **Resources**, open the server's card, and choose **Delete** on
+   the repository's row.
+
+Deleting it removes the repository from xixo's disk and its files from the catalog. Clone it first
+to keep a copy.
+
+## If it doesn't work
+
+- **The requested URL returned error: 403**: the token lacks the scope, or the repository needs an
+  administrator to push. Sign in again with `xixo-link login`, or ask an administrator.
+- **Authentication failed**: the sign-in ended. Run `xixo-link login` again.
+- **repository not found**: check the name on the server's card. A repository that was put away
+  answers as if it were not there.
+- **The requested URL returned error: 413**: the push is over 1 GB. Push fewer commits at a time.
+
+The repositories live on the server under `/rails/storage/repositories`, in the volume the web and
+worker containers share. `XIXO_REPOSITORY_ROOT` moves them. See the
+[environment reference](/reference/environment/).

@@ -48,6 +48,7 @@ export default defineConfig({
           items: [
             { label: "Attach a resource", slug: "guides/attach-a-resource" },
             { label: "Add a machine", slug: "guides/add-a-machine" },
+            { label: "Host a git repository", slug: "guides/host-a-repository" },
             { label: "Connect an agent", slug: "guides/connect-an-agent" },
             { label: "Ask the catalog", slug: "guides/ask" },
             { label: "Tag items", slug: "guides/tag" },
