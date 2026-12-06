@@ -9,7 +9,7 @@ class LinkExchange < ApplicationRecord
   MOST_HELD = 8.gigabytes
   MOST_OPEN = 64
   MOST_SEQ = 2**31 - 1
-  CHUNKED = %w[read file].freeze
+  CHUNKED = %w[read file git].freeze
   UPLOAD = "upload".freeze
   FETCHED_WITHIN = 15.minutes
   MOST_PART = 4.megabytes

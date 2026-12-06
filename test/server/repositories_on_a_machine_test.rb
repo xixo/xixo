@@ -59,6 +59,13 @@ class RepositoriesOnAMachineTest < ActionDispatch::IntegrationTest
     assert served.all? { |held| held["user"] == "test" }
   end
 
+  test "its check asks the machine to make it" do
+    Tenant.switch(@tenant) { assert @repository.check! }
+
+    assert File.directory?(File.join(@root, "#{@repository.id}.git", "objects"))
+    assert_equal({ "repository" => @repository.id.to_s, "do" => "init" }, MachineGit.asked.last)
+  end
+
   test "a machine that is not connected answers that it is away" do
     Tenant.switch(@tenant) { @machine.update!(details: @machine.details.deep_merge("machine" => { "connected" => false })) }
 

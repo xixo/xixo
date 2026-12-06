@@ -101,8 +101,13 @@ class Resource
     end
 
     def check!
-      prepare!
-      git("rev-parse", "--git-dir")
+      if on_machine?
+        via.git(self, { "do" => "init" }, within: RUN_WITHIN).close!
+      else
+        prepare!
+        git("rev-parse", "--git-dir")
+      end
+
       true
     end
 

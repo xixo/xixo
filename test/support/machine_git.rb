@@ -5,7 +5,7 @@ module MachineGit
     attr_accessor :root, :asked
   end
 
-  def git(repository, args, input: nil, within: nil)
+  def git(repository, args, input: nil, **options)
     return super if MachineGit.root.nil?
 
     held = args.merge(input.nil? ? {} : { "upload" => "u", "size" => input.size }).merge("repository" => repository.id.to_s)
@@ -20,7 +20,8 @@ module MachineGit
     case held["do"]
     when "run" then git_ran(env.merge("GIT_DIR" => dir), held["args"])
     when "serve" then git_served(env, held, input)
-    when "delete" then FileUtils.rm_rf(dir) && Tempfile.new("machine-git")
+    when "init" then git_file("")
+    when "delete" then FileUtils.rm_rf(dir) && git_file("")
     end
   end
 

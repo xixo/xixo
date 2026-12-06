@@ -255,6 +255,24 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     file&.close!
   end
 
+  test "git's output reaches xixo in chunks" do
+    connected
+    perform :hello, HELLO.merge("git" => true)
+    body = "refs/heads/main\n" * 40
+    repository = Tenant.switch(@tenant) { Resource::Repository.create!(key: "notes", via: fresh) }
+
+    machine = asking(fresh) do |asked|
+      assert_equal({ "do" => "run", "args" => %w[for-each-ref], "repository" => repository.id.to_s }, asked["args"])
+      perform :chunk, "request" => asked["request"], "seq" => 0, "data" => Base64.strict_encode64(body)
+      perform :reply, "request" => asked["request"], "ok" => true, "result" => { "size" => body.bytesize }
+    end
+
+    file = Tenant.switch(@tenant) { machine.git(repository, { "do" => "run", "args" => %w[for-each-ref] }) }
+    assert_equal body, file.read
+  ensure
+    file&.close!
+  end
+
   test "a chunk that is not base64 or is too large refuses the read" do
     connected
     perform :hello, HELLO
