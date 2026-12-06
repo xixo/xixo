@@ -129,6 +129,12 @@ class HostedRepositoriesTest < ActionDispatch::IntegrationTest
     _out, _err, status = git("push", clone_url(@tenant, "notes"), "main:refs/xixo/head", dir: pushed, tenant: @tenant,
                                                                                          token: admin)
     assert_not status.success?
+
+    Tenant.switch(@tenant) do
+      assert_equal 1, AuditEvent.where(channel: "git", action: "push", status: "ok").count
+      refused = AuditEvent.find_by!(channel: "git", action: "push", status: "denied")
+      assert_equal "was refused notes", refused.told
+    end
   end
 
   test "the first branch pushed becomes the default when main is not there" do

@@ -107,6 +107,10 @@ class Resource
       run("git", "init", "--bare", "--quiet", "--initial-branch=#{FIRST_BRANCH}", working_dir)
     end
 
+    def held_refs
+      git("for-each-ref", "--format=%(objectname) %(refname)")
+    end
+
     def pushed!(grant: nil, context: {})
       settle_head!
 

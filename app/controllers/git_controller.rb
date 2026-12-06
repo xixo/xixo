@@ -56,6 +56,7 @@ class GitController < ApplicationController
 
     def serve(path)
       @repository.prepare!
+      before = @repository.held_refs if pushing? && path != REFS
 
       Tempfile.create([ "xixo-git", ".in" ], binmode: true) do |input|
         return plain(:payload_too_large, "A push to xixo is at most #{Resource::Repository::MAX_PUSH.to_fs(:human_size)}.") unless staged(input)
@@ -66,12 +67,19 @@ class GitController < ApplicationController
         return failed(output, finished) unless finished.success?
 
         answer(output)
-        @repository.pushed!(grant: grant, context: audit_context) if pushing? && path != REFS && response.status == 200
+        noted_push(before) if before && response.status == 200
       end
     rescue Command::Stopped => e
       plain(:service_unavailable, "#{e.message}. Try again, or push less at once.")
     rescue Resource::Failed => e
       plain(:service_unavailable, Resource.told(e))
+    end
+
+    def noted_push(before)
+      return @repository.pushed!(grant: grant, context: audit_context) if @repository.held_refs != before
+
+      AuditEvent.record(channel: audit_channel, action: "push", status: "denied", grant: grant, context: audit_context,
+                        detail: "git refused every ref the push named", told: "was refused #{named}")
     end
 
     def staged(input)
