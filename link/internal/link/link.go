@@ -418,7 +418,6 @@ func (s *session) greet(ctx context.Context) error {
 	hello := s.Machine.Hello(ctx, s.Version, s.Folders.Names(), extract.AvailableTo(s.Runner))
 	hello.Warnings = s.warnings()
 	hello.Writable = s.Folders.Writable()
-	hello.Spaces = s.Folders.Spaces()
 	hello.Lend = s.Lend
 
 	if err := s.conn.Perform(ctx, "hello", s.greeting(hello)); err != nil {

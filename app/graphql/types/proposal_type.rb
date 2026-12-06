@@ -13,6 +13,7 @@ module Types
     field :reason, String, null: false, description: "Why the charter put it there, in a sentence."
     field :from_key, String, description: "The key of the folder resource the file lives in now."
     field :from_path, String, description: "The file's path in that folder."
+    field :size, GraphQL::Types::BigInt, description: "The file's size in bytes, when its folder reported one."
     field :feed, Types::FeedType, null: false, description: "The file."
     field :run, Types::RunType, description: "The move run, once approved."
     field :decided_by, String, description: "Who approved or declined it."

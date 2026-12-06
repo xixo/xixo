@@ -249,7 +249,7 @@ switches:
 | Line | When it is possible | What it does |
 | --- | --- | --- |
 | Catalog | The machine shares folders. | Each shared folder joins the catalog by itself, read only or read and write as the machine says. |
-| Keep | The machine shares a folder writable, and it is the server's own machine, a server, or a machine that has been online nine of the last ten days. | Its writable folders serve storage: they take [drops](/concepts/adding/#placement) and exports, and one can be the default storage. A laptop that comes and goes catalogs its folders and takes moves and the `write` tool, and keeps nothing for xixo. |
+| Keep | The machine shares a folder writable, and it is the server's own machine, a server, or a machine that has been online nine of the last ten days. | Its writable folders serve storage: they take [drops](/concepts/adding/#placement) and exports, and one can be the default storage. The machine hosts [spaces](#spaces). A laptop that comes and goes catalogs its folders and takes moves and the `write` tool, and keeps nothing for xixo. |
 | Extract | The machine has readers installed. It counts once the machine has read a small test file xixo sends on hello. | The machine reads its own files, and joins the pool that reads uploads, mail attachments, cloud files, web pages, and the files machines lend, as described in [extraction](/concepts/analysis/#extraction). |
 | Models | A model server answers on the machine, or it has a GPU xixo can run models on. | xixo attaches the model server through the machine, and makes it the default for inference when there is no other. Without one, xixo link installs and runs Ollama as the `models` part. See [run models on a machine](/guides/add-a-machine/#run-models-on-a-machine). |
 
@@ -273,9 +273,11 @@ it does.
 
 ### Spaces
 
-A machine can give xixo a folder of its own: a space. The link-up command names it with `:space`,
-such as `/srv/xixo:space`, and a space is always writable. On the card the folder reads **xixo's
-space**, and **Organize…** in its menu opens its charter and its queue.
+A space is a folder xixo organizes as its own. A machine that keeps files, as its Keep line says,
+hosts spaces. An administrator makes one of its writable folders a space with **Make it xixo's
+space** in the folder's menu on **Resources**, and takes it back with **Stop organizing it**. On
+the card the folder reads **xixo's space**, and **Organize…** in its menu opens its charter and its
+queue. The machine still decides what is writable, so a folder shared read-only cannot be a space.
 
 A charter is an address whose prompt says, in your words, how the space is organized and which
 folders it draws from, such as "Screenshots from the Mac's Desktop go under Screenshots by month."
@@ -287,11 +289,17 @@ time or all at once, from the queue. An approval starts a [move](/guides/move-fi
 the file, checks the hashes on both machines, and removes the original. A declined proposal stays
 declined, and a file with an open proposal is not proposed again.
 
+A space says what its charter may do. It starts out proposing, and every move waits for a person.
+Set to organize, each move starts as the charter proposes it, up to the run's caps: 20 files and 2
+GB a run unless you set others. Past a cap the rest of the run's proposals wait in the queue, and
+the queue marks each move the charter made itself. A move the charter could not start, such as one
+into a folder on the same machine, waits for a person too.
+
 The charter chooses and never executes. It cannot write outside the space, delete, rename, or
 reach the web, and a proposal into a path outside the space is refused. Only an administrator
 writes a charter, and approving needs `xixo:resources:command` and an operator of both machines, as
-any move does. `saveFeed` with `spaceId` writes a charter, `proposals` lists the queue, and
-`decideProposal` approves or declines. See the [GraphQL reference](/reference/graphql/).
+any move does. `setSpace` makes a folder a space, `saveFeed` with `spaceId` writes a charter, `proposals` lists
+the queue, and `decideProposal` approves or declines. See the [GraphQL reference](/reference/graphql/).
 
 ### Tools a machine offers
 

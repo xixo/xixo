@@ -11,10 +11,9 @@ class ProposalTest < ActiveSupport::TestCase
     @media = machine_on(@tenant, key: "media", folders: [ "/srv/xixo" ])
 
     Tenant.switch(@tenant) do
-      @media.greeted!({ "folders" => [ "/srv/xixo" ], "writable" => [ "/srv/xixo" ], "spaces" => [ "/srv/xixo" ],
-                        "details" => { "kind" => "server" } }, session: "s1")
+      @media.greeted!({ "folders" => [ "/srv/xixo" ], "writable" => [ "/srv/xixo" ], "details" => { "kind" => "server" } }, session: "s1")
       @mac.greeted!({ "folders" => [ "/Users/jon/Desktop" ], "writable" => [ "/Users/jon/Desktop" ] }, session: "s2")
-      @space = Resource::Filesystem.find_by!(via_id: @media.id)
+      @space = Resource::Filesystem.find_by!(via_id: @media.id).space!(true, grant: Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => "bob", "scope" => Grant::SCOPES.join(" "))))
       @desktop = Resource::Filesystem.find_by!(via_id: @mac.id)
       @shot = Reference.discover!(resource: @desktop, locator: { "path" => "Screenshot 2026-11-29.png" }, locator_key: "Screenshot 2026-11-29.png",
                                   mime: "image/png", title: "Screenshot 2026-11-29.png").feed
@@ -25,14 +24,26 @@ class ProposalTest < ActiveSupport::TestCase
 
   teardown { Current.reset }
 
-  test "a folder named with :space in the link-up command is a space, and only a writable one" do
+  test "an administrator makes a writable folder on a machine that keeps files into a space, and a read-only one is refused" do
     Tenant.switch(@tenant) do
       assert_equal [ "/srv/xixo" ], @media.reload.spaces
       assert @space.space?
       assert_not @desktop.space?
 
-      @media.greeted!({ "folders" => [ "/srv/xixo" ], "writable" => [], "spaces" => [ "/srv/xixo" ] }, session: "s3")
+      refused = assert_raises(Resource::Refused) { @desktop.space!(true, grant: grant) }
+      assert_match(/does not keep files/, refused.message)
+      refused = assert_raises(Resource::Refused) { @space.space!(true, grant: grant(subject: "carol", scopes: Grant::SIGN_IN)) }
+      assert_match(/only an administrator/, refused.message)
+
+      @media.greeted!({ "folders" => [ "/srv/xixo" ], "writable" => [], "details" => { "kind" => "server" } }, session: "s3")
+      assert_not @space.reload.space?
       assert_equal [], @media.reload.spaces
+      assert_match(/read-only/, assert_raises(Resource::Refused) { @space.space!(true, grant: grant) }.message)
+
+      @media.greeted!({ "folders" => [ "/srv/xixo" ], "writable" => [ "/srv/xixo" ], "details" => { "kind" => "server" } }, session: "s4")
+      assert @space.reload.space?
+      @space.space!(false, grant: grant)
+      assert_not @space.reload.space?
     end
   end
 
@@ -104,18 +115,62 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
+  test "a charter set to organize starts each move as it proposes it, up to the run's caps, and the rest wait for a person" do
+    Tenant.switch(@tenant) do
+      charter = Feed.create!(type: Feed::ADDRESS, key: "/space-media-xixo", title: "Charter", space: @space)
+      charter.create_schedule!(prompt: "Everything from the Desktop.", speaks_for: "alice", organizes: true, moves_per_run: 2,
+                               bytes_per_run: 1.megabyte)
+      run = charter.analyses.create!(cause: "schedule", status: "running")
+      desktop = @desktop
+      small = (1..3).map do |n|
+        Reference.discover!(resource: desktop, locator: { "path" => "note#{n}.txt", "size" => 100 }, locator_key: "note#{n}.txt",
+                            mime: "text/plain", title: "note#{n}.txt").feed
+      end
+      big = Reference.discover!(resource: desktop, locator: { "path" => "film.mov", "size" => 2.megabytes }, locator_key: "film.mov",
+                                mime: "video/quicktime", title: "film.mov").feed
+
+      as(charter, analysis: run) do
+        first = propose(small[0], "Notes")
+        assert_equal [ "moving", "the space organizes, so the move started" ], first.values_at("status", "note")
+        assert first["run"].present?
+
+        heavy = propose(big, "Films")
+        assert_equal "proposed", heavy["status"]
+        assert_match(/bytes, the space's cap/, heavy["note"])
+
+        second = propose(small[1], "Notes")
+        assert_equal "moving", second["status"]
+
+        third = propose(small[2], "Notes")
+        assert_equal "proposed", third["status"]
+        assert_match(/moved its 2 files, the space's cap/, third["note"])
+      end
+
+      assert_equal [ "moving", "proposed", "moving", "proposed" ], Proposal.order(:id).pluck(:status)
+      assert_equal [ Proposal::CHARTER, Proposal::CHARTER ], Proposal.where(status: "moving").pluck(:decided_by)
+      assert_equal 2, Run.where(kind: "move").count
+      assert_equal [ 100, 2.megabytes, 100, 100 ], Proposal.order(:id).pluck(:size)
+    end
+  end
+
   private
 
-    def grant(subject: "alice")
-      Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => subject, "scope" => Grant::SCOPES.join(" ")))
+    def propose(feed, into)
+      JSON.parse(Tool::Space.call(server_context: {}, do: "propose", id: feed.id.to_s, into: into, reason: "It belongs there.").content.first[:text])
     end
 
-    def as(charter)
+    def grant(subject: "alice", scopes: Grant::SCOPES)
+      Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => subject, "scope" => scopes.join(" ")))
+    end
+
+    def as(charter, analysis: nil)
       Current.grant = charter.grant(scopes: Feed::FILING_SCOPES, speaking_for: "alice")
       Current.acting_for = charter.id
+      Current.analysis = analysis
       yield
     ensure
       Current.grant = nil
       Current.acting_for = nil
+      Current.analysis = nil
     end
 end

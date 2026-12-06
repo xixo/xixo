@@ -35,12 +35,12 @@ class PlanTest < ActiveSupport::TestCase
     assert_not keep.on
 
     steady = Plan.lines({ "kind" => "laptop" }, folders: folders, writable: [ "/srv/inbox" ], online: 9).find { |line| line.key == "keep" }
-    assert_equal "Keep files in inbox.", steady.says
+    assert_equal "Keep files, and host spaces, in inbox.", steady.says
     assert_equal "It has been online 9 of the last 10 days.", steady.why
     assert steady.on
 
     server = Plan.lines({ "kind" => "server" }, folders: folders, writable: folders, online: 0).find { |line| line.key == "keep" }
-    assert_equal "Keep files in media and inbox.", server.says
+    assert_equal "Keep files, and host spaces, in media and inbox.", server.says
     assert_equal "It is a server.", server.why
 
     local = Plan.lines({}, folders: folders, writable: [ "/srv/inbox" ], online: 0, local: true).find { |line| line.key == "keep" }

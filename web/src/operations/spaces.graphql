@@ -6,6 +6,7 @@ query Proposals($spaceId: ID!) {
     reason
     fromKey
     fromPath
+    size
     createdAt
     decidedAt
     decidedBy
@@ -30,6 +31,16 @@ mutation DecideProposal($id: ID!, $approve: Boolean!) {
         id
         status
       }
+    }
+  }
+}
+
+mutation SetSpace($id: ID!, $space: Boolean!) {
+  setSpace(input: { id: $id, space: $space }) {
+    resource {
+      id
+      key
+      space
     }
   }
 }

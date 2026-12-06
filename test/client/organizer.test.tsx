@@ -45,6 +45,9 @@ describe('the organizer', () => {
             prompt: 'Screenshots by month.',
             turns: null,
             interval: 3600,
+            organizes: false,
+            movesPerRun: 20,
+            bytesPerRun: '2147483648',
             scheduled: true,
             pausedAt: null,
             nextRunAt: null,
@@ -135,6 +138,9 @@ describe('the organizer', () => {
       spaceId: '12',
       prompt: 'Screenshots by month.',
       interval: 3600,
+      organizes: false,
+      movesPerRun: 20,
+      bytesPerRun: '2147483648',
     })
   })
 

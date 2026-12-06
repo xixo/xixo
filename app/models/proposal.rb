@@ -19,22 +19,29 @@ class Proposal < ApplicationRecord
   scope :newest_first, -> { reorder(id: :desc) }
   scope :visible_to, ->(grant) { where(feed_id: Feed.readable_by(grant).select(:id)) }
 
+  CHARTER = "charter".freeze
+
   def self.propose!(space:, feed:, into:, reason:, analysis: nil)
     original = feed.references.originals.where(gone_at: nil).first
     held = open.find_or_initialize_by(space: space, feed: feed)
     held.assign_attributes(into: into.to_s, reason: reason.to_s.squish.truncate(MOST_REASON), analysis: analysis,
-                           from_resource: original&.resource, from_path: original&.locator_key)
+                           from_resource: original&.resource, from_path: original&.locator_key,
+                           size: original&.locator.to_h["size"])
     held.save!
     held
   end
 
+  def self.moved_by(analysis)
+    where(analysis: analysis).where.not(status: [ OPEN, "declined" ])
+  end
+
   def open? = status == OPEN
 
-  def approve!(grant)
+  def approve!(grant, by: nil)
     raise Resource::Refused, "proposal #{id} was already #{status}" unless open?
 
     started = Move.start!(grant: grant, destination: space, into: into.presence, feeds: { "id" => [ feed_id.to_s ] })
-    update!(status: "moving", run: started, decided_by: grant&.speaks_for, decided_at: Time.current)
+    update!(status: "moving", run: started, decided_by: by || grant&.speaks_for, decided_at: Time.current)
     self
   end
 

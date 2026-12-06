@@ -13,8 +13,10 @@ module Tool
       folder resource, the files there that have no proposal yet, newest first, up to 40, each with
       its id, path, content type, when it was added, and a gist. do=propose with id, into, and reason
       proposes moving that one file into the space, into a folder path inside it such as
-      Finance/2026, keeping the file's name. A person approves the proposal before anything moves.
-      Nothing here moves, renames, or deletes, and into never leaves the space.
+      Finance/2026, keeping the file's name. A person approves the proposal before anything moves,
+      unless the space is set to organize, in which case the move starts at once until the run's cap
+      on moves or bytes is reached, and the answer says which. Nothing here renames or deletes, and
+      into never leaves the space.
     TEXT
 
     input_schema(
@@ -46,12 +48,15 @@ module Tool
       arguments[:do].to_s == "propose" ? "proposed moving #{named(arguments[:id])} into #{arguments[:into].presence || 'the top of the space'}" : "looked at #{arguments[:folder].presence || 'the space'}"
     end
 
-    def self.charter_space!
+    def self.charter!
       charter = Feed.find_by(id: Current.acting_for)
-      space = charter&.space
-      raise ArgumentError, "only a charter run uses space" if charter.nil? || !charter.charter? || space.nil?
+      raise ArgumentError, "only a charter run uses space" if charter.nil? || !charter.charter? || charter.space.nil?
 
-      space
+      charter
+    end
+
+    def self.charter_space!
+      charter!.space
     end
 
     def self.looked(space, folder)
@@ -90,8 +95,29 @@ module Tool
 
       held = Proposal.propose!(space: space, feed: feed, into: ::Move.folder_inside!(into, "into"), reason: reason,
                                analysis: Current.analysis)
+      told = { proposal: held.id.to_s, file: feed.id.to_s, into: held.into, status: held.status }
+      schedule = charter!.schedule
+      return told.merge(note: "a person approves it before it moves") unless schedule&.organizes?
 
-      { proposal: held.id.to_s, file: feed.id.to_s, into: held.into, status: held.status }
+      organized(held, schedule, told)
+    end
+
+    def self.organized(held, schedule, told)
+      moved = Proposal.moved_by(Current.analysis)
+      if moved.count >= schedule.moves_allowed
+        return told.merge(note: "this run has moved its #{schedule.moves_allowed} files, the space's cap, so this one " \
+                                "and any more wait for a person. Stop proposing.")
+      end
+
+      if moved.sum(:size) + held.size.to_i > schedule.bytes_allowed
+        return told.merge(note: "this run has moved its #{schedule.bytes_allowed} bytes, the space's cap, so this " \
+                                "one and any more wait for a person. Stop proposing.")
+      end
+
+      held.approve!(Current.grant, by: Proposal::CHARTER)
+      told.merge(status: held.status, run: held.run_id.to_s, note: "the space organizes, so the move started")
+    rescue Resource::Refused, ArgumentError => e
+      told.merge(note: "it waits for a person, since the move could not start: #{e.message}")
     end
   end
 end

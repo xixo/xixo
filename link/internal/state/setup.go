@@ -15,10 +15,7 @@ import (
 	"github.com/xixo/xixo/link/internal/folders"
 )
 
-const (
-	writableSuffix = ":rw"
-	spaceSuffix    = ":space"
-)
+const writableSuffix = ":rw"
 
 var account = regexp.MustCompile(`(?i)\A[a-z_][a-z0-9_.-]{0,31}\z`)
 
@@ -35,9 +32,7 @@ func unshareable(path string) error {
 }
 
 func Folder(arg string) (folders.Shared, error) {
-	path, space := strings.CutSuffix(arg, spaceSuffix)
-	path, writable := strings.CutSuffix(path, writableSuffix)
-	writable = writable || space
+	path, writable := strings.CutSuffix(arg, writableSuffix)
 
 	if err := unshareable(path); err != nil {
 		return folders.Shared{}, err
@@ -58,7 +53,7 @@ func Folder(arg string) (folders.Shared, error) {
 		return folders.Shared{}, fmt.Errorf("%s is a file. Name the folder that holds it instead", path)
 	}
 
-	return folders.Shared{Path: path, Writable: writable, Space: space}, nil
+	return folders.Shared{Path: path, Writable: writable}, nil
 }
 
 func Setup(path, xixo, issuer string, args []string) (*Config, error) {
@@ -88,7 +83,7 @@ func Setup(path, xixo, issuer string, args []string) (*Config, error) {
 				return nil, err
 			}
 
-			if shared.Writable || shared.Space {
+			if shared.Writable {
 				listed = append(listed, shared)
 			} else {
 				listed = append(listed, shared.Path)

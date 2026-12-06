@@ -688,7 +688,8 @@ CREATE TABLE public.proposals (
     decided_by character varying,
     decided_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    size bigint
 );
 
 ALTER TABLE ONLY public.proposals FORCE ROW LEVEL SECURITY;
@@ -868,7 +869,10 @@ CREATE TABLE public.schedules (
     ran_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    speaks_for character varying
+    speaks_for character varying,
+    organizes boolean DEFAULT false NOT NULL,
+    moves_per_run integer,
+    bytes_per_run bigint
 );
 
 ALTER TABLE ONLY public.schedules FORCE ROW LEVEL SECURITY;
@@ -2883,6 +2887,7 @@ CREATE POLICY tenant_isolation ON public.tallies USING ((tenant_id = (NULLIF(cur
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261205230000'),
 ('20261205213000'),
 ('20261205210000'),
 ('20261201030000'),

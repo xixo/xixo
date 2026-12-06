@@ -82,8 +82,23 @@ class Resource
       machine.present? && machine.writable_folders.include?(folder)
     end
 
+    SPACE = "space".freeze
+
     def space?
-      machine.present? && machine.spaces.include?(folder)
+      details.to_h[SPACE] == true && writable? && machine.keeps?
+    end
+
+    def space!(on, grant:)
+      raise Resource::Refused, "only an administrator makes a folder xixo's space. #{Grant::ADMINISTERING}" unless grant&.administers?
+      raise Resource::Refused, "#{key} is not a folder a machine shares" if machine.nil?
+
+      if on
+        raise Resource::Refused, "#{machine.key} shares #{folder} read-only. Run the link-up command on it again with the folder followed by :rw" unless writable?
+        raise Resource::Refused, "#{machine.key} does not keep files, so it hosts no space. Its plan says why" unless machine.keeps?
+      end
+
+      update!(details: details.to_h.merge(SPACE => on == true))
+      self
     end
 
     def charter

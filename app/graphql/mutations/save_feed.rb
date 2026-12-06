@@ -20,6 +20,13 @@ module Mutations
                           "says how the space is organized, and each run proposes moves for a person to approve. " \
                           "Only an administrator writes a charter."
 
+    argument :organizes, Boolean, required: false,
+             description: "For a charter: true lets its moves start as it proposes them, up to the caps. False, the " \
+                          "default, leaves every proposal for a person."
+    argument :moves_per_run, Integer, required: false, description: "For a charter that organizes: the most files one run moves. Null gets 20."
+    argument :bytes_per_run, GraphQL::Types::BigInt, required: false,
+             description: "For a charter that organizes: the most bytes one run moves. Null gets 2 GB."
+
     field :feed, Types::FeedType, null: true
 
     def resolve(id: nil, key: nil, title: nil, prompt: nil, turns: nil, interval: nil, view: nil, space_id: nil, **given)
@@ -34,7 +41,7 @@ module Mutations
       refused("a view has no prompt") if feed.view? && prompt.present?
       refused(feed.errors.full_messages.join(", ")) unless feed.save
 
-      settle(feed, prompt: prompt, turns: turns, interval: interval) unless feed.view?
+      settle(feed, prompt: prompt, turns: turns, interval: interval, **given.slice(:organizes, :moves_per_run, :bytes_per_run)) unless feed.view?
 
       { feed: feed }
     end
@@ -66,12 +73,16 @@ module Mutations
           "slice" => (narrowed.stored unless narrowed.empty?) }.compact
       end
 
-      def settle(feed, prompt:, turns:, interval:)
+      def settle(feed, prompt:, turns:, interval:, **organizing)
         held = feed.schedule || feed.build_schedule(prompt: "")
         held.prompt = prompt if prompt
         held.turns = turns if turns
         held.interval = interval.to_i.positive? ? interval : nil
         held.speaks_for = context[:grant].speaks_for if feed.charter?
+        refused("only a charter organizes") if organizing.any? && !feed.charter?
+        held.organizes = organizing[:organizes] == true if organizing.key?(:organizes)
+        held.moves_per_run = organizing[:moves_per_run].to_i.positive? ? organizing[:moves_per_run] : nil if organizing.key?(:moves_per_run)
+        held.bytes_per_run = organizing[:bytes_per_run].to_i.positive? ? organizing[:bytes_per_run] : nil if organizing.key?(:bytes_per_run)
 
         refused(held.errors.full_messages.join(", ")) unless held.save
       end

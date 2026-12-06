@@ -74,8 +74,9 @@ module Types
           description: "For a model backend, which of its models describes images, or why none does and " \
                        "which model to set. Empty for every other type."
     field :space, Boolean, null: false,
-          description: "Whether it is a folder a machine gave to xixo as a space, named with :space in the link-up " \
-                       "command. xixo organizes a space: a charter proposes moves into it, and a person approves them."
+          description: "Whether it is xixo's space: a writable folder on a machine that keeps files, which an " \
+                       "administrator chose with setSpace. xixo organizes a space: a charter proposes moves into it, " \
+                       "and a person approves them."
     field :charter, Types::FeedType,
           description: "The address whose schedule holds the space's charter, for a folder that is a space with one."
     field :movable, Boolean, null: false,

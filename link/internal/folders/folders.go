@@ -43,7 +43,6 @@ var (
 type Shared struct {
 	Path     string `json:"path"`
 	Writable bool   `json:"writable"`
-	Space    bool   `json:"space,omitempty"`
 }
 
 func (s *Shared) UnmarshalJSON(raw []byte) error {
@@ -61,13 +60,10 @@ func (s *Shared) UnmarshalJSON(raw []byte) error {
 	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(&held); err != nil {
-		return fmt.Errorf(`a folder is a path or {"path": ..., "writable": true, "space": true}: %w`, err)
+		return fmt.Errorf(`a folder is a path or {"path": ..., "writable": true}: %w`, err)
 	}
 
 	*s = Shared(held)
-	if s.Space {
-		s.Writable = true
-	}
 
 	return nil
 }
@@ -83,7 +79,6 @@ func ReadOnly(paths ...string) []Shared {
 
 type Folders struct {
 	held     map[string]string
-	space    map[string]bool
 	writable map[string]bool
 	name     []string
 	lock     sync.Mutex
@@ -112,16 +107,12 @@ type Query struct {
 }
 
 func New(configured []Shared) *Folders {
-	held := &Folders{held: map[string]string{}, writable: map[string]bool{}, space: map[string]bool{}, pinned: map[string]string{}}
+	held := &Folders{held: map[string]string{}, writable: map[string]bool{}, pinned: map[string]string{}}
 
 	for _, folder := range configured {
 		cleaned := filepath.Clean(folder.Path)
-		if folder.Writable || folder.Space {
+		if folder.Writable {
 			held.writable[cleaned] = true
-		}
-
-		if folder.Space {
-			held.space[cleaned] = true
 		}
 
 		if _, seen := held.held[cleaned]; seen {
@@ -155,17 +146,6 @@ func (f *Folders) Writable() []string {
 	held := []string{}
 	for _, name := range f.name {
 		if f.writable[name] {
-			held = append(held, name)
-		}
-	}
-
-	return held
-}
-
-func (f *Folders) Spaces() []string {
-	held := []string{}
-	for _, name := range f.name {
-		if f.space[name] {
 			held = append(held, name)
 		}
 	}

@@ -83,9 +83,6 @@ func status(ctx context.Context, configPath, stateDir string, out io.Writer) err
 		if folder.Writable {
 			access = style.Yellow("read and write")
 		}
-		if folder.Space {
-			access = style.Yellow("xixo's space")
-		}
 
 		row(label, fmt.Sprintf("%-*s  %s", width, terminal.Printable(folder.Path), access))
 	}

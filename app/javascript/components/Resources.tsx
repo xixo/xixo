@@ -49,6 +49,7 @@ import {
   SetDefaultStorageDocument,
   SetFolderForEveryoneDocument,
   SetMachinePlanDocument,
+  SetSpaceDocument,
   SetSyncIntervalDocument,
   SyncResourceDocument,
 } from 'xixo'
@@ -541,6 +542,7 @@ export function Resources() {
   const [history, setHistory] = useState<Resource | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
   const [organizing, setOrganizing] = useState<Resource | null>(null)
+  const spacing = useAloud(SetSpaceDocument, 'That could not be changed.')
   const arrived = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -662,6 +664,10 @@ export function Resources() {
       }),
     putAway,
     organize: (resource) => setOrganizing(resource),
+    setSpace: async (resource, space) => {
+      const answered = await spacing.execute({ id: resource.id, space })
+      if (answered) refetch()
+    },
     remove: (resource) => setDeleting(resource),
     showTo: async (resource, everyone) => {
       const answered = await audience.execute({ id: resource.id, everyone })
@@ -959,6 +965,7 @@ interface Acts {
   history: (resource: Resource) => void
   move: (resource: Resource) => void
   organize: (resource: Resource) => void
+  setSpace: (resource: Resource, space: boolean) => void
   putAway: (resource: Resource, archived: boolean) => void
   remove: (resource: Resource) => void
   showTo: (resource: Resource, everyone: boolean) => void
@@ -1007,7 +1014,6 @@ function MachineCard({
   )
   const rest = placed(group.rows.filter((resource) => !shown.has(resource.id)))
   const writable = new Set(machine?.writable ?? [])
-  const spaces = new Set(machine?.spaces ?? [])
 
   return (
     <section
@@ -1078,14 +1084,12 @@ function MachineCard({
               aria-label={`Folders ${resource.key} shares`}
             >
               {shared.map(({ folder, held }) => {
-                const mode: Mode = spaces.has(folder)
-                  ? 'space'
-                  : writable.has(folder)
-                    ? 'write'
-                    : 'read'
+                const mode: Mode = writable.has(folder) ? 'write' : 'read'
 
                 return held.length > 0 ? (
-                  held.map((folderResource) => row(folderResource, mode))
+                  held.map((folderResource) =>
+                    row(folderResource, folderResource.space ? 'space' : mode),
+                  )
                 ) : (
                   <Unheld key={folder} folder={folder} mode={mode} />
                 )
@@ -1462,6 +1466,14 @@ function More({
               onClick={() => acts.organize(resource)}
             >
               Organize…
+            </Menu.Item>
+          )}
+          {administrator && resource.movable && (
+            <Menu.Item
+              leftSection={<IconSparkles size={15} />}
+              onClick={() => acts.setSpace(resource, !resource.space)}
+            >
+              {resource.space ? 'Stop organizing it' : "Make it xixo's space"}
             </Menu.Item>
           )}
           {resource.manageable &&

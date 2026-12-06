@@ -80,6 +80,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `setFolderForEveryone`<br />`input: SetFolderForEveryoneInput!` | [`SetFolderForEveryonePayload`](#setfolderforeveryonepayload) | `xixo:resources:command` | Chooses who sees a folder that a machine shares, and what xixo cataloged from it: everyone here, or only the people who operate the machine. A folder joins the catalog for its machine's operators. Only an administrator who sees the folder changes this. |
 | `setMachinePlan`<br />`input: SetMachinePlanInput!` | [`SetMachinePlanPayload`](#setmachineplanpayload) | `xixo:resources:command` | Turns one line of a machine's plan on or off: catalog, keep, extract, or models. A line that is not possible stays off. The change takes effect at once, without touching the machine. |
 | `setSetting`<br />`input: SetSettingInput!` | [`SetSettingPayload`](#setsettingpayload) | `xixo:settings:write` |  |
+| `setSpace`<br />`input: SetSpaceInput!` | [`SetSpacePayload`](#setspacepayload) | `xixo:resources:command` | Makes a folder a machine shares writable into xixo's space, or takes that back. A space is a folder xixo organizes: a charter proposes moves into it, and a person approves them. The machine must share the folder writable and keep files. Only an administrator changes this. |
 | `setSyncInterval`<br />`input: SetSyncIntervalInput!` | [`SetSyncIntervalPayload`](#setsyncintervalpayload) | `xixo:resources:command` |  |
 | `snapshotUrl`<br />`input: SnapshotUrlInput!` | [`SnapshotUrlPayload`](#snapshoturlpayload) | `xixo:catalog:write` |  |
 | `splitReference`<br />`input: SplitReferenceInput!` | [`SplitReferencePayload`](#splitreferencepayload) | `xixo:catalog:write` |  |
@@ -610,7 +611,7 @@ What xixo link on a machine last said about it. Resolves only for a token carryi
 | `seenAt` | `ISO8601DateTime` | When xixo link last said anything. |
 | `serial` | `BigInt` | The serial of the release xixo link runs, when it knows it. |
 | `services` | [`[MachineService!]!`](#machineservice) | Model servers xixo link found listening on the machine. |
-| `spaces` | `[String!]!` | The shared folders the machine gave to xixo as spaces, named with :space in the link-up command. A space is writable, and a charter on it proposes what moves in. |
+| `spaces` | `[String!]!` | The shared folders that are xixo's spaces on this machine: writable folders an administrator chose with setSpace, on a machine whose plan keeps files. A charter on each proposes what moves in. |
 | `system` | `String` | The system and its version it reported when it linked up, such as macOS 26.0. |
 | `tools` | `[String!]!` | The tools the machine offers to MCP clients through xixo: browse, search, read, extract, write when it shares a folder writable, and models when its plan runs them. |
 | `unread` | `[String!]!` | The kinds of file xixo link cannot read, because the machine lacks their programs. Such a file on this machine is read by a machine that reads for others when this one lends its files, and otherwise waits until this one can read it. |
@@ -753,6 +754,7 @@ A move a space's charter proposed: one file, the folder inside the space it belo
 | `into` | `String!` | The folder inside the space, empty for its top. |
 | `reason` | `String!` | Why the charter put it there, in a sentence. |
 | `run` | [`Run`](#run) | The move run, once approved. |
+| `size` | `BigInt` | The file's size in bytes, when its folder reported one. |
 | `status` | `String!` | proposed, approved, declined, moving, done, or failed. |
 
 ### Reference
@@ -845,7 +847,7 @@ Resolves only for a token carrying `xixo:resources:read`.
 | `routable` | `Boolean!` | Whether it can be reached through a transport, such as a machine running xixo link. |
 | `settings` | `JSON!` | What each field the type declares holds, for the fields kept in the clear. Nothing held encrypted is ever read back. |
 | `sight` | `String` | For a model backend, which of its models describes images, or why none does and which model to set. Empty for every other type. |
-| `space` | `Boolean!` | Whether it is a folder a machine gave to xixo as a space, named with :space in the link-up command. xixo organizes a space: a charter proposes moves into it, and a person approves them. |
+| `space` | `Boolean!` | Whether it is xixo's space: a writable folder on a machine that keeps files, which an administrator chose with setSpace. xixo organizes a space: a charter proposes moves into it, and a person approves them. |
 | `syncInterval` | `Int` |  |
 | `syncable` | `Boolean!` | Whether it enumerates what it holds. One that does not, like a browser, can neither be synced nor kept on a schedule. |
 | `syncedAt` | `ISO8601DateTime` |  |
@@ -914,9 +916,12 @@ Resolves only for a token carrying `xixo:catalog:read`.
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `bytesPerRun` | `BigInt!` | For a charter that organizes: the most bytes one run moves. |
 | `id` | `ID!` |  |
 | `interval` | `Int` | Seconds between runs. Null when it only runs by hand. |
+| `movesPerRun` | `Int!` | For a charter that organizes: the most files one run moves. |
 | `nextRunAt` | `ISO8601DateTime` |  |
+| `organizes` | `Boolean!` | For a charter: whether its moves start as it proposes them, up to the caps, instead of waiting for a person. |
 | `pausedAt` | `ISO8601DateTime` |  |
 | `prompt` | `String!` |  |
 | `ranAt` | `ISO8601DateTime` |  |
@@ -1054,6 +1059,15 @@ Autogenerated return type of SetSetting.
 | --- | --- | --- |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `setting` | [`Setting!`](#setting) |  |
+
+### SetSpacePayload
+
+Autogenerated return type of SetSpace.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `resource` | [`Resource!`](#resource) |  |
 
 ### SetSyncIntervalPayload
 
@@ -1499,10 +1513,13 @@ Autogenerated input type of SaveFeed
 
 | Argument | Type | Description |
 | --- | --- | --- |
+| `bytesPerRun` | `BigInt` | For a charter that organizes: the most bytes one run moves. Null gets 2 GB. |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `id` | `ID` | Left off, a feed is created. |
 | `interval` | `Int` | Seconds between runs. Zero or null runs it only by hand. |
 | `key` | `String` | Its address, as /buy. |
+| `movesPerRun` | `Int` | For a charter that organizes: the most files one run moves. Null gets 20. |
+| `organizes` | `Boolean` | For a charter: true lets its moves start as it proposes them, up to the caps. False, the default, leaves every proposal for a person. |
 | `prompt` | `String` |  |
 | `spaceId` | `ID` | Makes the address the charter of a space, the folder resource with this id. Its prompt says how the space is organized, and each run proposes moves for a person to approve. Only an administrator writes a charter. |
 | `timeout` | `Int` | Seconds an analysis of it may run, from a minute to a day. Null gets the default. |
@@ -1578,6 +1595,16 @@ Autogenerated input type of SetSetting
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `key` | `String!` |  |
 | `value` | `String!` |  |
+
+### SetSpaceInput
+
+Autogenerated input type of SetSpace
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
+| `space` | `Boolean!` | True makes the folder a space. False stops organizing it. |
 
 ### SetSyncIntervalInput
 

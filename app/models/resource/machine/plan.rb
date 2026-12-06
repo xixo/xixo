@@ -42,7 +42,7 @@ class Resource
                           why: "It shares no folder writable. Run the link-up command on it again with a folder followed by :rw.")
         end
 
-        says = "Keep files in #{writable.map { |path| File.basename(path) }.to_sentence}."
+        says = "Keep files, and host spaces, in #{writable.map { |path| File.basename(path) }.to_sentence}."
         return Line.new(key: "keep", says: says, why: "It is the server's own machine.", on: true, possible: true) if local
         return Line.new(key: "keep", says: says, why: "It is a server.", on: true, possible: true) if about["kind"] == "server"
 

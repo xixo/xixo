@@ -19,7 +19,6 @@ class Resource
           "hostname" => text(said["hostname"]),
           "folders" => folders(said["folders"]),
           "writable" => folders(said["writable"]) & folders(said["folders"]),
-          "spaces" => folders(said["spaces"]) & folders(said["writable"]) & folders(said["folders"]),
           "details" => described,
           "services" => described["services"],
           "extractors" => described["readers"],

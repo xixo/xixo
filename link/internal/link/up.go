@@ -56,7 +56,6 @@ type Description struct {
 	Arch     string        `json:"arch"`
 	Folders  []string      `json:"folders"`
 	Writable []string      `json:"writable"`
-	Spaces   []string      `json:"spaces"`
 	Details  machine.About `json:"details"`
 }
 
@@ -66,17 +65,13 @@ var Describe = func(ctx context.Context, version string, folders, readers []stri
 
 func Described(ctx context.Context, config *state.Config, version string, readers []string) Description {
 	hostname, _ := os.Hostname()
-	held := Description{Hostname: strings.TrimSpace(hostname), OS: runtime.GOOS, Arch: runtime.GOARCH, Folders: []string{}, Writable: []string{}, Spaces: []string{}}
+	held := Description{Hostname: strings.TrimSpace(hostname), OS: runtime.GOOS, Arch: runtime.GOARCH, Folders: []string{}, Writable: []string{}}
 
 	for _, folder := range config.Folders {
 		held.Folders = append(held.Folders, folder.Path)
 
-		if folder.Writable || folder.Space {
+		if folder.Writable {
 			held.Writable = append(held.Writable, folder.Path)
-		}
-
-		if folder.Space {
-			held.Spaces = append(held.Spaces, folder.Path)
 		}
 	}
 

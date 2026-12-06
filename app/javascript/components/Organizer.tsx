@@ -4,6 +4,8 @@ import {
   Group,
   Loader,
   Modal,
+  NumberInput,
+  SegmentedControl,
   Select,
   Stack,
   Text,
@@ -37,6 +39,13 @@ const INTERVALS = [
   { value: '3600', label: 'Every hour' },
   { value: '86400', label: 'Every day' },
   { value: '604800', label: 'Every week' },
+]
+
+const BYTES = [
+  { value: String(500 * 1024 * 1024), label: '500 MB' },
+  { value: String(2 * 1024 * 1024 * 1024), label: '2 GB' },
+  { value: String(10 * 1024 * 1024 * 1024), label: '10 GB' },
+  { value: String(100 * 1024 * 1024 * 1024), label: '100 GB' },
 ]
 
 const STATUS: Record<string, string> = {
@@ -106,12 +115,19 @@ function Charter({
   const held = data?.feed
   const [prompt, setPrompt] = useState('')
   const [interval, setInterval] = useState('0')
+  const [mode, setMode] = useState<'propose' | 'organize'>('propose')
+  const [moves, setMoves] = useState<number | string>(20)
+  const [bytes, setBytes] = useState(BYTES[1].value)
   const save = useAloud(SaveFeedDocument, 'The charter could not be saved.')
   const run = useAloud(RunFeedDocument, 'The charter could not be run.')
 
   useEffect(() => {
     setPrompt(held?.schedule?.prompt ?? '')
     setInterval(String(held?.schedule?.interval ?? 0))
+    setMode(held?.schedule?.organizes ? 'organize' : 'propose')
+    setMoves(held?.schedule?.movesPerRun ?? 20)
+    const kept = String(held?.schedule?.bytesPerRun ?? BYTES[1].value)
+    setBytes(BYTES.some((held) => held.value === kept) ? kept : BYTES[1].value)
   }, [held])
 
   if (key !== '' && loading && !held) return <Loader size="sm" />
@@ -126,6 +142,9 @@ function Charter({
           spaceId: space.id,
           prompt: prompt.trim(),
           interval: Number(interval),
+          organizes: mode === 'organize',
+          movesPerRun: Number(moves) || null,
+          bytesPerRun: bytes,
         })
         if (answered) onChanged()
       }}
@@ -140,6 +159,43 @@ function Charter({
           onChange={(event) => setPrompt(event.currentTarget.value)}
           disabled={!administrator}
         />
+        <Stack gap="var(--s2)">
+          <Text size="sm" fw={600}>
+            What it may do
+          </Text>
+          <SegmentedControl
+            data={[
+              { value: 'propose', label: 'Propose, and I approve' },
+              { value: 'organize', label: 'Organize on its own' },
+            ]}
+            value={mode}
+            onChange={(value) => setMode(value as 'propose' | 'organize')}
+            disabled={!administrator}
+          />
+          {mode === 'organize' && (
+            <Group gap="var(--s3)" align="flex-end" wrap="wrap">
+              <NumberInput
+                label="Moves a run"
+                description="Past this, the rest wait for you."
+                min={1}
+                max={1000}
+                value={moves}
+                onChange={setMoves}
+                disabled={!administrator}
+                w={160}
+              />
+              <Select
+                label="Bytes a run"
+                data={BYTES}
+                value={bytes}
+                onChange={(value) => setBytes(value ?? BYTES[1].value)}
+                allowDeselect={false}
+                disabled={!administrator}
+                w={140}
+              />
+            </Group>
+          )}
+        </Stack>
         <Group justify="space-between" align="flex-end" wrap="wrap">
           <Select
             label="Runs"
@@ -256,6 +312,7 @@ function Queue({ space }: { space: Space }) {
           <Row key={proposal.id} proposal={proposal} space={space}>
             <span className="organizer-status" data-status={proposal.status}>
               {STATUS[proposal.status] ?? proposal.status}
+              {proposal.decidedBy === 'charter' ? ' by the charter' : ''}
               {proposal.decidedAt ? ` · ${ago(proposal.decidedAt)}` : ''}
             </span>
           </Row>

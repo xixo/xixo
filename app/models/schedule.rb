@@ -1,6 +1,8 @@
 class Schedule < ApplicationRecord
   TURNS = 6
   MINIMUM_INTERVAL = 1.minute
+  MOVES_PER_RUN = 20
+  BYTES_PER_RUN = 2.gigabytes
 
   include TenantScoped
 
@@ -10,6 +12,7 @@ class Schedule < ApplicationRecord
   validates :feed_id, uniqueness: { scope: :tenant_id }
   validates :interval, numericality: { greater_than_or_equal_to: MINIMUM_INTERVAL.to_i },
                        allow_nil: true
+  validates :moves_per_run, :bytes_per_run, numericality: { greater_than: 0, only_integer: true }, allow_nil: true
   validate :only_an_address_runs_itself
 
   before_save :keep_next_run
@@ -18,6 +21,10 @@ class Schedule < ApplicationRecord
   scope :due, -> { running.where(next_run_at: ..Time.current) }
 
   def turns_allowed = turns.presence || TURNS
+
+  def moves_allowed = moves_per_run.presence || MOVES_PER_RUN
+
+  def bytes_allowed = bytes_per_run.presence || BYTES_PER_RUN
 
   def scheduled? = interval.present? && paused_at.nil?
 
