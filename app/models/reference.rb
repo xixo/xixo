@@ -43,6 +43,7 @@ class Reference < ApplicationRecord
   }
 
   after_commit :reindex_feed
+  after_commit :arrived_somewhere, on: :create
   after_destroy_commit :forget_bytes_xixo_made
 
   def self.discover!(resource:, locator:, locator_key:, mime: nil, title: nil, role: ORIGINAL)
@@ -270,5 +271,13 @@ class Reference < ApplicationRecord
 
       SearchIndex.index(subject)
       Feed.where(id: feed_id).where.not(embedded_at: nil).update_all(embedded_at: nil)
+    end
+
+  private
+
+    def arrived_somewhere
+      return unless role == ORIGINAL && resource.is_a?(Resource::Filesystem) && feed&.type == Feed::FILE
+
+      Schedule.drawing_from(resource_id).find_each { |schedule| schedule.arrived!(feed_id) }
     end
 end

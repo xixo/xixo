@@ -236,6 +236,12 @@ function Charter({
             )}
           </Group>
         </Group>
+        {held?.schedule?.sources && held.schedule.sources.length > 0 && (
+          <Text size="sm" c="dimmed">
+            Draws from {held.schedule.sources.join(', ')}. A file that arrives
+            there is put to the charter within minutes.
+          </Text>
+        )}
         {!administrator && (
           <Alert variant="light">
             Only an administrator writes a charter. You can approve or decline

@@ -67,6 +67,7 @@ module Tool
                raise(ArgumentError, "no folder resource called #{folder}")
       raise ArgumentError, "#{folder} is the space itself" if source.id == space.id
 
+      charter!.schedule&.learned!(source.id)
       held.merge(folder: source.key, files: candidates(space, source))
     end
 

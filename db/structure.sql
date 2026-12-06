@@ -872,7 +872,10 @@ CREATE TABLE public.schedules (
     speaks_for character varying,
     organizes boolean DEFAULT false NOT NULL,
     moves_per_run integer,
-    bytes_per_run bigint
+    bytes_per_run bigint,
+    sources jsonb DEFAULT '[]'::jsonb NOT NULL,
+    arrived jsonb DEFAULT '[]'::jsonb NOT NULL,
+    arrivals_noticed_at timestamp(6) without time zone
 );
 
 ALTER TABLE ONLY public.schedules FORCE ROW LEVEL SECURITY;
@@ -2887,6 +2890,7 @@ CREATE POLICY tenant_isolation ON public.tallies USING ((tenant_id = (NULLIF(cur
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261206003000'),
 ('20261205230000'),
 ('20261205213000'),
 ('20261205210000'),

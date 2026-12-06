@@ -275,14 +275,35 @@ class AnalyzeFeedJob < ApplicationJob
       })
     end
 
+    def arrived_told
+      ids = Array(analysis&.step_result(Schedule::ARRIVED)).map(&:to_i)
+      feeds = Feed.readable_by(Current.grant).where(id: ids, type: Feed::FILE).includes(references: :resource).to_a
+      return "(none of them is still here)" if feeds.empty?
+
+      feeds.map do |held|
+        original = held.references.find { |reference| reference.role == Reference::ORIGINAL }
+        where = original ? "#{original.resource.key}:#{original.locator_key}" : held.key
+        "- id #{held.id}, #{where}, #{held.mime}, #{(held.summary.presence || held.title).to_s.squish.truncate(160)}"
+      end.join("\n")
+    end
+
     def chartered(grant)
       grant.tools.select { |tool| %w[search feed].include?(tool.tool_name) } + [ Tool::Space ]
     end
 
+    ARRIVED = <<~TEXT.freeze
+      These files just arrived in folders the charter draws from. Decide for each whether it belongs in
+      the space and where, propose the ones that do with space, do=propose, and leave the rest. Do not
+      look through whole folders this time.
+    TEXT
+
     def asked(feed)
       if feed.charter? && feed.schedule
         space = feed.space
-        return [ format(CHARTER, space: space.key, machine: space.machine&.key || "a machine"), feed.schedule.prompt ].join("\n\n")
+        opening = format(CHARTER, space: space.key, machine: space.machine&.key || "a machine")
+        return [ opening, feed.schedule.prompt, ARRIVED, arrived_told ].compact.join("\n\n") if analysis&.cause == "arrival"
+
+        return [ opening, feed.schedule.prompt ].join("\n\n")
       end
 
       return [ feed.schedule.prompt, searchable(feed) ].compact.join("\n\n") if feed.address? && feed.schedule

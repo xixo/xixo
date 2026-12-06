@@ -3,6 +3,11 @@ class Schedule < ApplicationRecord
   MINIMUM_INTERVAL = 1.minute
   MOVES_PER_RUN = 20
   BYTES_PER_RUN = 2.gigabytes
+  SOURCES_KEPT = 20
+  ARRIVALS_KEPT = 200
+  ARRIVALS_SHOWN = 40
+  ARRIVAL_WAIT = 2.minutes
+  ARRIVED = "arrived".freeze
 
   include TenantScoped
 
@@ -46,6 +51,56 @@ class Schedule < ApplicationRecord
     return unless scheduled?
 
     update_columns(next_run_at: Time.current + interval.seconds)
+  end
+
+  def self.drawing_from(resource_id)
+    where("schedules.sources @> ?", [ resource_id.to_s ].to_json)
+  end
+
+  def source_ids
+    Array(sources).map(&:to_s)
+  end
+
+  def learned!(resource_id)
+    held = (source_ids - [ resource_id.to_s ] + [ resource_id.to_s ]).last(SOURCES_KEPT)
+    update_columns(sources: held) unless held == source_ids
+  end
+
+  def arrived!(feed_id)
+    notice = false
+
+    with_lock do
+      notice = arrivals_noticed_at.nil? || arrivals_noticed_at < (ARRIVAL_WAIT * 2).ago
+      update_columns(arrived: (Array(arrived).map(&:to_s) | [ feed_id.to_s ]).last(ARRIVALS_KEPT),
+                     arrivals_noticed_at: notice ? Time.current : arrivals_noticed_at)
+    end
+
+    OrganizeArrivalsJob.set(wait: ARRIVAL_WAIT).perform_later(id) if notice
+  end
+
+  def take_arrivals!(most = ARRIVALS_SHOWN)
+    held = []
+
+    with_lock do
+      pending = Array(arrived).map(&:to_s)
+      held = pending.first(most)
+      update_columns(arrived: pending.drop(most), arrivals_noticed_at: nil)
+    end
+
+    held
+  end
+
+  def arrivals_pending? = Array(arrived).any?
+
+  def run_for_arrivals!(feed_ids)
+    update_columns(ran_at: Time.current)
+    now = Time.current.iso8601(3)
+
+    Analysis.open!(feed: feed, cause: "arrival").tap do |held|
+      held.update_columns(requested_by: speaks_for) if speaks_for.present?
+      held.write_step!(ARRIVED, { "started_at" => now, "finished_at" => now, "result" => feed_ids.first(ARRIVALS_SHOWN) })
+      AnalyzeFeedJob.enqueue(feed, held)
+    end
   end
 
   private

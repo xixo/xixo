@@ -1,5 +1,5 @@
 class Analysis < ApplicationRecord
-  CAUSES = %w[upload sync keep schedule manual ask].freeze
+  CAUSES = %w[upload sync keep schedule manual ask arrival].freeze
   STATUSES = %w[queued running parked done failed cancelled gated].freeze
   PARKED = "parked".freeze
   OPEN = %w[queued running].freeze

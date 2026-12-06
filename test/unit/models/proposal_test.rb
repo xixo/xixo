@@ -175,6 +175,57 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
+  test "a space learns its sources from the charter's looks, and a file arriving in one is put to the charter a little later" do
+    Tenant.switch(@tenant) do
+      charter = Feed.create!(type: Feed::ADDRESS, key: "/space-media-xixo", title: "Charter", space: @space)
+      charter.create_schedule!(prompt: "Screenshots from the Desktop.", speaks_for: "alice")
+
+      as(charter) { Tool::Space.call(server_context: {}, do: "look", folder: @desktop.key) }
+      assert_equal [ @desktop.id.to_s ], charter.schedule.reload.source_ids
+
+      fresh = nil
+      assert_enqueued_with(job: OrganizeArrivalsJob, args: [ charter.schedule.id ]) do
+        fresh = Reference.discover!(resource: @desktop, locator: { "path" => "Screenshot 2026-12-05.png", "size" => 10 }, locator_key: "Screenshot 2026-12-05.png",
+                                    mime: "image/png", title: "Screenshot 2026-12-05.png").feed
+      end
+      assert_equal [ fresh.id.to_s ], charter.schedule.reload.arrived
+
+      assert_no_enqueued_jobs(only: OrganizeArrivalsJob) do
+        Reference.discover!(resource: @desktop, locator: { "path" => "later.png" }, locator_key: "later.png", mime: "image/png", title: "later.png")
+        Reference.discover!(resource: @space, locator: { "path" => "Kept/inside.png" }, locator_key: "Kept/inside.png", mime: "image/png", title: "inside.png")
+      end
+      assert_equal 2, charter.schedule.reload.arrived.size
+
+      charter.schedule.update_columns(arrivals_noticed_at: 10.minutes.ago)
+      assert_enqueued_with(job: OrganizeArrivalsJob, args: [ charter.schedule.id ]) do
+        Reference.discover!(resource: @desktop, locator: { "path" => "stuck.png" }, locator_key: "stuck.png", mime: "image/png", title: "stuck.png")
+      end
+      assert_equal 3, charter.schedule.reload.arrived.size
+      charter.schedule.update_columns(arrived: charter.schedule.arrived + (1..50).map { |n| "9#{n}" })
+      clear_enqueued_jobs
+
+      assert_enqueued_with(job: OrganizeArrivalsJob, args: [ charter.schedule.id ]) { OrganizeArrivalsJob.perform_now(charter.schedule.id) }
+      held = charter.analyses.order(:id).last
+      assert_equal 40, held.step_result(Schedule::ARRIVED).size
+      assert_equal 13, charter.schedule.reload.arrived.size
+      assert_nil charter.schedule.arrivals_noticed_at
+      charter.schedule.update_columns(arrived: [ fresh.id.to_s, charter.schedule.arrived.last ])
+      held.update_columns(status: "done", finished_at: Time.current)
+
+      assert_enqueued_with(job: AnalyzeFeedJob) { OrganizeArrivalsJob.perform_now(charter.schedule.id) }
+      held = charter.analyses.order(:id).last
+      assert_equal [ "arrival", "alice" ], [ held.cause, held.requested_by ]
+      assert_equal 2, held.step_result(Schedule::ARRIVED).size
+      assert_equal [], charter.schedule.reload.arrived
+
+      Current.grant = charter.grant(scopes: Feed::FILING_SCOPES, speaking_for: "alice")
+      told = AnalyzeFeedJob.new(@tenant.id, charter.id, held.id).send(:asked, charter.reload)
+      assert_match(/These files just arrived/, told)
+      assert_match(/id #{fresh.id}, mac-desktop:Screenshot 2026-12-05.png, image\/png/, told)
+      assert_match(/Screenshots from the Desktop\./, told)
+    end
+  end
+
   private
 
     def propose(feed, into)
