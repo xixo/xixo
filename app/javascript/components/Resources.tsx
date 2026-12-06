@@ -1272,7 +1272,8 @@ function MachineDialog({
     machine && (machine.linked || machine.connected || machine.seenAt),
   )
   const addable =
-    (administrator || place.local) && (place.local || place.services.length > 0)
+    (administrator || place.local) &&
+    (place.local || place.services.length > 0 || place.git)
   const shared = sharedAs(place.folders, group.rows)
   const shown = new Set(
     shared.flatMap(({ held }) => held.map((resource) => resource.id)),
