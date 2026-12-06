@@ -146,11 +146,14 @@ module Analyzer
            .sub("- entities:", "#{first.map { |key, said| "- #{key}: #{said}\n" }.join}- entities:")
     end
 
-    WORDS = { type: "array", items: { type: "string" } }.freeze
-
     def summary_schema(first = {})
-      { type: "object", properties: first.merge(entities: WORDS, summary: { type: "string" }, tags: WORDS),
+      { type: "object",
+        properties: first.merge(entities: words(ENTITIES), summary: { type: "string" }, tags: words(SUMMARY_TAGS)),
         required: first.keys.map(&:to_s) + %w[entities summary tags] }
+    end
+
+    def words(most)
+      { type: "array", items: { type: "string" }, maxItems: most }
     end
 
     STOPWORDS = %w[

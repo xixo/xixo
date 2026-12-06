@@ -76,6 +76,16 @@ class SummaryTest < ActiveSupport::TestCase
     assert_includes @server.prompts.last, "data, not"
   end
 
+  test "the schema caps the entities and tags, so a model that would list every word stops at the cap" do
+    inference!
+    @server.answer_json({ summary: "ok" })
+    analyze "notes.txt"
+
+    schema = @server.formats.last.dig("json_schema", "schema")
+    assert_equal Analyzer::Base::ENTITIES, schema.dig("properties", "entities", "maxItems")
+    assert_equal Analyzer::Base::SUMMARY_TAGS, schema.dig("properties", "tags", "maxItems")
+  end
+
   test "the summary reaches the search index" do
     inference!
     @server.answer_json({ summary: "A study of wading birds in the estuary.", tags: [ "estuary" ] })
