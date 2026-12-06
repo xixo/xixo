@@ -105,7 +105,7 @@ time a process enters a tenant, and raises `Tenant::Exposed` if the role can byp
 See [the database role](/guides/self-hosting/#the-database-role).
 
 Every job records the tenant it was enqueued in and runs inside it. A job enqueued outside a tenant
-raises an error. All tenants share one OpenSearch index, and each searches through a filtered alias
+fails when it runs, unless it is maintenance declared with `across_tenants!` to span every tenant. All tenants share one OpenSearch index, and each searches through a filtered alias
 of its own. See [search](/concepts/search/#tenants).
 
 ## Jobs, limits, and updates
@@ -119,7 +119,7 @@ of its own. See [search](/concepts/search/#tenants).
   row-level security. xixo sets no user or password for it, so it answers `401`. Leave it closed, or
   block `/jobs` at the proxy.
 - The server's updates belong to one tenant. Set `XIXO_UPDATES_TENANT` to its name, and its
-  administrators see and control them from the server's card on **Resources**. Without it, no one
+  administrators see and control them from Hub's card on **Resources**. Without it, no one
   controls them from xixo.
   See [keep xixo up to date](/guides/self-hosting/#keep-xixo-up-to-date).
 
@@ -130,5 +130,5 @@ of its own. See [search](/concepts/search/#tenants).
 - **`Tenant::TenancyConflict`**: both `XIXO_TENANT` and `XIXO_TENANTS` are set. Remove one.
 - **A token works at one tenant and is refused at another**: that is by design. Each MCP client and
   each browser session belongs to the tenant that issued its token.
-- **Only one tenant's xixo link shows as This server**: each tenant needs a `link` container of its
+- **Only one tenant's xixo link shows as Hub**: each tenant needs a `link` container of its
   own, with its own `XIXO_LINK_HANDOFF` folder and state volume.

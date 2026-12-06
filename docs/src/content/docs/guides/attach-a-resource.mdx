@@ -8,41 +8,36 @@ You need `xixo:resources:command`, which the browser app asks for at sign-in. A 
 can use also needs an administrator. See
 [who changes a resource](/concepts/resources/#who-changes-a-resource).
 
-**Resources** shows one card per machine. **This server**, the machine xixo runs on, comes first,
-then each [linked machine](/guides/add-a-machine/). Open a machine's card to see the folders and
-model servers on it. A bucket, a mailbox, the web, and most other types are reached from **This
-server**.
+**Resources** shows one card per machine. **Hub**, the machine xixo runs on, comes first, then
+each [linked machine](/guides/add-a-machine/). Choose a machine's name to open its card and see the
+folders and model servers on it. A bucket, a mailbox, the web, and most other types are reached
+from **Hub**, and their rows are in Hub's open card.
 
 ## Attach it
 
 1. Choose your avatar in the top right corner, then **Resources**.
-2. Choose **Add to** followed by the machine's name at the foot of its card.
-3. Pick what to add:
-   - Under **Model servers it found**, choose **Add** to attach an Ollama or LM Studio server in one
-     step. A model server that answers only on its own machine is added through that machine, at
-     `127.0.0.1`. Choose **Set up** instead to open **A model backend** with a **Base URL** to
-     check.
-   - On **This server**, under **Reached from here**, choose a group or **Everything**, then a
-     type.
+2. Choose **Add** at the top of the page and pick **Hub**. You can also open Hub's card and choose
+   **Add to Hub** at its foot.
+3. Under **Reached from here**, choose a group, such as **Where your files live**, **The web**,
+   **Mail, calendars and contacts**, **Models and tools**, or **Where you work**, or choose
+   **Everything**. Then choose a type.
 4. Under **Name it**, fill in the first field. The name must be unique among resources of that type,
    and it cannot be changed later.
 5. Optionally, fill in **Called**, the name shown in listings.
 6. Under **Who can use it**, choose **Everyone here** or **Only me**. See
    [a personal resource](#a-personal-resource).
-7. Fill in the fields under **Connection**. Required fields are marked with an asterisk. Every
+7. Fill in the fields under **Connection**, or **Before you connect** for a type connected through
+   masks. Required fields are marked with an asterisk. Every
    type's fields are in the [resource reference](/reference/resources/).
 8. Choose **Attach it**.
 
-Only an administrator adds anything on a linked machine. A folder a linked machine shares needs no
-step here, since it joins the catalog by itself. See
-[folders it shares](/guides/add-a-machine/#folders-it-shares).
+Nothing is added on a linked machine from here. A folder it shares joins the catalog by itself, and
+its plan adds the model servers it found, which **Model servers it found** lists with the key each
+was added as. See [folders it shares](/guides/add-a-machine/#folders-it-shares).
 
 xixo checks the resource right away. When the check passes, the dialog closes. When it fails, the
 resource is still attached, and the dialog shows **Attached, but it did not answer** with the error.
 See [if it doesn't work](#if-it-doesnt-work).
-
-A model backend added with **Add** has no models yet. Choose **Change** on its row to name a model
-for each role.
 
 :::note
 **Places** with **Name where photos were taken** turned on sends each photo's coordinates to its
@@ -71,7 +66,8 @@ server answers at on the machine itself, such as `http://127.0.0.1:11434/v1`.
 
 ## Check it
 
-Each row shows a resource's name and what it does. A storage resource also shows how many items it
+Open the card of the machine the resource lives on or is reached through. A bucket, a mailbox, or
+the web is on Hub's card. Each row shows a resource's name and what it does. A storage resource also shows how many items it
 holds. A row shows a state only when something needs you, such as **not working**, **offline**, or
 **checking**, with the error below it.
 
@@ -85,7 +81,8 @@ last checked.
 ## Choose the defaults
 
 A tenant has one default storage and one default model backend. The line at the top of
-**Resources** names both, such as **Drops land in files on This server**. Only an administrator
+**Resources** names both, such as **Drops land in Files on Hub** and **Questions go to Local
+models on Hub**. Only an administrator
 changes them, and a personal resource cannot be a default.
 
 - To make a storage resource the default, choose **Take drops** from its **⋯** menu. Uploads that no

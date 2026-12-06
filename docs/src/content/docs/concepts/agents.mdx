@@ -41,8 +41,8 @@ The [MCP reference](/reference/mcp/) lists every verb, command, and input.
 
 ## The agent
 
-xixo runs an agent of its own when it analyzes an address, files a staged file, or looks up a
-question about the world. The agent runs a prompt against the inference resource that serves the
+xixo runs an agent of its own when it analyzes an address, files a staged file, runs a space's
+charter, or looks up a question about the world. The agent runs a prompt against the inference resource that serves the
 `agent` role, and offers the `search`, `feed`, `connect`, and `resource` tools, as far as its scopes
 allow. Without such a resource, xixo skips the agent.
 
@@ -62,6 +62,7 @@ the feed's key, with fixed scopes:
 | --- | --- |
 | An address | `xixo:catalog:read`, `xixo:catalog:write`, `xixo:web:read`, `xixo:resources:read` |
 | Filing a staged file | `xixo:catalog:read`, `xixo:catalog:write`, `xixo:resources:read` |
+| A space's [charter](/concepts/resources/#spaces) | `xixo:catalog:read`, `xixo:catalog:write`, `xixo:resources:read`, with only the `search`, `feed`, and `space` tools |
 | Looking up a question about the world | `xixo:web:read`, `xixo:web:keep`, `xixo:resources:read` |
 
 So the agent can search, read, file, and place feeds, and send read-only commands to resources. It
@@ -94,7 +95,8 @@ resources everyone can use and that person's own
 [personal resources](/concepts/resources/#only-mine-or-everyones), and reads only the feeds that
 person can read.
 
-An analysis started by a sync, a schedule, or another agent records nobody. Its agent reaches only
+An analysis started by a sync, a schedule, or another agent records nobody, except a charter's
+runs, which record the administrator who saved the charter. Its agent reaches only
 what everyone can use. Starting a run on somebody else's feed reaches your resources, never theirs.
 The grant's subject stays `feed:` and the key either way, so the audit trail and the run budget name
 the feed.
@@ -131,7 +133,8 @@ question is answered from the catalog alone.
 `askCatalog` with the note's `feedId` asks a follow-up in the same conversation, once the previous
 question has an answer. A follow-up sees up to eight earlier questions and their answers. **Ask
 again** asks the latest question again. Each answer records the feeds it cited, the note's page
-lists them under the answer, and the note is connected to them.
+lists them under the answer, and the note is connected to them. When an answer read a personal
+file, the note becomes readable only by the person who asked.
 
 ## Feedback
 
@@ -174,7 +177,10 @@ some GraphQL mutations. An event records:
   password, token, credential, authorization, or access key is replaced with `[redacted]`. See
   [errors](/concepts/security/#errors).
 
-The **Activity** page in **Settings** lists the events, one entry for each analysis. The
+The **Activity** page in **Settings** opens with how the catalog was used over the past 7 or 30
+days: questions, searches, calls from agents, what was added, and what waits. Below that it lists
+the events, newest first, which can be narrowed to **allowed**, **refused**, or **failed**, and to
+people, agents, clients, or nobody. Each analysis is one entry. The
 `auditEvents` query returns them to a token with `xixo:catalog:read`, leaving out events about feeds
 the token cannot read. A daily job deletes events older than `XIXO_AUDIT_RETENTION_DAYS`, 90 by
 default, and `0` keeps them forever.

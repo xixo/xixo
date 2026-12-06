@@ -33,7 +33,8 @@ reach**. It opens again when the phone is back online, or when you choose **Try 
 xixo opens and says what it kept:
 
 - A file is added the way a dropped file is, and xixo opens on its item. A file already in the
-  catalog is not stored again.
+  catalog is not stored again. Several files open xixo's home page, which says how many were kept,
+  were already there, or had nowhere to go.
 - A link to a page is rendered when a `web` resource is attached. A link to a file, such as a PDF,
   is fetched into storage.
 - Text, and a link that cannot be rendered or fetched, is kept as a note. The note is named by the
@@ -46,5 +47,7 @@ The same limits apply as for an upload. See [staging](/concepts/adding/#staging)
 - **The sign-in page opens.** The phone was not signed in, and the share was not kept. Sign in,
   then share again.
 - **Your sign-in may read the catalog but not add to it.** Sharing needs `xixo:catalog:write`.
-- **That share could not be kept.** No attached storage accepts it. See
-  [attach a resource](/guides/attach-a-resource/).
+- **That share could not be kept.** No attached storage accepts it, or the text is too long for a
+  note. See [attach a resource](/guides/attach-a-resource/).
+- **Nothing came with that share.** The app shared no file, text, or link. Share again from the
+  item itself.

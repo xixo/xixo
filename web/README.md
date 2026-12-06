@@ -102,7 +102,7 @@ The client uses urql's document cache.
 ## Development
 
 The types come from the schema of the xixo Rails app, so the package is built from a checkout of
-[the xixo repository](https://github.com/xixo/xixo):
+[the xixo repository](https://github.com/xixo/xixo). Run these from the root of the checkout:
 
 ```sh
 bin/rails graphql:dump_schema

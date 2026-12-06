@@ -6,12 +6,18 @@ description: The personal and shared settings, what each one changes, and how a 
 A setting is a named value from a fixed list of choices. The browser app shows them under
 **Settings**, then **Account**. A setting that was never changed reads as its default.
 
+The same page has **Manage account**, which opens your account in masks, where your name, photo,
+password, and passkeys live. **Sign out** signs you out of xixo, and **Everywhere** signs you out of
+everything masks signed you in to.
+
 | Level | Belongs to | Read with | Changed with |
 | --- | --- | --- | --- |
 | `personal` | the person signed in | `xixo:settings:read` | `xixo:settings:write` |
 | `shared` | everyone who signs in | `xixo:settings:read` | `xixo:settings:write` |
 
-The personal settings, such as **How the catalog opens**, change only how the browser app looks. The
+The personal settings change only how the browser app looks. **How the catalog opens** picks a list
+or cards. **Setup checklist** shows or hides the list of what a new install still needs: storage, a
+model server, and an MCP client. The
 shared settings decide how [analysis](/concepts/analysis/#extraction) renders images:
 
 | Setting | Choices | Default |

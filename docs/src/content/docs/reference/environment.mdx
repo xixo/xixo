@@ -145,7 +145,7 @@ and every resource credential.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `XIXO_MCP_LIMIT` | `120` | MCP requests per minute, counted per tenant and per bearer token, or per IP address for a request without one. A request over the limit receives a `429`. `0` refuses every request. |
+| `XIXO_MCP_LIMIT` | `120` | MCP requests per minute, counted per tenant and per bearer token, or per IP address for a request without one. A request over the limit receives a `429`. `0` refuses every request. Git requests to hosted repositories are counted apart, against the same limit. |
 | `XIXO_RUN_BUDGET` | `20` | Syncs, exports, analyses, and moves one person may start over MCP in a tenant per clock hour. `0` removes the limit. See [budgets and gates](/concepts/agents/#budgets-and-gates). |
 | `XIXO_RUN_DEADLINE_HOURS` | `6` | How long a run may stay open. Every 10 minutes, `ExpireOverdueJob` expires any run past its deadline, and any running analysis past its feed's timeout. `0` sets no deadline. |
 | `XIXO_RUN_RETENTION_DAYS` | `14` | How long finished runs are kept. `SweepRunsJob` deletes older ones at 4:20 a.m. `0` keeps them. |
@@ -153,9 +153,10 @@ and every resource credential.
 
 ### Jobs
 
-`./bin/jobs` runs Solid Queue with two worker pools, set in `config/queue.yml`. The first takes
-the `sync`, `export`, `default`, and `move` queues with 5 threads per process. The second takes
-the `analysis` queue.
+`./bin/jobs` runs Solid Queue with up to three worker pools, set in `config/queue.yml`. The first
+takes the `sync`, `export`, `default`, and `move` queues with 5 threads per process. The second
+takes the `analysis` queue. The third takes the built-in masks' `mailers`, `logout`, `streams`, and
+`maintenance` queues with 2 threads, and runs only when `MASKS_ISSUER_TEMPLATE` is unset.
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -170,7 +171,7 @@ the `analysis` queue.
 ### Updates
 
 These connect the server to [xixo-updater](/guides/self-hosting/#keep-xixo-up-to-date). Without an
-updater beside it, the server's card on **Resources** opens to a notice that the server is updated
+updater beside it, Hub's card on **Resources** opens to a notice that the server is updated
 by hand.
 
 | Variable | Default | |

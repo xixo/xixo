@@ -16,7 +16,10 @@ original is removed only when the two match. Folders the move leaves empty are r
   path.
 - The files do not have to be synced first, and a move queues no analysis. The next sync of the
   folder the files went to finds the files that are new to the catalog.
-- The two folders must be on different machines.
+- The two folders must be on different machines. A move from the catalog skips the files that
+  already live on the destination's machine.
+- An ordinary move cannot be undone. A move a [space](/concepts/resources/#spaces) approved can be
+  sent back with **Undo** for 30 days.
 - xixo link never reads the [names it skips](https://github.com/xixo/xixo/tree/main/link#the-conversation-with-xixo),
   such as `.git` and `node_modules`. A move leaves those where they are.
 
@@ -50,13 +53,13 @@ The run's log names each file that stayed, and why.
 
    The list replaces the folders the machine shared before. A folder must exist before it is shared,
    and xixo link's user must be able to write into it.
-2. On **Resources**, check that each machine's card lists the folder with **Read and write**. Each
+2. On **Resources**, open each machine's card and check that the folder reads **Read and write**. Each
    folder joins the catalog by itself. See [folders it shares](/guides/add-a-machine/#folders-it-shares).
 
 ## Move from the app
 
-1. On **Resources**, open the **More** menu of the folder the files leave, and choose
-   **Move files…**. The menu shows it only for a folder its machine shares writable.
+1. On **Resources**, open the card of the machine the files leave, open the **⋯** menu of the
+   folder, and choose **Move files…**. The menu shows it only for a folder its machine shares writable.
 2. Under **Folder or file**, type a path inside the folder, such as `Photos/2019`. Left empty,
    everything in the folder moves.
 3. Under **Move to**, pick the folder the files go to.
@@ -71,7 +74,7 @@ To move files from the catalog, pick a type, type a search, or set filters, then
 move takes what the view lists. On a file's own page, choose **Move to…** in the menu beside its
 title.
 
-When the run ends, **What it has done** on the folder the files went to shows it.
+When the run ends, **What it has done** in the **⋯** menu of the folder the files went to shows it.
 
 ## Move over GraphQL
 
@@ -119,8 +122,11 @@ Moves count against the [MCP run budget](/guides/export/#export-over-mcp). See t
   `write` to `tools` in xixo link's configuration on the machine, or remove `tools` to allow every
   tool. Nothing has moved.
 - **"are both on `<machine>`"**: pick a folder on another machine. Nothing has moved.
-- **"only an operator of `<machine>`"**: an administrator adds you to **Who operates it** under
-  **Change** in the machine's **More** menu.
+- **"none of those files lives in a folder on another machine running xixo link"**: every file you
+  chose already lives on the destination's machine. Nothing has moved.
+- **The run ends `gated`**: a `move` gate is closed for the tenant.
+- **"only an operator of `<machine>`"**: an administrator opens the machine's card and adds you to
+  **Who operates it** under **Change** in the menu at its top.
 - **The run ends `failed` with "N of M files stayed where they were"**: read the log, fix the cause,
   and start the same move again. Only the files that stayed move.
 - **A machine is not connected**: the move tries again every two minutes for an hour, then fails.

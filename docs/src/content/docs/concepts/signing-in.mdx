@@ -7,7 +7,7 @@ xixo has no accounts of its own. It is a client of a [masks](https://github.com/
 tenant, and by default it serves that masks itself at `/id` on its own origin, so
 `xixo.example.com` signs in at `xixo.example.com/id`. The built-in masks runs in xixo's processes,
 with its own database, session cookie, and keys. The masks tenant has the same name as xixo's
-catalog, `xixo` unless `XIXO_TENANT` says otherwise.
+catalog, which `XIXO_TENANT` names. The dev stack names it `xixo`.
 
 `MASKS_ISSUER_TEMPLATE` names a masks server run apart from xixo instead. See
 [a masks server of your own](/advanced/own-masks/).
@@ -23,8 +23,9 @@ A new xixo has no client in masks. Connecting one starts a handshake at `/auth/h
    endpoint, server to server.
 
 xixo stores the client's id and secret and its registration token, with the secret and the token
-encrypted. Disconnecting deletes the registration in masks. The account that owns the masks tenant
-becomes xixo's administrator on its first sign-in.
+encrypted. Disconnecting deletes the registration in masks. Until someone signs in holding
+`xixo:settings:admin`, every sign-in asks for that scope too, so the account that owns the masks
+tenant becomes xixo's first administrator.
 
 ## The session
 
@@ -37,7 +38,8 @@ reference](/reference/scopes/).
 
 ## Tokens
 
-`/graphql`, `/mcp`, and `/uploads` all verify a masks access token. The browser's token comes from
+`/graphql`, `/mcp`, `/uploads`, `/share`, item content, and git requests to hosted repositories all
+verify a masks access token. The browser's token comes from
 its session, and other clients send `Authorization: Bearer`. A token is accepted only when:
 
 - it was issued by xixo's masks issuer,

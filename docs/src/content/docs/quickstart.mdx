@@ -48,11 +48,18 @@ xixo has no accounts of its own. It signs people in through the masks dev stack 
 
 On later visits the button reads **Sign in**.
 
+`xixo/dev --embedded` serves masks from xixo itself at `/id`, the way a self-hosted install does, so
+the masks dev stack is not needed.
+
+Until storage, a model server, and an MCP client are in place, the catalog opens with **Getting set
+up**, a checklist of the three. Click **Hide** to put it away. **Settings** brings it back.
+
 ### Resources
 
 The first time the stack starts, `db/seeds.rb` attaches resources to the tenant. They include
-**Default storage**, which keeps uploads in Postgres up to 64 MB each, a MinIO bucket,
-**Snapshots**, and **Local models**, which is Ollama on the host.
+**Default storage**, which keeps uploads in Postgres up to 64 MB each, **Object storage**, a MinIO
+bucket, **Snapshots**, **Places**, **Weather**, and **Local models**, which is Ollama on the host.
+With `WHISPER_URL` set, they also include **Transcription**.
 
 To see them all, click your avatar in the header, then **Resources**. To add another, click
 **Add**, and see [attaching a resource](/guides/attach-a-resource/). `./dev seed` runs the seeds
@@ -78,7 +85,8 @@ The models run on the host, outside the containers. `brew bundle` installs Ollam
    ollama pull nomic-embed-text
    ```
 
-3. On the **Resources** page, click **Check** on **Local models**. The check names any model that is
+3. On the **Resources** page, open Hub's card and click **Check** in the **⋯** menu on **Local
+   models**. The check names any model that is
    still missing.
 
 Until the check passes, xixo analyzes files without summaries.

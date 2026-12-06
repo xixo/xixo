@@ -97,7 +97,8 @@ A folder a machine shares starts out held for the machine's operators, the masks
 **Who operates it**. The approving administrator is the first. Only they see the folder and what it
 syncs, and its feeds' readers are those operators. When the list changes, xixo changes the readers
 to match. An administrator who operates the machine can show the folder to everyone, or keep it for
-the operators again, with `setFolderForEveryone`. An administrator who is not an operator does not
+the operators again, with **Show to everyone** and **Keep for its operators** in the folder's menu,
+or with `setFolderForEveryone`. An administrator who is not an operator does not
 see the folder or its items.
 
 A personal resource is hidden from everybody but its owner: from the resources query, every mutation
@@ -198,10 +199,11 @@ with, and whether the machine is connected. Discovery changes nothing.
 ## Machines and xixo link
 
 A `machine` resource stands for a machine running xixo link, the program in `link/`. The
-**Resources** page shows a card for each machine, with xixo link beside the server first as **This
-server**. A card names the machine, its state, what lives on it, and what it does. Opening a card
-shows the machine's plan and every resource that lives on it or is reached through it, grouped as
-folders, storage, models, and tools for agents.
+**Resources** page shows a card for each machine, with xixo link beside the server first as **Hub**.
+A card names the machine, its state, what lives on it, and what it does. Choosing its name opens
+the card, which shows the machine's plan and every resource that lives on it or is reached through
+it, grouped as **Folders**, **Storage**, **Models**, **Repositories**, and **For agents**. Hub's open
+card also holds what xixo reaches directly, such as a bucket or a mailbox.
 
 A machine links itself up, and an administrator approves it:
 
@@ -245,8 +247,9 @@ machine not heard from for three minutes is offline.
 ### What xixo does with a machine
 
 xixo plans what a machine does from the machine's description, with fixed rules. The plan has
-four lines, each with a reason, and the approval page and the machine's card show them as
-switches:
+four lines, each with a reason, and the approval page and the machine's open card show them as
+switches. On a machine whose xixo link updates itself, the open card adds a fifth switch,
+**Update xixo link automatically**:
 
 | Line | When it is possible | What it does |
 | --- | --- | --- |
@@ -276,10 +279,10 @@ when it does.
 ### Spaces
 
 A space is a folder xixo organizes as its own. A machine that keeps files, as its Keep line says,
-hosts spaces. An administrator makes one of its writable folders a space with **Make it xixo's
-space** in the folder's menu on **Resources**, and takes it back with **Stop organizing it**. In
-the open card the folder reads **xixo's space**, and **Organize…** in its menu opens its charter and its
-queue. The machine still decides what is writable, so a folder shared read-only cannot be a space.
+hosts spaces. An administrator opens the machine's card on **Resources** and makes one of its
+writable folders a space with **Make it xixo's space** in the folder's menu, and takes it back with
+**Stop organizing it**. The folder then reads **xixo's space**, and **Organize…** in its menu opens
+its charter and its queue. The machine still decides what is writable, so a folder shared read-only cannot be a space.
 
 A charter is an address whose prompt says, in your words, how the space is organized and which
 folders it draws from, such as "Screenshots from the Mac's Desktop go under Screenshots by month."
@@ -289,17 +292,20 @@ and the folders the charter names, and proposes moves: one file, the folder insi
 belongs in, and a sentence of reason. Nothing moves until a person approves a proposal, one at a
 time or all at once, from the queue. An approval starts a [move](/guides/move-files/), which copies
 the file, checks the hashes on both machines, and removes the original. A declined proposal stays
-declined, and a file with an open proposal is not proposed again.
+declined, and a later run may propose the same file again. A file with an open proposal is not
+proposed again, and a file already on the space's own machine is never proposed.
 
 A space learns which folders it draws from: each folder the charter looks through becomes one of its
-sources, and the dialog lists them. When a file arrives in a source, xixo link having said within
-seconds which paths changed, the charter is asked about the new files alone a couple of minutes
-later, in one run for everything that arrived in that time, with the same tool and the same rules.
-On its schedule it is asked about the whole space.
+sources, up to the 20 most recent, and the dialog lists them. When a file arrives in a source,
+whether xixo link reported it or a sync found it, the charter is asked about the new files alone two
+minutes later, up to 40 at a time, with the same tool and the same rules. The rest follow in later
+runs two minutes apart, and xixo keeps the 200 newest files waiting. On its schedule it is asked
+about the whole space.
 
 A space has a layout. With **Layout** set to by year, by year and month, or by year, month, and
 day, each move lands under the folder the charter names in a folder for the file's own date: the
-date a camera or an app wrote into the file, else the file's modified time. A charter that says
+date a camera or an app wrote into the file, else the file's modified time, else when xixo added it.
+Left at **In the folder itself**, a move adds no date folder. A charter that says
 "Screenshots go under Screenshots" with a monthly layout moves a screenshot from March 2026 into
 `Screenshots/2026/03`. A file whose exact bytes the space already holds is a twin. The charter sees
 the path in the space, and proposing it proposes removing the copy outside the space instead of a
@@ -311,11 +317,13 @@ and **Undo** on a moved file starts a move the other way, with the same copy, ha
 while the file still lives in the space. A twin's removed copy does not come back, since the space
 keeps the file.
 
-A space says what its charter may do. It starts out proposing, and every move waits for a person.
-Set to organize, each move starts as the charter proposes it, up to the run's caps: 20 files and 2
-GB a run unless you set others. Past a cap the rest of the run's proposals wait in the queue, and
-the queue marks each move the charter made itself. A move the charter could not start, such as one
-into a folder on the same machine, waits for a person too.
+A space says what its charter may do under **What it may do**. It starts out at **Propose, and I
+approve**, and every move waits for a person. Set to **Organize on its own**, each move starts as
+the charter proposes it, up to the run's caps: **Moves a run**, 20 by default, and **Bytes a run**,
+2 GB by default. Past a cap the rest of the run's proposals wait in the queue, and the queue marks
+each move the charter made itself. A move the charter could not start, such as one out of a folder
+shared read-only, waits for a person too. **Runs** sets the schedule: only by hand, every hour,
+every day, or every week. With more than one move waiting, **Approve all** approves them together.
 
 The charter chooses and never executes. It cannot write outside the space, rename, or reach the
 web, it removes nothing but a twin's copy once a person approves, and a proposal into a path outside

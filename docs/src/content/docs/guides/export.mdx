@@ -28,15 +28,17 @@ one `s3`, `filesystem`, or `webdav` resource. See [attaching a resource](/guides
 1. Open the catalog. To export part of it, pick a type, type a search, or set filters first. The
    dialog starts with the type and search filled in, and says which filters it keeps.
 2. Open the **More** menu and choose **Export these…**. On a view's page, the export takes what the
-   view lists.
+   view lists, narrowed by any filters you set there. To export the same slice again later, save
+   the filters as a view with **Save view** first.
 3. Under **Write them to**, pick a storage resource. Left empty, the export goes to the tenant's
    default storage. With no default, **Export** stays disabled until you pick one.
 4. Change **Of type** and **Matching** if you want. **Matching** takes the same search you would
    type in the bar.
 5. Choose **Export**.
 
-The export goes on in the background as a run. To follow it, open the destination's **More** menu on
-**Resources** and choose **What it has done**.
+The export goes on in the background as a run. To follow it, open the card of the machine that holds the
+destination on **Resources**, Hub for a bucket or a WebDAV share, and choose **What it has done**
+from the destination's **⋯** menu.
 
 ## Export over GraphQL
 
@@ -104,7 +106,7 @@ checks out, see [move files between machines](/guides/move-files/).
 ## If it doesn't work
 
 - **"this tenant has no default storage resource"**: pick a destination, or choose **Take drops** in
-  a storage resource's **More** menu on **Resources** to make it the default.
+  a storage resource's **⋯** menu, in its machine's card on **Resources**, to make it the default.
 - **"`<key>` is not storage"**: pick an `s3`, `filesystem`, or `webdav` resource.
 - **The run ends `gated`**: an `export` gate is closed for the tenant, or `XIXO_ITERATORS_DISABLED`
   is set on the server.
@@ -112,5 +114,5 @@ checks out, see [move files between machines](/guides/move-files/).
   the run, and the error is on the run. Choose **Check** on the destination in **Resources**.
 - **The run stays `queued`**: no worker is running. See
   [self-hosting](/guides/self-hosting/#the-worker).
-- **"this token has started N runs in the last hour"**: the MCP run budget is spent. It resets at
-  the start of each clock hour. An operator can raise `XIXO_RUN_BUDGET`, and `0` removes the limit.
+- **"you have started N runs in the last hour, and L is the limit"**: the MCP run budget is spent.
+  It counts each person's runs in the tenant and resets at the start of each clock hour. An operator can raise `XIXO_RUN_BUDGET`, and `0` removes the limit.

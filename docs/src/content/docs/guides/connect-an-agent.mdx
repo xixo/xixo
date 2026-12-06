@@ -78,7 +78,8 @@ The masks log shows each step the client took.
   limit leaves out a scope xixo offers. Add the scopes it names.
 - **The client gets `404`.** The address is missing `/mcp`.
 - **`401` after signing in.** xixo refused the token, for example because masks issued it for a
-  different tenant. xixo records each refusal with its reason under **Activity** in settings.
+  different tenant. xixo records each refusal with its reason under **Activity** in settings. Choose **refused** there
+  to list only refusals.
 - **`503` from `/mcp` or `/.well-known/oauth-protected-resource`.** masks is not answering. The
   response body says why.
 - **A tool is missing.** The token does not hold the scope for it. Authenticate again and approve

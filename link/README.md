@@ -123,8 +123,10 @@ On Linux, `xixo-link-part@.path` starts `xixo-link-part@NAME.service` when
 xixo link writes `/run/xixo-link/parts/NAME`, and the service exits on its own
 when that file goes away. The service runs as the system user
 `xixo-link-part`, which the install makes, with its own state under
-`/var/lib/xixo-link-part/NAME`, the GPU devices allowed, and the same limits
-as `xixo-link.service` otherwise. On macOS, `xixo-link run` runs the
+`/var/lib/xixo-link-part/NAME` and the GPU devices allowed. The system is
+read-only to it, home folders are hidden from it, and it runs with no
+capabilities, at `Nice=10`, `CPUWeight=50`, and `IOWeight=50`. It has no memory
+cap. On macOS, `xixo-link run` runs the
 part as its child, as the user, under `~/Library/Application Support/xixo-link/parts/NAME`.
 
 ## Commands
@@ -155,6 +157,9 @@ part as its child, as the user, under `~/Library/Application Support/xixo-link/p
 | `xixo-link linked` | Prints the machine's name, key, and card address in xixo as JSON, with the machine's own token. |
 | `xixo-link login --xixo URL` | Signs you in to xixo from this computer, through the browser: it prints a link and a code, waits for your approval, and keeps the tokens in `~/.config/xixo-link/logins.json`, mode 0600. xixo starts the device grant with its own masks client, so the command line needs none. |
 | `xixo-link add HOST [FOLDER[:rw] ...] [--user NAME] [--off LINES] [--xixo URL]` | Links up a machine over ssh, as [linking over ssh](#linking-over-ssh) describes. `--off` names plan lines to leave off, separated by commas. `--xixo` picks the xixo when you are signed in to more than one. |
+| `xixo-link git-credential get` | Hands git the token from `xixo-link login` for a xixo you signed in to, refreshed when it is ending. Git runs it as a credential helper. |
+| `xixo-link part NAME --releases DIR --state DIR --wanted FILE [--status FILE]` | Runs a part, such as `models`, while xixo wants it. The part's service runs it. |
+| `xixo-link readable FOLDER` | Exits with an error when xixo link cannot read the folder. |
 | `xixo-link remove HOST [--xixo URL]` | Uninstalls xixo link on a machine over ssh and puts the machine away in xixo. |
 
 Every command takes `--config PATH`, and `up`, `enroll`, `join`, `linked`, and
@@ -457,7 +462,7 @@ xixo rolls a release out in steps. The server runs it first, and once the
 server has been healthy for 15 minutes, one machine per platform updates. The
 rest are offered the release once that machine has stayed connected for 30
 minutes. When the first machine goes back to the release before, the rollout
-stops, and **Settings > Updates** says why. A machine that was offline through
+stops, and the line above the machine cards on **Resources** says why. A machine that was offline through
 all of this is offered the current release when it connects.
 
 Each build also speaks a protocol number, and xixo accepts the protocol it

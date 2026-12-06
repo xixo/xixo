@@ -16,11 +16,12 @@ current one's steps, so xixo does not repeat work whose result is still valid.
 | `schedule` | an address's schedule coming due |
 | `manual` | `runFeed`, `analyzeFeed`, or the `feed` tool's `analyze` |
 | `ask` | `askCatalog`, as described in [asking](/concepts/agents/#asking) |
+| `arrival` | files arriving in a folder a [charter](/concepts/resources/#spaces) draws from |
 
 | Status | Means |
 | --- | --- |
 | `queued`, `running` | The analysis is open. |
-| `parked` | It waits for a machine that can read the file, as described in [extraction](#extraction). The item page shows **waiting**. |
+| `parked` | It waits for a machine that can read the file, as described in [extraction](#extraction), or for a model server to answer. The item page shows **waiting**. After 12 tries with no answer from a model server, the analysis fails. |
 | `done`, `failed` | It finished. A finished analysis is indexed again for [search](/concepts/search/). |
 | `cancelled` | Someone pressed **Stop**, called `cancelAnalysis`, or it passed its deadline. |
 | `gated` | A [gate](/concepts/agents/#budgets-and-gates) stopped it. |
@@ -101,8 +102,8 @@ Every analyzer runs the same sequence:
 
 1. **Extract** on a machine, as described above.
 2. **Catalog children**, such as an email's attachments, when the feed is less than four levels
-   deep. The analyzer stops until every child has been analyzed, and then xixo analyzes the parent
-   again.
+   deep. At most 100 children are cataloged from one file. The analyzer stops until every child
+   has been analyzed, and then xixo analyzes the parent again.
 3. **Analyze** what needs a model or another resource:
    - An image is described by the model that serves the `vision` role. It gets the hi-res image with
      its metadata removed, and the text OCR read off it to help. A GIF, WebP, or APNG sends several
@@ -117,15 +118,17 @@ Every analyzer runs the same sequence:
      request to the transcription resource.
    - Video frames are captioned when a resource serves the `vision` role.
 4. **Summarize** with the inference [resource](/concepts/resources/) that serves the analyzer's
-   role: `vision` for images and pages, `fast` for email and the fallback, and `smart` for the rest.
-   The summary reads the first 10,000 characters of the text. The prompt fences the text and tells
-   the model to treat it as data. The model returns a summary and up to 8 tags, and the feed is
-   [filed under](/concepts/feeds/#edges) the tags. The call is sent with the model backend's
-   **Effort on routine work**. With no resource for the role, there is no summary and no tags.
+   role: `vision` for images and pages, `fast` for email and the fallback, `agent` for an asked
+   note's conversation, and `smart` for the rest. The summary reads the first 10,000 characters of
+   the text. A file with tables, such as a workbook, is summarized from its tables. The prompt
+   fences the text and tells the model to treat it as data. The model returns up to 30 entities, a summary, and up
+   to 8 tags, and the feed is [filed under](/concepts/feeds/#edges) the tags. The call is sent with
+   the model backend's **Effort on routine work**, and an asked note's with **Effort on questions**. With no resource for the role, there is no summary and no tags.
 
 When extract, analyze, or summarize fails, xixo skips that part and continues. A failed summary ends
-the analysis as `failed`, with the reason on the item page until a later analysis writes one. A
-change to an inference resource analyzes again every file with no summary.
+the analysis as `failed`, with the reason on the item page until a later analysis writes one. Every
+hour, and whenever a shared inference resource is added or changed, xixo analyzes again every file
+that was read but has no summary and no analysis open or parked.
 
 ## After the analyzer
 

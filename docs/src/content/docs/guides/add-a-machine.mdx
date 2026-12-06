@@ -135,12 +135,14 @@ whole files for downloads and previews, runs the machine's readers, and writes i
 machine shares writable.
 
 The machine decides which folders are writable. End a folder with `:rw` in the link-up command, such
-as `/srv/inbox:rw`. Any other folder is read only. End a folder with `:space`, such as
-`/srv/xixo:space`, to give it to xixo as a [space](/concepts/resources/#spaces) it organizes. The
-machine's card lists each folder it shares, marked **Read and write**, **Read only**, or **xixo's
-space**. To change a folder, run the link-up command on the machine again with the new list.
+as `/srv/inbox:rw`. Any other folder is read only. A folder name with a quote, a backslash, or a
+colon cannot be shared. Choose the machine's name on **Resources** to open its card, which lists
+each folder it shares, marked **Read and write**, **Read only**, or **xixo's space**. To give xixo a
+writable folder as a [space](/concepts/resources/#spaces) it organizes, choose **Make it xixo's
+space** in that folder's menu. To change a folder, run the link-up command on the machine again with
+the new list.
 
-The machine's card shows the plan xixo made from the machine's description, as switches an
+The open card shows the plan xixo made from the machine's description, as a grid of switches an
 administrator can turn off:
 
 - **Catalog** the folders it shares.
@@ -165,7 +167,7 @@ says "Its own config holds back whole files". See
 Each folder a machine shares joins the catalog by itself. There is nothing to attach.
 
 - When the machine connects, xixo adds a folder resource for each folder it shares, such as
-  `media-documents`, named **Documents on media**. On **This server** the key is the folder's name
+  `media-documents`, named **Documents on media**. On **Hub** the key is the folder's name
   alone, such as `files`. When the key is taken, xixo adds a number, such as `media-documents-2`.
 - A new folder syncs at once, then every hour. In between, xixo link tells xixo which files changed,
   and xixo looks at them within seconds. Any folder synced once follows these changes, with or
@@ -178,7 +180,7 @@ Each folder a machine shares joins the catalog by itself. There is nothing to at
   When the machine shares the folder again, xixo puts it back.
 - A folder you put away yourself stays put away.
 
-The machine's card lists each folder it shares, with its items, its state, and whether it is
+The machine's open card lists each folder it shares, with its items, its state, and whether it is
 **Read and write** or **Read only**. Syncing while the machine is not connected leaves the folder
 **offline** until xixo link is back.
 
@@ -201,7 +203,7 @@ When you are the only person in xixo, you see every folder your machines share.
 
 ## Run models on a machine
 
-When a machine has an NVIDIA GPU with a driver and at least 4 GB of memory, or an Apple chip with
+When a machine has an NVIDIA GPU with a driver other than nouveau and at least 4 GB of memory, or an Apple chip with
 at least 16 GB, and no model server already runs on it, the plan's **Models** line reads "Run
 models on its NVIDIA GeForce GTX 1070, 8 GB." With that line on, xixo link installs Ollama on the
 machine by itself and keeps it running:
@@ -210,16 +212,17 @@ machine by itself and keeps it running:
    checks the SHA-256 it was built with, and unpacks it into a folder for that version.
 2. It starts Ollama on its own port, so a copy you installed by hand keeps port 11434, and waits
    for it to answer.
-3. It pulls the models the machine's memory allows: `qwen3:8b`, `gemma3:4b`, and
-   `nomic-embed-text` on an 8 GB card, and larger ones with more memory. The open card shows each
+3. It pulls the models the machine's memory allows: `qwen3:4b`, `gemma3:4b`, and
+   `nomic-embed-text` under 6 GB, `qwen3:8b` in its place from 6 GB, and `qwen3:14b` and
+   `gemma3:12b` from 24 GB. The open card shows each
    pull's progress, such as "Ollama 0.40.6 is running, pulling qwen3:8b 40%".
 4. xixo attaches it as **Ollama on** the machine's name, with a model named for each role, and makes
    it the default for inference when there is no other.
 
 On Linux the part runs as a service of its own, `xixo-link-part@models`, as the system user
-`xixo-link-part`, with the GPU devices allowed and no view of the shared folders or home folders. On a Mac
-it runs as a child of xixo link, as you. A version that fails its health check is rolled back to
-the one before it, and the card says so.
+`xixo-link-part`, with the GPU devices allowed, the system read-only, and no view of home folders.
+On a Mac it runs as a child of xixo link, as you. A version that fails its health check is rolled
+back to the one before it, and the open card shows the older version running.
 
 Turning the **Models** line off stops Ollama. Its models stay on disk under
 `/var/lib/xixo-link-part/models` on Linux. The machine's own configuration can keep the part off
@@ -234,11 +237,14 @@ xixo attaches the model server through the machine as soon as the machine connec
 reaches the model server over the network: xixo link on the machine passes each request to it at
 `127.0.0.1`.
 
-1. Open the menu on the new row, choose **Change**, and name a model for each role.
-2. To stop using it, turn the **Models** line off on the machine's card, or put the resource away.
+1. Open the machine's card, open the menu on the new row in **Models**, choose **Change**, and name
+   a model for each role.
+2. To stop using it, turn the **Models** line off in the machine's open card, or put the resource
+   away.
 
-Ollama unloads a model that nothing has asked for in 30 minutes, and loading it again takes about
-half a minute, longer than an MCP client waits for an answer. So `chat` on the machine checks what is
+Ollama unloads a model nothing has asked for once its keep-alive passes: 30 minutes for the Ollama
+xixo link installs, and the server's own setting, five minutes by default, for one you run.
+Loading it again takes about half a minute, longer than an MCP client waits for an answer. So `chat` on the machine checks what is
 loaded first. When the model is not, xixo link starts loading it and answers at once that it is
 loading and for how long. Ask again in half a minute, and the answer comes from the loaded model.
 
@@ -269,8 +275,10 @@ you are signed in, and the machine never shows a code.
 
    ```sh
    xixo-link add media ~/Documents ~/Desktop-Backup:rw
-   xixo-link add old-mbp old-linux-1 old-linux-2
+   xixo-link add old-mbp ~/Documents
    ```
+
+   `add` takes one machine at a time. Every name after the machine is a folder it shares.
 
    The command copies xixo link over your own `ssh`, reads what the machine is, adds it to xixo
    under your name, and prints the plan. On Linux, `sudo` on the machine asks for its password,
@@ -321,8 +329,8 @@ The setting lives in a drop-in file, so running the link-up command again keeps 
 
 ## Keep xixo link up to date
 
-xixo updates xixo link on each machine to the release the server ships, and the card says "updating
-to" and the version. A release holds the binary, the systemd units on Linux, the launch agent on
+xixo updates xixo link on each machine to the release the server ships, and its card says
+"updating to" and the version. A release holds the binary, the systemd units on Linux, the launch agent on
 macOS, and the list of programs that read files, so a change to any of them reaches every machine.
 Each machine checks that xixo's CI signed the release, and refuses one older than it has run, so
 the server cannot install anything else. When a new release does not connect within three minutes,
@@ -330,18 +338,21 @@ xixo link goes back to the one before it, and tries again after six hours.
 
 A release reaches the machines in steps. The server runs it first. Once the server has been healthy
 for 15 minutes, one machine per platform updates, and the rest follow once that machine has stayed
-connected for 30 minutes. On **Resources**, the line above the machine cards shows where the rollout
-is, and each card says where its machine stands. Open a card, and from its menu an administrator
-can update the machine now, choose it as the machine that goes first, and roll it back to the
-release it ran before. The line pauses every machine at once.
+connected for 30 minutes. When no first machine has updated within two hours, xixo picks another.
+On **Resources**, the line above the machine cards shows where the rollout is, and each card says
+where its machine stands. Open a card, and from the menu at its top an administrator can choose
+**Update xixo link now**, **Update it first**, or **Roll xixo link back…**, which asks first.
+**Pause machine updates** on the line pauses every machine at once.
 
 - To hold a machine at the release it runs, open its card and turn off **Update xixo link
-  automatically** in its plan. Turn it on again to update at once.
+  automatically** in its plan. Turned on again, it takes the release when the rollout reaches it.
+  To update at once, choose **Update xixo link now**.
 - A Linux machine linked up before xixo link installed releases as root takes the first release
   only through the [link-up command](#link-up-a-machine). Run it once more. It keeps the link, and
   every release after that arrives by itself.
 
-xixo link beside the server updates with its image. See
+xixo link beside the server updates with its image. On Hub's open card, administrators also see
+the server's own updater, as [self-hosting](/guides/self-hosting/#keep-xixo-up-to-date) describes. See
 [updates](https://github.com/xixo/xixo/tree/main/link#updates) in the xixo link README.
 
 ## Files a machine cannot read
@@ -363,7 +374,7 @@ up a sync.
 
 ## Rename a machine
 
-1. Open the menu on the machine's card and choose **Change**.
+1. Open the machine's card, open the menu at its top, and choose **Change**.
 2. Edit the name, or **Who operates it**, the masks subjects whose tokens may use the machine's
    tools, one per line. The operators are also the people who see the folders it shares, unless an
    administrator shows a folder to everyone. A machine that holds folders for its operators needs at
@@ -373,8 +384,9 @@ The key stays the same.
 
 ## Remove a machine
 
-1. Open the menu on each model server reached through the machine, and choose **Put away**.
-2. Open the menu on the machine's card and choose **Put away**. The folders it shares are put away
+1. Open the machine's card, open the menu on each model server under **Models**, and choose
+   **Put away**.
+2. Open the menu at the top of the machine's card and choose **Put away**. The folders it shares are put away
    with it.
 
 Putting the machine away unenrolls it in masks, which revokes every token it holds, and closes xixo

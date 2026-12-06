@@ -342,6 +342,8 @@ It takes these settings:
 | `XIXO_LINK_HANDOFF` | `/handoff/xixo`, the folder named after `XIXO_TENANT` in the volume the web and worker containers mount at `XIXO_LOCAL_LINK`. |
 | `XIXO_LINK_WRITABLE` | Folders it may read and write, separated by colons. Each one is created on boot when it is missing. |
 | `XIXO_LINK_FOLDERS` | Folders it may only read, separated by colons. Mount each one read-only. |
+| `XIXO_LINK_NAME` | The name it enrolls with. The default is `the machine beside the server`. |
+| `XIXO_LINK_LEND` | `true` or `false`. With `false`, xixo cannot read a shared file's bytes for a download, a preview, or an extraction on another machine. The default is `true`. |
 
 It enrolls itself after the first sign-in connects xixo to masks:
 
@@ -349,15 +351,14 @@ It enrolls itself after the first sign-in connects xixo to masks:
 2. The worker answers with a single-use enrollment token.
 3. xixo link registers its own key with masks, and keeps it in its state volume.
 
-Deleting the state volume makes it enroll again. It shows on the **Resources** page as
-**This server**. Each folder it shares joins the catalog by itself. A folder the deployment declares,
+Deleting the state volume makes it enroll again. It shows on the **Resources** page as **Hub**. Each folder it shares joins the catalog by itself. A folder the deployment declares,
 such as `files`, is everyone's, and any other is held for the administrator who signs in first. xixo
 may do everything with the folders it shares, and writes into the ones named in
 `XIXO_LINK_WRITABLE`.
 
 ## Storage
 
-xixo uses storage in two places.
+xixo uses storage in three places.
 
 - **Staging.** Uploads wait in Active Storage until a job places them. The default,
   `XIXO_STAGING_SERVICE=local`, writes to `/rails/storage`, so the web and worker containers must
@@ -368,6 +369,9 @@ xixo uses storage in two places.
   `XIXO_TENANT`. That folder must be in `XIXO_LINK_WRITABLE`, on a volume mounted into the `link`
   container. Until xixo link connects, a placed upload waits. To keep files somewhere else, see
   [attaching a resource](/guides/attach-a-resource/).
+- **Repositories.** The git repositories xixo hosts live under `/rails/storage/repositories`, in
+  the volume the web and worker containers share. Set `XIXO_REPOSITORY_ROOT` to keep them
+  somewhere else. See [host a repository](/guides/host-a-repository/).
 
 ## Private networks
 
@@ -572,11 +576,14 @@ refused, and the refusal is logged.
    ```
 
 5. Give `xixo` the updater's state to read and a folder to leave requests in, so
-   the server's card on **Resources** opens to its updates:
+   Hub's card on **Resources** opens to its updates. A `volumes` key under `xixo` replaces the one
+   it takes from `x-xixo`, so list all four:
 
    ```yaml
    xixo:
      volumes:
+       - storage:/rails/storage
+       - link-handoff:/handoff
        - updater-state:/var/lib/xixo-updates/state:ro
        - updater-requests:/run/xixo-updates/requests
    ```
@@ -610,7 +617,7 @@ stays.
 A rollback starts the build before on the database the newer build migrated. A release adds tables
 and columns and removes them one release later, and CI rehearses the rollback of every build: it
 starts the last release, migrates with the new build, and starts the last release again.
-Open the server's card on **Resources** to read what a rollback keeps, and after one, what the
+Open Hub's card on **Resources** to read what a rollback keeps, and after one, what the
 database holds from the newer build. Back up before you follow a channel, and see
 [restore](/guides/back-up-and-restore/#restore) when a rollback does not come up.
 
@@ -621,7 +628,7 @@ database holds from the newer build. Back up before you follow a channel, and se
 | `XIXO_UPDATES_CHANNEL` | `releases` | `releases` follows the highest `x.y.z` tag, signed by `release.yml`. `main` follows `:main`, signed by `ci.yml` after the tests pass. Set on `updater`. |
 | `XIXO_UPDATES_KINDS` | `xixo,xixo-link` | What the gate keeps up to date. Add `masks` when a [masks server of your own](/advanced/own-masks/) runs on the same host, and label its container `network.xixo.updates: masks`. Set on `updater-gate`. |
 
-Open the server's card on **Resources** to see what the server follows, with **Update now**,
+Open Hub's card on **Resources** to see what the server follows, with **Update now**,
 **Pause updates**, **Roll back**, and the channel, and under them what each image runs and the
 last ten events. Administrators see it. A request goes to the updater through `request.json`, which the
 updater reads and never writes back to, and each one is in the audit log.
@@ -669,8 +676,8 @@ into the `link` container at the same path, and name it in `XIXO_LINK_FOLDERS` o
 - **`Tenant::Exposed`, naming the role**: the database role holds `SUPERUSER` or `BYPASSRLS`. Remove
   them with `ALTER ROLE xixo NOSUPERUSER NOBYPASSRLS;`.
 - **The container exits with `XIXO_PUBLIC_ORIGIN is not set`**: set it to the origin browsers use.
-- **The container exits with `Switch::Invalid`**: a switch holds a value other than `true` or
-  `false`. The error names it.
+- **The container exits with `Switch::Invalid`**: a switch holds a value other than `1`, `true`, `yes`,
+  `on`, `0`, `false`, `no`, or `off`. The error names it.
 - **No setup token in the logs**: the masks tenant already has an account. Sign in with it, or set
   `MASKS_RECOVER` as the masks docs describe.
 - **Uploads stage but never land**: the worker is not running, or it cannot read the web

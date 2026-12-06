@@ -147,8 +147,15 @@ Active Storage's own routes are not drawn, so staged bytes are reached only thro
 
 The server never parses a file's bytes. [xixo link](/concepts/analysis/#extraction) does, so a file
 built to exploit a parser reaches nothing of the catalog or its database. xixo link runs in a
-container or a systemd sandbox, and every program it runs on a file, such as `ffmpeg` or
-`tesseract`, has a memory limit and is killed with everything it started when it runs past its time.
+container, a systemd sandbox, or on macOS under `sandbox-exec`. Every program it runs on a file, such
+as `ffmpeg` or `tesseract`, has these limits:
+
+- 4 GiB of memory, or 6 GiB for `exiftool`. Linux enforces the limit strictly, and macOS applies it
+  where the system allows.
+- 4 GiB for any file it writes, and a work folder it cannot overfill.
+- A deadline, 10 minutes unless the step sets its own. Past it, the program is killed with
+  everything it started.
+
 The server keeps only the steps it knows from xixo link's answer, and cuts long text itself.
 
 xixo link updates only to a build xixo serves. It downloads from the xixo address in its own

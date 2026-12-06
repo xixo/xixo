@@ -75,7 +75,8 @@ for the same slice. A search narrowed by a filter keeps to its best 200 matches.
 ## Embeddings
 
 Every minute, xixo embeds the feeds that changed since they were last embedded. A feed's vector is
-made from its title, tags, summaries, note, and the start of its text. Changing a title or a note,
+made from its title, tags, summaries, note, and the first 2,000 characters of its text, up to
+8,000 characters in all. Each run lasts up to 50 seconds. Changing a title or a note,
 finishing an analysis, or saving a reference embeds the feed again, unless that text is the same.
 
 Some embedding models match poorly without a prefix on each text. xixo adds the ones that
@@ -92,7 +93,7 @@ A feed whose text is longer than 1,500 characters is also cut into passages of u
 characters. A passage never crosses into the next section of the feed's outline, such as a sheet of
 a workbook, a heading, an event in a calendar, a page of a PDF, or a minute of a transcript. Within
 a section, a passage ends at a paragraph, a line, or a sentence when it can, and the next one starts
-a little before it ends. A feed is cut again only when its text changes.
+up to 200 characters before it ends. A feed is cut again only when its text changes.
 
 Each passage is embedded with its feed's title and its section's name, such as
 `elm-street-pantry-plan.xlsx › Buy List`, and kept in an index of its own. The `feed` tool's `find`

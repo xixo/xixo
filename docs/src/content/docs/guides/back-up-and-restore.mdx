@@ -15,7 +15,7 @@ service named `xixo`, the worker `worker`, and Postgres `postgres`.
 | `xixo_production_masks` | Yes, with the built-in masks | The built-in masks' accounts, clients, and keys. With `MASKS_ISSUER_TEMPLATE` set, this database does not exist. Back up your masks server with masks instead. |
 | `ENCRYPTION_PRIMARY_KEY`, `ENCRYPTION_DETERMINISTIC_KEY`, `ENCRYPTION_KEY_DERIVATION_SALT`, and `SECRET_KEY_BASE` | Yes, apart from the dumps | The first three decrypt the credentials in `xixo_production`. The built-in masks derives its keys from `SECRET_KEY_BASE`. A restore without them loses every stored credential. |
 | The `files` volume | Yes | Uploads placed in the default storage, `/data/files/xixo` on xixo link beside the server. |
-| The `storage` volume | Yes | Uploads that are still staged, waiting for a place. |
+| The `storage` volume | Yes | Uploads that are still staged, waiting for a place, and the git repositories xixo hosts, under `repositories/`. |
 | `xixo_production_queue`, `xixo_production_cache`, `xixo_production_cable` | No | Jobs that have not run yet, and data rebuilt as xixo runs. Each resource syncs again at its next interval. |
 | OpenSearch | No | Rebuilt from the catalog. See [the search index](#the-search-index). |
 | Your other files | Your own way | The files stay in the resources they came from. Back up a folder, a bucket, or a mail server the way you already do. |
@@ -34,7 +34,7 @@ service named `xixo`, the worker `worker`, and Postgres `postgres`.
    docker compose exec -T postgres pg_dump -U postgres -Fc xixo_production_masks > masks-$(date +%F).dump
    ```
 
-3. Copy the staged uploads out of the `storage` volume:
+3. Copy the staged uploads and the hosted repositories out of the `storage` volume:
 
    ```sh
    docker compose exec -T xixo tar -czf - -C /rails storage > storage-$(date +%F).tar.gz
