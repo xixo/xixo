@@ -67,6 +67,7 @@ class Resource
         case proof
         when :checking then " xixo checks that it reads a small file first."
         when String then " It failed to read xixo's small file: #{proof} Nothing is sent to it to read until it passes."
+        when :passed then " It read xixo's small file with the xixo link it runs now."
         else ""
         end
       end

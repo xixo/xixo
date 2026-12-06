@@ -633,6 +633,18 @@ Open Hub's card on **Resources** to see what the server follows, with **Update n
 last ten events. Administrators see it. A request goes to the updater through `request.json`, which the
 updater reads and never writes back to, and each one is in the audit log.
 
+Five minutes after xixo starts on a new build, it checks that build for real, once, and Hub's open
+card lists what happened. It checks that:
+
+- the database and search answer,
+- no job has waited more than ten minutes,
+- Hub's xixo link reads a test file,
+- the default storage answers its check, and
+- the default model server answers its check.
+
+The card says **Every check passed on** and the version, or how many failed, with the reason for
+each one. The checks run on a server updated by hand too.
+
 The updater does not update itself. Each check also looks up the newest signed `xixo-updater`
 build on the channel, and the server's open card says when it is newer than the one running. To
 take it, change the image tag of `updater` and `updater-gate` in the compose file and run

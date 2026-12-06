@@ -203,7 +203,8 @@ class Resource
     end
 
     def proof_state
-      return :proven if proven? || extractors.empty?
+      return :passed if proven?
+      return :proven if extractors.empty?
       return proof["error"].to_s if proof["ok"] == false && Proof.current?(self)
 
       :checking

@@ -51,6 +51,11 @@ shared: &shared
     queue: sync
     schedule: every minute
 
+  check_after_update:
+    class: CheckAfterUpdateJob
+    queue: sync
+    schedule: every minute
+
   sweep_parked:
     class: SweepParkedJob
     queue: sync

@@ -15,6 +15,8 @@ module Types
     field :migration_note, String, description: "A sentence when the database holds migrations this build does not have, as it does after a rollback."
     field :rollback_note, String, description: "A sentence on what a rollback to the build before does to the database, when that build has run on this server."
     field :updater, Types::ServerUpdaterType, description: "The updater itself: what it runs, and the newest build of it CI signed."
+    field :checked_after_update, Types::UpdateCheckType,
+          description: "What xixo tried once the build it runs had run for five minutes. Empty until then."
 
     def manual = object[:status].nil?
     def channel = object[:status]&.dig("channel")
@@ -37,6 +39,7 @@ module Types
       held if held.is_a?(Hash)
     end
     def migration_note = SchemaRelease.migration_note
+    def checked_after_update = UpdateCheck.current
 
     def rollback_note
       xixo = Array(object[:status]&.dig("kinds")).find { |held| held.is_a?(Hash) && held["name"] == "xixo" }

@@ -1026,6 +1026,43 @@ ALTER SEQUENCE public.tenants_id_seq OWNED BY public.tenants.id;
 
 
 --
+-- Name: update_checks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.update_checks (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    version character varying NOT NULL,
+    checks jsonb DEFAULT '[]'::jsonb NOT NULL,
+    started_at timestamp(6) without time zone NOT NULL,
+    finished_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.update_checks FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: update_checks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.update_checks_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: update_checks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.update_checks_id_seq OWNED BY public.update_checks.id;
+
+
+--
 -- Name: active_storage_attachments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1184,6 +1221,13 @@ ALTER TABLE ONLY public.tallies ALTER COLUMN id SET DEFAULT nextval('public.tall
 --
 
 ALTER TABLE ONLY public.tenants ALTER COLUMN id SET DEFAULT nextval('public.tenants_id_seq'::regclass);
+
+
+--
+-- Name: update_checks id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.update_checks ALTER COLUMN id SET DEFAULT nextval('public.update_checks_id_seq'::regclass);
 
 
 --
@@ -1392,6 +1436,14 @@ ALTER TABLE ONLY public.tallies
 
 ALTER TABLE ONLY public.tenants
     ADD CONSTRAINT tenants_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: update_checks update_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.update_checks
+    ADD CONSTRAINT update_checks_pkey PRIMARY KEY (id);
 
 
 --
@@ -2172,6 +2224,13 @@ CREATE UNIQUE INDEX index_tenants_on_subdomain ON public.tenants USING btree (su
 
 
 --
+-- Name: index_update_checks_on_tenant_id_and_version; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_update_checks_on_tenant_id_and_version ON public.update_checks USING btree (tenant_id, version);
+
+
+--
 -- Name: resource_blobs fk_rails_0740d6922f; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2241,6 +2300,14 @@ ALTER TABLE ONLY public.link_requests
 
 ALTER TABLE ONLY public.moves
     ADD CONSTRAINT fk_rails_1c7a73379d FOREIGN KEY (destination_id) REFERENCES public.resources(id) ON DELETE CASCADE;
+
+
+--
+-- Name: update_checks fk_rails_1c916a2fc6; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.update_checks
+    ADD CONSTRAINT fk_rails_1c916a2fc6 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
 
 
 --
@@ -2890,12 +2957,26 @@ CREATE POLICY tenant_isolation ON public.tallies USING ((tenant_id = (NULLIF(cur
 
 
 --
+-- Name: update_checks tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.update_checks USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
+-- Name: update_checks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261206160000'),
 ('20261206060000'),
 ('20261206050000'),
 ('20261206003000'),

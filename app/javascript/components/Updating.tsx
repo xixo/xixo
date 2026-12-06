@@ -1,10 +1,11 @@
 import { Button, Group, Loader } from '@mantine/core'
-import { IconChevronDown } from '@tabler/icons-react'
+import { IconCheck, IconChevronDown, IconX } from '@tabler/icons-react'
 import { useState } from 'react'
 import {
   type LinkUpdatesQuery,
   RequestServerUpdateDocument,
   ServerUpdatesDocument,
+  type ServerUpdatesQuery,
 } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { ago, dated } from '../when'
@@ -207,6 +208,59 @@ export function Fleet({
   )
 }
 
+type Checked = NonNullable<
+  NonNullable<ServerUpdatesQuery['serverUpdates']>['checkedAfterUpdate']
+>
+
+function CheckedAfterUpdate({ checked }: { checked?: Checked | null }) {
+  if (!checked) return null
+
+  const failed = checked.checks.filter((line) => !line.ok).length
+  const heading = !checked.finishedAt
+    ? `Checking ${checked.version}`
+    : failed > 0
+      ? `${failed} of ${checked.checks.length} checks failed on ${checked.version}`
+      : `Every check passed on ${checked.version}`
+
+  return (
+    <div className="setting">
+      <div>
+        <div className="setting-name">{heading}</div>
+        <ul className="update-checks">
+          {checked.checks.map((line) => (
+            <li
+              key={line.key}
+              className={
+                line.ok ? 'update-check' : 'update-check update-check-failed'
+              }
+            >
+              {line.ok ? (
+                <IconCheck
+                  className="update-passed"
+                  size={14}
+                  stroke={2}
+                  aria-label="Passed"
+                />
+              ) : (
+                <IconX
+                  className="update-failed"
+                  size={14}
+                  stroke={2}
+                  aria-label="Failed"
+                />
+              )}
+              <span>{line.says}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="setting-note">
+        {ago(checked.finishedAt ?? checked.startedAt)}
+      </div>
+    </div>
+  )
+}
+
 export function ServerUpdates() {
   const { data, loading, refetch } = useQuery(ServerUpdatesDocument)
   const ask = useAloud(
@@ -239,6 +293,7 @@ export function ServerUpdates() {
             </div>
           </div>
         </div>
+        <CheckedAfterUpdate checked={updates.checkedAfterUpdate} />
       </div>
     )
   }
@@ -307,6 +362,8 @@ export function ServerUpdates() {
           </Button>
         </Group>
       </div>
+
+      <CheckedAfterUpdate checked={updates.checkedAfterUpdate} />
 
       <button
         type="button"

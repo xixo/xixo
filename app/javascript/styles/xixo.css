@@ -1457,6 +1457,32 @@ pre,
   transform: rotate(180deg);
 }
 
+.update-checks {
+  display: grid;
+  gap: 2px;
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+.update-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.update-check-failed {
+  color: var(--text);
+}
+.update-passed {
+  flex: none;
+  color: var(--ok);
+}
+.update-failed {
+  flex: none;
+  color: var(--bad);
+}
+
 @media (max-width: 620px) {
   .fleet {
     flex-direction: column;

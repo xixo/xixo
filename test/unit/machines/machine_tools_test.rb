@@ -380,7 +380,7 @@ class MachineToolsTest < ActiveSupport::TestCase
       assert @machine.extracts?("pdf")
       assert @machine.reads_for_others?
       assert_equal [ %w[pdf text], "0.9.0", true ], @machine.proof.values_at("readers", "version", "ok")
-      assert_no_match(/small file/, @machine.plan.find { |line| line.key == "extract" }.why)
+      assert_match(/It read xixo's small file with the xixo link it runs now\./, @machine.plan.find { |line| line.key == "extract" }.why)
 
       @machine.update!(details: @machine.details.merge("machine" => @machine.machine.merge("version" => "0.9.1")))
       assert_not @machine.reload.proven?

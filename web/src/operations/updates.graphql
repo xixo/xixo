@@ -6,6 +6,16 @@ query ServerUpdates {
     checkedAt
     migrationNote
     rollbackNote
+    checkedAfterUpdate {
+      version
+      startedAt
+      finishedAt
+      checks {
+        key
+        ok
+        says
+      }
+    }
     updater {
       version
       newest
