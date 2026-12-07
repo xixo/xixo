@@ -41,11 +41,11 @@ public struct XixoRoot: View {
             case .signedOut:
                 ConnectView()
             case .signedIn(let connection):
-                TabView {
-                    Tab("Catalog", systemImage: "square.grid.2x2") {
+                TabView(selection: Bindable(store).section) {
+                    Tab("Catalog", systemImage: "square.grid.2x2", value: Screen.catalog) {
                         CatalogView(connection: connection)
                     }
-                    Tab("Ask", systemImage: "sparkles") {
+                    Tab("Ask", systemImage: "sparkles", value: Screen.ask) {
                         NavigationStack {
                             AskView(connection: connection)
                         }
@@ -56,6 +56,7 @@ public struct XixoRoot: View {
         }
         .environment(store)
         .task { store.restore() }
+        .onOpenURL { store.open($0) }
         #if os(iOS)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, case .signedIn(let connection) = store.stage {

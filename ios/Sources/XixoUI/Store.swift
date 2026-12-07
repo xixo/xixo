@@ -14,6 +14,8 @@ public final class Store {
 
     public private(set) var stage: Stage = .loading
     public private(set) var busy = false
+    var section: Screen = .catalog
+    var pending: Route?
     public var failure: String?
 
     let transport: Transport
@@ -62,6 +64,18 @@ public final class Store {
         AskHistory.save([])
 
         stage = .signedOut
+    }
+
+    public func open(_ url: URL) {
+        guard let route = Route(url: url) else { return }
+        section = route == .ask ? .ask : .catalog
+        pending = route
+    }
+
+    func take(_ route: Route) -> Bool {
+        guard pending == route else { return false }
+        pending = nil
+        return true
     }
 
     public func backUpPhotos() async {

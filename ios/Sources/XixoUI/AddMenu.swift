@@ -46,6 +46,17 @@ struct AddMenu: View {
             }
         }
         .disabled(progress != nil)
+        .onChange(of: store.pending, initial: true) { _, route in
+            switch route {
+            case .photos: if store.take(.photos) { pickingPhotos = true }
+            case .note: if store.take(.note) { writing = true }
+            case .link: if store.take(.link) { linking = true }
+            #if os(iOS)
+            case .scan: if store.take(.scan), Scanner.isSupported { scanning = true }
+            #endif
+            default: break
+            }
+        }
         .photosPicker(isPresented: $pickingPhotos, selection: $picked, maxSelectionCount: 20, matching: .any(of: [.images, .videos]))
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }

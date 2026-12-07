@@ -29,6 +29,8 @@ targets:
         product: XixoKit
       - target: Share
         embed: true
+      - target: Widgets
+        embed: true
     entitlements:
       path: Xixo/Xixo.entitlements
       properties:
@@ -42,6 +44,10 @@ targets:
         CFBundleVersion: "3"
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: network.xixo.app
+            CFBundleURLSchemes:
+              - xixo
         UIBackgroundModes:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
@@ -108,4 +114,22 @@ targets:
       groups: [shared]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: network.xixo.app.share
+        APPLICATION_EXTENSION_API_ONLY: true
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: xixo
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "3"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      groups: [shared]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: network.xixo.app.widgets
         APPLICATION_EXTENSION_API_ONLY: true

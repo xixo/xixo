@@ -53,6 +53,9 @@ struct CatalogView: View {
             .navigationDestination(item: $opened) { id in
                 FeedView(id: id, connection: connection)
             }
+            .onChange(of: store.pending, initial: true) { _, route in
+                if case .item(let id) = route, store.take(route!) { opened = id }
+            }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     AddMenu(connection: connection) { landed in

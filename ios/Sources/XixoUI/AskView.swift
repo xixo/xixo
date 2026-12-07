@@ -87,6 +87,9 @@ struct AskView: View {
             FeedView(id: id, connection: connection)
         }
         .onAppear { typing = turns.isEmpty }
+        .onChange(of: store.pending, initial: true) { _, route in
+            if about == nil, route == .ask, store.take(.ask) { typing = true }
+        }
     }
 
     private var earlier: some View {
