@@ -160,6 +160,7 @@ struct PhoneSettings: View {
             self.places = try await places
             self.organizers = try await organizers
             loaded = true
+        } catch is CancellationError {
         } catch {
             failure = store.failed(error)
             loaded = true
