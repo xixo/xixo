@@ -12,6 +12,7 @@ struct AskView: View {
     @State private var turns: [Analysis] = []
     @State private var asking = false
     @State private var failure: String?
+    @State private var history = AskHistory.load()
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -26,9 +27,13 @@ struct AskView: View {
                         }
 
                         if turns.isEmpty && !asking {
-                            ContentUnavailableView("Ask your catalog", systemImage: "sparkles",
-                                                   description: Text("xixo answers from what it holds and shows what it drew on."))
-                                .padding(.top, 60)
+                            if history.isEmpty || about != nil {
+                                ContentUnavailableView("Ask your catalog", systemImage: "sparkles",
+                                                       description: Text("xixo answers from what it holds and shows what it drew on."))
+                                    .padding(.top, 60)
+                            } else {
+                                earlier
+                            }
                         }
 
                         ForEach(turns) { turn in
@@ -74,7 +79,7 @@ struct AskView: View {
         .toolbar {
             if !turns.isEmpty {
                 ToolbarItem(placement: .trailingBar) {
-                    Button("New") { noteId = nil; turns = []; failure = nil }
+                    Button("New") { noteId = nil; turns = []; failure = nil; history = AskHistory.load() }
                 }
             }
         }
@@ -82,6 +87,32 @@ struct AskView: View {
             FeedView(id: id, connection: connection)
         }
         .onAppear { typing = turns.isEmpty }
+    }
+
+    private var earlier: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Earlier questions").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(history) { asked in
+                Button { Task { await reopen(asked) } } label: {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(asked.question).lineLimit(2).multilineTextAlignment(.leading)
+                        Spacer()
+                        Text(asked.at.formatted(.relative(presentation: .named)))
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(12)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Forget", role: .destructive) {
+                        history.removeAll { $0.id == asked.id }
+                        AskHistory.save(history)
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -149,12 +180,40 @@ struct AskView: View {
 
         do {
             let result = try await connection.run(Operations.ask, .init(question: text, feedId: noteId, aboutId: noteId == nil ? about?.id : nil))
+            if noteId == nil {
+                history.insert(AskHistory.Entry(id: result.askCatalog.feed.id, question: text, at: .now), at: 0)
+                history = Array(history.prefix(AskHistory.most))
+                AskHistory.save(history)
+            }
             noteId = result.askCatalog.feed.id
             turns.append(result.askCatalog.analysis)
             await follow(result.askCatalog.analysis.id)
         } catch {
             failure = store.failed(error)
             question = text
+        }
+    }
+
+    private func reopen(_ asked: AskHistory.Entry) async {
+        asking = true
+        failure = nil
+        defer { asking = false }
+
+        do {
+            guard let feed = try await connection.run(Operations.asked, .init(id: asked.id)).feed else {
+                history.removeAll { $0.id == asked.id }
+                AskHistory.save(history)
+                return
+            }
+            noteId = feed.id
+            turns = feed.analyses.filter { $0.cause == "ask" || $0.question != nil }
+                .sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
+            if let open = turns.last, !open.isSettled, !open.isWaiting {
+                asking = false
+                await follow(open.id)
+            }
+        } catch {
+            failure = store.failed(error)
         }
     }
 
@@ -172,5 +231,25 @@ struct AskView: View {
                 return
             }
         }
+    }
+}
+
+enum AskHistory {
+    struct Entry: Codable, Identifiable, Equatable {
+        let id: String
+        let question: String
+        let at: Date
+    }
+
+    static let most = 50
+    static let key = "asked"
+
+    static func load() -> [Entry] {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([Entry].self, from: data)) ?? []
+    }
+
+    static func save(_ entries: [Entry]) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(entries), forKey: key)
     }
 }

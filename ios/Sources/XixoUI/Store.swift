@@ -59,6 +59,7 @@ public final class Store {
         defer { busy = false }
 
         if case .signedIn(let connection) = stage { await connection.signOut() }
+        AskHistory.save([])
 
         stage = .signedOut
     }
