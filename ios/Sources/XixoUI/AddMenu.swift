@@ -14,6 +14,7 @@ struct AddMenu: View {
     @State private var pickingFiles = false
     @State private var writing = false
     @State private var linking = false
+    @State private var scanning = false
     @State private var text = ""
     @State private var title = ""
     @State private var link = ""
@@ -28,6 +29,11 @@ struct AddMenu: View {
     var body: some View {
         Menu {
             Button { pickingPhotos = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }
+            #if os(iOS)
+            if Scanner.isSupported {
+                Button { scanning = true } label: { Label("Scan a document", systemImage: "doc.viewfinder") }
+            }
+            #endif
             Button { pickingFiles = true } label: { Label("Files", systemImage: "folder") }
             Button { writing = true } label: { Label("Note", systemImage: "note.text") }
             Button { linking = true } label: { Label("Link", systemImage: "link") }
@@ -50,6 +56,15 @@ struct AddMenu: View {
             if case .success(let urls) = result { Task { await send(files: urls) } }
         }
         .sheet(isPresented: $writing) { noteSheet }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $scanning) {
+            Scanner { pages in
+                scanning = false
+                if !pages.isEmpty { Task { await send(scan: pages) } }
+            }
+            .ignoresSafeArea()
+        }
+        #endif
         .sheet(isPresented: $linking) { linkSheet }
         .alert("Added", isPresented: Binding(get: { told != nil }, set: { if !$0 { told = nil } })) {
             Button("OK") {}
@@ -156,6 +171,27 @@ struct AddMenu: View {
         await finish(kept: kept, twins: twins, failed: failed, last: urls.count == 1 ? last : nil)
     }
 
+    #if os(iOS)
+    private func send(scan pages: [UIImage]) async {
+        progress = Progress(done: 0, total: 1)
+        defer { progress = nil }
+
+        guard let data = ScannedPDF.data(pages) else {
+            told = "The scan held no pages."
+            return
+        }
+
+        let name = ScannedPDF.filename()
+
+        do {
+            let upload = try await connection.upload(data, named: name, type: "application/pdf", at: Phone.path(.scans, name))
+            await landed(upload.id)
+        } catch {
+            told = store.failed(error)
+        }
+    }
+    #endif
+
     private func send(_ outgoing: Outgoing) async {
         progress = Progress(done: 0, total: 1)
         defer { progress = nil }
@@ -188,6 +224,7 @@ enum Phone {
     enum Folder: String {
         case photos = "Camera"
         case files = "Files"
+        case scans = "Scans"
         case shared = "Shared"
     }
 

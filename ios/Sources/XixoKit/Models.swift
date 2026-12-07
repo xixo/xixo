@@ -76,6 +76,13 @@ public enum Kind: String, Sendable, CaseIterable {
         }
     }
 
+    public static func named(_ type: String) -> String {
+        let kind = Kind(type: type)
+        if kind != .other { return kind.label + "s" }
+        let bare = type.split(separator: ":").last.map(String.init) ?? type
+        return bare.prefix(1).uppercased() + bare.dropFirst()
+    }
+
     public var symbol: String {
         switch self {
         case .file: "doc"

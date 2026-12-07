@@ -16,10 +16,18 @@ struct CatalogView: View {
     @State private var tenant: Tenant?
     @State private var showingSettings = false
     @State private var opened: String?
+    @State private var kinds: [Operations.TypesResult.Count] = []
+    @State private var kind: String?
 
     var body: some View {
         NavigationStack {
             List {
+                if kinds.count > 1 {
+                    filters
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowSeparator(.hidden)
+                }
+
                 ForEach(rows) { row in
                     NavigationLink(value: row.id) {
                         RowCell(row: row, connection: connection)
@@ -66,15 +74,41 @@ struct CatalogView: View {
             }
             .overlay { empty }
             .refreshable { await load() }
-            .task(id: query) {
+            .task(id: "\(query)|\(kind ?? "")") {
                 if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
                 guard !Task.isCancelled else { return }
                 await load()
             }
+            .task { kinds = (try? await connection.run(Operations.types, Empty()).types.sorted { $0.count > $1.count }) ?? [] }
             .sheet(isPresented: $showingSettings) {
                 SettingsView(connection: connection)
             }
         }
+    }
+
+    private var filters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("All", selected: kind == nil) { kind = nil }
+                ForEach(kinds.prefix(8), id: \.type) { counted in
+                    chip("\(Kind.named(counted.type)) \(counted.count)", selected: kind == counted.type) {
+                        kind = kind == counted.type ? nil : counted.type
+                    }
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(selected ? AnyShapeStyle(Color.accentColor.opacity(0.25)) : AnyShapeStyle(.quaternary), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -104,11 +138,11 @@ struct CatalogView: View {
 
         do {
             if query.isEmpty {
-                let result = try await connection.run(Operations.catalog, .init())
+                let result = try await connection.run(Operations.catalog, .init(types: kind.map { [$0] }))
                 tenant = result.tenant ?? tenant
                 show(result.feeds, appending: false)
             } else {
-                let result = try await connection.run(Operations.search, .init(query: query))
+                let result = try await connection.run(Operations.search, .init(query: query, types: kind.map { [$0] }))
                 show(result.search, appending: false)
             }
         } catch is CancellationError {
@@ -125,9 +159,9 @@ struct CatalogView: View {
 
         do {
             if query.isEmpty {
-                show(try await connection.run(Operations.catalog, .init(after: after)).feeds, appending: true)
+                show(try await connection.run(Operations.catalog, .init(types: kind.map { [$0] }, after: after)).feeds, appending: true)
             } else {
-                show(try await connection.run(Operations.search, .init(query: query, after: after)).search, appending: true)
+                show(try await connection.run(Operations.search, .init(query: query, types: kind.map { [$0] }, after: after)).search, appending: true)
             }
         } catch is CancellationError {
         } catch {
