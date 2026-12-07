@@ -32,6 +32,14 @@ struct SettingsView: View {
                     }
                 }
 
+                Section {
+                    PageLinks(origin: connection.origin)
+                } header: {
+                    Text("In the browser")
+                } footer: {
+                    Text("Resources, organizers, and the rest of xixo's settings open in a browser view, signed in through masks.")
+                }
+
                 PhoneSettings(connection: connection)
 
                 Section {

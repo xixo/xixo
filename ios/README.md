@@ -28,8 +28,8 @@ App/Xixo           the app's entry point, icon, and accent color
 ```
 
 `XixoKit` builds on [`Masks`](https://github.com/masksrb/masks/tree/main/swift), the masks SDK for
-Swift, which does the OAuth work: discovery, registration, PKCE, tokens, the keychain, and the
-sign-in sheet. `XixoKit` adds what is xixo's: finding the masks behind a xixo address, the
+Swift, which does the OAuth work: discovery, registration, PKCE, ID token verification, tokens, the
+keychain, and the sign-in sheet. `XixoKit` adds what is xixo's: finding the masks behind a xixo address, the
 connection that calls `/graphql` and item content, and the typed operations.
 
 ## Tests

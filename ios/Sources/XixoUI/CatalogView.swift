@@ -53,7 +53,13 @@ struct CatalogView: View {
                     }
                 }
                 ToolbarItem(placement: .leadingBar) {
-                    Button { showingSettings = true } label: {
+                    Menu {
+                        Button { showingSettings = true } label: {
+                            Label("Account", systemImage: "person.crop.circle")
+                        }
+                        Divider()
+                        PageLinks(origin: connection.origin)
+                    } label: {
                         Label("Account", systemImage: "person.crop.circle")
                     }
                 }
