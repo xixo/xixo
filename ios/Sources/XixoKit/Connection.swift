@@ -86,6 +86,17 @@ public actor Connection {
         return data
     }
 
+    public func signedIn(at path: String) async -> URL {
+        var items = [URLQueryItem(name: "return_to", value: "/" + path.trimmingPrefix("/"))]
+        if let token = try? await session.transferSession() {
+            items.append(URLQueryItem(name: "session_transfer_token", value: token))
+        }
+
+        var components = URLComponents(url: origin.appending(path: "auth"), resolvingAgainstBaseURL: false)!
+        components.queryItems = items
+        return components.url!
+    }
+
     public func signOut() async {
         await session.signOut()
         vaults.erase()

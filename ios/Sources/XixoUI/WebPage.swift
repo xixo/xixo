@@ -1,4 +1,5 @@
 import SwiftUI
+import XixoKit
 #if os(iOS)
 import SafariServices
 
@@ -41,9 +42,6 @@ enum Pages: String, CaseIterable, Identifiable {
         }
     }
 
-    func url(at origin: URL) -> URL {
-        rawValue.isEmpty ? origin : origin.appending(path: rawValue)
-    }
 }
 
 struct PageLinks: View {
@@ -59,14 +57,33 @@ struct PageLinks: View {
 }
 
 extension View {
-    func webPages(_ opened: Binding<Pages?>, at origin: URL) -> some View {
+    func webPages(_ opened: Binding<Pages?>, connection: Connection) -> some View {
         #if os(iOS)
         fullScreenCover(item: opened) { page in
-            WebPage(url: page.url(at: origin))
-                .ignoresSafeArea()
+            SignedInPage(page: page, connection: connection)
         }
         #else
         self
         #endif
     }
 }
+
+#if os(iOS)
+struct SignedInPage: View {
+    let page: Pages
+    let connection: Connection
+
+    @State private var url: URL?
+
+    var body: some View {
+        Group {
+            if let url {
+                WebPage(url: url).ignoresSafeArea()
+            } else {
+                ProgressView()
+            }
+        }
+        .task { url = await connection.signedIn(at: page.rawValue) }
+    }
+}
+#endif

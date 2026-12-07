@@ -55,7 +55,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Account")
-            .webPages($page, at: connection.origin)
+            .webPages($page, connection: connection)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

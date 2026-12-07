@@ -96,7 +96,7 @@ struct CatalogView: View {
             .sheet(isPresented: $showingSettings) {
                 SettingsView(connection: connection)
             }
-            .webPages($page, at: connection.origin)
+            .webPages($page, connection: connection)
         }
     }
 
