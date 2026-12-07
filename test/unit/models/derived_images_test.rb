@@ -30,6 +30,21 @@ class DerivedImagesTest < ActiveSupport::TestCase
     end
   end
 
+  test "an item without a thumbnail shows its preview in the catalog" do
+    Tenant.switch(@tenant) do
+      feed = staged("sign.png")
+      pass(feed)
+      feed.references.in_role(Reference::THUMBNAIL).sole.destroy!
+      preview = feed.references.in_role(Reference::PREVIEW).sole
+
+      grant = Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => "ada", "scope" => Grant::SCOPES.join(" ")))
+      result = XixoSchema.execute("{ feed(id: \"#{feed.id}\") { thumbnailUrl } }",
+                                  context: { tenant: @tenant, tenant_id: @tenant.id, grant: grant })
+
+      assert_equal "/references/#{preview.id}/content", result.dig("data", "feed", "thumbnailUrl")
+    end
+  end
+
   test "the derived images never stand in for the original" do
     Tenant.switch(@tenant) do
       feed = staged("sign.png")

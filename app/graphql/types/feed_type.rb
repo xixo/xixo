@@ -134,7 +134,8 @@ module Types
     end
 
     def thumbnail_url
-      thumbnail = object.references.find { |held| held.role == Reference::THUMBNAIL }
+      thumbnail = object.references.find { |held| held.role == Reference::THUMBNAIL } ||
+                  object.references.find { |held| held.role == Reference::PREVIEW }
 
       "/references/#{thumbnail.id}/content" if thumbnail
     end
