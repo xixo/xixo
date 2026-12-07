@@ -49,6 +49,7 @@ query Resources($archived: Boolean) {
     movable
     space
     spacePossible
+    copyable
     charter {
       id
       key

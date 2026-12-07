@@ -235,14 +235,15 @@ class AnalyzeFeedJob < ApplicationJob
     CHARTER = <<~TEXT.freeze
       You organize the folder `%<space>s` on %<machine>s. The prompt below says how. Start with
       space, do=look, to see the folders it already holds. To rearrange the files already in it, look
-      with folder: `%<space>s`. To bring files in, look through each folder the prompt names with
-      folder: its key. For each file that should move, call space, do=propose, with its id, the folder
+      with folder: `%<space>s`. To bring files in, look through each folder the prompt names, and each
+      folder look lists in draws_from, with folder: its key. For each file that should move, call space, do=propose, with its id, the folder
       inside `%<space>s` it belongs in, one sentence of reason, and sure. Set sure to true only when
       the prompt plainly asks for that move, and then it starts at once. Leave it false when you are
       guessing, and a person decides. Keep to the layout the folder already has unless the prompt says
       otherwise, propose only what the prompt asks for, and stop once you have gone through the files
       shown. A file marked twin is already in the folder byte for byte: proposing it proposes removing
-      the copy, which a person always decides.
+      the copy, which a person always decides. A folder that look says is read only is copied from,
+      and its originals stay where they are.
     TEXT
 
     def considered(feed)

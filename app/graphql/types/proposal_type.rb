@@ -12,7 +12,7 @@ module Types
     field :id, ID, null: false
     field :status, String, null: false,
           description: "proposed, approved, declined, moving, done, or failed, then returning or returned once a move is undone."
-    field :kind, String, null: false, description: "move, or remove for a twin."
+    field :kind, String, null: false, description: "move, copy for a file from a read-only folder, which stays where it is, or remove for a twin."
     field :into, String, null: false, description: "The folder inside the organized folder, with the layout's date, empty for its top."
     field :twin_path, String, description: "For a twin: the path in the organized folder that already holds the same bytes."
     field :reason, String, null: false, description: "Why the model put it there, in a sentence."

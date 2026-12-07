@@ -20,12 +20,15 @@ module Mutations
     argument :moves_per_run, Integer, required: false, description: "The most files one run moves on its own. Null gets 20."
     argument :bytes_per_run, GraphQL::Types::BigInt, required: false,
              description: "The most bytes one run moves on its own. Null gets 2 GB."
+    argument :from_id, ID, required: false,
+             description: "A folder the organizer brings files in from. A read-only folder is copied from, and its " \
+                          "originals stay where they are."
 
     field :organizer, Types::OrganizerType, null: false
 
     HOURLY = 1.hour.to_i
 
-    def resolve(prompt:, id: nil, folder_id: nil, **given)
+    def resolve(prompt:, id: nil, folder_id: nil, from_id: nil, **given)
       grant = context[:grant]
       grant.administer!("sets up an organizer")
       refused("prompt says how the folder is organized") if prompt.strip.empty?
@@ -33,6 +36,7 @@ module Mutations
       charter = id ? organizer!(id) : nil
       folder = charter&.space || folder!(folder_id)
       charter ||= Feed.find_by(space_id: folder.id)
+      source = source!(from_id, folder) if from_id.present?
       folder.space!(true, grant: grant)
 
       charter ||= Feed.new(type: Feed::ADDRESS, space: folder, key: free_key(folder),
@@ -40,6 +44,7 @@ module Mutations
       refused(charter.errors.full_messages.to_sentence) unless charter.save
 
       settle(charter, prompt.strip, given)
+      charter.schedule.learned!(source.id) if source
       AuditEvent.record(
         channel: "graphql", action: "save_organizer", status: "ok", grant: grant, context: Current.audit,
         told: "#{id ? 'changed' : 'set up'} the organizer of #{folder.key}", feed: charter,
@@ -61,6 +66,14 @@ module Mutations
         refused("folderId names the folder to organize") if id.blank?
 
         Resource::Filesystem.visible_to(context[:grant]).find_by(id: id) || refused("no folder with id #{id}")
+      end
+
+      def source!(id, folder)
+        source = Resource::Filesystem.visible_to(context[:grant]).find_by(id: id) || refused("no folder with id #{id}")
+        refused("fromId names the organized folder itself") if source.id == folder.id
+        refused("#{source.key} is not a folder a machine shares") if source.machine.nil?
+
+        source
       end
 
       def free_key(folder)

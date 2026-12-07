@@ -99,6 +99,31 @@ class MoveTest < ActiveSupport::TestCase
     end
   end
 
+  test "a copy out of a folder shared read-only leaves the original, and the catalog holds both" do
+    feed = Tenant.switch(@tenant) do
+      held = Resource::Machine.find(@mac.id)
+      held.update!(details: held.details.merge("machine" => held.machine.merge("writable" => [])))
+      @backup.keep!(Resource::Filesystem::Entry.new(path: "raws/2019/DSC_0001.NEF", size: @raw.bytesize, modified_at: TAKEN_AT)).feed
+    end
+
+    started = Tenant.switch(@tenant) do
+      assert_raises(Resource::Refused) { Move.start!(grant: @grant, destination: @data.reload, feeds: { "id" => [ feed.id ] }) }
+      Move.start!(grant: @grant, destination: @data.reload, into: "Raws", feeds: { "id" => [ feed.id ] }, keep: true)
+    end
+    performed
+    run = Tenant.switch(@tenant) { started.reload }
+
+    assert_equal "done", run.status, run.error
+    assert_equal @raw, @here["Raws/DSC_0001.NEF"].bytes
+    assert_equal @raw, @there["raws/2019/DSC_0001.NEF"].bytes
+    Tenant.switch(@tenant) do
+      held = feed.reload.references.originals.where(gone_at: nil).order(:id).pluck(:resource_id, :locator_key, :digest)
+      assert_equal [ [ @backup.id, "raws/2019/DSC_0001.NEF" ], [ @data.id, "Raws/DSC_0001.NEF" ] ], held.map { |row| row.first(2) }
+      assert_equal Digest::SHA256.hexdigest(@raw), held.last.last
+      assert_equal [ "done", feed.id ], Move.where(run_id: run.id).sole.values_at(:status, :feed_id)
+    end
+  end
+
   test "a folder shared writable takes a move with nothing set in xixo, and one shared read-only says so" do
     Tenant.switch(@tenant) do
       assert_equal @backup, Resource::Filesystem.find(@backup.id).movable!

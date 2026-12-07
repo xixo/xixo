@@ -227,11 +227,12 @@ model server you pick, and proposes moves into the folder and between folders in
 model is sure of starts on its own, up to a cap on moves and bytes a run. The rest, and every removal
 of a duplicate, wait for a person.
 
-- **Organize…** in a writable folder's menu, or **New organizer** under **Organizers** on **Resources**,
-  sets one up. Only an administrator sets one up, and it speaks for them.
+- **Organize…** in a folder's menu, or **New organizer** under **Organizers** on **Resources**, sets
+  one up. Only an administrator sets one up, and it speaks for them.
 - It cannot rename, write outside its folder, or reach the web.
-- Each move copies the file, checks hashes on both ends, and removes the original. **Undo** moves it
-  back within 30 days.
+- Each move copies the file, checks hashes on both ends, and removes the original. A file from a
+  read-only folder is copied, and the original stays. **Undo** moves a file back, or removes a copy,
+  within 30 days.
 
 See [organize a folder](/guides/organize-a-folder/).
 

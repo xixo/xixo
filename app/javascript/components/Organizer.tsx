@@ -120,6 +120,7 @@ export function Organizers({
   const [open, setOpen] = useState<{
     organizer: Organizer | null
     folderId: string | null
+    from?: Choice | null
   } | null>(null)
   const organizers = data?.organizers ?? []
 
@@ -129,10 +130,17 @@ export function Organizers({
     if (!opening || !data || taken.current === opening) return
 
     taken.current = opening
-    const held = organizers.find((each) => each.folder.id === opening.id)
-    setOpen({ organizer: held ?? null, folderId: opening.id })
+    const writable = folders.some((folder) => folder.id === opening.id)
+    const held = organizers.find((each) =>
+      writable
+        ? each.folder.id === opening.id
+        : each.sources.includes(opening.key),
+    )
+    if (held) setOpen({ organizer: held, folderId: held.folder.id })
+    else if (writable) setOpen({ organizer: null, folderId: opening.id })
+    else setOpen({ organizer: null, folderId: null, from: opening })
     onOpened()
-  }, [opening, data, organizers, onOpened])
+  }, [opening, data, organizers, folders, onOpened])
 
   const placeOf = (id: string) =>
     folders.find((folder) => folder.id === id)?.place ?? null
@@ -163,7 +171,8 @@ export function Organizers({
           An organizer keeps a folder in order. It runs a prompt you write,
           every hour, and proposes where files belong. Moves it is sure of start
           on their own, and the rest wait for you. Choose Organize… in a
-          writable folder's menu, or New organizer.
+          folder's menu, or New organizer. A read-only folder is copied from,
+          and its originals stay where they are.
         </p>
       )}
 
@@ -228,6 +237,7 @@ export function Organizers({
         <OrganizerDialog
           organizer={open.organizer}
           folderId={open.folderId}
+          from={open.from ?? null}
           folders={folders}
           models={models}
           administrator={administrator}
@@ -249,6 +259,7 @@ export function Organizers({
 export function OrganizerDialog({
   organizer,
   folderId,
+  from,
   folders,
   models,
   administrator,
@@ -258,6 +269,7 @@ export function OrganizerDialog({
 }: {
   organizer: Organizer | null
   folderId: string | null
+  from: Choice | null
   folders: Choice[]
   models: Choice[]
   administrator: boolean
@@ -267,7 +279,10 @@ export function OrganizerDialog({
 }) {
   const say = useSay()
   const [folder, setFolder] = useState(folderId ?? '')
-  const [prompt, setPrompt] = useState(organizer?.prompt ?? '')
+  const [prompt, setPrompt] = useState(
+    organizer?.prompt ??
+      (from ? `Copy in what lands in ${named(from)} on ${from.place}.` : ''),
+  )
   const [runsOn, setRunsOn] = useState(organizer?.runsOn?.id ?? '')
   const [interval, setInterval] = useState(
     organizer ? String(organizer.interval ?? 0) : HOURLY,
@@ -293,9 +308,11 @@ export function OrganizerDialog({
   const chosen = folders.find((held) => held.id === folder)
   const title = organizer
     ? `Organize ${named(organizer.folder)}`
-    : chosen
-      ? `Organize ${named(chosen)}`
-      : 'New organizer'
+    : from
+      ? `Organize ${named(from)}`
+      : chosen
+        ? `Organize ${named(chosen)}`
+        : 'New organizer'
 
   return (
     <Modal opened onClose={onClose} title={title} size="lg">
@@ -312,6 +329,7 @@ export function OrganizerDialog({
               layout,
               movesPerRun: Number(moves) || null,
               bytesPerRun: bytes,
+              fromId: organizer ? null : (from?.id ?? null),
             })
             const saved = answered?.saveOrganizer?.organizer
             if (!saved) return
@@ -339,8 +357,12 @@ export function OrganizerDialog({
               </Text>
             ) : (
               <Select
-                label="Folder"
-                description="A folder a machine shares writable. The organizer moves files into it and around inside it."
+                label={from ? 'Copy into' : 'Folder'}
+                description={
+                  from
+                    ? `${named(from)} on ${from.place} is read only. The organizer copies its files into this folder, and the originals stay where they are.`
+                    : 'A folder a machine shares writable. The organizer moves files into it and around inside it.'
+                }
                 placeholder="Choose a folder"
                 data={folders.map((held) => ({
                   value: held.id,
@@ -608,6 +630,7 @@ function Row({
   const from = [proposal.fromKey, proposal.fromPath].filter(Boolean).join(':')
   const into = proposal.into ? `${space.key}/${proposal.into}` : space.key
   const twin = proposal.kind === 'remove'
+  const copy = proposal.kind === 'copy'
 
   return (
     <li className="organizer-row" data-kind={proposal.kind}>
@@ -615,11 +638,12 @@ function Row({
         <span className="organizer-file">
           {proposal.feed.title || proposal.feed.key}
           {twin && <span className="organizer-kind">twin</span>}
+          {copy && <span className="organizer-kind">copy</span>}
         </span>
         <span className="organizer-path">
           {twin
             ? `remove ${from}, already at ${space.key}/${proposal.twinPath}`
-            : `${from} → ${into}`}
+            : `${copy ? 'copy ' : ''}${from} → ${into}`}
         </span>
         <span className="organizer-reason">{proposal.reason}</span>
       </div>

@@ -80,6 +80,9 @@ module Types
           description: "Whether xixo organizes it: a writable folder with an organizer, set up with saveOrganizer."
     field :space_possible, Boolean, null: false,
           description: "Whether an administrator may set up an organizer on it: a folder a machine shares writable."
+    field :copyable, Boolean, null: false,
+          description: "Whether an organizer copies files out of it: a folder a machine shares read only. The " \
+                       "originals stay where they are."
     field :charter, Types::FeedType,
           description: "The address that holds its organizer's prompt, for a folder xixo organizes."
     field :movable, Boolean, null: false,
@@ -125,6 +128,10 @@ module Types
 
     def space
       object.is_a?(Resource::Filesystem) && object.space?
+    end
+
+    def copyable
+      object.is_a?(Resource::Filesystem) && object.machine.present? && !object.writable?
     end
 
     def space_possible

@@ -17,22 +17,23 @@ class Move < ApplicationRecord
   scope :waiting, -> { where(status: "waiting") }
   scope :failed, -> { where(status: "failed") }
 
-  def self.start!(grant:, destination:, into: nil, source: nil, path: nil, feeds: nil, from: nil)
+  def self.start!(grant:, destination:, into: nil, source: nil, path: nil, feeds: nil, from: nil, keep: false)
     movable!(destination, grant)
     into = folder_inside!(into, "into")
-    selector = { "destination_id" => destination.id, "into" => into }
+    selector = { "destination_id" => destination.id, "into" => into, "keep" => (true if keep) }.compact
+    left = ->(held) { keep ? copyable!(held, grant) : movable!(held, grant) }
 
     if source
       raise ArgumentError, "a move takes a folder or a selection of files, not both" if feeds.present?
       raise ArgumentError, "the files already live in #{destination.key}" if source.id == destination.id
 
-      movable!(source, grant)
+      left.call(source)
       selector = selector.merge("source_id" => source.id, "root" => source.inner(folder_inside!(path, "path")))
     else
       raise ArgumentError, "a move takes a folder or a selection of files" if feeds.blank?
 
       reader = grant&.speaks_for
-      sources = (from ? [ from ] : sources_of(feeds, reader, destination)).each { |held| movable!(held, grant) }
+      sources = (from ? [ from ] : sources_of(feeds, reader, destination)).each(&left)
       selector = selector.merge("feeds" => feeds.to_h, "reader" => reader, "sources" => sources.map(&:id))
     end
 
@@ -42,16 +43,24 @@ class Move < ApplicationRecord
   end
 
   def self.movable!(resource, grant)
+    operated!(resource, grant)
+    resource.movable!
+  end
+
+  def self.copyable!(resource, grant)
+    operated!(resource, grant)
+    resource.copyable!
+  end
+
+  def self.operated!(resource, grant)
     unless resource.is_a?(Resource::Filesystem) && resource.machine
       raise Resource::Refused, "#{resource.key} is not a folder on a machine running xixo link, so files do not move in or out of it"
     end
 
-    unless resource.machine.operated_by?(grant)
-      raise Resource::Refused, "only an operator of #{resource.machine.key} moves files in or out of #{resource.key}. " \
-                               "An administrator lists who operates it on the Resources page"
-    end
+    return if resource.machine.operated_by?(grant)
 
-    resource.movable!
+    raise Resource::Refused, "only an operator of #{resource.machine.key} moves files in or out of #{resource.key}. " \
+                             "An administrator lists who operates it on the Resources page"
   end
 
   def self.sources_of(feeds, reader, destination)
@@ -98,6 +107,8 @@ class Move < ApplicationRecord
 
     insert_all(rows, unique_by: %i[run_id source_id path]) if rows.any?
   end
+
+  def keep? = run.selector.to_h["keep"] == true
 
   def carry!
     return self unless status == "waiting"
@@ -168,6 +179,8 @@ class Move < ApplicationRecord
     end
 
     def left!(copied, landed)
+      return copied!(copied["sha256"]) if keep?
+
       begin
         source.removed!(path, sha256: copied["sha256"], size: copied["size"], prune: true)
       rescue Resource::Machine::Refusal => e
@@ -202,6 +215,21 @@ class Move < ApplicationRecord
       end
 
       update_columns(feed_id: moving.feed_id)
+    end
+
+    def copied!(sha256)
+      original = Reference.originals.find_by(resource_id: source_id, locator_key: path)
+
+      if original
+        located = destination.locator_for(Resource::Filesystem::Entry.new(path: target, size: size,
+                                                                           modified_at: modified_at || Time.current))
+        Reference.record!(feed: original.feed, resource: destination, locator: located, locator_key: target)
+                 .update_columns(digest: sha256, gone_at: nil, seen_at: Time.current)
+        update_columns(feed_id: original.feed_id)
+      end
+
+      update!(status: "done", sha256: sha256, error: nil)
+      self
     end
 
     def failed!(error)

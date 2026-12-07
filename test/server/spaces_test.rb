@@ -128,6 +128,25 @@ class SpacesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Organize… on a read-only folder sets up an organizer that copies from it into a writable one" do
+    Tenant.switch(@tenant) do
+      @mac.greeted!({ "folders" => [ "/Users/jon/Desktop" ], "writable" => [] }, session: "s3")
+    end
+    desktop = Tenant.switch(@tenant) { Resource::Filesystem.find_by!(via_id: @mac.id) }
+
+    listed = graphql(Grant::SCOPES, "{ resources { key spacePossible copyable } }").dig("data", "resources")
+    assert_equal [ false, true ], listed.find { |held| held["key"] == "mac-desktop" }.values_at("spacePossible", "copyable")
+    assert_equal [ true, false ], listed.find { |held| held["key"] == @space.key }.values_at("spacePossible", "copyable")
+
+    from = "mutation($folderId: ID, $fromId: ID) { saveOrganizer(input: { folderId: $folderId, fromId: $fromId, prompt: \"Copy in screenshots.\" }) { organizer { key sources } } }"
+    assert_match(/fromId names the organized folder itself/, graphql(Grant::SCOPES, from, folderId: @space.id, fromId: @space.id).dig("errors", 0, "message"))
+    assert_match(/only an administrator sets up an organizer/, graphql(Grant::SIGN_IN, from, folderId: @space.id, fromId: desktop.id).dig("errors", 0, "message"))
+    Tenant.switch(@tenant) { assert_equal 0, Feed.where.not(space_id: nil).count }
+
+    saved = graphql(Grant::SCOPES, from, folderId: @space.id, fromId: desktop.id).dig("data", "saveOrganizer", "organizer")
+    assert_equal [ "/organize-#{@space.key}", [ "mac-desktop" ] ], saved.values_at("key", "sources")
+  end
+
   private
 
     def graphql(scopes, query, **variables)

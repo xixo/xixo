@@ -3,8 +3,9 @@ class Proposal < ApplicationRecord
 
   STATUSES = %w[proposed approved declined moving done failed returning returned].freeze
   UNDO_WITHIN = 30.days
-  KINDS = %w[move remove].freeze
+  KINDS = %w[move copy remove].freeze
   MOVE = "move".freeze
+  COPY = "copy".freeze
   REMOVE = "remove".freeze
   OPEN = "proposed".freeze
   MOST_REASON = 500
@@ -19,7 +20,7 @@ class Proposal < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
   validates :kind, inclusion: { in: KINDS }
   validates :reason, presence: true, length: { maximum: MOST_REASON }
-  validate :the_space_is_one, :the_file_can_move, :the_file_goes_somewhere_new, on: :create
+  validate :the_space_is_one, :the_file_can_move, :the_file_goes_somewhere_new, :the_copy_is_new, on: :create
 
   scope :open, -> { where(status: OPEN) }
   scope :newest_first, -> { reorder(id: :desc) }
@@ -29,15 +30,21 @@ class Proposal < ApplicationRecord
 
   def self.propose!(space:, feed:, into:, reason:, analysis: nil, sure: false)
     living = feed.references.originals.where(gone_at: nil)
-    original = living.where.not(resource_id: space.id).first || living.find_by(resource_id: space.id)
-    twin = twin_of(space, original)
+    inside = living.find_by(resource_id: space.id)
+    original = living.where.not(resource_id: space.id).first || inside
+    copy = copied_from?(space, original&.resource)
+    twin = twin_of(space, original) || (inside if copy)
     held = open.find_or_initialize_by(space: space, feed: feed)
-    held.assign_attributes(kind: twin ? REMOVE : MOVE, into: twin ? "" : placed(space, into, feed),
+    held.assign_attributes(kind: copy ? COPY : (twin ? REMOVE : MOVE), into: twin ? "" : placed(space, into, feed),
                            twin_path: twin&.locator_key, reason: reason.to_s.squish.truncate(MOST_REASON), analysis: analysis,
                            from_resource: original&.resource, from_path: original&.locator_key,
                            size: original&.locator.to_h["size"], sure: sure == true && !twin)
     held.save!
     held
+  end
+
+  def self.copied_from?(space, folder)
+    folder.present? && folder.id != space.id && folder.is_a?(Resource::Filesystem) && !folder.writable?
   end
 
   def self.landing(into, path)
@@ -64,6 +71,8 @@ class Proposal < ApplicationRecord
 
   def twin? = kind == REMOVE
 
+  def copy? = kind == COPY
+
   def within? = from_resource_id.present? && from_resource_id == space_id
 
   def approve!(grant, by: nil)
@@ -71,7 +80,7 @@ class Proposal < ApplicationRecord
     return removed!(grant, by) if twin?
 
     started = Move.start!(grant: grant, destination: space, into: into.presence, feeds: { "id" => [ feed_id.to_s ] },
-                          from: from_resource)
+                          from: from_resource, keep: copy?)
     update!(status: "moving", run: started, decided_by: by || grant&.speaks_for, decided_at: Time.current)
     self
   end
@@ -88,15 +97,16 @@ class Proposal < ApplicationRecord
   end
 
   def undoable?
-    kind == MOVE && status == "done" && undo_until.present? && undo_until.future? && from_resource.present? &&
+    !twin? && status == "done" && undo_until.present? && undo_until.future? && from_resource.present? &&
       from_path.present? && lives_in_space?
   end
 
   def undo!(grant)
-    raise Resource::Refused, "proposal #{id} is #{status}, and only a finished move goes back" unless kind == MOVE && status == "done"
+    raise Resource::Refused, "proposal #{id} is #{status}, and only a finished move goes back" unless !twin? && status == "done"
     raise Resource::Refused, "#{from_path} moved more than 30 days ago, so it stays in #{space.key}" unless undo_until&.future?
     raise Resource::Refused, "#{from_path} no longer lives in #{space.key}" unless lives_in_space?
     raise Resource::Refused, "the folder #{from_path} came from is gone" if from_resource.nil? || from_path.blank?
+    return uncopied!(grant) if copy?
 
     folder = File.dirname(from_path)
     started = Move.start!(grant: grant, destination: from_resource, into: folder == "." ? nil : folder,
@@ -137,6 +147,20 @@ class Proposal < ApplicationRecord
       self
     end
 
+    def uncopied!(grant)
+      Move.movable!(space, grant)
+      made = Move.find_by(run_id: run_id, feed_id: feed_id, status: "done")
+      copy = made && Reference.originals.find_by(resource_id: space_id, locator_key: made.target, gone_at: nil)
+      raise Resource::Refused, "the copy of #{from_path} no longer lives in #{space.key}" if copy.nil?
+
+      space.removed!(copy.locator_key, sha256: made.sha256, size: made.size, prune: true)
+      copy.update_columns(gone_at: Time.current)
+      update!(status: "returned", undone_at: Time.current, undo_error: nil)
+      self
+    rescue Resource::Failed => e
+      raise Resource::Refused, "the copy of #{from_path} stays in #{space.key}: #{e.message}"
+    end
+
     def removed!(grant, by)
       Move.movable!(from_resource, grant)
       copy = Reference.originals.find_by(resource_id: from_resource_id, locator_key: from_path, gone_at: nil)
@@ -152,6 +176,12 @@ class Proposal < ApplicationRecord
       self
     rescue Resource::Failed => e
       raise Resource::Refused, "#{from_path} stays on #{from_resource.key}: #{e.message}"
+    end
+
+    def the_copy_is_new
+      return unless copy? && twin_path.present?
+
+      errors.add(:feed, "already has a copy at #{twin_path} in #{space.key}")
     end
 
     def the_space_is_one

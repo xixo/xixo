@@ -83,6 +83,7 @@ mutation SaveOrganizer(
   $layout: String
   $movesPerRun: Int
   $bytesPerRun: BigInt
+  $fromId: ID
 ) {
   saveOrganizer(
     input: {
@@ -94,6 +95,7 @@ mutation SaveOrganizer(
       layout: $layout
       movesPerRun: $movesPerRun
       bytesPerRun: $bytesPerRun
+      fromId: $fromId
     }
   ) {
     organizer {

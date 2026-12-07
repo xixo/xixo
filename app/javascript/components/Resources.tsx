@@ -143,6 +143,7 @@ interface Resource {
   movable?: boolean
   space?: boolean
   spacePossible?: boolean
+  copyable?: boolean
   charter?: { id: string; key: string } | null
   connectedBy?: string | null
   connectUrl?: string | null
@@ -1055,11 +1056,7 @@ export function Resources() {
           folders={folders}
           models={models}
           administrator={administrator}
-          opening={
-            organizing
-              ? (folders.find((held) => held.id === organizing.id) ?? null)
-              : null
-          }
+          opening={organizing ? choice(organizing) : null}
           onOpened={() => setOrganizing(null)}
         />
       )}
@@ -1885,7 +1882,9 @@ function More({
               Move files…
             </Menu.Item>
           )}
-          {(resource.space || (administrator && resource.spacePossible)) && (
+          {(resource.space ||
+            (administrator &&
+              (resource.spacePossible || resource.copyable))) && (
             <Menu.Item
               leftSection={<IconSparkles size={15} />}
               onClick={() => acts.organize(resource)}

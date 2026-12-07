@@ -178,6 +178,7 @@ describe('the organizer', () => {
       layout: 'month',
       movesPerRun: 20,
       bytesPerRun: '2147483648',
+      fromId: null,
     })
   })
 
@@ -233,7 +234,72 @@ describe('the organizer', () => {
       layout: '',
       movesPerRun: 20,
       bytesPerRun: '2147483648',
+      fromId: null,
     })
     expect(await screen.findByRole('button', { name: 'Run now' })).toBeTruthy()
+  })
+
+  test('Organize… on a read-only folder copies from it into a writable folder', async () => {
+    const documents = {
+      id: '14',
+      key: 'mac-documents',
+      name: 'Documents',
+      place: 'geiger-m2',
+    }
+    const { client, asked } = fakeClient({
+      Organizers: () => ({ organizers: [] }),
+      SaveOrganizer: (variables) => ({
+        saveOrganizer: {
+          organizer: {
+            ...organizer,
+            prompt: variables.prompt,
+            sources: ['mac-documents'],
+          },
+        },
+      }),
+      Proposals: () => ({
+        proposals: [proposal({ kind: 'copy', fromKey: 'mac-documents' })],
+      }),
+    })
+
+    show(
+      <Organizers
+        folders={folders}
+        models={models}
+        administrator
+        opening={documents}
+        onOpened={() => {}}
+      />,
+      client,
+    )
+
+    expect(await screen.findByText('Organize Documents')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Documents on geiger-m2 is read only. The organizer copies its files into this folder, and the originals stay where they are.',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByDisplayValue('Copy in what lands in Documents on geiger-m2.'),
+    ).toBeTruthy()
+    const create = screen.getByRole('button', { name: 'Create organizer' })
+    expect(create.hasAttribute('disabled')).toBe(true)
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Copy into' }))
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'xixo on media on media' }),
+    )
+    await userEvent.click(create)
+
+    const saved = asked.find((held) => held.name === 'SaveOrganizer')
+    expect(saved?.variables).toMatchObject({
+      folderId: '12',
+      fromId: '14',
+      prompt: 'Copy in what lands in Documents on geiger-m2.',
+    })
+    const queue = await screen.findByRole('region', { name: 'Proposed moves' })
+    expect(queue.textContent).toContain(
+      'copy mac-documents:Screenshot 2026-11-29.png → media-xixo/Screenshots/2026-11',
+    )
   })
 })

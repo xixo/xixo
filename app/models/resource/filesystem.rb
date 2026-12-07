@@ -218,6 +218,11 @@ class Resource
       joined.empty? ? joined : relative!(joined)
     end
 
+    def copyable!
+      shared!
+      self
+    end
+
     def movable!
       shared!
       return self if writable?

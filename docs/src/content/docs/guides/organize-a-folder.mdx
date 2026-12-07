@@ -14,14 +14,20 @@ the model is sure of starts on its own, and the rest wait for you.
 ## Set one up
 
 1. On **Resources**, open the machine's card, and choose **Organize…** in the folder's **⋯** menu.
-   Or choose **New organizer** under **Organizers**, and pick the folder.
+   Or choose **New organizer** under **Organizers**, and pick the folder. For a read-only folder,
+   pick the writable folder to copy its files into under **Copy into**.
 2. Under **Prompt**, say how the folder is organized, and which other folders it brings files in
    from.
 3. Under **Runs on**, pick a model server, or leave **The default model server**.
 4. Choose **Create organizer**.
 
-Only an administrator sets one up. The folder must be shared writable, and so must every folder it
-brings files in from. See [prepare the machines](/guides/move-files/#prepare-the-machines).
+Only an administrator sets one up. The folder it organizes must be shared writable. See
+[prepare the machines](/guides/move-files/#prepare-the-machines).
+
+| A folder it brings files in from is | Each file is |
+| --- | --- |
+| shared writable | moved, and the original is removed |
+| shared read-only | copied, and the original stays |
 
 | Setting | Choices | Default |
 | --- | --- | --- |
@@ -38,11 +44,12 @@ brings files in from. See [prepare the machines](/guides/move-files/#prepare-the
 | is sure the prompt asks for a move | starts the move, until the run reaches its cap on moves or bytes |
 | is not sure | leaves the move for you |
 | finds a file the folder already holds byte for byte | proposes removing the other copy, which always waits for you |
+| finds a read-only folder's file the folder already holds | leaves it out |
 
 - It moves files into the folder, and from one folder inside it to another.
 - It never renames a file, and never writes outside the folder.
-- Each move copies the file, checks hashes, and removes the original. See
-  [move files](/guides/move-files/).
+- Each move copies the file, checks hashes, and removes the original. A copy from a read-only folder
+  stops after the hashes match. See [move files](/guides/move-files/).
 - Two minutes after files arrive in a folder it brings files in from, it is asked about up to 40 of
   them.
 - Dated folders use the file's own date, then its modified time, then when xixo added it.
@@ -56,7 +63,7 @@ Open the organizer under **Organizers**. Each move shows the file, where it goes
 | **Approve** | starts the move |
 | **Decline** | leaves the file where it is |
 | **Approve all** | approves every move that waits |
-| **Undo** | moves a file back where it came from, within 30 days |
+| **Undo** | moves a file back where it came from, or removes a copy, within 30 days |
 
 Approving needs `xixo:resources:command` and an operator of both machines.
 
@@ -78,6 +85,7 @@ mutation {
 }
 ```
 
+`fromId` names a folder it brings files in from, such as a read-only one it copies from.
 `organizers` lists them, `proposals` lists each one's moves, `decideProposal` and `undoProposal`
 act on a move, and `removeOrganizer` removes one. See the [GraphQL reference](/reference/graphql/).
 
@@ -88,5 +96,5 @@ act on a move, and `removeOrganizer` removes one. See the [GraphQL reference](/r
 | "… shares … read-only. Run the link-up command on it again with the folder followed by :rw" | Share the folder writable, as in [prepare the machines](/guides/move-files/#prepare-the-machines). |
 | "only an administrator sets up an organizer" | Sign in as an administrator. |
 | **The last run failed: …** on its tile | Check that the model server under **Runs on** is online, then choose **Run now**. |
-| A move ends **did not move** | Open the organizer and read the reason on the move. Moves whose source folder is read-only fail this way. |
+| A move ends **did not move** | Open the organizer and read the reason on the move. |
 | "only an operator of … moves files in or out of …" | Ask an administrator to add you under **Who operates it**. See [change the name or the operators](/guides/add-a-machine/#change-the-name-or-the-operators). |

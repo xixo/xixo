@@ -9,13 +9,14 @@ module Tool
 
     description <<~TEXT
       The folder this organizer organizes. do=look answers with the folders it holds and how many
-      files each holds, its layout, and, given folder, the key of a folder resource, the files there
+      files each holds, its layout, the keys of the folders it brings files in from, and, given folder, the key of a folder resource, the files there
       that have no proposal yet, newest first, up to 40, each with its id, path, content type, when it
       was added, and a gist. folder can be the organized folder itself, to rearrange what it holds, or
       another folder, to bring files in. A file whose exact bytes the organized folder already holds
       says so in twin, with the path there. do=propose with id, into, reason, and sure proposes moving
       that one file to a folder path inside the organized folder, such as Finance, keeping the file's
-      name. When the folder has a layout, the file's own date is added under into, so name the folder
+      name. A file from a read-only folder is copied, and its original stays where it is. A file that
+      already has a copy in the organized folder is left out of look. When the folder has a layout, the file's own date is added under into, so name the folder
       only. sure true starts the move at once, until the run's cap on moves or bytes is reached, and
       the answer says which. sure false leaves it for a person to approve. Proposing a twin proposes
       removing the other copy, which a person always approves. Nothing here renames, and into never
@@ -64,13 +65,21 @@ module Tool
     end
 
     def self.looked(space, folder)
-      held = { space: space.key, machine: space.machine&.key, layout: layout_told(space), folders: shelves(space) }.compact
+      held = { space: space.key, machine: space.machine&.key, layout: layout_told(space), draws_from: drawn(space).presence,
+               folders: shelves(space) }.compact
       return held if folder.blank?
 
       source = ::Resource::Filesystem.visible_to(Current.grant).find_by(key: folder.to_s) ||
                raise(ArgumentError, "no folder resource called #{folder}")
       charter!.schedule&.learned!(source.id) unless source.id == space.id
-      held.merge(folder: source.key, files: candidates(space, source))
+      copied = Proposal.copied_from?(space, source)
+      held.merge(folder: source.key, files: candidates(space, source, copied),
+                 copies: ("#{source.key} is read only, so its files are copied and the originals stay" if copied)).compact
+    end
+
+    def self.drawn(space)
+      ids = charter!.schedule&.source_ids.to_a
+      ::Resource::Filesystem.visible_to(Current.grant).where(id: ids).where.not(id: space.id).pluck(:key)
     end
 
     def self.layout_told(space)
@@ -86,9 +95,10 @@ module Tool
                .sort.first(FOLDERS).map { |path, files| { path: path, files: files.size } }
     end
 
-    def self.candidates(space, source)
+    def self.candidates(space, source, copied = false)
       proposed = Proposal.open.where(space: space).select(:feed_id)
       refs = Reference.originals.where(resource_id: source.id, gone_at: nil).where.not(feed_id: proposed)
+      refs = uncopied(space, refs) if copied
       feeds = Feed.readable_by(Current.grant).where(id: refs.select(:feed_id), type: Feed::FILE)
                   .order(created_at: :desc).limit(LOOKED).to_a
       paths = refs.where(feed_id: feeds.map(&:id)).pluck(:feed_id, :locator_key).to_h
@@ -98,6 +108,12 @@ module Tool
         { id: feed.id.to_s, path: paths[feed.id], mime: feed.mime, added: feed.created_at.utc.iso8601, twin: twins[feed.id],
           gist: (feed.summary.presence || feed.title.presence || feed.key).to_s.squish.truncate(GIST) }.compact
       end
+    end
+
+    def self.uncopied(space, refs)
+      kept = Reference.originals.where(resource_id: space.id, gone_at: nil)
+      refs.where.not(feed_id: kept.select(:feed_id))
+          .where("feed_references.digest IS NULL OR feed_references.digest NOT IN (?)", kept.where.not(digest: nil).select(:digest))
     end
 
     def self.twins_of(space, refs)
@@ -123,7 +139,8 @@ module Tool
       end
 
       schedule = charter!.schedule
-      return told.merge(note: "a person approves it before it moves") unless held.sure && schedule
+      told = told.merge(kind: held.kind, note: "#{held.from_resource&.key} is read only, so the file is copied") if held.copy?
+      return told.merge(note: [ told[:note], "a person approves it before it moves" ].compact.join(". ")) unless held.sure && schedule
 
       organized(held, schedule, told)
     end
@@ -141,7 +158,7 @@ module Tool
       end
 
       held.approve!(Current.grant, by: Proposal::CHARTER)
-      told.merge(status: held.status, run: held.run_id.to_s, note: "it was sure, so the move started")
+      told.merge(status: held.status, run: held.run_id.to_s, note: "it was sure, so the #{held.copy? ? 'copy' : 'move'} started")
     rescue Resource::Refused, ArgumentError => e
       told.merge(note: "it waits for a person, since the move could not start: #{e.message}")
     end

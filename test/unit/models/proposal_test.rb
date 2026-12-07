@@ -415,6 +415,56 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
+  test "a file in a read-only folder is copied in, look leaves it out once copied, and undoing removes only the copy" do
+    Tenant.switch(@tenant) do
+      held = Resource::Machine.find(@mac.id)
+      held.update!(details: held.details.merge("machine" => held.machine.merge("writable" => [])))
+      @desktop.reload
+      charter = Feed.create!(type: Feed::ADDRESS, key: "/organize-media-xixo", title: "Organizer", space: @space)
+      charter.create_schedule!(prompt: "Copy in screenshots.", speaks_for: "alice")
+      copied = nil
+
+      as(charter) do
+        looked = JSON.parse(Tool::Space.call(server_context: {}, do: "look", folder: @desktop.key).content.first[:text])
+        assert_equal "#{@desktop.key} is read only, so its files are copied and the originals stay", looked["copies"]
+        assert_equal [ @shot.id.to_s ], looked["files"].map { |file| file["id"] }
+        assert_equal [ @desktop.key ], JSON.parse(Tool::Space.call(server_context: {}, do: "look").content.first[:text])["draws_from"]
+
+        proposed = propose(@shot, "Screenshots")
+        assert_equal [ "copy", "proposed" ], proposed.values_at("kind", "status")
+        assert_match(/read only, so the file is copied/, proposed["note"])
+
+        copied = Proposal.open.find_by!(feed: @shot)
+        started = copied.approve!(grant).run
+        assert_equal [ true, [ @desktop.id ] ], started.selector.values_at("keep", "sources")
+
+        Reference.record!(feed: @shot, resource: @space, locator: { "path" => "Screenshots/Screenshot 2026-11-29.png", "size" => 10 },
+                          locator_key: "Screenshots/Screenshot 2026-11-29.png").update_columns(digest: "a" * 64)
+        Move.create!(run: started, source: @desktop, destination: @space, feed: @shot, path: "Screenshot 2026-11-29.png",
+                     target: "Screenshots/Screenshot 2026-11-29.png", size: 10, sha256: "a" * 64, status: "done")
+        started.update_columns(status: "done")
+        assert_equal "done", copied.settle!.status
+
+        again = JSON.parse(Tool::Space.call(server_context: {}, do: "look", folder: @desktop.key).content.first[:text])
+        assert_equal [], again["files"]
+        refused = Tool::Space.call(server_context: {}, do: "propose", id: @shot.id.to_s, into: "Elsewhere", reason: "Again.")
+        assert refused.error?
+        assert_match(%r{already has a copy at Screenshots/Screenshot 2026-11-29.png}, refused.content.first[:text])
+      end
+
+      copied.update_columns(decided_at: 1.day.ago)
+      assert copied.reload.undoable?
+      removed = []
+      copied.space.define_singleton_method(:removed!) { |path, **told| removed << [ path, told ] }
+      copied.undo!(grant)
+
+      assert_equal [ [ "Screenshots/Screenshot 2026-11-29.png", { sha256: "a" * 64, size: 10, prune: true } ] ], removed
+      assert_equal "returned", copied.status
+      live = @shot.references.originals.where(gone_at: nil).pluck(:resource_id, :locator_key)
+      assert_equal [ [ @desktop.id, "Screenshot 2026-11-29.png" ] ], live
+    end
+  end
+
   private
 
     def propose(feed, into, sure: false)
