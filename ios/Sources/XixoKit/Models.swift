@@ -1,7 +1,7 @@
 import Foundation
 
-public struct Row: Decodable, Identifiable, Hashable, Sendable {
-    public struct Parent: Decodable, Hashable, Sendable {
+public struct Row: Codable, Identifiable, Hashable, Sendable {
+    public struct Parent: Codable, Hashable, Sendable {
         public let id: String
         public let title: String?
         public let key: String

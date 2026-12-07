@@ -50,6 +50,19 @@ targets:
               - xixo
         UIBackgroundModes:
           - fetch
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: xixo://ask
+            UIApplicationShortcutItemTitle: Ask
+            UIApplicationShortcutItemIconSymbolName: sparkles
+          - UIApplicationShortcutItemType: xixo://scan
+            UIApplicationShortcutItemTitle: Scan a document
+            UIApplicationShortcutItemIconSymbolName: doc.viewfinder
+          - UIApplicationShortcutItemType: xixo://note
+            UIApplicationShortcutItemTitle: Note
+            UIApplicationShortcutItemIconSymbolName: note.text
+          - UIApplicationShortcutItemType: xixo://link
+            UIApplicationShortcutItemTitle: Link
+            UIApplicationShortcutItemIconSymbolName: link
         BGTaskSchedulerPermittedIdentifiers:
           - network.xixo.app.photos
         NSCameraUsageDescription: xixo uses the camera to scan documents into your catalog.

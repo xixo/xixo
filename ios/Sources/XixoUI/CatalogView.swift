@@ -139,11 +139,17 @@ struct CatalogView: View {
         failure = nil
         defer { loading = false }
 
+        if rows.isEmpty, query.isEmpty, kind == nil, let saved = CatalogCache.saved(for: connection.origin) {
+            rows = saved.rows
+            total = saved.total
+        }
+
         do {
             if query.isEmpty {
                 let result = try await connection.run(Operations.catalog, .init(types: kind.map { [$0] }))
                 tenant = result.tenant ?? tenant
                 show(result.feeds, appending: false)
+                if kind == nil { CatalogCache.save(rows, total: total, origin: connection.origin) }
             } else {
                 let result = try await connection.run(Operations.search, .init(query: query, types: kind.map { [$0] }))
                 show(result.search, appending: false)

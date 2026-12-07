@@ -61,6 +61,11 @@ public struct XixoRoot: View {
         .task { store.restore() }
         .onOpenURL { store.open($0) }
         #if os(iOS)
+        .onChange(of: Launch.shared.route, initial: true) { _, route in
+            guard let route else { return }
+            Launch.shared.route = nil
+            store.open(route.url)
+        }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
                 store.open(Route.item(id).url)
