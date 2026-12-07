@@ -68,6 +68,30 @@ class UploadsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an upload that names a resource is stored there instead of default storage" do
+    phone = @allowed + "phone"
+    phone.mkpath
+    held = Tenant.switch(@tenant) { disk_folder(phone, key: "phone-#{SecureRandom.hex(4)}", name: "Phone") }
+
+    upload "dog.txt", "a dog", path: "iPhone/Camera/2026-12/dog.txt", resource: held.id
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    assert_equal "a dog", (phone + "iPhone/Camera/2026-12/dog.txt").read
+    assert_not (@root + "iPhone/Camera/2026-12/dog.txt").exist?
+
+    Tenant.switch(@tenant) do
+      assert_equal held.id, feed_at("iPhone/Camera/2026-12/dog.txt").resource.id
+    end
+  end
+
+  test "an upload that names a resource it cannot see is refused" do
+    theirs = Tenant.switch(@other) { Resource::Database.create!(key: "theirs-#{SecureRandom.hex(3)}", name: "Theirs") }
+
+    upload "dog.txt", "a dog", resource: theirs.id
+
+    assert_response :unprocessable_entity
+  end
+
   test "a dropped folder keeps its shape as the locator key" do
     upload "beach.txt", "sand", path: "photos/2024/beach.txt"
     perform_enqueued_jobs(only: AnalyzeFeedJob)
@@ -278,9 +302,9 @@ class UploadsTest < ActionDispatch::IntegrationTest
 
   private
 
-    def upload(name, contents, path: nil, scopes: Grant::SCOPES)
+    def upload(name, contents, path: nil, resource: nil, scopes: Grant::SCOPES)
       post "/uploads",
-           params: { file: uploaded(name, contents), path: path }.compact,
+           params: { file: uploaded(name, contents), path: path, resource: resource }.compact,
            headers: host_for(@tenant).merge(bearer(@tenant, scopes: scopes))
     end
 

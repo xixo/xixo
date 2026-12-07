@@ -26,6 +26,16 @@ class Placement
     place!(held.resource, reason: "it replaces the file already at #{held.path}", by: "return")
   end
 
+  def directed!
+    wanted = feed.staged&.destination_id
+    return nil if wanted.nil?
+
+    chosen = self.class.candidates(feed).find_by(id: wanted)
+    return nil if chosen.nil?
+
+    place!(chosen, reason: "the upload named #{chosen.key}", by: "upload")
+  end
+
   def settled!
     return nil unless feed.reload.staged?
 

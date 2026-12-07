@@ -10,7 +10,8 @@ class UploadsController < ApplicationController
       path: params[:path].presence || file.original_filename,
       body: file.tempfile,
       unique: true,
-      grant: grant
+      grant: grant,
+      destination: destination
     )
 
     return already_there(landed.feed) if landed.duplicate
@@ -32,6 +33,13 @@ class UploadsController < ApplicationController
       super && grant.permit!("xixo:catalog:write")
     rescue Grant::Denied => e
       refuse(Masks::Client::InvalidToken.new(e.message))
+    end
+
+    def destination
+      return nil if params[:resource].blank?
+
+      Resource.visible_to(grant).stores.find_by(id: params[:resource]) ||
+        raise(Intake::Unusable, "#{params[:resource]} is not a place an upload can go")
     end
 
     def already_there(feed)

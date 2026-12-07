@@ -3,12 +3,13 @@ class Staged
   PATH = "path".freeze
   SOURCE = "source_url".freeze
   DIGEST = "digest".freeze
+  DESTINATION = "destination_id".freeze
 
   attr_reader :feed, :blob
 
-  def self.stage!(feed, path:, body:, mime:, source: nil, digest: nil)
+  def self.stage!(feed, path:, body:, mime:, source: nil, digest: nil, destination: nil)
     io = body.respond_to?(:read) ? body : StringIO.new(body.to_s)
-    metadata = { PATH => path, SOURCE => source.presence, DIGEST => digest.presence }.compact
+    metadata = { PATH => path, SOURCE => source.presence, DIGEST => digest.presence, DESTINATION => destination&.id }.compact
 
     blob = ActiveStorage::Blob.create_and_upload!(
       io: io, filename: File.basename(path), content_type: mime,
@@ -38,6 +39,7 @@ class Staged
   def size = blob.byte_size
   def source = blob.metadata[SOURCE]
   def digest = blob.metadata[DIGEST].presence
+  def destination_id = blob.metadata[DESTINATION].presence
 
   def content_type
     mime.presence || "application/octet-stream"

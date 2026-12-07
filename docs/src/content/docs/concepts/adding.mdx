@@ -32,6 +32,9 @@ curl https://xixo.example.com/uploads \
 { "feed_id": 41, "type": "xixo:file", "mime": "application/pdf", "path": "leases/lease.pdf", "analysis_id": 90 }
 ```
 
+Add `-F resource=7` to store the file in that resource instead of the default storage. The phone
+app sends each photo, video, and voice memo this way to the folder its sync settings name.
+
 xixo answers `202` before any byte reaches a resource. Staged bytes wait in Active Storage, in the
 service `XIXO_STAGING_SERVICE` names in production.
 
@@ -43,6 +46,7 @@ service `XIXO_STAGING_SERVICE` names in production.
 | no file sent | `422`, `no file was sent` |
 | a path empty after [cleaning](/concepts/security/#paths), or over 900 bytes | `422` |
 | no active store accepts the type at that size | `422` |
+| a `resource` that is not a store this token can see | `422` |
 
 | Mutation or route | Limits |
 | --- | --- |
@@ -59,6 +63,7 @@ A download keeps its final URL as its source. See
 | Step | When | Goes to |
 | --- | --- | --- |
 | `return` | before the analyzer runs | the resource already holding this path, if it still accepts the file |
+| `upload` | before the analyzer runs | the resource the upload named, if it accepts the file |
 | `agent` | during the analysis | the resource the [agent](/concepts/agents/#the-agent) picks with `feed` and `do: "place"` |
 | `default` | after the agent | the default storage, or the first candidate by key |
 

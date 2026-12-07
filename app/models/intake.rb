@@ -13,7 +13,7 @@ class Intake
   end
 
   class << self
-    def write!(path:, body:, mime: nil, title: nil, source: nil, cause: "upload", unique: false, grant: nil)
+    def write!(path:, body:, mime: nil, title: nil, source: nil, cause: "upload", unique: false, grant: nil, destination: nil)
       key = key_for(path)
       type = mime.presence || MimeType.for_filename(key)
       size = body.is_a?(String) ? body.bytesize : body.size
@@ -32,7 +32,7 @@ class Intake
 
         held = already_at(key) || created(title.presence || File.basename(key))
 
-        [ held, Staged.stage!(held, path: key, body: body, mime: type, source: source, digest: digest) ]
+        [ held, Staged.stage!(held, path: key, body: body, mime: type, source: source, digest: digest, destination: destination) ]
       end
 
       return Landed.new(feed: feed) if staged.nil?
