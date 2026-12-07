@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import CoreSpotlight
+#endif
 import Masks
 import XixoKit
 
@@ -57,6 +60,13 @@ public struct XixoRoot: View {
         .environment(store)
         .task { store.restore() }
         .onOpenURL { store.open($0) }
+        #if os(iOS)
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
+                store.open(Route.item(id).url)
+            }
+        }
+        #endif
         #if os(iOS)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, case .signedIn(let connection) = store.stage {

@@ -228,3 +228,53 @@ extension Operations {
     }
     """)
 }
+
+extension Operations {
+    public struct NoteVariables: Encodable, Sendable {
+        public var id: String
+        public var note: String?
+
+        public init(id: String, note: String?) {
+            self.id = id
+            self.note = note
+        }
+    }
+
+    public struct Changed: Decodable, Sendable {
+        public struct Payload: Decodable, Sendable {
+            public let feed: Row
+        }
+    }
+
+    public struct NoteResult: Decodable, Sendable {
+        public let noteFeed: Changed.Payload
+    }
+
+    public static let note = Operation<NoteVariables, NoteResult>(name: "NoteFeed", document: """
+    mutation NoteFeed($id: ID!, $note: String) {
+      noteFeed(input: { id: $id, note: $note }) { feed { ...Row } }
+    }
+    \(row)
+    """)
+
+    public struct RenameVariables: Encodable, Sendable {
+        public var id: String
+        public var title: String
+
+        public init(id: String, title: String) {
+            self.id = id
+            self.title = title
+        }
+    }
+
+    public struct RenameResult: Decodable, Sendable {
+        public let renameFeed: Changed.Payload
+    }
+
+    public static let rename = Operation<RenameVariables, RenameResult>(name: "RenameFeed", document: """
+    mutation RenameFeed($id: ID!, $title: String!) {
+      renameFeed(input: { id: $id, title: $title }) { feed { ...Row } }
+    }
+    \(row)
+    """)
+}

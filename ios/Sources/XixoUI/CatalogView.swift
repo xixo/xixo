@@ -177,6 +177,9 @@ struct CatalogView: View {
         let fresh = page.nodes.filter { seen.insert($0.id).inserted }
 
         rows = appending ? rows + fresh : fresh
+        #if os(iOS)
+        Spotlight.index(fresh)
+        #endif
         total = page.total
         nextCursor = page.nextCursor
         hasMore = page.hasMore && page.nextCursor != nil

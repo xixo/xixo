@@ -13,6 +13,9 @@ struct FeedView: View {
     @State private var previewing: URL?
     @State private var opening: String?
     @State private var asking = false
+    @State private var editingNote = false
+    @State private var renaming = false
+    @State private var draft = ""
 
     var body: some View {
         Group {
@@ -44,6 +47,16 @@ struct FeedView: View {
                         Label("Share link", systemImage: "square.and.arrow.up")
                     }
                 }
+                ToolbarItem(placement: .secondaryAction) {
+                    Button { draft = feed.note ?? ""; editingNote = true } label: {
+                        Label(feed.note?.isEmpty == false ? "Change the note" : "Add a note", systemImage: "square.and.pencil")
+                    }
+                }
+                ToolbarItem(placement: .secondaryAction) {
+                    Button { draft = feed.shown; renaming = true } label: {
+                        Label("Rename", systemImage: "character.cursor.ibeam")
+                    }
+                }
             }
         }
         .sheet(isPresented: $asking) {
@@ -57,6 +70,18 @@ struct FeedView: View {
                         }
                 }
             }
+        }
+        .sheet(isPresented: $editingNote) {
+            Editor(title: "Note", text: $draft, multiline: true) {
+                editingNote = false
+                Task { await change { try await connection.run(Operations.note, .init(id: id, note: draft)) } }
+            } cancel: { editingNote = false }
+        }
+        .sheet(isPresented: $renaming) {
+            Editor(title: "Rename", text: $draft, multiline: false) {
+                renaming = false
+                Task { await change { try await connection.run(Operations.rename, .init(id: id, title: draft)) } }
+            } cancel: { renaming = false }
         }
         .task(id: id) { await load() }
         .quickLookPreview($previewing)
@@ -201,6 +226,15 @@ struct FeedView: View {
         }
     }
 
+    private func change<T>(_ run: () async throws -> T) async {
+        do {
+            _ = try await run()
+            await load()
+        } catch {
+            failure = store.failed(error)
+        }
+    }
+
     private func load() async {
         failure = nil
 
@@ -230,5 +264,43 @@ struct FeedView: View {
         } catch {
             failure = store.failed(error)
         }
+    }
+}
+
+struct Editor: View {
+    let title: String
+    @Binding var text: String
+    let multiline: Bool
+    let save: () -> Void
+    let cancel: () -> Void
+
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if multiline {
+                    TextField(title, text: $text, axis: .vertical)
+                        .lineLimit(5...20)
+                        .focused($focused)
+                } else {
+                    TextField(title, text: $text)
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .onSubmit(save)
+                }
+            }
+            .navigationTitle(title)
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save)
+                        .disabled(!multiline && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .onAppear { focused = true }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

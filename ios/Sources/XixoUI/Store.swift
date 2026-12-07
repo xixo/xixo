@@ -62,6 +62,9 @@ public final class Store {
 
         if case .signedIn(let connection) = stage { await connection.signOut() }
         AskHistory.save([])
+        #if os(iOS)
+        Spotlight.forget()
+        #endif
 
         stage = .signedOut
     }
