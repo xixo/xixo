@@ -127,3 +127,20 @@ import Testing
         #expect(feed.original?.hiresUrl == "/references/10/content")
     }
 }
+
+@Suite struct SharedTests {
+    @Test func aRedirectToAnItemIsReadAsWhatLanded() {
+        let kept = Shared(redirectedTo: "/items/42?shared=kept")
+        #expect(kept.shared == "kept")
+        #expect(kept.feedId == 42)
+        #expect(!kept.failed)
+
+        let files = Shared(redirectedTo: "/?shared=files&kept=2&twins=1&refused=0")
+        #expect(files.shared == "files")
+        #expect(files.feedId == nil)
+        #expect(files.kept == 2)
+        #expect(files.told == "2 kept, 1 already there.")
+
+        #expect(Shared(redirectedTo: "/?shared=nothing").failed)
+    }
+}

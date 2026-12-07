@@ -120,6 +120,29 @@ public struct Shared: Decodable, Sendable, Equatable {
     }
 }
 
+extension Shared {
+    public init(redirectedTo location: String) {
+        let parts = URLComponents(string: location)
+        let query = Dictionary((parts?.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
+        let item = parts?.path.split(separator: "/").last.flatMap { Int($0) }
+
+        shared = query["shared"] ?? (item == nil ? "refused" : "kept")
+        feedId = item
+        kept = query["kept"].flatMap(Int.init)
+        twins = query["twins"].flatMap(Int.init)
+        refused = query["refused"].flatMap(Int.init)
+    }
+}
+
+final class Unredirected: NSObject, URLSessionTaskDelegate, Sendable {
+    static let session = URLSession(configuration: .default, delegate: Unredirected(), delegateQueue: nil)
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        nil
+    }
+}
+
 public struct Outgoing: Sendable {
     public var files: [Part] = []
     public var text: String?
@@ -163,8 +186,24 @@ extension Connection {
 
     public func share(_ outgoing: Outgoing) async throws -> Shared {
         let form = Multipart(parts: outgoing.parts)
+        var request = URLRequest(url: origin.appending(path: "share"))
+        request.httpMethod = "POST"
+        request.httpBody = form.body
+        request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(try await session.accessToken())", forHTTPHeaderField: "Authorization")
 
-        let (body, response) = try await send("/share", method: "POST", body: form.body, contentType: form.contentType)
+        let (body, response) = try await Unredirected.session.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw MasksError.notHTTP }
+
+        if response.statusCode == 401 {
+            vaults.erase()
+            throw MasksError.signedOut
+        }
+
+        if response.statusCode == 303, let location = response.value(forHTTPHeaderField: "Location") {
+            return Shared(redirectedTo: location)
+        }
 
         return try answer(Shared.self, body, response)
     }
