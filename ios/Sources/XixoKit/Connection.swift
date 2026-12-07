@@ -1,0 +1,93 @@
+import Foundation
+import Masks
+
+public struct Site: Codable, Sendable, Equatable {
+    public var origin: URL
+
+    public init(origin: URL) {
+        self.origin = origin
+    }
+}
+
+public struct Vaults: Sendable {
+    public static let service = "network.xixo.app"
+
+    public let masks: Vault
+    public let origin: Vault
+
+    public init(masks: Vault, origin: Vault) {
+        self.masks = masks
+        self.origin = origin
+    }
+
+    public static let keychain = Vaults(masks: Keychain(service: service, account: "masks"),
+                                        origin: Keychain(service: service, account: "origin"))
+
+    public static func memory() -> Vaults {
+        Vaults(masks: MemoryVault(), origin: MemoryVault())
+    }
+
+    func erase() {
+        try? masks.erase()
+        try? origin.erase()
+    }
+}
+
+public actor Connection {
+    public nonisolated let origin: URL
+    public let session: Masks.Session
+
+    let vaults: Vaults
+
+    public init(origin: URL, session: Masks.Session, vaults: Vaults = .keychain) {
+        self.origin = origin
+        self.session = session
+        self.vaults = vaults
+    }
+
+    public static func restore(transport: Transport = URLSessionTransport(), vaults: Vaults = .keychain) -> Connection? {
+        guard let data = try? vaults.origin.read(), let site = try? Masks.JSON.decoder.decode(Site.self, from: data),
+              let session = Masks.Session.restore(transport: transport, vault: vaults.masks)
+        else {
+            vaults.erase()
+            return nil
+        }
+
+        return Connection(origin: site.origin, session: session, vaults: vaults)
+    }
+
+    public func account() async -> Account {
+        await session.account
+    }
+
+    public func send(_ path: String, method: String = "GET", body: Data? = nil, contentType: String? = nil,
+                     accept: String = "application/json") async throws -> (Data, HTTPURLResponse) {
+        var request = URLRequest(url: origin.appending(path: path.trimmingPrefix("/")))
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue(accept, forHTTPHeaderField: "Accept")
+        if let contentType { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
+
+        do {
+            return try await session.send(request)
+        } catch MasksError.signedOut {
+            vaults.erase()
+            throw MasksError.signedOut
+        }
+    }
+
+    public func data(at path: String) async throws -> Data {
+        let (data, response) = try await send(path, accept: "*/*")
+
+        guard (200..<300).contains(response.statusCode) else {
+            throw XixoError.unexpectedStatus(response.statusCode, String(decoding: data.prefix(200), as: UTF8.self))
+        }
+
+        return data
+    }
+
+    public func signOut() async {
+        await session.signOut()
+        vaults.erase()
+    }
+}

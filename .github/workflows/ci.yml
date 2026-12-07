@@ -119,6 +119,31 @@ jobs:
           path: link/macos/build/xixo-mac-reader
           if-no-files-found: error
 
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Test the Swift packages
+        run: swift test
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+        working-directory: ios/App
+
+      - name: Build the app for the simulator
+        run: |
+          xcodebuild build -project Xixo.xcodeproj -scheme Xixo \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
+        working-directory: ios/App
+
   boot:
     needs: [format, actions, lint, lint_js]
     runs-on: ubuntu-24.04

@@ -1,0 +1,130 @@
+import SwiftUI
+import Masks
+import XixoKit
+
+struct CatalogView: View {
+    let connection: Connection
+
+    @Environment(Store.self) private var store
+    @State private var query = ""
+    @State private var rows: [Row] = []
+    @State private var total = 0
+    @State private var nextCursor: String?
+    @State private var hasMore = false
+    @State private var loading = false
+    @State private var failure: String?
+    @State private var tenant: Tenant?
+    @State private var showingSettings = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(rows) { row in
+                    NavigationLink(value: row.id) {
+                        RowCell(row: row, connection: connection)
+                    }
+                }
+
+                if hasMore {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
+                    .task { await loadMore() }
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle(tenant?.name ?? "xixo")
+            .searchable(text: $query, prompt: "Search your catalog")
+            .navigationDestination(for: String.self) { id in
+                FeedView(id: id, connection: connection)
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showingSettings = true } label: {
+                        Label("Settings", systemImage: "person.crop.circle")
+                    }
+                }
+            }
+            .overlay { empty }
+            .refreshable { await load() }
+            .task(id: query) {
+                if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+                guard !Task.isCancelled else { return }
+                await load()
+            }
+            .sheet(isPresented: $showingSettings) {
+                SettingsView(connection: connection)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var empty: some View {
+        if let failure {
+            ContentUnavailableView {
+                Label("Nothing loaded", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(failure)
+            } actions: {
+                Button("Try again") { Task { await load() } }
+            }
+        } else if rows.isEmpty && !loading {
+            if query.isEmpty {
+                ContentUnavailableView("Nothing in the catalog yet", systemImage: "tray",
+                                       description: Text("Add a place or share something to xixo to start."))
+            } else {
+                ContentUnavailableView.search(text: query)
+            }
+        }
+    }
+
+    private func load() async {
+        loading = true
+        failure = nil
+        defer { loading = false }
+
+        do {
+            if query.isEmpty {
+                let result = try await connection.run(Operations.catalog, .init())
+                tenant = result.tenant ?? tenant
+                show(result.feeds, appending: false)
+            } else {
+                let result = try await connection.run(Operations.search, .init(query: query))
+                show(result.search, appending: false)
+            }
+        } catch is CancellationError {
+        } catch {
+            failure = store.failed(error)
+        }
+    }
+
+    private func loadMore() async {
+        guard hasMore, !loading, let after = nextCursor else { return }
+
+        loading = true
+        defer { loading = false }
+
+        do {
+            if query.isEmpty {
+                show(try await connection.run(Operations.catalog, .init(after: after)).feeds, appending: true)
+            } else {
+                show(try await connection.run(Operations.search, .init(query: query, after: after)).search, appending: true)
+            }
+        } catch is CancellationError {
+        } catch {
+            failure = store.failed(error)
+        }
+    }
+
+    private func show(_ page: Page, appending: Bool) {
+        var seen = Set(appending ? rows.map(\.id) : [])
+        let fresh = page.nodes.filter { seen.insert($0.id).inserted }
+
+        rows = appending ? rows + fresh : fresh
+        total = page.total
+        nextCursor = page.nextCursor
+        hasMore = page.hasMore && page.nextCursor != nil
+    }
+}

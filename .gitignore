@@ -59,3 +59,9 @@
 
 
 .masks/
+
+# The iOS app: Swift Package Manager caches and what XcodeGen generates
+/ios/.build
+/ios/.swiftpm
+/ios/App/Xixo.xcodeproj
+/ios/App/Xixo/Info.plist

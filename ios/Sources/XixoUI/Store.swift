@@ -1,0 +1,89 @@
+import Foundation
+import Masks
+import Observation
+import XixoKit
+
+@MainActor
+@Observable
+public final class Store {
+    public enum Stage {
+        case loading
+        case signedOut
+        case signedIn(Connection)
+    }
+
+    public private(set) var stage: Stage = .loading
+    public private(set) var busy = false
+    public var failure: String?
+
+    let transport: Transport
+    let vaults: Vaults
+
+    public init(transport: Transport = URLSessionTransport(), vaults: Vaults = .keychain) {
+        self.transport = transport
+        self.vaults = vaults
+    }
+
+    public func restore() {
+        stage = Connection.restore(transport: transport, vaults: vaults).map { .signedIn($0) } ?? .signedOut
+    }
+
+    public func signIn(address: String) async {
+        busy = true
+        failure = nil
+        defer { busy = false }
+
+        let signIn = SignIn(transport: transport, vaults: vaults)
+
+        do {
+            let pending = try await signIn.begin(address: address, clientName: Self.clientName)
+            let callback: URL
+
+            do {
+                callback = try await WebAuthentication.signIn(at: pending.url, callbackScheme: SignIn.scheme)
+            } catch {
+                await signIn.abandon(pending)
+                throw error
+            }
+
+            stage = .signedIn(try await signIn.finish(pending, callback: callback))
+        } catch MasksError.signInCancelled {
+            failure = nil
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    public func signOut() async {
+        busy = true
+        defer { busy = false }
+
+        if case .signedIn(let connection) = stage { await connection.signOut() }
+
+        stage = .signedOut
+    }
+
+    public func lost() {
+        stage = .signedOut
+        failure = MasksError.signedOut.localizedDescription
+    }
+
+    func failed(_ error: Error) -> String? {
+        if case MasksError.signedOut = error {
+            lost()
+            return nil
+        }
+
+        return error.localizedDescription
+    }
+
+    static var clientName: String {
+        #if os(iOS)
+        "xixo on iPhone"
+        #elseif os(macOS)
+        "xixo on Mac"
+        #else
+        "xixo"
+        #endif
+    }
+}

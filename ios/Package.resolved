@@ -1,0 +1,15 @@
+{
+  "originHash" : "0e7ea57f9f1de70a5ced566363a98a381d0a88992e41aecdea37c4488cc64406",
+  "pins" : [
+    {
+      "identity" : "masks",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/masksrb/masks",
+      "state" : {
+        "branch" : "main",
+        "revision" : "abe3f71c5f9a8318f0770f968948814c59923873"
+      }
+    }
+  ],
+  "version" : 3
+}
