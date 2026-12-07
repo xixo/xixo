@@ -63,6 +63,12 @@ public final class Store {
         stage = .signedOut
     }
 
+    public func backUpPhotos() async {
+        #if os(iOS)
+        if case .signedIn(let connection) = stage { await PhotoBackup.shared.sync(connection: connection) }
+        #endif
+    }
+
     public func lost() {
         stage = .signedOut
         failure = MasksError.signedOut.localizedDescription

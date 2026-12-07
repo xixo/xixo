@@ -6,8 +6,13 @@ class SharesController < ApplicationController
 
   def create
     files = Array(params[:files]).select { |file| file.respond_to?(:original_filename) }
+    outcome = files.any? ? files_landed(files) : words_landed
 
-    redirect_to files.any? ? files_landed(files) : words_landed, status: :see_other
+    if request.format.json?
+      render json: outcome, status: :ok
+    else
+      redirect_to landed_path(outcome), status: :see_other
+    end
   end
 
   private
@@ -35,7 +40,7 @@ class SharesController < ApplicationController
     end
 
     def refuse(error)
-      return super if presented?
+      return super if presented? || request.format.json?
 
       redirect_to masks_signed_in? ? "/?shared=denied" : masks_login_url(return_to: "/"), status: :see_other
 
@@ -61,11 +66,18 @@ class SharesController < ApplicationController
       held = tally[:kept] + tally[:twins]
 
       if held.one? && tally[:refused].zero?
-        return "/items/#{held.first}?#{{ shared: tally[:kept].any? ? 'kept' : 'twin' }.to_query}"
+        return { shared: tally[:kept].any? ? "kept" : "twin", feed_id: held.first }
       end
 
-      "/?#{{ shared: 'files', kept: tally[:kept].size, twins: tally[:twins].size,
-             refused: tally[:refused] }.to_query}"
+      { shared: "files", kept: tally[:kept].size, twins: tally[:twins].size, refused: tally[:refused] }
+    end
+
+    def landed_path(outcome)
+      feed_id = outcome[:feed_id]
+
+      return "/items/#{feed_id}?#{outcome.except(:feed_id).to_query}" if feed_id
+
+      "/?#{outcome.to_query}"
     end
 
     def words_landed
@@ -76,7 +88,7 @@ class SharesController < ApplicationController
       return address_landed(address, title, text) if address
       return note_landed(title, text) if text.present? || title.present?
 
-      "/?shared=nothing"
+      { shared: "nothing" }
     end
 
     def address_landed(address, title, text)
@@ -85,7 +97,7 @@ class SharesController < ApplicationController
       if fetched?(uri) && Resource.stores.exists?
         FetchUrlJob.start!(current_tenant.id, uri.to_s)
 
-        return "/?shared=download"
+        return { shared: "download" }
       end
 
       browser = Resource.browser(grant)
@@ -94,7 +106,7 @@ class SharesController < ApplicationController
 
       SnapshotUrlJob.start!(browser.tenant_id, browser, uri.to_s)
 
-      "/?shared=page"
+      { shared: "page" }
     rescue PublicAddress::Blocked, PublicAddress::Unresolvable
       linked(title, text, address)
     end
@@ -110,8 +122,8 @@ class SharesController < ApplicationController
     def note_landed(title, body)
       landed = Intake.note!(body.presence || title, title: title.presence)
 
-      "/items/#{landed.feed.id}?shared=note"
+      { shared: "note", feed_id: landed.feed.id }
     rescue Intake::Unusable, Resource::Failed
-      "/?shared=refused"
+      { shared: "refused" }
     end
 end

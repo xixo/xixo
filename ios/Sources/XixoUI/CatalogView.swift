@@ -15,6 +15,7 @@ struct CatalogView: View {
     @State private var failure: String?
     @State private var tenant: Tenant?
     @State private var showingSettings = false
+    @State private var opened: String?
 
     var body: some View {
         NavigationStack {
@@ -37,13 +38,23 @@ struct CatalogView: View {
             .listStyle(.plain)
             .navigationTitle(tenant?.name ?? "xixo")
             .searchable(text: $query, prompt: "Search your catalog")
+            .plainTyping()
             .navigationDestination(for: String.self) { id in
+                FeedView(id: id, connection: connection)
+            }
+            .navigationDestination(item: $opened) { id in
                 FeedView(id: id, connection: connection)
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    AddMenu(connection: connection) { landed in
+                        await load()
+                        if let landed { opened = landed }
+                    }
+                }
+                ToolbarItem(placement: .leadingBar) {
                     Button { showingSettings = true } label: {
-                        Label("Settings", systemImage: "person.crop.circle")
+                        Label("Account", systemImage: "person.crop.circle")
                     }
                 }
             }

@@ -12,6 +12,7 @@ struct FeedView: View {
     @State private var failure: String?
     @State private var previewing: URL?
     @State private var opening: String?
+    @State private var asking = false
 
     var body: some View {
         Group {
@@ -29,7 +30,34 @@ struct FeedView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(feed?.shown ?? "")
+        .navigationTitle(feed?.kind.label ?? "")
+        .inlineTitle()
+        .toolbar {
+            if let feed {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { asking = true } label: {
+                        Label("Ask about this", systemImage: "sparkles")
+                    }
+                }
+                ToolbarItem(placement: .secondaryAction) {
+                    ShareLink(item: connection.origin.appending(path: "items/\(feed.id)")) {
+                        Label("Share link", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $asking) {
+            if let feed {
+                NavigationStack {
+                    AskView(connection: connection, about: Row(feed: feed))
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { asking = false }
+                            }
+                        }
+                }
+            }
+        }
         .task(id: id) { await load() }
         .quickLookPreview($previewing)
     }
@@ -99,9 +127,9 @@ struct FeedView: View {
                 }
             }
 
-            if !feed.references.isEmpty {
+            if !feed.placements.isEmpty {
                 Section("Where it lives") {
-                    ForEach(feed.references) { reference in
+                    ForEach(feed.placements) { reference in
                         referenceRow(reference)
                     }
                 }

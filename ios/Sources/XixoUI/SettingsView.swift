@@ -32,6 +32,8 @@ struct SettingsView: View {
                     }
                 }
 
+                PhoneSettings(connection: connection)
+
                 Section {
                     Button("Sign out", role: .destructive) { confirming = true }
                         .disabled(store.busy)

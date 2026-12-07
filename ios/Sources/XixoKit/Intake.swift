@@ -1,0 +1,184 @@
+import Foundation
+import Masks
+
+public struct Part: Sendable {
+    public let name: String
+    public let filename: String?
+    public let contentType: String?
+    public let data: Data
+
+    public init(name: String, value: String) {
+        self.name = name
+        self.filename = nil
+        self.contentType = nil
+        self.data = Data(value.utf8)
+    }
+
+    public init(name: String, filename: String, contentType: String, data: Data) {
+        self.name = name
+        self.filename = filename
+        self.contentType = contentType
+        self.data = data
+    }
+}
+
+public struct Multipart: Sendable {
+    public let boundary: String
+    public let parts: [Part]
+
+    public init(parts: [Part], boundary: String = "xixo-\(UUID().uuidString)") {
+        self.parts = parts
+        self.boundary = boundary
+    }
+
+    public var contentType: String {
+        "multipart/form-data; boundary=\(boundary)"
+    }
+
+    public var body: Data {
+        var body = Data()
+
+        for part in parts {
+            body.append(Data("--\(boundary)\r\n".utf8))
+            var disposition = "Content-Disposition: form-data; name=\"\(quoted(part.name))\""
+            if let filename = part.filename { disposition += "; filename=\"\(quoted(filename))\"" }
+            body.append(Data("\(disposition)\r\n".utf8))
+            if let contentType = part.contentType { body.append(Data("Content-Type: \(contentType)\r\n".utf8)) }
+            body.append(Data("\r\n".utf8))
+            body.append(part.data)
+            body.append(Data("\r\n".utf8))
+        }
+
+        body.append(Data("--\(boundary)--\r\n".utf8))
+
+        return body
+    }
+
+    private func quoted(_ value: String) -> String {
+        value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
+    }
+}
+
+public struct Upload: Decodable, Sendable, Equatable {
+    public let feedId: Int
+    public let duplicate: Bool
+    public let path: String?
+    public let analysisId: Int?
+
+    public var id: String { String(feedId) }
+
+    enum CodingKeys: String, CodingKey {
+        case feedId = "feed_id"
+        case duplicate
+        case path
+        case twin
+        case analysisId = "analysis_id"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        feedId = try container.decode(Int.self, forKey: .feedId)
+        duplicate = try container.decodeIfPresent(Bool.self, forKey: .duplicate) ?? false
+        path = try container.decodeIfPresent(String.self, forKey: .path)
+            ?? container.decodeIfPresent(String.self, forKey: .twin)
+        analysisId = try container.decodeIfPresent(Int.self, forKey: .analysisId)
+    }
+}
+
+public struct Shared: Decodable, Sendable, Equatable {
+    public let shared: String
+    public let feedId: Int?
+    public let kept: Int?
+    public let twins: Int?
+    public let refused: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case shared, kept, twins, refused
+        case feedId = "feed_id"
+    }
+
+    public var id: String? { feedId.map(String.init) }
+
+    public var told: String {
+        switch shared {
+        case "kept": "Kept in your catalog."
+        case "twin": "Already in your catalog."
+        case "note": "Kept as a note."
+        case "download": "xixo is downloading it."
+        case "page": "xixo is taking a snapshot of the page."
+        case "files":
+            [(kept ?? 0, "kept"), (twins ?? 0, "already there"), (refused ?? 0, "refused")]
+                .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ") + "."
+        case "nothing": "There was nothing to share."
+        default: "xixo could not keep it."
+        }
+    }
+
+    public var failed: Bool {
+        shared == "refused" || shared == "nothing" || shared == "denied"
+    }
+}
+
+public struct Outgoing: Sendable {
+    public var files: [Part] = []
+    public var text: String?
+    public var url: URL?
+    public var title: String?
+
+    public init(files: [Part] = [], text: String? = nil, url: URL? = nil, title: String? = nil) {
+        self.files = files
+        self.text = text
+        self.url = url
+        self.title = title
+    }
+
+    public static func file(_ data: Data, named filename: String, type contentType: String) -> Part {
+        Part(name: "files[]", filename: filename, contentType: contentType, data: data)
+    }
+
+    public var isEmpty: Bool {
+        files.isEmpty && (text?.isEmpty ?? true) && url == nil && (title?.isEmpty ?? true)
+    }
+
+    var parts: [Part] {
+        var parts = files
+        if let title, !title.isEmpty { parts.append(Part(name: "title", value: title)) }
+        if let text, !text.isEmpty { parts.append(Part(name: "text", value: text)) }
+        if let url { parts.append(Part(name: "url", value: url.absoluteString)) }
+        return parts
+    }
+}
+
+extension Connection {
+    public func upload(_ data: Data, named filename: String, type contentType: String, at path: String? = nil) async throws -> Upload {
+        var parts = [Part(name: "file", filename: filename, contentType: contentType, data: data)]
+        if let path { parts.append(Part(name: "path", value: path)) }
+        let form = Multipart(parts: parts)
+
+        let (body, response) = try await send("/uploads", method: "POST", body: form.body, contentType: form.contentType)
+
+        return try answer(Upload.self, body, response)
+    }
+
+    public func share(_ outgoing: Outgoing) async throws -> Shared {
+        let form = Multipart(parts: outgoing.parts)
+
+        let (body, response) = try await send("/share", method: "POST", body: form.body, contentType: form.contentType)
+
+        return try answer(Shared.self, body, response)
+    }
+
+    func answer<T: Decodable>(_ type: T.Type, _ body: Data, _ response: HTTPURLResponse) throws -> T {
+        guard (200..<300).contains(response.statusCode) else {
+            let error = (try? JSONDecoder().decode([String: String].self, from: body))?["error"]
+            throw XixoError.unexpectedStatus(response.statusCode, error ?? String(decoding: body.prefix(200), as: UTF8.self))
+        }
+
+        do {
+            return try JSONDecoder().decode(type, from: body)
+        } catch {
+            throw XixoError.decoding(String(describing: error))
+        }
+    }
+}

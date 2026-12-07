@@ -71,6 +71,38 @@ class SharingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a share that asks for JSON is answered with what landed instead of a redirect" do
+    sign_in
+
+    share files: [ uploaded("march.txt", "contents of march") ], headers: { "Accept" => "application/json" }
+
+    assert_response :ok
+
+    Tenant.switch(@tenant) do
+      assert_equal({ "shared" => "kept", "feed_id" => Feed.files.sole.id }, response.parsed_body)
+    end
+
+    share text: "remember the milk", headers: { "Accept" => "application/json" }
+
+    assert_response :ok
+    assert_equal "note", response.parsed_body["shared"]
+    assert_kind_of Integer, response.parsed_body["feed_id"]
+
+    share headers: { "Accept" => "application/json" }
+
+    assert_response :ok
+    assert_equal({ "shared" => "nothing" }, response.parsed_body)
+  end
+
+  test "a share that asks for JSON while signed out is refused in JSON" do
+    share text: "remember the milk", headers: { "Accept" => "application/json" }
+
+    assert_response :unauthorized
+    assert_equal "application/json", response.media_type
+
+    Tenant.switch(@tenant) { assert_equal 0, Feed.count }
+  end
+
   test "two shared files with the same name are both kept" do
     sign_in
 

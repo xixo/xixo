@@ -65,3 +65,6 @@
 /ios/.swiftpm
 /ios/App/Xixo.xcodeproj
 /ios/App/Xixo/Info.plist
+/ios/App/Xixo/Xixo.entitlements
+/ios/App/Share/Info.plist
+/ios/App/Share/Share.entitlements

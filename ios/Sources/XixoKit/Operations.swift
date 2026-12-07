@@ -110,3 +110,121 @@ public enum Operations {
     query Types { types { type count } }
     """)
 }
+
+extension Operations {
+    public struct AskVariables: Encodable, Sendable {
+        public var question: String
+        public var feedId: String?
+        public var aboutId: String?
+
+        public init(question: String, feedId: String? = nil, aboutId: String? = nil) {
+            self.question = question
+            self.feedId = feedId
+            self.aboutId = aboutId
+        }
+    }
+
+    public struct AskResult: Decodable, Sendable {
+        public struct Payload: Decodable, Sendable {
+            public let feed: Row
+            public let analysis: Analysis
+        }
+
+        public let askCatalog: Payload
+    }
+
+    static let analysisFields = "id status cause question said error waiting createdAt finishedAt drewOn { ...Row }"
+
+    public static let ask = Operation<AskVariables, AskResult>(name: "Ask", document: """
+    mutation Ask($question: String!, $feedId: ID, $aboutId: ID) {
+      askCatalog(input: { question: $question, feedId: $feedId, aboutId: $aboutId }) {
+        feed { ...Row }
+        analysis { \(analysisFields) }
+      }
+    }
+    \(row)
+    """)
+
+    public struct AnalysisResult: Decodable, Sendable {
+        public let analysis: Analysis?
+    }
+
+    public static let analysis = Operation<IdVariables, AnalysisResult>(name: "Answer", document: """
+    query Answer($id: ID!) {
+      analysis(id: $id) { \(analysisFields) }
+    }
+    \(row)
+    """)
+
+    public struct AskedResult: Decodable, Sendable {
+        public struct Asked: Decodable, Sendable {
+            public let id: String
+            public let title: String?
+            public let analyses: [Analysis]
+        }
+
+        public let feed: Asked?
+    }
+
+    public static let asked = Operation<IdVariables, AskedResult>(name: "Asked", document: """
+    query Asked($id: ID!) {
+      feed(id: $id) {
+        id title
+        analyses { \(analysisFields) }
+      }
+    }
+    \(row)
+    """)
+
+    public struct PlacesResult: Decodable, Sendable {
+        public let resources: [Place]
+    }
+
+    public static let places = Operation<Empty, PlacesResult>(name: "Places", document: """
+    query Places {
+      resources { id key name type defaultStorage movable machineId }
+    }
+    """)
+
+    static let organizerFields = "id key prompt interval nextRunAt ranAt paused running failure layout waiting folder { id key name }"
+
+    public struct OrganizersResult: Decodable, Sendable {
+        public let organizers: [Organizer]
+    }
+
+    public static let organizers = Operation<Empty, OrganizersResult>(name: "Organizers", document: """
+    query Organizers { organizers { \(organizerFields) } }
+    """)
+
+    public struct SaveOrganizerVariables: Encodable, Sendable {
+        public var id: String?
+        public var folderId: String?
+        public var prompt: String
+        public var interval: Int?
+        public var layout: String?
+
+        public init(id: String? = nil, folderId: String? = nil, prompt: String, interval: Int? = nil, layout: String? = nil) {
+            self.id = id
+            self.folderId = folderId
+            self.prompt = prompt
+            self.interval = interval
+            self.layout = layout
+        }
+    }
+
+    public struct SaveOrganizerResult: Decodable, Sendable {
+        public struct Payload: Decodable, Sendable {
+            public let organizer: Organizer
+        }
+
+        public let saveOrganizer: Payload
+    }
+
+    public static let saveOrganizer = Operation<SaveOrganizerVariables, SaveOrganizerResult>(name: "SaveOrganizer", document: """
+    mutation SaveOrganizer($id: ID, $folderId: ID, $prompt: String!, $interval: Int, $layout: String) {
+      saveOrganizer(input: { id: $id, folderId: $folderId, prompt: $prompt, interval: $interval, layout: $layout }) {
+        organizer { \(organizerFields) }
+      }
+    }
+    """)
+}

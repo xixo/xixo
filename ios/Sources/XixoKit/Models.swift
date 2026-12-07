@@ -20,12 +20,36 @@ public struct Row: Decodable, Identifiable, Hashable, Sendable {
     public let createdAt: Date
     public let parent: Parent?
 
+    public init(id: String, type: String, key: String, title: String?, mime: String?, summary: String?, thumbnailUrl: String?,
+                staged: Bool, analyzedAt: Date?, unsummarized: String?, createdAt: Date, parent: Parent?) {
+        self.id = id
+        self.type = type
+        self.key = key
+        self.title = title
+        self.mime = mime
+        self.summary = summary
+        self.thumbnailUrl = thumbnailUrl
+        self.staged = staged
+        self.analyzedAt = analyzedAt
+        self.unsummarized = unsummarized
+        self.createdAt = createdAt
+        self.parent = parent
+    }
+
     public var shown: String {
         title?.isEmpty == false ? title! : key
     }
 
     public var kind: Kind {
         Kind(type: type)
+    }
+}
+
+extension Row {
+    public init(feed: Feed) {
+        self.init(id: feed.id, type: feed.type, key: feed.key, title: feed.title, mime: feed.mime, summary: feed.summary,
+                  thumbnailUrl: feed.thumbnailUrl, staged: feed.staged, analyzedAt: feed.analyzedAt,
+                  unsummarized: feed.unsummarized, createdAt: feed.createdAt, parent: feed.parent)
     }
 }
 
@@ -152,7 +176,17 @@ public struct Feed: Decodable, Identifiable, Sendable {
     }
 
     public var original: Reference? {
-        references.first { $0.role == "original" } ?? references.first
+        placements.first ?? references.first
+    }
+
+    public var placements: [Reference] {
+        var seen = Set<String>()
+        let originals = references.filter { $0.role == "original" }
+        let present = originals.filter { $0.goneAt == nil }
+
+        return (present.isEmpty ? originals : present).filter {
+            seen.insert("\($0.resource.id) \($0.locatorKey ?? $0.filename)").inserted
+        }
     }
 
     public var groupedDetails: [(group: String, details: [Detail])] {
@@ -166,4 +200,66 @@ public struct Feed: Decodable, Identifiable, Sendable {
 
         return order.map { ($0, held[$0] ?? []) }
     }
+}
+
+public struct Analysis: Decodable, Identifiable, Sendable, Equatable {
+    public let id: String
+    public let status: String
+    public let cause: String?
+    public let question: String?
+    public let said: String?
+    public let error: String?
+    public let waiting: String?
+    public let drewOn: [Row]
+    public let createdAt: Date?
+    public let finishedAt: Date?
+
+    public static let settled: Set<String> = ["done", "failed", "cancelled"]
+
+    public var isSettled: Bool {
+        Self.settled.contains(status)
+    }
+
+    public var isWaiting: Bool {
+        status == "parked" || status == "gated"
+    }
+}
+
+public struct Place: Decodable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let key: String
+    public let name: String?
+    public let type: String
+    public let defaultStorage: Bool
+    public let movable: Bool
+    public let machineId: String?
+
+    public var shown: String {
+        name?.isEmpty == false ? name! : key
+    }
+
+    public var organizable: Bool {
+        type == "filesystem" && movable && machineId != nil
+    }
+}
+
+public struct Organizer: Decodable, Identifiable, Sendable, Equatable {
+    public struct Folder: Decodable, Sendable, Equatable {
+        public let id: String
+        public let key: String
+        public let name: String?
+    }
+
+    public let id: String
+    public let key: String
+    public let prompt: String
+    public let interval: Int?
+    public let nextRunAt: Date?
+    public let ranAt: Date?
+    public let paused: Bool
+    public let running: Bool
+    public let failure: String?
+    public let layout: String
+    public let waiting: Int
+    public let folder: Folder
 }
