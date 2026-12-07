@@ -39,13 +39,17 @@ import Testing
         let vaults = Vaults.memory()
         let signIn = SignIn(transport: fake, vaults: vaults)
         let pending = try await signIn.begin(address: "xixo.example.com", clientName: "xixo on iPhone")
-        fake.on("POST", "id.example.com/token") { _ in (200, ["access_token": "access-1", "refresh_token": "refresh-1", "expires_in": 900]) }
+        let nonce = pending.authorization.nonce
+        fake.on("POST", "id.example.com/token") { _ in
+            (200, ["access_token": "access-1", "refresh_token": "refresh-1", "expires_in": 900, "id_token": Fake.idToken(nonce: nonce)])
+        }
         fake.on("POST", "xixo.example.com/graphql") { _ in (200, ["data": ["tenant": ["id": "1", "name": "Ada's", "subdomain": "ada"], "feeds": ["hasMore": false, "total": 0, "nodes": []]]]) }
 
-        let connection = try await signIn.finish(pending, callback: URL(string: "xixo://oauth/callback?code=code-1&state=\(pending.authorization.state)")!)
+        let connection = try await signIn.finish(pending, callback: URL(string: "xixo://oauth/callback?code=code-1&state=\(pending.authorization.state)&iss=https://id.example.com")!)
 
         #expect(connection.origin == fake.xixo)
         #expect(await connection.account().tokens.accessToken == "access-1")
+        #expect(await connection.account().person?.shown == "Ada Lovelace")
         #expect(try Account.stored(in: vaults.masks)?.client.clientId == "client-1")
 
         let restored = Connection.restore(transport: fake, vaults: vaults)

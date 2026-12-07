@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Masks
 @testable import XixoKit
@@ -20,8 +21,10 @@ final class Fake: Transport, @unchecked Sendable {
         on("GET", "id.example.com/.well-known/openid-configuration") { _ in
             (200, ["issuer": "https://id.example.com", "authorization_endpoint": "https://id.example.com/authorize",
                    "token_endpoint": "https://id.example.com/token", "registration_endpoint": "https://id.example.com/register",
-                   "revocation_endpoint": "https://id.example.com/revoke"])
+                   "revocation_endpoint": "https://id.example.com/revoke", "jwks_uri": "https://id.example.com/jwks",
+                   "authorization_response_iss_parameter_supported": true])
         }
+        on("GET", "id.example.com/jwks") { _ in (200, ["keys": [Self.jwk]]) }
         on("POST", "id.example.com/register") { _ in
             (201, ["client_id": "client-1", "registration_access_token": "reg-1",
                    "registration_client_uri": "https://id.example.com/register/client-1"])
@@ -55,6 +58,29 @@ final class Fake: Transport, @unchecked Sendable {
 
     func requests(to path: String) -> [URLRequest] {
         lock.withLock { seen.filter { $0.url?.path == path } }
+    }
+
+    static let key = P256.Signing.PrivateKey()
+
+    static var jwk: [String: String] {
+        let point = key.publicKey.x963Representation
+        return ["kty": "EC", "crv": "P-256", "kid": "fake", "alg": "ES256",
+                "x": base64url(point.subdata(in: 1..<33)), "y": base64url(point.subdata(in: 33..<65))]
+    }
+
+    static func idToken(nonce: String, subject: String = "ada") -> String {
+        let now = Int(Date.now.timeIntervalSince1970)
+        let header = ["alg": "ES256", "kid": "fake", "typ": "JWT"]
+        let claims: [String: Any] = ["iss": "https://id.example.com", "aud": "client-1", "sub": subject, "name": "Ada Lovelace",
+                                     "nonce": nonce, "iat": now, "exp": now + 3600]
+        let signing = "\(base64url(try! JSONSerialization.data(withJSONObject: header))).\(base64url(try! JSONSerialization.data(withJSONObject: claims)))"
+
+        return "\(signing).\(base64url(try! key.signature(for: Data(signing.utf8)).rawRepresentation))"
+    }
+
+    static func base64url(_ data: Data) -> String {
+        data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
     }
 
     static func json(_ request: URLRequest) -> [String: Any] {
