@@ -5,41 +5,52 @@ import {
   Loader,
   Modal,
   NumberInput,
-  SegmentedControl,
   Select,
   Stack,
   Text,
   Textarea,
 } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { IconPlus, IconSparkles } from '@tabler/icons-react'
+import { useEffect, useRef, useState } from 'react'
 import {
   DecideProposalDocument,
-  FeedScheduleDocument,
+  type OrganizerFieldsFragment,
+  OrganizersDocument,
   ProposalsDocument,
   type ProposalsQuery,
+  RemoveOrganizerDocument,
   RunFeedDocument,
-  SaveFeedDocument,
+  SaveOrganizerDocument,
   UndoProposalDocument,
 } from 'xixo'
-import { useMutation, useQuery } from 'xixo/react'
+import { useQuery } from 'xixo/react'
 import { ago } from '../when'
 import { Failed } from './Failed'
-import { useAloud } from './Say'
+import { useAloud, useSay } from './Say'
+import { Sure } from './Sure'
 
-export interface Space {
+export interface Choice {
   id: string
   key: string
   name?: string | null
-  charter?: { id: string; key: string } | null
+  place: string
 }
 
+interface Space {
+  id: string
+  key: string
+}
+
+type Organizer = OrganizerFieldsFragment
 type Proposal = ProposalsQuery['proposals'][number]
 
+const HOURLY = '3600'
+
 const INTERVALS = [
-  { value: '0', label: 'Only when run by hand' },
-  { value: '3600', label: 'Every hour' },
+  { value: HOURLY, label: 'Every hour' },
   { value: '86400', label: 'Every day' },
   { value: '604800', label: 'Every week' },
+  { value: '0', label: 'Only when I run it' },
 ]
 
 const BYTES = [
@@ -50,7 +61,7 @@ const BYTES = [
 ]
 
 const LAYOUTS = [
-  { value: '', label: 'In the folder itself' },
+  { value: '', label: 'In the folder it names' },
   { value: 'year', label: 'By year' },
   { value: 'month', label: 'By year and month' },
   { value: 'day', label: 'By year, month, and day' },
@@ -68,214 +79,412 @@ const STATUS: Record<string, string> = {
 }
 
 const EXAMPLE =
-  'Look through the Desktop on the Mac. Screenshots go under Screenshots by year and month. Statements and invoices go under Finance by year. Leave anything younger than a week where it is.'
+  'Screenshots go under Screenshots by year and month. Statements and invoices go under Finance by year. Also bring in what lands on the Desktop on geiger-m2. Leave anything younger than a week where it is.'
 
-export function Organizer({
-  space,
-  administrator,
-  onClose,
-  onChanged,
-}: {
-  space: Space | null
-  administrator: boolean
-  onClose: () => void
-  onChanged: () => void
-}) {
+const named = (held: { key: string; name?: string | null }) =>
+  held.name || held.key
+
+function every(interval?: number | null) {
+  if (!interval) return 'Runs when you run it'
+
   return (
-    <Modal
-      opened={space !== null}
-      onClose={onClose}
-      title={space ? `Organize ${space.name || space.key}` : ''}
-      size="lg"
-    >
-      {space && (
-        <Stack gap="var(--s4)">
-          <Text size="sm" c="dimmed">
-            This folder is xixo's space on its machine. A charter says how it is
-            organized. Each run proposes moves into it, or the removal of a copy
-            the space already holds, and nothing moves until you approve it
-            here.
-          </Text>
-          <Charter
-            space={space}
-            administrator={administrator}
-            onChanged={onChanged}
-          />
-          <Queue space={space} />
-        </Stack>
-      )}
-    </Modal>
+    INTERVALS.find((held) => held.value === String(interval))?.label ??
+    `Every ${Math.round(interval / 60)} minutes`
   )
 }
 
-function Charter({
-  space,
+function soon(at: string) {
+  const minutes = Math.round((new Date(at).getTime() - Date.now()) / 60000)
+
+  if (minutes <= 0) return 'next run any moment'
+  if (minutes < 60) return `next run in ${minutes}m`
+  if (minutes < 1440) return `next run in ${Math.round(minutes / 60)}h`
+
+  return `next run in ${Math.round(minutes / 1440)}d`
+}
+
+export function Organizers({
+  folders,
+  models,
   administrator,
-  onChanged,
+  opening,
+  onOpened,
 }: {
-  space: Space
+  folders: Choice[]
+  models: Choice[]
   administrator: boolean
-  onChanged: () => void
+  opening: Choice | null
+  onOpened: () => void
 }) {
-  const [written, setWritten] = useState(space.charter ?? null)
-  const key = written?.key ?? ''
-  const { data, loading, refetch } = useQuery(
-    FeedScheduleDocument,
-    { key },
-    { skip: key === '' },
-  )
-  const held = data?.feed
-  const [prompt, setPrompt] = useState('')
-  const [interval, setInterval] = useState('0')
-  const [mode, setMode] = useState<'propose' | 'organize'>('propose')
-  const [moves, setMoves] = useState<number | string>(20)
-  const [bytes, setBytes] = useState(BYTES[1].value)
-  const [layout, setLayout] = useState('')
-  const save = useAloud(SaveFeedDocument, 'The charter could not be saved.')
-  const run = useAloud(RunFeedDocument, 'The charter could not be run.')
+  const { data, error, loading, refetch } = useQuery(OrganizersDocument)
+  const [open, setOpen] = useState<{
+    organizer: Organizer | null
+    folderId: string | null
+  } | null>(null)
+  const organizers = data?.organizers ?? []
+
+  const taken = useRef<Choice | null>(null)
 
   useEffect(() => {
-    setPrompt(held?.schedule?.prompt ?? '')
-    setInterval(String(held?.schedule?.interval ?? 0))
-    setMode(held?.schedule?.organizes ? 'organize' : 'propose')
-    setMoves(held?.schedule?.movesPerRun ?? 20)
-    const kept = String(held?.schedule?.bytesPerRun ?? BYTES[1].value)
-    setBytes(BYTES.some((held) => held.value === kept) ? kept : BYTES[1].value)
-    setLayout(held?.schedule?.layout ?? '')
-  }, [held])
+    if (!opening || !data || taken.current === opening) return
 
-  if (key !== '' && loading && !held) return <Loader size="sm" />
+    taken.current = opening
+    const held = organizers.find((each) => each.folder.id === opening.id)
+    setOpen({ organizer: held ?? null, folderId: opening.id })
+    onOpened()
+  }, [opening, data, organizers, onOpened])
+
+  const placeOf = (id: string) =>
+    folders.find((folder) => folder.id === id)?.place ?? null
 
   return (
-    <form
-      className="organizer-charter"
-      onSubmit={async (event) => {
-        event.preventDefault()
-        const answered = await save.execute({
-          id: held?.id ?? written?.id ?? null,
-          spaceId: space.id,
-          prompt: prompt.trim(),
-          interval: Number(interval),
-          organizes: mode === 'organize',
-          movesPerRun: Number(moves) || null,
-          bytesPerRun: bytes,
-          layout,
-        })
-        const saved = answered?.saveFeed?.feed
-        if (saved) {
-          setWritten({ id: saved.id, key: saved.key })
-          if (key !== '') refetch()
-          onChanged()
-        }
-      }}
-    >
-      <Stack gap="var(--s3)">
-        <Textarea
-          label="Charter"
-          description="How this space is organized, and which folders it draws from, in your own words."
-          placeholder={EXAMPLE}
-          rows={4}
-          value={prompt}
-          onChange={(event) => setPrompt(event.currentTarget.value)}
-          disabled={!administrator}
+    <section className="organizers" aria-labelledby="organizers-title">
+      <div className="organizers-head">
+        <h2 id="organizers-title" className="organizers-title">
+          Organizers
+        </h2>
+        {administrator && (
+          <Button
+            size="xs"
+            variant="default"
+            leftSection={<IconPlus size={14} stroke={2} />}
+            onClick={() => setOpen({ organizer: null, folderId: null })}
+          >
+            New organizer
+          </Button>
+        )}
+      </div>
+
+      {error && <Failed error={error} retry={refetch} />}
+      {loading && !data && <Loader size="sm" />}
+
+      {data && organizers.length === 0 && (
+        <p className="organizers-empty">
+          An organizer keeps a folder in order. It runs a prompt you write,
+          every hour, and proposes where files belong. Moves it is sure of start
+          on their own, and the rest wait for you. Choose Organize… in a
+          writable folder's menu, or New organizer.
+        </p>
+      )}
+
+      {organizers.length > 0 && (
+        <ul className="organizer-tiles">
+          {organizers.map((organizer) => {
+            const place = placeOf(organizer.folder.id)
+            return (
+              <li key={organizer.id}>
+                <button
+                  type="button"
+                  className="organizer-tile"
+                  onClick={() =>
+                    setOpen({ organizer, folderId: organizer.folder.id })
+                  }
+                >
+                  <span className="organizer-tile-head">
+                    <IconSparkles size={16} stroke={1.8} />
+                    <span className="organizer-tile-name">
+                      {named(organizer.folder)}
+                    </span>
+                    {organizer.waiting > 0 && (
+                      <span className="organizer-waiting">
+                        {organizer.waiting} waiting
+                      </span>
+                    )}
+                  </span>
+                  <span className="organizer-tile-prompt">
+                    {organizer.prompt}
+                  </span>
+                  <span className="organizer-tile-facts">
+                    {[
+                      place ? `on ${place}` : null,
+                      organizer.paused
+                        ? 'Paused'
+                        : organizer.running
+                          ? 'Running now'
+                          : every(organizer.interval),
+                      !organizer.paused &&
+                      !organizer.running &&
+                      organizer.nextRunAt
+                        ? soon(organizer.nextRunAt)
+                        : null,
+                      `runs on ${organizer.runsOn ? named(organizer.runsOn) : 'the default model server'}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  {organizer.failure && (
+                    <span className="organizer-tile-failure">
+                      The last run failed: {organizer.failure}
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {open && (
+        <OrganizerDialog
+          organizer={open.organizer}
+          folderId={open.folderId}
+          folders={folders}
+          models={models}
+          administrator={administrator}
+          onClose={() => setOpen(null)}
+          onSaved={(saved) => {
+            setOpen({ organizer: saved, folderId: saved.folder.id })
+            refetch()
+          }}
+          onRemoved={() => {
+            setOpen(null)
+            refetch()
+          }}
         />
-        <Stack gap="var(--s2)">
-          <Text size="sm" fw={600}>
-            What it may do
-          </Text>
-          <SegmentedControl
-            data={[
-              { value: 'propose', label: 'Propose, and I approve' },
-              { value: 'organize', label: 'Organize on its own' },
-            ]}
-            value={mode}
-            onChange={(value) => setMode(value as 'propose' | 'organize')}
-            disabled={!administrator}
-          />
-          {mode === 'organize' && (
-            <Group gap="var(--s3)" align="flex-end" wrap="wrap">
+      )}
+    </section>
+  )
+}
+
+export function OrganizerDialog({
+  organizer,
+  folderId,
+  folders,
+  models,
+  administrator,
+  onClose,
+  onSaved,
+  onRemoved,
+}: {
+  organizer: Organizer | null
+  folderId: string | null
+  folders: Choice[]
+  models: Choice[]
+  administrator: boolean
+  onClose: () => void
+  onSaved: (organizer: Organizer) => void
+  onRemoved: () => void
+}) {
+  const say = useSay()
+  const [folder, setFolder] = useState(folderId ?? '')
+  const [prompt, setPrompt] = useState(organizer?.prompt ?? '')
+  const [runsOn, setRunsOn] = useState(organizer?.runsOn?.id ?? '')
+  const [interval, setInterval] = useState(
+    organizer ? String(organizer.interval ?? 0) : HOURLY,
+  )
+  const [layout, setLayout] = useState(organizer?.layout ?? '')
+  const [moves, setMoves] = useState<number | string>(
+    organizer?.movesPerRun ?? 20,
+  )
+  const kept = String(organizer?.bytesPerRun ?? BYTES[1].value)
+  const [bytes, setBytes] = useState(
+    BYTES.some((held) => held.value === kept) ? kept : BYTES[1].value,
+  )
+  const [removing, setRemoving] = useState(false)
+  const save = useAloud(
+    SaveOrganizerDocument,
+    'The organizer could not be saved.',
+  )
+  const remove = useAloud(
+    RemoveOrganizerDocument,
+    'The organizer could not be removed.',
+  )
+  const run = useAloud(RunFeedDocument, 'The organizer could not run.')
+  const chosen = folders.find((held) => held.id === folder)
+  const title = organizer
+    ? `Organize ${named(organizer.folder)}`
+    : chosen
+      ? `Organize ${named(chosen)}`
+      : 'New organizer'
+
+  return (
+    <Modal opened onClose={onClose} title={title} size="lg">
+      <Stack gap="var(--s4)">
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault()
+            const answered = await save.execute({
+              id: organizer?.id ?? null,
+              folderId: organizer ? null : folder,
+              prompt: prompt.trim(),
+              interval: Number(interval),
+              runsOnId: runsOn || null,
+              layout,
+              movesPerRun: Number(moves) || null,
+              bytesPerRun: bytes,
+            })
+            const saved = answered?.saveOrganizer?.organizer
+            if (!saved) return
+
+            say({
+              text: `${named(saved.folder)} is organized ${every(saved.interval).toLowerCase()}.`,
+            })
+            onSaved(saved)
+          }}
+        >
+          <Stack gap="var(--s3)">
+            {organizer ? (
+              <Text size="sm" c="dimmed">
+                {[
+                  organizer.folder.key,
+                  organizer.ranAt
+                    ? `last ran ${ago(organizer.ranAt)}`
+                    : 'has not run yet',
+                  organizer.sources.length > 0
+                    ? `brings files in from ${organizer.sources.join(', ')}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            ) : (
+              <Select
+                label="Folder"
+                description="A folder a machine shares writable. The organizer moves files into it and around inside it."
+                placeholder="Choose a folder"
+                data={folders.map((held) => ({
+                  value: held.id,
+                  label: `${named(held)} on ${held.place}`,
+                }))}
+                value={folder || null}
+                onChange={(value) => setFolder(value ?? '')}
+                searchable
+                allowDeselect={false}
+                disabled={!administrator}
+                nothingFoundMessage="No writable folder has that name"
+              />
+            )}
+            <Textarea
+              label="Prompt"
+              description="How this folder is organized, and which other folders it brings files in from. When it is sure a move is what you asked for, the move starts on its own. Anything else waits for you."
+              placeholder={EXAMPLE}
+              rows={5}
+              value={prompt}
+              onChange={(event) => setPrompt(event.currentTarget.value)}
+              disabled={!administrator}
+            />
+            <Group gap="var(--s3)" align="flex-start" grow wrap="wrap">
+              <Select
+                label="Runs on"
+                data={[
+                  { value: '', label: 'The default model server' },
+                  ...models.map((held) => ({
+                    value: held.id,
+                    label: `${named(held)} on ${held.place}`,
+                  })),
+                ]}
+                value={runsOn}
+                onChange={(value) => setRunsOn(value ?? '')}
+                allowDeselect={false}
+                disabled={!administrator}
+              />
+              <Select
+                label="How often"
+                data={INTERVALS}
+                value={interval}
+                onChange={(value) => setInterval(value ?? HOURLY)}
+                allowDeselect={false}
+                disabled={!administrator}
+              />
+            </Group>
+            <Group gap="var(--s3)" align="flex-start" grow wrap="wrap">
+              <Select
+                label="Dated folders"
+                description="Adds the file's own date under the folder it names."
+                data={LAYOUTS}
+                value={layout}
+                onChange={(value) => setLayout(value ?? '')}
+                allowDeselect={false}
+                disabled={!administrator}
+              />
               <NumberInput
-                label="Moves a run"
+                label="Moves a run on its own"
                 description="Past this, the rest wait for you."
                 min={1}
                 max={1000}
                 value={moves}
                 onChange={setMoves}
                 disabled={!administrator}
-                w={160}
               />
               <Select
-                label="Bytes a run"
+                label="Bytes a run on its own"
+                description="Past this, the rest wait for you."
                 data={BYTES}
                 value={bytes}
                 onChange={(value) => setBytes(value ?? BYTES[1].value)}
                 allowDeselect={false}
                 disabled={!administrator}
-                w={140}
               />
             </Group>
-          )}
-        </Stack>
-        <Group gap="var(--s3)" align="flex-end" wrap="wrap">
-          <Select
-            label="Layout"
-            description="Where a file lands under the folder the charter names, by the file's own date."
-            data={LAYOUTS}
-            value={layout}
-            onChange={(value) => setLayout(value ?? '')}
-            allowDeselect={false}
-            disabled={!administrator}
-            w={240}
-          />
-          <Select
-            label="Runs"
-            data={INTERVALS}
-            value={interval}
-            onChange={(value) => setInterval(value ?? '0')}
-            allowDeselect={false}
-            disabled={!administrator}
-            w={220}
-          />
-        </Group>
-        <Group justify="flex-end" align="flex-end" wrap="wrap">
-          <Group gap="var(--s2)">
-            {held && (
-              <Button
-                variant="default"
-                loading={run.loading}
-                onClick={async () => {
-                  const answered = await run.execute({ id: held.id })
-                  if (answered) onChanged()
-                }}
-              >
-                Run now
-              </Button>
+            {!administrator && (
+              <Alert variant="light">
+                Only an administrator changes an organizer. You can approve or
+                decline what it proposes.
+              </Alert>
             )}
-            {administrator && (
-              <Button
-                type="submit"
-                loading={save.loading}
-                disabled={prompt.trim() === ''}
-              >
-                {held ? 'Save charter' : 'Write charter'}
-              </Button>
-            )}
-          </Group>
-        </Group>
-        {held?.schedule?.sources && held.schedule.sources.length > 0 && (
-          <Text size="sm" c="dimmed">
-            Draws from {held.schedule.sources.join(', ')}. A file that arrives
-            there is put to the charter within minutes.
-          </Text>
-        )}
-        {!administrator && (
-          <Alert variant="light">
-            Only an administrator writes a charter. You can approve or decline
-            what it proposes.
-          </Alert>
-        )}
+            <Group justify="space-between" align="center" wrap="wrap">
+              <div>
+                {organizer && administrator && (
+                  <Button
+                    variant="subtle"
+                    color="red"
+                    onClick={() => setRemoving(true)}
+                  >
+                    Remove organizer
+                  </Button>
+                )}
+              </div>
+              <Group gap="var(--s2)">
+                {organizer && (
+                  <Button
+                    variant="default"
+                    loading={run.loading}
+                    onClick={async () => {
+                      const answered = await run.execute({ id: organizer.id })
+                      if (answered) say({ text: 'The organizer is running.' })
+                    }}
+                  >
+                    Run now
+                  </Button>
+                )}
+                {administrator && (
+                  <Button
+                    type="submit"
+                    loading={save.loading}
+                    disabled={prompt.trim() === '' || (!organizer && !folder)}
+                  >
+                    {organizer ? 'Save' : 'Create organizer'}
+                  </Button>
+                )}
+              </Group>
+            </Group>
+          </Stack>
+        </form>
+
+        {organizer && <Queue space={organizer.folder} />}
       </Stack>
-    </form>
+
+      {organizer && (
+        <Sure
+          opened={removing}
+          onClose={() => setRemoving(false)}
+          title={`Stop organizing ${named(organizer.folder)}?`}
+          verb="Remove organizer"
+          loading={remove.loading}
+          onSure={async () => {
+            const answered = await remove.execute({ id: organizer.id })
+            setRemoving(false)
+            if (!answered) return
+
+            say({ text: `${named(organizer.folder)} is no longer organized.` })
+            onRemoved()
+          }}
+        >
+          The prompt and its runs are deleted, and the moves still waiting for
+          you are declined. Files it already moved stay where they are.
+        </Sure>
+      )}
+    </Modal>
   )
 }
 
@@ -352,7 +561,7 @@ function Queue({ space }: { space: Space }) {
             <Group gap="var(--s2)" wrap="nowrap">
               <span className="organizer-status" data-status={proposal.status}>
                 {STATUS[proposal.status] ?? proposal.status}
-                {proposal.decidedBy === 'charter' ? ' by the charter' : ''}
+                {proposal.decidedBy === 'charter' ? ' on its own' : ''}
                 {proposal.decidedAt ? ` · ${ago(proposal.decidedAt)}` : ''}
                 {proposal.undoError
                   ? `. It did not go back: ${proposal.undoError}`

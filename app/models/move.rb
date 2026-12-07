@@ -17,7 +17,7 @@ class Move < ApplicationRecord
   scope :waiting, -> { where(status: "waiting") }
   scope :failed, -> { where(status: "failed") }
 
-  def self.start!(grant:, destination:, into: nil, source: nil, path: nil, feeds: nil)
+  def self.start!(grant:, destination:, into: nil, source: nil, path: nil, feeds: nil, from: nil)
     movable!(destination, grant)
     into = folder_inside!(into, "into")
     selector = { "destination_id" => destination.id, "into" => into }
@@ -27,13 +27,12 @@ class Move < ApplicationRecord
       raise ArgumentError, "the files already live in #{destination.key}" if source.id == destination.id
 
       movable!(source, grant)
-      apart!(source, destination)
       selector = selector.merge("source_id" => source.id, "root" => source.inner(folder_inside!(path, "path")))
     else
       raise ArgumentError, "a move takes a folder or a selection of files" if feeds.blank?
 
       reader = grant&.speaks_for
-      sources = sources_of(feeds, reader, destination).each { |held| movable!(held, grant) }
+      sources = (from ? [ from ] : sources_of(feeds, reader, destination)).each { |held| movable!(held, grant) }
       selector = selector.merge("feeds" => feeds.to_h, "reader" => reader, "sources" => sources.map(&:id))
     end
 
@@ -58,17 +57,10 @@ class Move < ApplicationRecord
   def self.sources_of(feeds, reader, destination)
     chosen = Feed.referenced.readable_to(reader).matching(feeds.to_h.merge("reader" => reader))
     held = Reference.originals.where(gone_at: nil, feed_id: chosen.select(:id)).where.not(resource_id: destination.id)
-    found = Resource::Filesystem.where(id: held.select(:resource_id)).where.not(via_id: destination.via_id).to_a
-    raise ArgumentError, "none of those files lives in a folder on another machine running xixo link" if found.empty?
+    found = Resource::Filesystem.where(id: held.select(:resource_id)).where.not(via_id: nil).to_a
+    raise ArgumentError, "none of those files lives in another folder on a machine running xixo link" if found.empty?
 
     found
-  end
-
-  def self.apart!(source, destination)
-    return unless source.via_id == destination.via_id
-
-    raise ArgumentError, "#{source.key} and #{destination.key} are both on #{source.machine.key}. A move carries files " \
-                         "from one machine to another"
   end
 
   def self.carried_as(machine, folder, path)
@@ -109,7 +101,6 @@ class Move < ApplicationRecord
 
   def carry!
     return self unless status == "waiting"
-    return failed!("#{source.key} and #{destination.key} are on the same machine, so #{path} stays where it is") if same_machine?
 
     alone { carried! }
   rescue Resource::Unusable
@@ -121,10 +112,6 @@ class Move < ApplicationRecord
   end
 
   private
-
-    def same_machine?
-      source.via_id == destination.via_id
-    end
 
     def alone
       keys = [ Move.carried_as(source.machine, source.folder, path), Move.carried_as(destination.machine, destination.folder, target) ]

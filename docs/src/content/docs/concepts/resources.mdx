@@ -205,7 +205,7 @@ over the administrator's own `ssh`, and xixo never holds an ssh key. See
 | Line | Possible when the machine | Does |
 | --- | --- | --- |
 | Catalog | shares folders | catalogs each one |
-| Keep | shares a writable folder and is the server's machine, a server, or online nine of the last ten days | takes [drops](/concepts/adding/#placement) and exports, and hosts [spaces](#spaces) |
+| Keep | shares a writable folder and is the server's machine, a server, or online nine of the last ten days | takes [drops](/concepts/adding/#placement) and exports |
 | Extract | has readers installed and reads xixo's test file | reads its own files and ones others lend. See [extraction](/concepts/analysis/#extraction). |
 | Models | runs Ollama or LM Studio, or has an NVIDIA GPU with a driver and 4 GB, or an Apple chip with 16 GB | serves models. See [run models on a machine](/guides/add-a-machine/#run-models-on-a-machine). |
 
@@ -216,37 +216,24 @@ The machine decides what it shares. A folder named with `:rw` in the link-up com
 and nothing xixo sends changes that. `lend` set to false keeps its files' bytes on it. Bytes between
 machines pass through the server, and **Carried** shows a machine's last 30 days.
 
-### Spaces
+### Organizers
 
 ```text
-Screenshots from the Mac's Desktop go under Screenshots by month.
+Screenshots from the laptop's Desktop go under Screenshots by month.
 ```
 
-A space is a writable folder, on a machine with the Keep line, that xixo organizes by a charter like
-this one. An administrator turns it on with **Make it xixo's space**, and **Organize…** opens the
-charter and its queue.
+An organizer keeps a writable folder in order by a prompt like this one. It runs every hour on the
+model server you pick, and proposes moves into the folder and between folders inside it. A move the
+model is sure of starts on its own, up to a cap on moves and bytes a run. The rest, and every removal
+of a duplicate, wait for a person.
 
-Each run proposes moves: a file, a folder in the space, and a reason. An approved proposal starts a
-[move](/guides/move-files/), which copies the file, checks hashes on both machines, and removes the
-original.
+- **Organize…** in a writable folder's menu, or **New organizer** under **Organizers** on **Resources**,
+  sets one up. Only an administrator sets one up, and it speaks for them.
+- It cannot rename, write outside its folder, or reach the web.
+- Each move copies the file, checks hashes on both ends, and removes the original. **Undo** moves it
+  back within 30 days.
 
-| Setting | Choices | Default |
-| --- | --- | --- |
-| **What it may do** | **Propose, and I approve**, or **Organize on its own** | **Propose, and I approve** |
-| **Moves a run** | 1 to 1,000 | 20 |
-| **Bytes a run** | 500 MB, 2 GB, 10 GB, or 100 GB | 2 GB |
-| **Runs** | **Only when run by hand**, **Every hour**, **Every day**, or **Every week** | **Only when run by hand** |
-| **Layout** | **In the folder itself**, **By year**, **By year and month**, or **By year, month, and day** | **In the folder itself** |
-
-- A move past a cap, or one xixo cannot start, waits for a person.
-- A layout files by the file's own date, then its modified time, then when xixo added it.
-- Two minutes after files arrive in a folder the charter draws from, the charter is asked about up
-  to 40 of them.
-- Approving a twin, a file the space already holds, removes the copy outside the space.
-- **Undo** moves a file back within 30 days.
-
-Only an administrator writes a charter, and it speaks for them. It cannot write outside the space, rename,
-or reach the web. Approving needs `xixo:resources:command` and an operator of both machines.
+See [organize a folder](/guides/organize-a-folder/).
 
 ### Tools a machine offers
 

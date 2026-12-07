@@ -10,6 +10,7 @@ class MoveTest < ActiveSupport::TestCase
 
   BACKUP = "/Users/jon/Desktop-Backup".freeze
   DATA = "/srv/data/Desktop-Backup".freeze
+  INBOX = "/Users/jon/Inbox".freeze
   TAKEN_AT = Time.utc(2019, 7, 4, 12, 30)
 
   setup do
@@ -208,22 +209,44 @@ class MoveTest < ActiveSupport::TestCase
     Current.grant = nil
   end
 
-  test "a move between two folders on one machine is refused, since a file there can be its own copy" do
-    Tenant.switch(@tenant) do
-      again = Resource::Filesystem.create!(key: "backup-again", details: { "folder" => BACKUP }, via: @mac)
+  test "a move between two folders on one machine carries the file and removes the original" do
+    inbox = {}
+    @links.add(@mac.id, INBOX, inbox)
 
-      refused = assert_raises(ArgumentError) do
-        Move.start!(grant: @grant, destination: again, source: Resource::Filesystem.find(@backup.id))
-      end
-
-      assert_match(/both on mac/, refused.message)
-      assert_equal 0, Run.count
+    run = Tenant.switch(@tenant) do
+      held = Resource::Machine.find(@mac.id)
+      held.update!(details: held.details.merge("machine" => held.machine.merge("folders" => [ BACKUP, INBOX ], "writable" => [ BACKUP, INBOX ])))
+      filed = Resource::Filesystem.create!(key: "inbox", details: { "folder" => INBOX }, via: held)
+      started = Move.start!(grant: @grant, destination: filed, source: Resource::Filesystem.find(@backup.id), path: "notes.txt")
+      performed
+      started.reload
     end
 
-    assert_equal %w[notes.txt raws/2019/DSC_0001.NEF raws/2019/DSC_0002.NEF], @there.keys.sort
+    assert_equal "done", run.status
+    assert_equal "a note", inbox["notes.txt"]&.bytes
+    assert_not @there.key?("notes.txt")
   end
 
-  test "a move already planned between two folders on one machine removes nothing" do
+  test "a file moves to another folder inside the folder it lives in, and its catalog entry follows" do
+    note = Tenant.switch(@tenant) do
+      Reference.discover!(resource: @backup, locator: { "path" => "notes.txt", "size" => 6 }, locator_key: "notes.txt",
+                          mime: "text/plain", title: "notes.txt").feed
+    end
+
+    run = Tenant.switch(@tenant) do
+      backup = Resource::Filesystem.find(@backup.id)
+      started = Move.start!(grant: @grant, destination: backup, into: "Notes", feeds: { "id" => [ note.id.to_s ] }, from: backup)
+      performed
+      started.reload
+    end
+
+    assert_equal "done", run.status
+    assert_equal "a note", @there["Notes/notes.txt"]&.bytes
+    assert_not @there.key?("notes.txt")
+    Tenant.switch(@tenant) { assert_equal [ [ @backup.id, "Notes/notes.txt" ] ], note.references.originals.pluck(:resource_id, :locator_key) }
+  end
+
+  test "a move between two names for one folder removes nothing, since each file is its own copy" do
     run = Tenant.switch(@tenant) do
       again = Resource::Filesystem.create!(key: "backup-again", details: { "folder" => BACKUP }, via: @mac)
       held = Run.start!(kind: "move", resource: again, selector: { "destination_id" => again.id, "into" => "",

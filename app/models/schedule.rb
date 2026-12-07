@@ -14,6 +14,7 @@ class Schedule < ApplicationRecord
   include TenantScoped
 
   belongs_to :feed
+  belongs_to :runs_on, class_name: "Resource", optional: true
 
   validates :prompt, presence: true
   validates :feed_id, uniqueness: { scope: :tenant_id }
@@ -22,6 +23,7 @@ class Schedule < ApplicationRecord
   validates :moves_per_run, :bytes_per_run, numericality: { greater_than: 0, only_integer: true }, allow_nil: true
   validates :layout, inclusion: { in: LAYOUTS.keys }
   validate :only_an_address_runs_itself
+  validate :runs_on_a_model_server
 
   before_save :keep_next_run
 
@@ -126,6 +128,13 @@ class Schedule < ApplicationRecord
       elsif !next_run_at_changed? && (next_run_at.nil? || interval_changed?)
         self.next_run_at = Time.current + interval.seconds
       end
+    end
+
+    def runs_on_a_model_server
+      return if runs_on_id.nil?
+      return if runs_on&.capabilities&.include?(:inference)
+
+      errors.add(:runs_on, "is not a model server")
     end
 
     def only_an_address_runs_itself

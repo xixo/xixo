@@ -2,8 +2,9 @@
 
 module Mutations
   class MoveFiles < BaseMutation
-    description "Moves files from folders on machines running xixo link into a folder on another one. Each file is " \
-                "copied, both machines hash their copy, and the original is removed only when the hashes match. " \
+    description "Moves files from folders on machines running xixo link into another folder, on the same machine or " \
+                "another one. Each file is copied, both machines hash their copy, and the original is removed only " \
+                "when the hashes match. " \
                 "Name a folder with sourceId and path, or a selection of files with feedIds, query, type, and slice."
 
     argument :destination_id, ID, required: true, description: "The folder resource the files move into."

@@ -87,7 +87,8 @@ class PlanMoveJob < ApplicationJob
 
       feed.references.originals.where(gone_at: nil, resource_id: allowed).filter_map do |reference|
         source = reference.resource
-        next unless source.is_a?(Resource::Filesystem) && source.machine.present? && source.via_id != destination.via_id
+        next unless source.is_a?(Resource::Filesystem) && source.machine.present?
+        next if source.id == destination.id && target_for.call(reference.locator_key) == reference.locator_key
 
         located = reference.locator.to_h
         entry = Resource::Filesystem::Entry.new(

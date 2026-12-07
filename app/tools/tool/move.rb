@@ -4,9 +4,9 @@ module Tool
     scope "xixo:resources:command"
 
     description <<~TEXT
-      Move files from a folder on one machine running xixo link into a folder on another. Each file is
-      copied, both machines hash their copy, and the original is deleted only when the hashes match. A
-      file whose copy does not match, or whose new path already holds other bytes, stays where it is.
+      Move files from a folder on a machine running xixo link into another folder, on the same machine
+      or another one. Each file is copied, both machines hash their copy, and the original is deleted
+      only when the hashes match. A file whose copy does not match, or whose new path already holds other bytes, stays where it is.
       Name the files with from, a folder resource's key, and an optional path inside it, or with ids,
       query, type, machine_id, analysis, and kind, which narrow the files the way the search tool's
       arguments of the same names do. to is the key of the folder resource they go to, and into a

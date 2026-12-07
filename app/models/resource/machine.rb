@@ -173,8 +173,6 @@ class Resource
     end
 
     def spaces
-      return [] unless keeps?
-
       Filesystem.active.where(via_id: id).where("resources.details ->> 'space' = 'true'")
                 .pluck(Arel.sql("resources.details ->> 'folder'")) & writable_folders
     end

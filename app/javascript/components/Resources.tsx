@@ -54,7 +54,6 @@ import {
   SetDefaultStorageDocument,
   SetFolderForEveryoneDocument,
   SetMachinePlanDocument,
-  SetSpaceDocument,
   SetSyncIntervalDocument,
   SyncResourceDocument,
 } from 'xixo'
@@ -92,7 +91,7 @@ import {
 } from './LinkUp'
 import { MachineIcon } from './MachineIcon'
 import { Move, type Moving } from './Move'
-import { Organizer } from './Organizer'
+import { type Choice, Organizers } from './Organizer'
 import { RunsDialog } from './Runs'
 import { useAloud, useSay } from './Say'
 import { Intro } from './Settings'
@@ -211,7 +210,7 @@ type Mode = 'read' | 'write' | 'space'
 const MODES: Record<Mode, string> = {
   read: 'Read only',
   write: 'Read and write',
-  space: "xixo's space",
+  space: 'Organized',
 }
 
 function sharedAs(folders: string[], rows: Resource[]) {
@@ -645,7 +644,6 @@ export function Resources() {
   const [history, setHistory] = useState<Resource | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
   const [organizing, setOrganizing] = useState<Resource | null>(null)
-  const spacing = useAloud(SetSpaceDocument, 'That could not be changed.')
   const steering = useAloud(
     RequestMachineUpdateDocument,
     'xixo could not steer that update.',
@@ -691,6 +689,18 @@ export function Resources() {
   const placeNamed = (id?: string | null) =>
     groups.find((group) => group.rows.some((row) => row.id === id))?.place
       .name ?? THIS_SERVER
+  const choice = (resource: Resource): Choice => ({
+    id: resource.id,
+    key: resource.key,
+    name: resource.name,
+    place: placeNamed(resource.id),
+  })
+  const folders = resources
+    .filter((resource) => resource.space || resource.spacePossible)
+    .map(choice)
+  const models = resources
+    .filter((resource) => resource.capabilities.includes('inference'))
+    .map(choice)
 
   const acts: Acts = {
     check: async (resource) => {
@@ -770,10 +780,6 @@ export function Resources() {
       }),
     putAway,
     organize: (resource) => setOrganizing(resource),
-    setSpace: async (resource, space) => {
-      const answered = await spacing.execute({ id: resource.id, space })
-      if (answered) refetch()
-    },
     steer: async (resource, action) => {
       if (action === 'roll_back' && resource) return setBacking(resource)
 
@@ -1044,6 +1050,20 @@ export function Resources() {
         />
       )}
 
+      {!shelved && (
+        <Organizers
+          folders={folders}
+          models={models}
+          administrator={administrator}
+          opening={
+            organizing
+              ? (folders.find((held) => held.id === organizing.id) ?? null)
+              : null
+          }
+          onOpened={() => setOrganizing(null)}
+        />
+      )}
+
       {backing && (
         <Sure
           opened
@@ -1087,13 +1107,6 @@ export function Resources() {
       )}
 
       <Move moving={moving} onClose={() => setMoving(null)} />
-
-      <Organizer
-        space={organizing}
-        administrator={administrator}
-        onClose={() => setOrganizing(null)}
-        onChanged={refetch}
-      />
 
       {deleting && (
         <Sure
@@ -1147,7 +1160,6 @@ interface Acts {
   history: (resource: Resource) => void
   move: (resource: Resource) => void
   organize: (resource: Resource) => void
-  setSpace: (resource: Resource, space: boolean) => void
   putAway: (resource: Resource, archived: boolean) => void
   remove: (resource: Resource) => void
   showTo: (resource: Resource, everyone: boolean) => void
@@ -1873,20 +1885,12 @@ function More({
               Move files…
             </Menu.Item>
           )}
-          {resource.space && (
+          {(resource.space || (administrator && resource.spacePossible)) && (
             <Menu.Item
               leftSection={<IconSparkles size={15} />}
               onClick={() => acts.organize(resource)}
             >
               Organize…
-            </Menu.Item>
-          )}
-          {administrator && (resource.space || resource.spacePossible) && (
-            <Menu.Item
-              leftSection={<IconSparkles size={15} />}
-              onClick={() => acts.setSpace(resource, !resource.space)}
-            >
-              {resource.space ? 'Stop organizing it' : "Make it xixo's space"}
             </Menu.Item>
           )}
           {resource.manageable &&

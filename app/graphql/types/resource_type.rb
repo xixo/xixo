@@ -77,14 +77,11 @@ module Types
           description: "For a model backend, which of its models describes images, or why none does and " \
                        "which model to set. Empty for every other type."
     field :space, Boolean, null: false,
-          description: "Whether it is xixo's space: a writable folder on a machine that keeps files, which an " \
-                       "administrator chose with setSpace. xixo organizes a space: a charter proposes moves into it, " \
-                       "and a person approves them."
+          description: "Whether xixo organizes it: a writable folder with an organizer, set up with saveOrganizer."
     field :space_possible, Boolean, null: false,
-          description: "Whether an administrator may make it xixo's space: a writable folder on a machine whose plan " \
-                       "keeps files."
+          description: "Whether an administrator may set up an organizer on it: a folder a machine shares writable."
     field :charter, Types::FeedType,
-          description: "The address whose schedule holds the space's charter, for a folder that is a space with one."
+          description: "The address that holds its organizer's prompt, for a folder xixo organizes."
     field :movable, Boolean, null: false,
           description: "Whether files move in and out of it: a folder that a machine running xixo link shares " \
                        "writable. The link-up command shares a folder writable when it is named with :rw."
@@ -131,7 +128,7 @@ module Types
     end
 
     def space_possible
-      object.is_a?(Resource::Filesystem) && object.writable? && object.machine&.keeps? == true
+      object.is_a?(Resource::Filesystem) && object.writable?
     end
 
     def charter

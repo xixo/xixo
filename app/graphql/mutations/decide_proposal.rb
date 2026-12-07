@@ -2,9 +2,9 @@
 
 module Mutations
   class DecideProposal < BaseMutation
-    description "Approves or declines a move a space's charter proposed. An approval starts a move run, which copies " \
-                "the file into the space, checks the hashes, and removes the original. Approving a twin removes the " \
-                "copy outside the space at once, after the machine checks its bytes. Needs xixo:resources:command " \
+    description "Approves or declines a move an organizer proposed. An approval starts a move run, which copies " \
+                "the file to its new place, checks the hashes, and removes the original. Approving a twin removes the " \
+                "other copy at once, after the machine checks its bytes. Needs xixo:resources:command " \
                 "and an operator of both machines."
 
     argument :id, ID, required: true

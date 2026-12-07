@@ -694,7 +694,8 @@ CREATE TABLE public.proposals (
     twin_path character varying,
     undo_run_id bigint,
     undone_at timestamp(6) without time zone,
-    undo_error character varying
+    undo_error character varying,
+    sure boolean DEFAULT false NOT NULL
 );
 
 ALTER TABLE ONLY public.proposals FORCE ROW LEVEL SECURITY;
@@ -881,7 +882,8 @@ CREATE TABLE public.schedules (
     sources jsonb DEFAULT '[]'::jsonb NOT NULL,
     arrived jsonb DEFAULT '[]'::jsonb NOT NULL,
     arrivals_noticed_at timestamp(6) without time zone,
-    layout character varying DEFAULT ''::character varying NOT NULL
+    layout character varying DEFAULT ''::character varying NOT NULL,
+    runs_on_id bigint
 );
 
 ALTER TABLE ONLY public.schedules FORCE ROW LEVEL SECURITY;
@@ -2976,6 +2978,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261207020000'),
 ('20261206160000'),
 ('20261206060000'),
 ('20261206050000'),

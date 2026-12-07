@@ -1,0 +1,92 @@
+---
+title: Organize a folder
+description: Set up an organizer that keeps a folder in order by a prompt you write, starts the moves it is sure of, and leaves the rest for you.
+---
+
+```text
+Screenshots go under Screenshots by year and month. Statements and invoices go under Finance by
+year. Also bring in what lands on the Desktop on the laptop.
+```
+
+An organizer runs a prompt like this one on a folder, every hour. Each run proposes moves. A move
+the model is sure of starts on its own, and the rest wait for you.
+
+## Set one up
+
+1. On **Resources**, open the machine's card, and choose **Organize…** in the folder's **⋯** menu.
+   Or choose **New organizer** under **Organizers**, and pick the folder.
+2. Under **Prompt**, say how the folder is organized, and which other folders it brings files in
+   from.
+3. Under **Runs on**, pick a model server, or leave **The default model server**.
+4. Choose **Create organizer**.
+
+Only an administrator sets one up. The folder must be shared writable, and so must every folder it
+brings files in from. See [prepare the machines](/guides/move-files/#prepare-the-machines).
+
+| Setting | Choices | Default |
+| --- | --- | --- |
+| **Runs on** | any model server | **The default model server**, the one analysis uses |
+| **How often** | **Every hour**, **Every day**, **Every week**, or **Only when I run it** | **Every hour** |
+| **Dated folders** | **In the folder it names**, **By year**, **By year and month**, or **By year, month, and day** | **In the folder it names** |
+| **Moves a run on its own** | 1 to 1,000 | 20 |
+| **Bytes a run on its own** | 500 MB, 2 GB, 10 GB, or 100 GB | 2 GB |
+
+## What a run does
+
+| When the model | It |
+| --- | --- |
+| is sure the prompt asks for a move | starts the move, until the run reaches its cap on moves or bytes |
+| is not sure | leaves the move for you |
+| finds a file the folder already holds byte for byte | proposes removing the other copy, which always waits for you |
+
+- It moves files into the folder, and from one folder inside it to another.
+- It never renames a file, and never writes outside the folder.
+- Each move copies the file, checks hashes, and removes the original. See
+  [move files](/guides/move-files/).
+- Two minutes after files arrive in a folder it brings files in from, it is asked about up to 40 of
+  them.
+- Dated folders use the file's own date, then its modified time, then when xixo added it.
+
+## Decide what waits
+
+Open the organizer under **Organizers**. Each move shows the file, where it goes, and why.
+
+| Choose | It |
+| --- | --- |
+| **Approve** | starts the move |
+| **Decline** | leaves the file where it is |
+| **Approve all** | approves every move that waits |
+| **Undo** | moves a file back where it came from, within 30 days |
+
+Approving needs `xixo:resources:command` and an operator of both machines.
+
+## Change or remove it
+
+Open it under **Organizers**, change the prompt or a setting, and choose **Save**. **Run now** runs it
+at once.
+
+**Remove organizer** deletes the prompt and its runs, and declines the moves that still wait. Files
+it moved stay where they are.
+
+## Over GraphQL
+
+```graphql
+mutation {
+  saveOrganizer(input: { folderId: "34", prompt: "Screenshots by month.", runsOnId: "36" }) {
+    organizer { id interval waiting }
+  }
+}
+```
+
+`organizers` lists them, `proposals` lists each one's moves, `decideProposal` and `undoProposal`
+act on a move, and `removeOrganizer` removes one. See the [GraphQL reference](/reference/graphql/).
+
+## If it doesn't work
+
+| You see | Do this |
+| --- | --- |
+| "… shares … read-only. Run the link-up command on it again with the folder followed by :rw" | Share the folder writable, as in [prepare the machines](/guides/move-files/#prepare-the-machines). |
+| "only an administrator sets up an organizer" | Sign in as an administrator. |
+| **The last run failed: …** on its tile | Check that the model server under **Runs on** is online, then choose **Run now**. |
+| A move ends **did not move** | Open the organizer and read the reason on the move. Moves whose source folder is read-only fail this way. |
+| "only an operator of … moves files in or out of …" | Ask an administrator to add you under **Who operates it**. See [change the name or the operators](/guides/add-a-machine/#change-the-name-or-the-operators). |

@@ -3,7 +3,7 @@
 module Mutations
   class UndoProposal < BaseMutation
     description "Sends a file an approved proposal moved back to the folder it came from, within 30 days of the " \
-                "approval and while the file still lives in the space. It starts a move run the other way. Needs " \
+                "approval and while the file still lives in the organized folder. It starts a move run the other way. Needs " \
                 "xixo:resources:command and an operator of both machines."
 
     argument :id, ID, required: true

@@ -3,8 +3,8 @@ title: Move files between machines
 description: Move a folder or a selection of files from one machine running xixo link to another, and remove each original only after its copy checks out.
 ---
 
-A move copies files from a folder on one machine to a folder on another, and removes each original
-once both machines compute the same SHA-256.
+A move copies files from a folder on one machine to another folder, on the same machine or another
+one, and removes each original once both ends compute the same SHA-256.
 
 ```graphql
 mutation {
@@ -40,7 +40,7 @@ You need `xixo:resources:command`, and you must be an administrator or an operat
   such as `.git` and `node_modules`.
 
 :::caution
-An ordinary move cannot be undone. Only a move a [space](/concepts/resources/#spaces) approved has
+An ordinary move cannot be undone. Only a move an [organizer](/guides/organize-a-folder/) made has
 **Undo**, for 30 days.
 :::
 
@@ -101,12 +101,11 @@ Call the `move` tool to start, check on, and stop a move. Without `from`, name t
 | You see | Do this |
 | --- | --- |
 | "… shares … read-only, so files cannot move in or out of …" | Share the folder writable, as in [prepare the machines](#prepare-the-machines). |
-| "… are both on …" | Pick a folder on another machine. |
-| "none of those files lives in a folder on another machine running xixo link" | The files already live on the destination's machine. |
+| "none of those files lives in another folder on a machine running xixo link" | The files already live in the destination, or in a folder no machine shares. |
 | "only an operator of … moves files in or out of …" | Ask an administrator to add you under **Who operates it**. See [change the name or the operators](/guides/add-a-machine/#change-the-name-or-the-operators). |
 | The run ends `failed` with "N of M files stayed where they were" | Read the log, fix the cause, and start the same move again. Only the files that stayed move. |
 | The run ends `gated` | A `move` gate is closed for the tenant. |
 | A machine is not connected | The move tries every two minutes for an hour, then fails. Start it again once both are connected. |
 | The run stays `queued` | No worker is running. See [self-hosting](/guides/self-hosting/#the-worker). |
 
-The first four refuse the move before any file moves.
+The first three refuse the move before any file moves.

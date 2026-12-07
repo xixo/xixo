@@ -63,11 +63,6 @@ query FeedSchedule($key: String!) {
       pausedAt
       nextRunAt
       ranAt
-      organizes
-      movesPerRun
-      bytesPerRun
-      layout
-      sources
     }
   }
 }
@@ -80,20 +75,10 @@ mutation SaveFeed(
   $interval: Int
   $turns: Int
   $timeout: Int
-  $spaceId: ID
-  $organizes: Boolean
-  $movesPerRun: Int
-  $bytesPerRun: BigInt
-  $layout: String
 ) {
   saveFeed(
     input: {
       id: $id
-      spaceId: $spaceId
-      organizes: $organizes
-      movesPerRun: $movesPerRun
-      bytesPerRun: $bytesPerRun
-      layout: $layout
       key: $key
       title: $title
       prompt: $prompt

@@ -85,7 +85,7 @@ class Resource
     SPACE = "space".freeze
 
     def space?
-      details.to_h[SPACE] == true && writable? && machine.keeps?
+      details.to_h[SPACE] == true && writable?
     end
 
     def space!(on, grant:)
@@ -94,7 +94,6 @@ class Resource
 
       if on
         raise Resource::Refused, "#{machine.key} shares #{folder} read-only. Run the link-up command on it again with the folder followed by :rw" unless writable?
-        raise Resource::Refused, "#{machine.key} does not keep files, so it hosts no space. Its plan says why" unless machine.keeps?
       end
 
       update!(details: details.to_h.merge(SPACE => on == true))

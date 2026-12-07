@@ -8,6 +8,7 @@ const QUIET = {
   LinkRequests: () => ({ linkRequests: [] }),
   LinkUpdates: () => ({ administrator: true, linkUpdates: null }),
   ServerUpdates: () => ({ serverUpdates: null }),
+  Organizers: () => ({ organizers: [] }),
 }
 
 const resource = (overrides: Record<string, unknown>) => ({
@@ -277,7 +278,7 @@ describe('Resources', () => {
     const headings = (await screen.findAllByRole('heading', { level: 2 })).map(
       (heading) => heading.textContent,
     )
-    expect(headings).toEqual(['Hub', 'Studio'])
+    expect(headings).toEqual(['Hub', 'Studio', 'Organizers'])
 
     const tile = screen.getByRole('region', { name: 'Hub' })
     expect(within(tile).getByText('Where xixo runs')).toBeTruthy()

@@ -48,8 +48,8 @@ module Types
           description: "The shared folders xixo may write into. A folder is writable when the link-up command named " \
                        "it with :rw and the machine's config allows the write tool."
     field :spaces, [ String ], null: false,
-          description: "The shared folders that are xixo's spaces on this machine: writable folders an administrator " \
-                       "chose with setSpace, on a machine whose plan keeps files. A charter on each proposes what moves in."
+          description: "The shared folders xixo organizes on this machine: writable folders an administrator set up an " \
+                       "organizer on with saveOrganizer."
     field :uptime, Float, description: "Seconds since the machine started."
     field :carried, GraphQL::Types::BigInt, null: false,
           description: "Bytes xixo carried between this machine and another in the last 30 days: files one read for the " \

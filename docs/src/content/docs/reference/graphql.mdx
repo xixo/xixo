@@ -27,7 +27,8 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `linkRequests` | [`[LinkRequest!]!`](#linkrequest) | `xixo:resources:read` | The machines asking to link up, and those approved in the last ten minutes. Empty for anyone but an administrator. |
 | `linkUp` | [`LinkUp`](#linkup) | `xixo:resources:read` | What the command that links up a machine needs. Empty for anyone but an administrator, who alone approves machines. |
 | `linkUpdates` | [`LinkUpdates`](#linkupdates) | `xixo:settings:read` | How xixo link on each machine is kept on the release this xixo ships. Empty for anyone but an administrator. |
-| `proposals`<br />`spaceId: ID!`<br />`status: String` | [`[Proposal!]!`](#proposal) | `xixo:resources:read` | The moves a space's charter proposed, newest first, open ones and the last decided ones. |
+| `organizers` | [`[Organizer!]!`](#organizer) | `xixo:resources:read` | Every folder xixo organizes, with its prompt, its schedule, and how many proposals wait. |
+| `proposals`<br />`spaceId: ID!`<br />`status: String` | [`[Proposal!]!`](#proposal) | `xixo:resources:read` | The moves an organizer proposed, newest first, open ones and the last decided ones. |
 | `resourceTypes` | [`[Attaching!]!`](#attaching) | `xixo:resources:read` | Every type that can be attached, and what each of them needs. |
 | `resources`<br />`archived: Boolean` | [`[Resource!]!`](#resource) | `xixo:resources:read` |  |
 | `run`<br />`id: ID!` | [`Run`](#run) | `xixo:catalog:read` |  |
@@ -58,21 +59,23 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `cancelRun`<br />`input: CancelRunInput!` | [`CancelRunPayload`](#cancelrunpayload) | `xixo:catalog:write` |  |
 | `checkResource`<br />`input: CheckResourceInput!` | [`CheckResourcePayload`](#checkresourcepayload) | `xixo:resources:command` |  |
 | `connectFeeds`<br />`input: ConnectFeedsInput!` | [`ConnectFeedsPayload`](#connectfeedspayload) | `xixo:catalog:write` |  |
-| `decideProposal`<br />`input: DecideProposalInput!` | [`DecideProposalPayload`](#decideproposalpayload) | `xixo:resources:command` | Approves or declines a move a space's charter proposed. An approval starts a move run, which copies the file into the space, checks the hashes, and removes the original. Approving a twin removes the copy outside the space at once, after the machine checks its bytes. Needs xixo:resources:command and an operator of both machines. |
+| `decideProposal`<br />`input: DecideProposalInput!` | [`DecideProposalPayload`](#decideproposalpayload) | `xixo:resources:command` | Approves or declines a move an organizer proposed. An approval starts a move run, which copies the file to its new place, checks the hashes, and removes the original. Approving a twin removes the other copy at once, after the machine checks its bytes. Needs xixo:resources:command and an operator of both machines. |
 | `deleteFeed`<br />`input: DeleteFeedInput!` | [`DeleteFeedPayload`](#deletefeedpayload) | `xixo:catalog:write` |  |
 | `deleteResource`<br />`input: DeleteResourceInput!` | [`DeleteResourcePayload`](#deleteresourcepayload) | `xixo:resources:command` |  |
 | `denyLinkRequest`<br />`input: DenyLinkRequestInput!` | [`DenyLinkRequestPayload`](#denylinkrequestpayload) | `xixo:resources:command` | Denies a machine asking to link up. xixo link on it stops waiting and says so. |
 | `exportFeeds`<br />`input: ExportFeedsInput!` | [`ExportFeedsPayload`](#exportfeedspayload) | `xixo:catalog:write` |  |
 | `fetchUrl`<br />`input: FetchUrlInput!` | [`FetchUrlPayload`](#fetchurlpayload) | `xixo:catalog:write` |  |
 | `forgetFeed`<br />`input: ForgetFeedInput!` | [`ForgetFeedPayload`](#forgetfeedpayload) | `xixo:catalog:write` |  |
-| `moveFiles`<br />`input: MoveFilesInput!` | [`MoveFilesPayload`](#movefilespayload) | `xixo:resources:command` | Moves files from folders on machines running xixo link into a folder on another one. Each file is copied, both machines hash their copy, and the original is removed only when the hashes match. Name a folder with sourceId and path, or a selection of files with feedIds, query, type, and slice. |
+| `moveFiles`<br />`input: MoveFilesInput!` | [`MoveFilesPayload`](#movefilespayload) | `xixo:resources:command` | Moves files from folders on machines running xixo link into another folder, on the same machine or another one. Each file is copied, both machines hash their copy, and the original is removed only when the hashes match. Name a folder with sourceId and path, or a selection of files with feedIds, query, type, and slice. |
 | `noteFeed`<br />`input: NoteFeedInput!` | [`NoteFeedPayload`](#notefeedpayload) | `xixo:catalog:write` |  |
 | `pauseFeed`<br />`input: PauseFeedInput!` | [`PauseFeedPayload`](#pausefeedpayload) | `xixo:catalog:write` |  |
+| `removeOrganizer`<br />`input: RemoveOrganizerInput!` | [`RemoveOrganizerPayload`](#removeorganizerpayload) | `xixo:resources:command` | Stops organizing a folder. The prompt and its runs are deleted, and the proposals still waiting are declined. Files it already moved stay where they are. Only an administrator removes one. |
 | `renameFeed`<br />`input: RenameFeedInput!` | [`RenameFeedPayload`](#renamefeedpayload) | `xixo:catalog:write` |  |
 | `requestMachineUpdate`<br />`input: RequestMachineUpdateInput!` | [`RequestMachineUpdatePayload`](#requestmachineupdatepayload) | `xixo:settings:write` | Steers how xixo link on the machines updates. With a machine: update_now offers it the release at once, ahead of the rollout; pause and resume turn its updates off and on; first makes it the machine that updates first on its platform; roll_back tells it to go back to the release before, which it still holds. Without a machine, pause and resume stop and continue the rollout for every machine. |
 | `requestServerUpdate`<br />`input: RequestServerUpdateInput!` | [`RequestServerUpdatePayload`](#requestserverupdatepayload) | `xixo:settings:write` | Asks xixo-updater on this server to update now, pause, resume, roll back to the build before, or follow another channel. The updater takes the request within a few seconds and records who asked. |
 | `runFeed`<br />`input: RunFeedInput!` | [`RunFeedPayload`](#runfeedpayload) | `xixo:catalog:write` |  |
 | `saveFeed`<br />`input: SaveFeedInput!` | [`SaveFeedPayload`](#savefeedpayload) | `xixo:catalog:write` |  |
+| `saveOrganizer`<br />`input: SaveOrganizerInput!` | [`SaveOrganizerPayload`](#saveorganizerpayload) | `xixo:resources:command` | Sets up or changes the organizer of a folder a machine shares writable. Its prompt runs on a schedule, every hour unless interval says otherwise, and proposes moves into the folder. Only an administrator sets one up. |
 | `setDefaultInference`<br />`input: SetDefaultInferenceInput!` | [`SetDefaultInferencePayload`](#setdefaultinferencepayload) | `xixo:resources:command` |  |
 | `setDefaultStorage`<br />`input: SetDefaultStorageInput!` | [`SetDefaultStoragePayload`](#setdefaultstoragepayload) | `xixo:resources:command` |  |
 | `setFeedLifetime`<br />`input: SetFeedLifetimeInput!` | [`SetFeedLifetimePayload`](#setfeedlifetimepayload) | `xixo:catalog:write` |  |
@@ -80,13 +83,12 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `setFolderForEveryone`<br />`input: SetFolderForEveryoneInput!` | [`SetFolderForEveryonePayload`](#setfolderforeveryonepayload) | `xixo:resources:command` | Chooses who sees a folder that a machine shares, and what xixo cataloged from it: everyone here, or only the people who operate the machine. A folder joins the catalog for its machine's operators. Only an administrator who sees the folder changes this. |
 | `setMachinePlan`<br />`input: SetMachinePlanInput!` | [`SetMachinePlanPayload`](#setmachineplanpayload) | `xixo:resources:command` | Turns one line of a machine's plan on or off: catalog, keep, extract, or models. A line that is not possible stays off. The change takes effect at once, without touching the machine. |
 | `setSetting`<br />`input: SetSettingInput!` | [`SetSettingPayload`](#setsettingpayload) | `xixo:settings:write` |  |
-| `setSpace`<br />`input: SetSpaceInput!` | [`SetSpacePayload`](#setspacepayload) | `xixo:resources:command` | Makes a folder a machine shares writable into xixo's space, or takes that back. A space is a folder xixo organizes: a charter proposes moves into it, and a person approves them. The machine must share the folder writable and keep files. Only an administrator changes this. |
 | `setSyncInterval`<br />`input: SetSyncIntervalInput!` | [`SetSyncIntervalPayload`](#setsyncintervalpayload) | `xixo:resources:command` |  |
 | `snapshotUrl`<br />`input: SnapshotUrlInput!` | [`SnapshotUrlPayload`](#snapshoturlpayload) | `xixo:catalog:write` |  |
 | `splitReference`<br />`input: SplitReferenceInput!` | [`SplitReferencePayload`](#splitreferencepayload) | `xixo:catalog:write` |  |
 | `syncResource`<br />`input: SyncResourceInput!` | [`SyncResourcePayload`](#syncresourcepayload) | `xixo:resources:command` |  |
 | `tagFeeds`<br />`input: TagFeedsInput!` | [`TagFeedsPayload`](#tagfeedspayload) | `xixo:catalog:write` |  |
-| `undoProposal`<br />`input: UndoProposalInput!` | [`UndoProposalPayload`](#undoproposalpayload) | `xixo:resources:command` | Sends a file an approved proposal moved back to the folder it came from, within 30 days of the approval and while the file still lives in the space. It starts a move run the other way. Needs xixo:resources:command and an operator of both machines. |
+| `undoProposal`<br />`input: UndoProposalInput!` | [`UndoProposalPayload`](#undoproposalpayload) | `xixo:resources:command` | Sends a file an approved proposal moved back to the folder it came from, within 30 days of the approval and while the file still lives in the organized folder. It starts a move run the other way. Needs xixo:resources:command and an operator of both machines. |
 | `updateResource`<br />`input: UpdateResourceInput!` | [`UpdateResourcePayload`](#updateresourcepayload) | `xixo:resources:command` |  |
 
 ## Subscriptions
@@ -436,7 +438,7 @@ Resolves only for a token carrying `xixo:catalog:read`.
 | `references` | [`[Reference!]!`](#reference) |  |
 | `schedule` | [`Schedule`](#schedule) |  |
 | `sentAt` | `ISO8601DateTime` | When an email says it was sent. |
-| `spaceId` | `ID` | For a charter, the folder resource that is the space it organizes. |
+| `spaceId` | `ID` | For an organizer's address, the folder it organizes. |
 | `staged` | `Boolean!` | Uploaded, and still waiting for the pass to decide where it is stored. |
 | `summary` | `String` | What a model made of it, or until one has, the start of its text. The text OCR reads off an image is never shown here. |
 | `tags` | [`[Feed!]!`](#feed) | The tags it is filed under: those a person or agent chose, and those its analysis found in it. The tags most items share come first. |
@@ -613,7 +615,7 @@ What xixo link on a machine last said about it. Resolves only for a token carryi
 | `seenAt` | `ISO8601DateTime` | When xixo link last said anything. |
 | `serial` | `BigInt` | The serial of the release xixo link runs, when it knows it. |
 | `services` | [`[MachineService!]!`](#machineservice) | Model servers xixo link found listening on the machine. |
-| `spaces` | `[String!]!` | The shared folders that are xixo's spaces on this machine: writable folders an administrator chose with setSpace, on a machine whose plan keeps files. A charter on each proposes what moves in. |
+| `spaces` | `[String!]!` | The shared folders xixo organizes on this machine: writable folders an administrator set up an organizer on with saveOrganizer. |
 | `system` | `String` | The system and its version it reported when it linked up, such as macOS 26.0. |
 | `tools` | `[String!]!` | The tools the machine offers to MCP clients through xixo: browse, search, read, extract, write when it shares a folder writable, and models when its plan runs them. |
 | `unread` | `[String!]!` | The kinds of file xixo link cannot read, because the machine lacks their programs. Such a file on this machine is read by a machine that reads for others when this one lends its files, and otherwise waits until this one can read it. |
@@ -719,6 +721,29 @@ Autogenerated return type of NoteFeed.
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `feed` | [`Feed!`](#feed) |  |
 
+### Organizer
+
+A folder xixo organizes: a prompt that runs on a schedule, looks through the folder and the folders the prompt names, and proposes moves into the folder. A move the model is sure of starts at once, up to the caps. Every other move, and every removal of a duplicate, waits for a person. Resolves only for a token carrying `xixo:resources:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bytesPerRun` | `BigInt!` | The most bytes one run moves on its own. |
+| `failure` | `String` | Why the last run failed, when it did. |
+| `folder` | [`Resource!`](#resource) | The folder it organizes. |
+| `id` | `ID!` |  |
+| `interval` | `Int` | Seconds between runs. Null when it only runs by hand. |
+| `key` | `String!` | The address that holds the prompt and its runs. |
+| `layout` | `String!` | year, month, or day places each move under the folder the model names by the file's own date, as 2026, 2026/03, or 2026/03/14. Empty places it in the folder itself. |
+| `movesPerRun` | `Int!` | The most files one run moves on its own. |
+| `nextRunAt` | `ISO8601DateTime` |  |
+| `paused` | `Boolean!` |  |
+| `prompt` | `String!` | How the folder is organized, in a person's own words. |
+| `ranAt` | `ISO8601DateTime` |  |
+| `running` | `Boolean!` | Whether a run is going now. |
+| `runsOn` | [`Resource`](#resource) | The model server the prompt runs on. Null runs it on the one analysis uses. |
+| `sources` | `[String!]!` | The keys of the other folders it has looked through. A file that arrives in one is put to the prompt within minutes. |
+| `waiting` | `Int!` | How many proposals wait for a person. |
+
 ### PauseFeedPayload
 
 Autogenerated return type of PauseFeed.
@@ -742,7 +767,7 @@ One thing a machine does, as xixo plans it from the machine's description. The p
 
 ### Proposal
 
-A move a space's charter proposed: one file, the folder inside the space it belongs in, and why. A person approves or declines it, and an approval starts a move run. For a twin, a file whose exact bytes the space already holds, it proposes removing the copy outside the space instead. Resolves only for a token carrying `xixo:resources:read`.
+A move an organizer proposed: one file, the folder inside the organized folder it belongs in, and why. A move the model is sure of starts at once, up to the caps. A person approves or declines the rest, and an approval starts a move run. For a twin, a file whose exact bytes the folder already holds, it proposes removing the other copy instead, which a person always decides. Resolves only for a token carrying `xixo:resources:read`.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -753,16 +778,17 @@ A move a space's charter proposed: one file, the folder inside the space it belo
 | `fromKey` | `String` | The key of the folder resource the file lives in now. |
 | `fromPath` | `String` | The file's path in that folder. |
 | `id` | `ID!` |  |
-| `into` | `String!` | The folder inside the space, with the layout's date, empty for its top. |
+| `into` | `String!` | The folder inside the organized folder, with the layout's date, empty for its top. |
 | `kind` | `String!` | move, or remove for a twin. |
-| `reason` | `String!` | Why the charter put it there, in a sentence. |
+| `reason` | `String!` | Why the model put it there, in a sentence. |
 | `run` | [`Run`](#run) | The move run, once approved. |
 | `size` | `BigInt` | The file's size in bytes, when its folder reported one. |
 | `status` | `String!` | proposed, approved, declined, moving, done, or failed, then returning or returned once a move is undone. |
-| `twinPath` | `String` | For a twin: the path in the space that already holds the same bytes. |
+| `sure` | `Boolean!` | Whether the model was sure, so the move started without a person. |
+| `twinPath` | `String` | For a twin: the path in the organized folder that already holds the same bytes. |
 | `undoError` | `String` | Why the last move back did not finish, when it did not. |
 | `undoUntil` | `ISO8601DateTime` | When the 30 days to undo it end. |
-| `undoable` | `Boolean!` | Whether undoProposal sends the file back now: a finished move, within 30 days of its approval, whose file still lives in the space. |
+| `undoable` | `Boolean!` | Whether undoProposal sends the file back now: a finished move, within 30 days of its approval, whose file still lives in the organized folder. |
 | `undoneAt` | `ISO8601DateTime` | When the file arrived back where it came from. |
 
 ### Reference
@@ -788,6 +814,15 @@ Resolves only for a token carrying `xixo:catalog:read`.
 | `size` | `BigInt` |  |
 | `thumbnailUrl` | `String` |  |
 | `version` | `String` |  |
+
+### RemoveOrganizerPayload
+
+Autogenerated return type of RemoveOrganizer.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `removed` | `Boolean!` |  |
 
 ### RenameFeedPayload
 
@@ -825,7 +860,7 @@ Resolves only for a token carrying `xixo:resources:read`.
 | `archivedAt` | `ISO8601DateTime` |  |
 | `capabilities` | `[String!]!` |  |
 | `changeable` | `Boolean!` | Whether it has a form to change. A type xixo makes for itself does not. |
-| `charter` | [`Feed`](#feed) | The address whose schedule holds the space's charter, for a folder that is a space with one. |
+| `charter` | [`Feed`](#feed) | The address that holds its organizer's prompt, for a folder xixo organizes. |
 | `checkError` | `String` |  |
 | `checkedAt` | `ISO8601DateTime` |  |
 | `checking` | `Boolean!` | Whether a check that asked more than whether it answers is still running. Its last finished check stays in checkedAt and checkError until this one ends. |
@@ -856,8 +891,8 @@ Resolves only for a token carrying `xixo:resources:read`.
 | `routable` | `Boolean!` | Whether it can be reached through a transport, such as a machine running xixo link. |
 | `settings` | `JSON!` | What each field the type declares holds, for the fields kept in the clear. Nothing held encrypted is ever read back. |
 | `sight` | `String` | For a model backend, which of its models describes images, or why none does and which model to set. Empty for every other type. |
-| `space` | `Boolean!` | Whether it is xixo's space: a writable folder on a machine that keeps files, which an administrator chose with setSpace. xixo organizes a space: a charter proposes moves into it, and a person approves them. |
-| `spacePossible` | `Boolean!` | Whether an administrator may make it xixo's space: a writable folder on a machine whose plan keeps files. |
+| `space` | `Boolean!` | Whether xixo organizes it: a writable folder with an organizer, set up with saveOrganizer. |
+| `spacePossible` | `Boolean!` | Whether an administrator may set up an organizer on it: a folder a machine shares writable. |
 | `syncInterval` | `Int` |  |
 | `syncable` | `Boolean!` | Whether it enumerates what it holds. One that does not, like a browser, can neither be synced nor kept on a schedule. |
 | `syncedAt` | `ISO8601DateTime` |  |
@@ -920,24 +955,28 @@ Autogenerated return type of SaveFeed.
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `feed` | [`Feed`](#feed) |  |
 
+### SaveOrganizerPayload
+
+Autogenerated return type of SaveOrganizer.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `organizer` | [`Organizer!`](#organizer) |  |
+
 ### Schedule
 
 Resolves only for a token carrying `xixo:catalog:read`.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `bytesPerRun` | `BigInt!` | For a charter that organizes: the most bytes one run moves. |
 | `id` | `ID!` |  |
 | `interval` | `Int` | Seconds between runs. Null when it only runs by hand. |
-| `layout` | `String!` | For a charter: how moves into the space are placed by the file's own date under the folder the charter names. year, month, or day for 2026, 2026/03, or 2026/03/14, or empty for no date. |
-| `movesPerRun` | `Int!` | For a charter that organizes: the most files one run moves. |
 | `nextRunAt` | `ISO8601DateTime` |  |
-| `organizes` | `Boolean!` | For a charter: whether its moves start as it proposes them, up to the caps, instead of waiting for a person. |
 | `pausedAt` | `ISO8601DateTime` |  |
 | `prompt` | `String!` |  |
 | `ranAt` | `ISO8601DateTime` |  |
 | `scheduled` | `Boolean!` |  |
-| `sources` | `[String!]!` | For a charter: the keys of the folders it has looked through, which the space draws from. A file that arrives in one is put to the charter within minutes. |
 | `turns` | `Int` |  |
 
 ### ServerContainer
@@ -1072,15 +1111,6 @@ Autogenerated return type of SetSetting.
 | --- | --- | --- |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `setting` | [`Setting!`](#setting) |  |
-
-### SetSpacePayload
-
-Autogenerated return type of SetSpace.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
-| `resource` | [`Resource!`](#resource) |  |
 
 ### SetSyncIntervalPayload
 
@@ -1512,6 +1542,15 @@ Autogenerated input type of PauseFeed
 | `id` | `ID!` |  |
 | `paused` | `Boolean!` |  |
 
+### RemoveOrganizerInput
+
+Autogenerated input type of RemoveOrganizer
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
+
 ### RenameFeedInput
 
 Autogenerated input type of RenameFeed
@@ -1557,20 +1596,31 @@ Autogenerated input type of SaveFeed
 
 | Argument | Type | Description |
 | --- | --- | --- |
-| `bytesPerRun` | `BigInt` | For a charter that organizes: the most bytes one run moves. Null gets 2 GB. |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `id` | `ID` | Left off, a feed is created. |
 | `interval` | `Int` | Seconds between runs. Zero or null runs it only by hand. |
 | `key` | `String` | Its address, as /buy. |
-| `layout` | `String` | For a charter: year, month, or day places each move under the folder the charter names by the file's own date, as 2026, 2026/03, or 2026/03/14. Empty places it in the folder itself. |
-| `movesPerRun` | `Int` | For a charter that organizes: the most files one run moves. Null gets 20. |
-| `organizes` | `Boolean` | For a charter: true lets its moves start as it proposes them, up to the caps. False, the default, leaves every proposal for a person. |
 | `prompt` | `String` |  |
-| `spaceId` | `ID` | Makes the address the charter of a space, the folder resource with this id. Its prompt says how the space is organized, and each run proposes moves for a person to approve. Only an administrator writes a charter. |
 | `timeout` | `Int` | Seconds an analysis of it may run, from a minute to a day. Null gets the default. |
 | `title` | `String` |  |
 | `turns` | `Int` |  |
 | `view` | [`ViewInput`](#viewinput) | Makes the address a view: it lists what a type, a search, and a slice pick out of the catalog, instead of what runs connect to it. A view has no prompt and no schedule. |
+
+### SaveOrganizerInput
+
+Autogenerated input type of SaveOrganizer
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `bytesPerRun` | `BigInt` | The most bytes one run moves on its own. Null gets 2 GB. |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `folderId` | `ID` | The folder to organize, when setting one up. A folder holds one organizer, so this changes the one it has. |
+| `id` | `ID` | The organizer to change. Left off, one is set up for folderId. |
+| `interval` | `Int` | Seconds between runs, an hour or more. Zero runs it only by hand. Left off, it runs every hour. |
+| `layout` | `String` | year, month, or day places each move by the file's own date, as 2026, 2026/03, or 2026/03/14. |
+| `movesPerRun` | `Int` | The most files one run moves on its own. Null gets 20. |
+| `prompt` | `String!` | How the folder is organized, in your own words. |
+| `runsOnId` | `ID` | The model server the prompt runs on. Null runs it on the one analysis uses. |
 
 ### SetDefaultInferenceInput
 
@@ -1640,16 +1690,6 @@ Autogenerated input type of SetSetting
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `key` | `String!` |  |
 | `value` | `String!` |  |
-
-### SetSpaceInput
-
-Autogenerated input type of SetSpace
-
-| Argument | Type | Description |
-| --- | --- | --- |
-| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
-| `id` | `ID!` |  |
-| `space` | `Boolean!` | True makes the folder a space. False stops organizing it. |
 
 ### SetSyncIntervalInput
 

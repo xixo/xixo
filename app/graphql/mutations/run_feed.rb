@@ -10,7 +10,7 @@ module Mutations
       feed = feed!(id)
       refused("#{feed.key} is a view, and a view has nothing to run") if feed.view?
 
-      context[:grant].administer!("runs a space's charter") if feed.charter?
+      context[:grant].administer!("runs an organizer") if feed.charter?
 
       analysis = feed.analyze!(cause: "manual")
       analysis.update_columns(requested_by: context[:grant].speaks_for) if feed.charter? && context[:grant].speaks_for.present?

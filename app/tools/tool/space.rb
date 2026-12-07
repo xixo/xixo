@@ -8,18 +8,18 @@ module Tool
     GIST = 200
 
     description <<~TEXT
-      The space this charter organizes: a folder a machine gave to xixo. do=look answers with the
-      folders the space holds and how many files each holds, the space's layout, and, given folder,
-      the key of another folder resource, the files there that have no proposal yet, newest first, up
-      to 40, each with its id, path, content type, when it was added, and a gist. A file whose exact
-      bytes the space already holds says so in twin, with the path in the space. do=propose with id,
-      into, and reason proposes moving that one file into the space, into a folder path inside it
-      such as Finance, keeping the file's name. When the space has a layout, the file's own date is
-      added under into, so name the folder only. Proposing a twin proposes removing the copy outside
-      the space instead. A person approves the proposal before anything moves or is removed, unless
-      the space is set to organize, in which case the move starts at once until the run's cap on
-      moves or bytes is reached, and the answer says which. Nothing here renames, and into never
-      leaves the space.
+      The folder this organizer organizes. do=look answers with the folders it holds and how many
+      files each holds, its layout, and, given folder, the key of a folder resource, the files there
+      that have no proposal yet, newest first, up to 40, each with its id, path, content type, when it
+      was added, and a gist. folder can be the organized folder itself, to rearrange what it holds, or
+      another folder, to bring files in. A file whose exact bytes the organized folder already holds
+      says so in twin, with the path there. do=propose with id, into, reason, and sure proposes moving
+      that one file to a folder path inside the organized folder, such as Finance, keeping the file's
+      name. When the folder has a layout, the file's own date is added under into, so name the folder
+      only. sure true starts the move at once, until the run's cap on moves or bytes is reached, and
+      the answer says which. sure false leaves it for a person to approve. Proposing a twin proposes
+      removing the other copy, which a person always approves. Nothing here renames, and into never
+      leaves the organized folder.
     TEXT
 
     input_schema(
@@ -28,20 +28,21 @@ module Tool
         folder: { type: "string", description: "For look: the key of a folder resource to look through for files that belong in the space." },
         id: { type: "string", description: "For propose: the id of the file." },
         into: { type: "string", description: "For propose: the folder inside the space the file belongs in, such as Finance. Empty puts it at the top. The layout adds the date." },
-        reason: { type: "string", description: "For propose: why it belongs there, in one sentence." }
+        reason: { type: "string", description: "For propose: why it belongs there, in one sentence." },
+        sure: { type: "boolean", description: "For propose: true when the prompt plainly asks for this move, so it starts at once. False leaves it for a person." }
       },
       required: [ "do" ]
     )
 
-    def self.call(server_context:, folder: nil, id: nil, into: nil, reason: nil, **held)
+    def self.call(server_context:, folder: nil, id: nil, into: nil, reason: nil, sure: nil, **held)
       verb = (held[:do] || held["do"]).to_s
 
-      respond(server_context, { do: verb, folder: folder, id: id, into: into, reason: reason }.compact) do
+      respond(server_context, { do: verb, folder: folder, id: id, into: into, reason: reason, sure: sure }.compact) do
         space = charter_space!
 
         case verb
         when "look" then looked(space, folder)
-        when "propose" then proposed(space, id, into, reason)
+        when "propose" then proposed(space, id, into, reason, sure == true || sure.to_s == "true")
         else raise ArgumentError, "no such action '#{verb}'"
         end
       end
@@ -68,9 +69,7 @@ module Tool
 
       source = ::Resource::Filesystem.visible_to(Current.grant).find_by(key: folder.to_s) ||
                raise(ArgumentError, "no folder resource called #{folder}")
-      raise ArgumentError, "#{folder} is the space itself" if source.id == space.id
-
-      charter!.schedule&.learned!(source.id)
+      charter!.schedule&.learned!(source.id) unless source.id == space.id
       held.merge(folder: source.key, files: candidates(space, source))
     end
 
@@ -102,20 +101,20 @@ module Tool
     end
 
     def self.twins_of(space, refs)
-      digests = refs.where.not(digest: [ nil, Fingerprint::EMPTY ]).pluck(:feed_id, :digest).to_h
-      return {} if digests.empty?
+      held = refs.where.not(digest: [ nil, Fingerprint::EMPTY ]).pluck(:feed_id, :digest, :id)
+      return {} if held.empty?
 
-      held = Reference.originals.where(resource_id: space.id, gone_at: nil, digest: digests.values.uniq).order(:id)
-                      .pluck(:digest, :locator_key).reverse.to_h
-      digests.transform_values { |digest| held[digest] }.compact
+      kept = Reference.originals.where(resource_id: space.id, gone_at: nil, digest: held.map(&:second).uniq).order(:id)
+                      .pluck(:digest, :locator_key, :id).group_by(&:first)
+      held.to_h { |feed_id, digest, id| [ feed_id, kept[digest].to_a.find { |row| row.last != id }&.second ] }.compact
     end
 
-    def self.proposed(space, id, into, reason)
+    def self.proposed(space, id, into, reason, sure)
       feed = Feed.readable_by(Current.grant).find_by(id: id, type: Feed::FILE) || raise(ArgumentError, "no file with id #{id}")
       raise ArgumentError, "reason says why in a sentence" if reason.blank?
 
       held = Proposal.propose!(space: space, feed: feed, into: ::Move.folder_inside!(into, "into"), reason: reason,
-                               analysis: Current.analysis)
+                               analysis: Current.analysis, sure: sure)
       told = { proposal: held.id.to_s, file: feed.id.to_s, into: held.into, status: held.status }
       if held.twin?
         return told.merge(kind: held.kind, twin: held.twin_path,
@@ -124,7 +123,7 @@ module Tool
       end
 
       schedule = charter!.schedule
-      return told.merge(note: "a person approves it before it moves") unless schedule&.organizes?
+      return told.merge(note: "a person approves it before it moves") unless held.sure && schedule
 
       organized(held, schedule, told)
     end
@@ -132,17 +131,17 @@ module Tool
     def self.organized(held, schedule, told)
       moved = Proposal.moved_by(Current.analysis)
       if moved.count >= schedule.moves_allowed
-        return told.merge(note: "this run has moved its #{schedule.moves_allowed} files, the space's cap, so this one " \
+        return told.merge(note: "this run has moved its #{schedule.moves_allowed} files, the organizer's cap, so this one " \
                                 "and any more wait for a person. Stop proposing.")
       end
 
       if moved.sum(:size) + held.size.to_i > schedule.bytes_allowed
-        return told.merge(note: "this run has moved its #{schedule.bytes_allowed} bytes, the space's cap, so this " \
+        return told.merge(note: "this run has moved its #{schedule.bytes_allowed} bytes, the organizer's cap, so this " \
                                 "one and any more wait for a person. Stop proposing.")
       end
 
       held.approve!(Current.grant, by: Proposal::CHARTER)
-      told.merge(status: held.status, run: held.run_id.to_s, note: "the space organizes, so the move started")
+      told.merge(status: held.status, run: held.run_id.to_s, note: "it was sure, so the move started")
     rescue Resource::Refused, ArgumentError => e
       told.merge(note: "it waits for a person, since the move could not start: #{e.message}")
     end

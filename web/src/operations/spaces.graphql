@@ -6,6 +6,7 @@ query Proposals($spaceId: ID!) {
     into
     twinPath
     reason
+    sure
     fromKey
     fromPath
     size
@@ -40,13 +41,70 @@ mutation DecideProposal($id: ID!, $approve: Boolean!) {
   }
 }
 
-mutation SetSpace($id: ID!, $space: Boolean!) {
-  setSpace(input: { id: $id, space: $space }) {
-    resource {
-      id
-      key
-      space
+fragment OrganizerFields on Organizer {
+  id
+  key
+  prompt
+  interval
+  nextRunAt
+  ranAt
+  paused
+  running
+  failure
+  layout
+  movesPerRun
+  bytesPerRun
+  sources
+  waiting
+  folder {
+    id
+    key
+    name
+  }
+  runsOn {
+    id
+    key
+    name
+  }
+}
+
+query Organizers {
+  organizers {
+    ...OrganizerFields
+  }
+}
+
+mutation SaveOrganizer(
+  $id: ID
+  $folderId: ID
+  $prompt: String!
+  $interval: Int
+  $runsOnId: ID
+  $layout: String
+  $movesPerRun: Int
+  $bytesPerRun: BigInt
+) {
+  saveOrganizer(
+    input: {
+      id: $id
+      folderId: $folderId
+      prompt: $prompt
+      interval: $interval
+      runsOnId: $runsOnId
+      layout: $layout
+      movesPerRun: $movesPerRun
+      bytesPerRun: $bytesPerRun
     }
+  ) {
+    organizer {
+      ...OrganizerFields
+    }
+  }
+}
+
+mutation RemoveOrganizer($id: ID!) {
+  removeOrganizer(input: { id: $id }) {
+    removed
   }
 }
 

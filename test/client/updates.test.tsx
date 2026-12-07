@@ -234,6 +234,7 @@ function updates(serverUpdates: unknown, linkUpdates: unknown = null) {
     LinkRequests: () => ({ linkRequests: [] }),
     ServerUpdates: () => ({ serverUpdates }),
     LinkUpdates: () => ({ administrator: true, linkUpdates }),
+    Organizers: () => ({ organizers: [] }),
     RequestServerUpdate: () => ({
       requestServerUpdate: { serverUpdates: { manual: false } },
     }),

@@ -6,12 +6,13 @@ class SpacesTest < ActionDispatch::IntegrationTest
   include Machines
 
   SAVE = <<~GQL.freeze
-    mutation($spaceId: ID, $id: ID, $prompt: String, $interval: Int, $organizes: Boolean, $movesPerRun: Int, $bytesPerRun: BigInt, $layout: String, $key: String) {
-      saveFeed(input: { spaceId: $spaceId, id: $id, prompt: $prompt, interval: $interval, organizes: $organizes, movesPerRun: $movesPerRun, bytesPerRun: $bytesPerRun, layout: $layout, key: $key }) {
-        feed { id key title spaceId schedule { prompt interval organizes movesPerRun bytesPerRun layout } }
+    mutation($id: ID, $folderId: ID, $prompt: String!, $interval: Int, $runsOnId: ID, $movesPerRun: Int, $bytesPerRun: BigInt, $layout: String) {
+      saveOrganizer(input: { id: $id, folderId: $folderId, prompt: $prompt, interval: $interval, runsOnId: $runsOnId, movesPerRun: $movesPerRun, bytesPerRun: $bytesPerRun, layout: $layout }) {
+        organizer { id key prompt interval runsOn { key } movesPerRun bytesPerRun layout waiting paused folder { key space } }
       }
     }
   GQL
+  REMOVE = "mutation($id: ID!) { removeOrganizer(input: { id: $id }) { removed } }".freeze
   DECIDE = "mutation($id: ID!, $approve: Boolean!) { decideProposal(input: { id: $id, approve: $approve }) { proposal { id status run { id status } } } }".freeze
   UNDO = "mutation($id: ID!) { undoProposal(input: { id: $id }) { proposal { id status } } }".freeze
 
@@ -30,45 +31,50 @@ class SpacesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  SPACE = "mutation($id: ID!, $space: Boolean!) { setSpace(input: { id: $id, space: $space }) { resource { key space } } }".freeze
-
-  test "the card says which folder is a space, an administrator writes its charter, and the queue is decided by an operator" do
-    listed = graphql(Grant::SCOPES, "{ resources { key space charter { key } machine { spaces } } }").dig("data", "resources")
-    assert_equal [ true, nil ], listed.find { |held| held["key"] == @space.key }.values_at("space", "charter")
+  test "an administrator sets up an organizer on any writable folder, Resources lists it, and its queue is decided by an operator" do
+    listed = graphql(Grant::SCOPES, "{ resources { key space spacePossible charter { key } machine { spaces } } }").dig("data", "resources")
+    assert_equal [ true, true, nil ], listed.find { |held| held["key"] == @space.key }.values_at("space", "spacePossible", "charter")
     assert_equal [ "/srv/xixo" ], listed.find { |held| held["key"] == "media" }.dig("machine", "spaces")
+    assert_equal [ false, true ], listed.find { |held| held["key"] == "mac-desktop" }.values_at("space", "spacePossible")
 
-    desktop = Tenant.switch(@tenant) { Resource::Filesystem.find_by!(via_id: @mac.id) }
-    assert_match(/does not keep files/, graphql(Grant::SCOPES, SPACE, id: desktop.id, space: true).dig("errors", 0, "message"))
-    assert_match(/only an administrator/, graphql(Grant::SIGN_IN, SPACE, id: @space.id, space: false).dig("errors", 0, "message"))
-    assert_equal false, graphql(Grant::SCOPES, SPACE, id: @space.id, space: false).dig("data", "setSpace", "resource", "space")
-    assert_equal true, graphql(Grant::SCOPES, SPACE, id: @space.id, space: true).dig("data", "setSpace", "resource", "space")
+    refused = graphql(Grant::SIGN_IN, SAVE, folderId: @space.id, prompt: "Screenshots by month.")
+    assert_match(/only an administrator sets up an organizer/, refused.dig("errors", 0, "message"))
+    assert_match(/prompt says how/, graphql(Grant::SCOPES, SAVE, folderId: @space.id, prompt: " ").dig("errors", 0, "message"))
 
-    refused = graphql(Grant::SIGN_IN, SAVE, spaceId: @space.id, prompt: "Screenshots by month.")
-    assert_match(/only an administrator writes a space's charter/, refused.dig("errors", 0, "message"))
-
-    saved = graphql(Grant::SCOPES, SAVE, spaceId: @space.id, prompt: "Screenshots by month.", interval: 3600).dig("data", "saveFeed", "feed")
-    assert_equal [ "/space-#{@space.key}", "Charter for #{@space.name}", @space.id.to_s ], saved.values_at("key", "title", "spaceId")
-    assert_equal [ "Screenshots by month.", 3600 ], saved["schedule"].values_at("prompt", "interval")
+    saved = graphql(Grant::SCOPES, SAVE, folderId: @space.id, prompt: "Screenshots by month.").dig("data", "saveOrganizer", "organizer")
+    assert_equal [ "/organize-#{@space.key}", "Screenshots by month.", 3600, nil, 20, "2147483648", "", 0, false ],
+                 saved.values_at("key", "prompt", "interval", "runsOn", "movesPerRun", "bytesPerRun", "layout", "waiting", "paused")
+    assert_equal({ "key" => @space.key, "space" => true }, saved["folder"])
     Tenant.switch(@tenant) { assert_equal "bob", Feed.find(saved["id"]).schedule.speaks_for }
 
-    assert_equal [ false, 20, "2147483648", "" ], saved["schedule"].values_at("organizes", "movesPerRun", "bytesPerRun", "layout")
+    desktop = Tenant.switch(@tenant) { Resource::Filesystem.find_by!(via_id: @mac.id) }
+    laptop = graphql(Grant::SCOPES, SAVE, folderId: desktop.id, prompt: "Tidy the Desktop.").dig("data", "saveOrganizer", "organizer")
+    assert_equal [ "mac-desktop", true ], laptop["folder"].values_at("key", "space")
 
-    again = graphql(Grant::SCOPES, SAVE, spaceId: @space.id, id: saved["id"], prompt: "Screenshots by year.", interval: 0,
-                                         organizes: true, movesPerRun: 5, bytesPerRun: "524288000", layout: "year").dig("data", "saveFeed", "feed")
-    assert_equal [ saved["id"], "Screenshots by year.", nil ], [ again["id"], *again["schedule"].values_at("prompt", "interval") ]
-    assert_equal [ true, 5, "524288000", "year" ], again["schedule"].values_at("organizes", "movesPerRun", "bytesPerRun", "layout")
-    assert_match(/Layout is not included/, graphql(Grant::SCOPES, SAVE, id: saved["id"], layout: "weekly").dig("errors", 0, "message"))
+    models = Tenant.switch(@tenant) do
+      Resource::OpenaiCompatible.create!(key: "ollama-media", name: "Ollama on media",
+                                         details: { "base_url" => "http://127.0.0.1:9", "models" => { "default" => "qwen3:8b" } })
+    end
+    again = graphql(Grant::SCOPES, SAVE, id: saved["id"], prompt: "Screenshots by year.", interval: 0, runsOnId: models.id,
+                                         movesPerRun: 5, bytesPerRun: "524288000", layout: "year").dig("data", "saveOrganizer", "organizer")
+    assert_equal [ saved["id"], "Screenshots by year.", nil, { "key" => "ollama-media" }, 5, "524288000", "year" ],
+                 again.values_at("id", "prompt", "interval", "runsOn", "movesPerRun", "bytesPerRun", "layout")
+    kept = graphql(Grant::SCOPES, SAVE, folderId: @space.id, prompt: "Screenshots by day.").dig("data", "saveOrganizer", "organizer")
+    assert_equal [ saved["id"], nil, { "key" => "ollama-media" } ], kept.values_at("id", "interval", "runsOn")
+    assert_match(/Layout is not included/, graphql(Grant::SCOPES, SAVE, id: saved["id"], prompt: "x", layout: "weekly").dig("errors", 0, "message"))
+    assert_match(/no model server with id #{desktop.id}/, graphql(Grant::SCOPES, SAVE, id: saved["id"], prompt: "x", runsOnId: desktop.id).dig("errors", 0, "message"))
 
-    plain = graphql(Grant::SCOPES, SAVE, key: "/plain", prompt: "A plain address.", organizes: true)
-    assert_match(/only a charter organizes/, plain.dig("errors", 0, "message"))
-
-    edited = graphql(Grant::SIGN_IN, SAVE, id: saved["id"], prompt: "Move everything.", organizes: true)
-    assert_match(/only an administrator writes a space's charter/, edited.dig("errors", 0, "message"))
+    edited = graphql(Grant::SIGN_IN, "mutation { saveFeed(input: { id: \"#{saved['id']}\", prompt: \"Move everything.\" }) { feed { id } } }")
+    assert_match(/only an administrator changes an organizer/, edited.dig("errors", 0, "message"))
     ran = graphql(Grant::SIGN_IN, "mutation { runFeed(input: { id: \"#{saved['id']}\" }) { analysis { id } } }")
-    assert_match(/only an administrator runs a space's charter/, ran.dig("errors", 0, "message"))
+    assert_match(/only an administrator runs an organizer/, ran.dig("errors", 0, "message"))
     assert_equal saved["key"], graphql(Grant::SCOPES, "{ resources { key charter { key } } }").dig("data", "resources").find { |held| held["key"] == @space.key }.dig("charter", "key")
 
+    organizers = graphql(Grant::SCOPES, "{ organizers { key folder { key } running failure sources } }").dig("data", "organizers")
+    assert_equal [ [ saved["key"], @space.key ], [ laptop["key"], "mac-desktop" ] ], organizers.map { |held| [ held["key"], held.dig("folder", "key") ] }
+
     proposal = Tenant.switch(@tenant) { Proposal.propose!(space: @space, feed: @shot, into: "Screenshots", reason: "A screenshot.") }
+    assert_equal 1, graphql(Grant::SCOPES, "{ organizers { waiting } }").dig("data", "organizers", 0, "waiting")
 
     held = graphql(Grant::SCOPES, "{ proposals(spaceId: \"#{@space.id}\") { id status kind into twinPath reason fromKey fromPath feed { key } } }").dig("data", "proposals")
     assert_equal [ [ proposal.id.to_s, "proposed", "move", "Screenshots/#{Time.current.year}", nil, "A screenshot.", "mac-desktop", "shot.png", { "key" => "shot.png" } ] ],
@@ -105,6 +111,20 @@ class SpacesTest < ActionDispatch::IntegrationTest
     Tenant.switch(@tenant) do
       event = AuditEvent.where(channel: "graphql").last
       assert_equal [ "undo_proposal", "mac-desktop", "shot.png" ], [ event.action, *event.arguments.values_at("from", "path") ]
+    end
+
+    waiting = Tenant.switch(@tenant) do
+      later = Reference.discover!(resource: Resource::Filesystem.find_by!(via_id: @mac.id), locator: { "path" => "later.png" },
+                                  locator_key: "later.png", mime: "image/png", title: "later.png").feed
+      Proposal.propose!(space: @space, feed: later, into: "", reason: "Later.")
+    end
+    assert_match(/only an administrator removes an organizer/, graphql(Grant::SIGN_IN, REMOVE, id: saved["id"]).dig("errors", 0, "message"))
+    assert_equal true, graphql(Grant::SCOPES, REMOVE, id: saved["id"]).dig("data", "removeOrganizer", "removed")
+    assert_equal [ laptop["key"] ], graphql(Grant::SCOPES, "{ organizers { key } }").dig("data", "organizers").pluck("key")
+    Tenant.switch(@tenant) do
+      assert_not @space.reload.space?
+      assert_equal [ "declined", "bob" ], waiting.reload.values_at(:status, :decided_by)
+      assert_equal "returning", proposal.reload.status
     end
   end
 

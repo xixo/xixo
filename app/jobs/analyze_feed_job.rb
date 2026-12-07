@@ -233,19 +233,22 @@ class AnalyzeFeedJob < ApplicationJob
     end
 
     CHARTER = <<~TEXT.freeze
-      You organize the space `%<space>s`, a folder on %<machine>s that its machine gave to xixo. The
-      charter below says how. Start with space, do=look, to see the folders the space already holds.
-      Look through each folder the charter names with space, do=look, folder: its key. For each file
-      that belongs in the space, call space, do=propose, with its id, the folder inside the space it
-      belongs in, and one sentence of reason. Keep to the layout the space already has unless the
-      charter says otherwise, propose only what the charter asks for, and stop once you have gone
-      through the files shown. A file marked twin is already in the space byte for byte: proposing it
-      proposes removing the copy outside. A person approves each proposal before anything moves.
+      You organize the folder `%<space>s` on %<machine>s. The prompt below says how. Start with
+      space, do=look, to see the folders it already holds. To rearrange the files already in it, look
+      with folder: `%<space>s`. To bring files in, look through each folder the prompt names with
+      folder: its key. For each file that should move, call space, do=propose, with its id, the folder
+      inside `%<space>s` it belongs in, one sentence of reason, and sure. Set sure to true only when
+      the prompt plainly asks for that move, and then it starts at once. Leave it false when you are
+      guessing, and a person decides. Keep to the layout the folder already has unless the prompt says
+      otherwise, propose only what the prompt asks for, and stop once you have gone through the files
+      shown. A file marked twin is already in the folder byte for byte: proposing it proposes removing
+      the copy, which a person always decides.
     TEXT
 
     def considered(feed)
       grant = (analysis || feed).grant(scopes: feed.address? && !feed.charter? ? Feed::AGENT_SCOPES : Feed::FILING_SCOPES)
-      agent = Agent.new(grant: grant, analysis: analysis, turns: turns_for(feed), routine: true,
+      chosen = feed.schedule&.runs_on if feed.charter?
+      agent = Agent.new(grant: grant, analysis: analysis, turns: turns_for(feed), routine: true, inference: chosen,
                         halted: -> { analysis&.halted? }, tools: (chartered(grant) if feed.charter?))
 
       return if agent.inference_key.nil?
@@ -254,7 +257,7 @@ class AnalyzeFeedJob < ApplicationJob
       Current.acting_for = feed.id
       Current.analysis = analysis
       Current.confined_to = Concurrent::Set.new([ feed.id ])
-      answered = Analyzer.inferring(Resource.for_role(Resource::OpenaiCompatible::AGENT_ROLE)) { agent.call(asked(feed)) }
+      answered = Analyzer.inferring(chosen || Resource.for_role(Resource::OpenaiCompatible::AGENT_ROLE)) { agent.call(asked(feed)) }
       analysis&.log_info("agent", answered.reason.to_s, answered.said)
       noted(answered)
     rescue Agent::Refused, Resource::Unusable => e

@@ -24,14 +24,16 @@ class ProposalTest < ActiveSupport::TestCase
 
   teardown { Current.reset }
 
-  test "an administrator makes a writable folder on a machine that keeps files into a space, and a read-only one is refused" do
+  test "an administrator makes any writable folder into a space, even on a laptop, and a read-only one is refused" do
     Tenant.switch(@tenant) do
       assert_equal [ "/srv/xixo" ], @media.reload.spaces
       assert @space.space?
       assert_not @desktop.space?
+      assert_not @mac.reload.keeps?
 
-      refused = assert_raises(Resource::Refused) { @desktop.space!(true, grant: grant) }
-      assert_match(/does not keep files/, refused.message)
+      assert @desktop.space!(true, grant: grant).space?
+      assert_equal [ "/Users/jon/Desktop" ], @mac.reload.spaces
+      @desktop.space!(false, grant: grant)
       refused = assert_raises(Resource::Refused) { @space.space!(true, grant: grant(subject: "carol", scopes: Grant::SIGN_IN)) }
       assert_match(/only an administrator/, refused.message)
 
@@ -74,15 +76,25 @@ class ProposalTest < ActiveSupport::TestCase
         assert_not again.error?
         assert_equal 1, Proposal.count
 
-        refused = Tool::Space.call(server_context: {}, do: "propose", id: @kept.id.to_s, into: "Finance", reason: "Already home.")
+        refused = Tool::Space.call(server_context: {}, do: "propose", id: @kept.id.to_s, into: "Finance/2026", reason: "Already home.")
         assert refused.error?
-        assert_match(/already lives in/, refused.content.first[:text])
+        assert_match(/already lives at Finance\/2026\/march.pdf/, refused.content.first[:text])
+
+        inside = JSON.parse(Tool::Space.call(server_context: {}, do: "look", folder: @space.key).content.first[:text])
+        assert_equal [ @kept.id.to_s ], inside["files"].map { |held| held["id"] }
+        assert_nil inside["files"].first["twin"]
+        assert_equal [], charter.schedule.reload.source_ids - [ @desktop.id.to_s ]
+
+        filed = JSON.parse(Tool::Space.call(server_context: {}, do: "propose", id: @kept.id.to_s, into: "Finance",
+                                            reason: "One folder for finance.").content.first[:text])
+        assert_equal [ "proposed", "Finance", "a person approves it before it moves" ], filed.values_at("status", "into", "note")
 
         looked = JSON.parse(Tool::Space.call(server_context: {}, do: "look", folder: @desktop.key).content.first[:text])
         assert_equal [], looked["files"]
       end
 
-      held = Proposal.open.sole
+      held = Proposal.open.find_by!(feed: @shot)
+      assert_equal [ @space.id, "Finance/2026/march.pdf" ], Proposal.open.find_by!(feed: @kept).values_at(:from_resource_id, :from_path)
       assert_equal [ "Screenshots", "Second thoughts.", @desktop.id, "Screenshot 2026-11-29.png" ],
                    [ held.into, held.reason, held.from_resource_id, held.from_path ]
 
@@ -95,7 +107,7 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
-  test "a proposal settles after its move, is declined after the folder stops being a space, and is refused for a file on the space's machine" do
+  test "a proposal settles after its move, is declined after the folder stops being a space, and takes a file from the space's own machine" do
     Tenant.switch(@tenant) do
       moved = Proposal.propose!(space: @space, feed: @shot, into: "Screenshots", reason: "A screenshot.")
       moved.update_columns(status: "moving", run_id: Run.start!(kind: "move", resource: @space, selector: {}, deadline: 1.hour.from_now).id)
@@ -109,11 +121,14 @@ class ProposalTest < ActiveSupport::TestCase
       assert_equal "declined", waiting.decline!(grant).status
 
       @space.space!(true, grant: grant)
-      @media.update!(details: @media.details.merge("machine" => @media.machine.merge("folders" => [ "/srv/xixo", "/srv/inbox" ], "writable" => [ "/srv/xixo" ])))
+      @media.update!(details: @media.details.merge("machine" => @media.machine.merge("folders" => [ "/srv/xixo", "/srv/inbox" ], "writable" => [ "/srv/xixo", "/srv/inbox" ])))
       inside = Resource::Filesystem.create!(key: "media-inbox", details: { "folder" => "/srv/inbox" }, via: @media.reload)
       near = Reference.discover!(resource: inside, locator: { "path" => "near.png" }, locator_key: "near.png", mime: "image/png", title: "near.png").feed
-      refused = assert_raises(ActiveRecord::RecordInvalid) { Proposal.propose!(space: @space, feed: near, into: "", reason: "Near.") }
-      assert_match(/lives on media already, and a move carries files from one machine to another/, refused.message)
+      held = Proposal.propose!(space: @space, feed: near, into: "Inbox", reason: "Near.")
+      assert_equal [ inside.id, "near.png", "Inbox" ], [ held.from_resource_id, held.from_path, held.into ]
+
+      run = held.approve!(grant).run
+      assert_equal [ inside.id ], run.selector["sources"]
     end
   end
 
@@ -137,10 +152,10 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
-  test "a charter set to organize starts each move as it proposes it, up to the run's caps, and the rest wait for a person" do
+  test "a move the model is sure of starts at once, up to the run's caps, and the rest wait for a person" do
     Tenant.switch(@tenant) do
       charter = Feed.create!(type: Feed::ADDRESS, key: "/space-media-xixo", title: "Charter", space: @space)
-      charter.create_schedule!(prompt: "Everything from the Desktop.", speaks_for: "alice", organizes: true, moves_per_run: 2,
+      charter.create_schedule!(prompt: "Everything from the Desktop.", speaks_for: "alice", moves_per_run: 2,
                                bytes_per_run: 1.megabyte)
       run = charter.analyses.create!(cause: "schedule", status: "running")
       desktop = @desktop
@@ -151,27 +166,61 @@ class ProposalTest < ActiveSupport::TestCase
       big = Reference.discover!(resource: desktop, locator: { "path" => "film.mov", "size" => 2.megabytes }, locator_key: "film.mov",
                                 mime: "video/quicktime", title: "film.mov").feed
 
+      unsure = Reference.discover!(resource: desktop, locator: { "path" => "maybe.txt", "size" => 100 }, locator_key: "maybe.txt",
+                                   mime: "text/plain", title: "maybe.txt").feed
+
       as(charter, analysis: run) do
-        first = propose(small[0], "Notes")
-        assert_equal [ "moving", "the space organizes, so the move started" ], first.values_at("status", "note")
+        guessed = propose(unsure, "Notes")
+        assert_equal [ "proposed", "a person approves it before it moves" ], guessed.values_at("status", "note")
+
+        first = propose(small[0], "Notes", sure: true)
+        assert_equal [ "moving", "it was sure, so the move started" ], first.values_at("status", "note")
         assert first["run"].present?
 
-        heavy = propose(big, "Films")
+        heavy = propose(big, "Films", sure: true)
         assert_equal "proposed", heavy["status"]
-        assert_match(/bytes, the space's cap/, heavy["note"])
+        assert_match(/bytes, the organizer's cap/, heavy["note"])
 
-        second = propose(small[1], "Notes")
+        second = propose(small[1], "Notes", sure: true)
         assert_equal "moving", second["status"]
 
-        third = propose(small[2], "Notes")
+        third = propose(small[2], "Notes", sure: true)
         assert_equal "proposed", third["status"]
-        assert_match(/moved its 2 files, the space's cap/, third["note"])
+        assert_match(/moved its 2 files, the organizer's cap/, third["note"])
       end
 
-      assert_equal [ "moving", "proposed", "moving", "proposed" ], Proposal.order(:id).pluck(:status)
+      assert_equal [ "proposed", "moving", "proposed", "moving", "proposed" ], Proposal.order(:id).pluck(:status)
+      assert_equal [ false, true, true, true, true ], Proposal.order(:id).pluck(:sure)
       assert_equal [ Proposal::CHARTER, Proposal::CHARTER ], Proposal.where(status: "moving").pluck(:decided_by)
       assert_equal 2, Run.where(kind: "move").count
-      assert_equal [ 100, 2.megabytes, 100, 100 ], Proposal.order(:id).pluck(:size)
+      assert_equal [ 100, 100, 2.megabytes, 100, 100 ], Proposal.order(:id).pluck(:size)
+    end
+  end
+
+  test "an organizer's prompt runs on the model server it names, else on the one analysis uses" do
+    Tenant.switch(@tenant) do
+      Resource::OpenaiCompatible.create!(key: "ollama-mac", name: "Ollama on mac",
+                                         details: { "base_url" => "http://127.0.0.1:9", "models" => { "default" => "qwen3:8b" } })
+      media = Resource::OpenaiCompatible.create!(key: "ollama-media", name: "Ollama on media",
+                                                 details: { "base_url" => "http://127.0.0.1:9", "models" => { "default" => "qwen3:8b" } })
+      charter = Feed.create!(type: Feed::ADDRESS, key: "/organize-media-xixo", title: "Organizer", space: @space)
+      charter.create_schedule!(prompt: "Screenshots by month.", speaks_for: "alice", runs_on: media)
+      assert_not charter.schedule.update(runs_on: @desktop)
+      assert_match(/is not a model server/, charter.schedule.errors.full_messages.to_sentence)
+
+      taken = []
+      Agent.define_singleton_method(:new) do |**given|
+        taken << given[:inference]
+        Struct.new(:inference_key).new(nil)
+      end
+      run = charter.analyses.create!(cause: "schedule", status: "running")
+      AnalyzeFeedJob.new(@tenant.id, charter.id, run.id).send(:considered, charter.reload)
+      charter.schedule.reload.update!(runs_on: nil)
+      AnalyzeFeedJob.new(@tenant.id, charter.id, run.id).send(:considered, charter.reload)
+
+      assert_equal [ media, nil ], taken
+    ensure
+      Agent.singleton_class.remove_method(:new) if Agent.singleton_methods(false).include?(:new)
     end
   end
 
@@ -368,8 +417,9 @@ class ProposalTest < ActiveSupport::TestCase
 
   private
 
-    def propose(feed, into)
-      JSON.parse(Tool::Space.call(server_context: {}, do: "propose", id: feed.id.to_s, into: into, reason: "It belongs there.").content.first[:text])
+    def propose(feed, into, sure: false)
+      JSON.parse(Tool::Space.call(server_context: {}, do: "propose", id: feed.id.to_s, into: into, reason: "It belongs there.",
+                                  sure: sure).content.first[:text])
     end
 
     def grant(subject: "alice", scopes: Grant::SCOPES)
