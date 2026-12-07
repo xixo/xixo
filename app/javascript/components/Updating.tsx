@@ -318,7 +318,7 @@ export function ServerUpdates() {
         </div>
 
         <Group gap="var(--s2)" wrap="wrap" justify="flex-end">
-          <div className="switcher">
+          <div className="switcher" data-wide="true">
             {CHANNELS.map(({ value, label }) => (
               <button
                 key={value}
