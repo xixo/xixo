@@ -182,10 +182,11 @@ enum Gatherer {
 
     private static func representation(from provider: NSItemProvider) async -> Part? {
         let identifier = provider.registeredTypeIdentifiers.first ?? UTType.data.identifier
+        let suggested = provider.suggestedName
 
         return await withCheckedContinuation { done in
             provider.loadFileRepresentation(forTypeIdentifier: identifier) { url, _ in
-                done.resume(returning: url.flatMap { file(at: $0, suggested: provider.suggestedName) })
+                done.resume(returning: url.flatMap { file(at: $0, suggested: suggested) })
             }
         }
     }
