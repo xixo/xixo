@@ -22,6 +22,7 @@ struct CatalogView: View {
     @State private var asking: Row?
     @State private var searched = RecentSearches.load()
     @AppStorage("syncOffered") private var syncOffered = false
+    @State private var page: Pages?
 
     var body: some View {
         NavigationStack {
@@ -68,7 +69,7 @@ struct CatalogView: View {
                             Label("Account", systemImage: "person.crop.circle")
                         }
                         Divider()
-                        PageLinks(origin: connection.origin)
+                        PageLinks(opened: $page)
                     } label: {
                         Label("Account", systemImage: "person.crop.circle")
                     }
@@ -95,6 +96,7 @@ struct CatalogView: View {
             .sheet(isPresented: $showingSettings) {
                 SettingsView(connection: connection)
             }
+            .webPages($page, at: connection.origin)
         }
     }
 

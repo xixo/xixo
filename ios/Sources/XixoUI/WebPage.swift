@@ -47,9 +47,7 @@ enum Pages: String, CaseIterable, Identifiable {
 }
 
 struct PageLinks: View {
-    let origin: URL
-
-    @State private var opened: Pages?
+    @Binding var opened: Pages?
 
     var body: some View {
         ForEach(Pages.allCases) { page in
@@ -57,11 +55,18 @@ struct PageLinks: View {
                 Label(page.label, systemImage: page.symbol)
             }
         }
+    }
+}
+
+extension View {
+    func webPages(_ opened: Binding<Pages?>, at origin: URL) -> some View {
         #if os(iOS)
-        .fullScreenCover(item: $opened) { page in
+        fullScreenCover(item: opened) { page in
             WebPage(url: page.url(at: origin))
                 .ignoresSafeArea()
         }
+        #else
+        self
         #endif
     }
 }

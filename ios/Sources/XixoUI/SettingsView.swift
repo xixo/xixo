@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var account: Account?
     @State private var confirming = false
+    @State private var page: Pages?
 
     var body: some View {
         NavigationStack {
@@ -33,7 +34,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    PageLinks(origin: connection.origin)
+                    PageLinks(opened: $page)
                 } header: {
                     Text("In the browser")
                 } footer: {
@@ -54,6 +55,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Account")
+            .webPages($page, at: connection.origin)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
