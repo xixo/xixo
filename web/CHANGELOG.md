@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.10.0](https://github.com/xixo/xixo/compare/client-v0.9.0...client-v0.10.0) (2026-12-07)
+
+
+### Features
+
+* a git repository xixo hosts can live on a machine that runs xixo link, which keeps it in its own folder and serves each push and clone through git http-backend ([a4702d1](https://github.com/xixo/xixo/commit/a4702d189234ab5e4999506c38a4f54f8ad6f223))
+* an organizer keeps any writable folder in order by a prompt you write, and Resources lists each one under Organizers ([db66b44](https://github.com/xixo/xixo/commit/db66b44f60d5031961a691e30d4f2dc4d621a107))
+* **catalog:** a filtered list is saved as a view, and Export and Move take the filters ([0bd522b](https://github.com/xixo/xixo/commit/0bd522b88e0ec40a307fff3c33e66d086c775b19))
+* **server:** a machine gives xixo a space, a charter proposes what moves into it, and a person approves from a queue ([1c1ec8f](https://github.com/xixo/xixo/commit/1c1ec8fd7d93cbf699b058ee611044053662d085))
+* **server:** a machine keeps files once it is online nine days in ten, reads once it passes a test file, and its carried bytes are counted ([259baad](https://github.com/xixo/xixo/commit/259baad141f7c3ad322d600ce38db9cae246cef5))
+* **server:** a move into a space goes back to where the file came from for 30 days ([42a71b5](https://github.com/xixo/xixo/commit/42a71b595357e6a69752b21ddedebef76f2e1cd8))
+* **server:** a space has a layout that places moves by the file's own date, and a twin is offered for removal instead of a move ([072f1c7](https://github.com/xixo/xixo/commit/072f1c7da7dfbf3f1640e9a1a35d179a81752f15))
+* **server:** a space is chosen on its folder's row, a host is a machine that keeps files, and a charter may organize on its own within caps ([236a9d9](https://github.com/xixo/xixo/commit/236a9d917fabd6a192e20105c7cc6ad8c9c21dcf))
+* **server:** Activity opens with how the catalog was used over the past 7 or 30 days ([eac62f3](https://github.com/xixo/xixo/commit/eac62f36839a4c4ed3afe270ff2b5c81e782ba16))
+* **server:** five minutes after xixo starts on a new build it checks that build for real, and Hub's card lists what passed and what failed ([3a38d4d](https://github.com/xixo/xixo/commit/3a38d4dfe092b52dd092c4a9903894501912c2d2))
+* **server:** new files are organized as they arrive, and a space learns which folders it draws from ([4d0d718](https://github.com/xixo/xixo/commit/4d0d7182ea30a61c00171610f8f6060deceb03b4))
+* **server:** Settings &gt; Updates says when CI has signed a newer xixo-updater than the one running ([2431449](https://github.com/xixo/xixo/commit/2431449ec022f81e6219a931b286ec29f8a24d41))
+* **server:** xixo hosts git repositories that people push to and clone from over HTTPS ([b8e7b37](https://github.com/xixo/xixo/commit/b8e7b378014f9d12d899bec1d37520a2551aa767))
+* **web:** a machine's updates live on its card, and the Updates page is gone ([725ff0c](https://github.com/xixo/xixo/commit/725ff0c6b16ee05c0798800493b6859bba19f11c))
+
+
+### Fixes
+
+* **server:** a settled proposal stays readable, only an administrator writes or runs a charter, and a file on the space's own machine is never proposed ([fb92774](https://github.com/xixo/xixo/commit/fb927742e91b18b8167279830e3c887dc5b3549f))
+
+
+### Documentation
+
+* every guide, concept page, and README matches what xixo does now ([44d034b](https://github.com/xixo/xixo/commit/44d034bc7859bfcc8280ec62678261fc374db21b))
+
 ## [0.9.0](https://github.com/xixo/xixo/compare/client-v0.8.0...client-v0.9.0) (2026-11-01)
 
 

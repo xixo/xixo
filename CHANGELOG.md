@@ -1,5 +1,75 @@
 # Changelog
 
+## [0.7.0](https://github.com/xixo/xixo/compare/server-v0.6.1...server-v0.7.0) (2026-12-07)
+
+
+### Features
+
+* a git repository xixo hosts can live on a machine that runs xixo link, which keeps it in its own folder and serves each push and clone through git http-backend ([a4702d1](https://github.com/xixo/xixo/commit/a4702d189234ab5e4999506c38a4f54f8ad6f223))
+* an organizer keeps any writable folder in order by a prompt you write, and Resources lists each one under Organizers ([db66b44](https://github.com/xixo/xixo/commit/db66b44f60d5031961a691e30d4f2dc4d621a107))
+* **catalog:** a filtered list is saved as a view, and Export and Move take the filters ([0bd522b](https://github.com/xixo/xixo/commit/0bd522b88e0ec40a307fff3c33e66d086c775b19))
+* **ios:** an iPhone app signs in through masks and searches the catalog ([42cf6b9](https://github.com/xixo/xixo/commit/42cf6b9431099a6e0a2fa5a3e55f9485e98c3681))
+* **link:** a chat on a model Ollama has unloaded says it is loading instead of timing out ([e71bb48](https://github.com/xixo/xixo/commit/e71bb4820d1529ca23d38ae89ae8ec9348e619f9))
+* **link:** xixo-link git-credential hands git the token from xixo-link login, refreshed when it is ending ([0d6a4fd](https://github.com/xixo/xixo/commit/0d6a4fd211ea3cf1eb829a2b1d8ce5032232e504))
+* **server:** a machine gives xixo a space, a charter proposes what moves into it, and a person approves from a queue ([1c1ec8f](https://github.com/xixo/xixo/commit/1c1ec8fd7d93cbf699b058ee611044053662d085))
+* **server:** a machine keeps files once it is online nine days in ten, reads once it passes a test file, and its carried bytes are counted ([259baad](https://github.com/xixo/xixo/commit/259baad141f7c3ad322d600ce38db9cae246cef5))
+* **server:** a move into a space goes back to where the file came from for 30 days ([42a71b5](https://github.com/xixo/xixo/commit/42a71b595357e6a69752b21ddedebef76f2e1cd8))
+* **server:** a space has a layout that places moves by the file's own date, and a twin is offered for removal instead of a move ([072f1c7](https://github.com/xixo/xixo/commit/072f1c7da7dfbf3f1640e9a1a35d179a81752f15))
+* **server:** a space is chosen on its folder's row, a host is a machine that keeps files, and a charter may organize on its own within caps ([236a9d9](https://github.com/xixo/xixo/commit/236a9d917fabd6a192e20105c7cc6ad8c9c21dcf))
+* **server:** Activity opens with how the catalog was used over the past 7 or 30 days ([eac62f3](https://github.com/xixo/xixo/commit/eac62f36839a4c4ed3afe270ff2b5c81e782ba16))
+* **server:** five minutes after xixo starts on a new build it checks that build for real, and Hub's card lists what passed and what failed ([3a38d4d](https://github.com/xixo/xixo/commit/3a38d4dfe092b52dd092c4a9903894501912c2d2))
+* **server:** new files are organized as they arrive, and a space learns which folders it draws from ([4d0d718](https://github.com/xixo/xixo/commit/4d0d7182ea30a61c00171610f8f6060deceb03b4))
+* **server:** Settings &gt; Updates says when CI has signed a newer xixo-updater than the one running ([2431449](https://github.com/xixo/xixo/commit/2431449ec022f81e6219a931b286ec29f8a24d41))
+* **server:** xixo hosts git repositories that people push to and clone from over HTTPS ([b8e7b37](https://github.com/xixo/xixo/commit/b8e7b378014f9d12d899bec1d37520a2551aa767))
+* **web:** a machine's updates live on its card, and the Updates page is gone ([725ff0c](https://github.com/xixo/xixo/commit/725ff0c6b16ee05c0798800493b6859bba19f11c))
+* **web:** each machine is a compact card on Resources, and opening one shows its plan, folders, and models ([6e12219](https://github.com/xixo/xixo/commit/6e12219036f44ddc8af51c6567600cc25770b882))
+* **web:** the server's card lists the repositories it hosts, each with its clone address and a Copy button ([9523278](https://github.com/xixo/xixo/commit/9523278a2e9a986725d821cd1c2b2b4831fbcbcc))
+
+
+### Fixes
+
+* **link:** the gate removes the builds it no longer keeps ([5b37420](https://github.com/xixo/xixo/commit/5b374201fb5cade16dd0c592c0e5800b92daf196))
+* **link:** the models part cannot see folders under /srv, /mnt, /media, /opt, or /var/lib, and the link container drops two settings nothing read ([803d830](https://github.com/xixo/xixo/commit/803d8308ffc944a0dda32fa62a5c7874ad00c173))
+* **link:** the update service can write xixo link's folder on a machine that switched from the old updater ([69cccb9](https://github.com/xixo/xixo/commit/69cccb925e06d8b5888d23008eff6d24c9edc72d))
+* **link:** the updater notes a registry that does not answer as a failed check, and a live stack watches it ([70b127a](https://github.com/xixo/xixo/commit/70b127afeb10e99b1fa3df015b46519809a5c25f))
+* **link:** xixo link builds with go1.26.11, which closes the net/http advisory govulncheck stops CI on ([d2437ba](https://github.com/xixo/xixo/commit/d2437ba7cad3e2f58ff94aee7a18afd5a5136f53))
+* **link:** xixo-link add installs, enrolls, and starts a machine in one ssh session, so sudo asks once and the status keeps its lines ([0801c60](https://github.com/xixo/xixo/commit/0801c60b7df7864ea3cd9fe034c47324f3a35739)), closes [#39](https://github.com/xixo/xixo/issues/39)
+* **server:** a catalog sync that moves xixo's own refs during a refused push no longer makes Activity list that push as pushed ([a5888d2](https://github.com/xixo/xixo/commit/a5888d2cb110c5ad469ee521bc598f3349cbfef5))
+* **server:** a failed update stops showing on the machine card once a later update arrives ([ec24e27](https://github.com/xixo/xixo/commit/ec24e27b02e84e38c70b9056abf54e615be342d1))
+* **server:** a file waiting on a model server that is gone is summarized once another answers, and files never summarized are tried every hour ([c669dcc](https://github.com/xixo/xixo/commit/c669dcc58522c0e97751183e31f3417a32e5de0a))
+* **server:** a push git refused in full shows in Activity as refused, and a push that changed nothing is no longer listed as pushed ([15253ba](https://github.com/xixo/xixo/commit/15253ba3c68e766312aad17c6210a2ba5ce5b6e8))
+* **server:** a repository deleted while its machine is away is removed when the machine next connects, and Activity lists each removal ([31d7820](https://github.com/xixo/xixo/commit/31d7820ad7bd06e4723bae5b13cd6c611f8f8693))
+* **server:** a settled proposal stays readable, only an administrator writes or runs a charter, and a file on the space's own machine is never proposed ([fb92774](https://github.com/xixo/xixo/commit/fb927742e91b18b8167279830e3c887dc5b3549f))
+* **server:** failed analyses go back to wait for the model server in the order of their files ([fdf4c6f](https://github.com/xixo/xixo/commit/fdf4c6f0cd9fad748947f14b712bd29dab00d10e))
+* **server:** masks' maintenance schedule and root discovery come from masks-server 0.16 ([b552cc5](https://github.com/xixo/xixo/commit/b552cc5b3fbe684b77a77ecdcae0ab1f9dbc3009))
+* **server:** Ruby 3.4.13 closes the remote code execution advisory Brakeman stops CI on ([fe18cd7](https://github.com/xixo/xixo/commit/fe18cd7936b05fb31510681499d18c992739574e))
+* **server:** the after-update check asks the model server analysis uses, so a tenant with no server marked as the default no longer fails it ([a895fab](https://github.com/xixo/xixo/commit/a895fab9e138ae2015e42212e6a91d939472aa8c))
+* **server:** the Brakeman ignore file is back, since CI still reports the download action's send_file ([fdcc943](https://github.com/xixo/xixo/commit/fdcc9430de4f2db89ae5e3259e487eb4f8cc3601))
+* **server:** the cable listener ends quietly when it is stopped while waiting to listen again ([7c4a12d](https://github.com/xixo/xixo/commit/7c4a12d590ececc5ee972d0aa14ef1d59d0987f2))
+* **server:** the command-line sign-in asks masks for offline access, so xixo link gets a refresh token and git keeps signing in past the first hour ([8bf61f3](https://github.com/xixo/xixo/commit/8bf61f3ee058ce71a387f453292c6bf03e12ccc9))
+* **server:** webauthn moves to 3.5.2, past the substring origin match in GHSA-97v8-p42x-qfhv ([88e589f](https://github.com/xixo/xixo/commit/88e589fb696d26d5750dcc3d9b03cca0e7317417))
+* **server:** xixo keeps pruning its own queue when masks is embedded ([044eddd](https://github.com/xixo/xixo/commit/044eddd1905da156dab0d2386d5144e81dc25df3))
+* **server:** xixo keeps the output git sends back from a machine, so a push or clone of a repository there finishes, and the repository's check asks the machine to make it ([98baf3c](https://github.com/xixo/xixo/commit/98baf3cc1d227e3a0abd2723387988a23912346b))
+* **web:** a machine whose xixo link runs git shows Add to on its card, so a repository can be made there when it runs no model server xixo found ([4c3f771](https://github.com/xixo/xixo/commit/4c3f771ac3ff622e931278d4871dfe5926b88738))
+
+
+### Performance
+
+* **server:** the digest pass fingerprints files until its budget is spent instead of 20 a minute ([7c6bc83](https://github.com/xixo/xixo/commit/7c6bc8333212ede85415509840d17af81caff01f))
+* **server:** the digest pass runs on the sync queue, beside the syncs that find the files it hashes ([9768853](https://github.com/xixo/xixo/commit/9768853b1eec001c64cc2c5a980c5603f5027b22))
+* **server:** the summary schema caps its entity and tag lists, so a summary stops instead of spending its whole token budget ([50f31f0](https://github.com/xixo/xixo/commit/50f31f0e9e00c01e7708a74ebf2994a38d6569b5))
+
+
+### Documentation
+
+* every guide, concept page, and README matches what xixo does now ([44d034b](https://github.com/xixo/xixo/commit/44d034bc7859bfcc8280ec62678261fc374db21b))
+* every hand-written page leads with the command, config, or steps, and keeps each limit, default, and error in a table ([64b4207](https://github.com/xixo/xixo/commit/64b4207a41ee4d4f42c69c6d7c62b5ca7598f24b))
+* **link:** the live updater stack's README says where each run's findings go ([dd4a00a](https://github.com/xixo/xixo/commit/dd4a00a61656fb4bb682137f8536163e59ea0c1f))
+* **server:** a guide says how to make a repository in xixo, let git sign in, push, and clone ([fd0d17f](https://github.com/xixo/xixo/commit/fd0d17f04153856a978e41b59ae1bfaf02694d8a))
+* the after-update check asks the model server analysis uses ([8391b7f](https://github.com/xixo/xixo/commit/8391b7f298ab65c7ee5f73dcffca0ec923d35b99))
+* the macOS sandbox covers each extraction program, and the models part's hidden folders are named ([43f93ec](https://github.com/xixo/xixo/commit/43f93ec02bc4d8bc8c377cbc1f0a9edf492186d9))
+* **web:** the guides say what a machine's card shows and what opening it shows ([2468ee2](https://github.com/xixo/xixo/commit/2468ee2e9ad7058e8a0b603ae5d0bbb412d9efc0))
+
 ## [0.6.1](https://github.com/xixo/xixo/compare/server-v0.6.0...server-v0.6.1) (2026-11-07)
 
 
