@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0](https://github.com/xixo/xixo/compare/server-v0.8.0...server-v0.9.0) (2026-12-07)
+
+
+### Features
+
+* **ios:** the phone shares into xixo, asks the catalog, adds photos and files, backs up new photos, and organizes what it adds ([d23d391](https://github.com/xixo/xixo/commit/d23d391fa15e9a880fd7a1d59bac7f00325d789f))
+
+
+### Fixes
+
+* **ios:** a cancelled load of the phone settings is not shown as a failure ([a0218e2](https://github.com/xixo/xixo/commit/a0218e2645f7e61ef903daa97bbc649e3032e4ad))
+* **ios:** sharing works against a xixo that still redirects after a share ([22b56f2](https://github.com/xixo/xixo/commit/22b56f2f7c717602bd3933b60f028f980ee145ee))
+* **ios:** the ask field sends on return and lets the keyboard go ([ff824b4](https://github.com/xixo/xixo/commit/ff824b4958d2fc3f4046b12695157fe685441c76))
+
 ## [0.8.0](https://github.com/xixo/xixo/compare/server-v0.7.0...server-v0.8.0) (2026-12-07)
 
 
