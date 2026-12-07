@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/xixo/xixo/compare/server-v0.7.0...server-v0.8.0) (2026-12-07)
+
+
+### Features
+
+* an organizer copies files out of a read-only folder and leaves the originals where they are ([8dc1460](https://github.com/xixo/xixo/commit/8dc146073c584c794657f95d5994da41efb47ba2))
+
 ## [0.7.0](https://github.com/xixo/xixo/compare/server-v0.6.1...server-v0.7.0) (2026-12-07)
 
 
