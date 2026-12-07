@@ -40,7 +40,11 @@ struct AskView: View {
                         }
                     }
                     .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { typing = false }
                 }
+                .scrollDismissesKeyboard(.immediately)
                 .onChange(of: turns.last?.said) { proxy.scrollTo(turns.last?.id, anchor: .bottom) }
             }
 
@@ -51,8 +55,10 @@ struct AskView: View {
                     .lineLimit(1...5)
                     .textFieldStyle(.plain)
                     .focused($typing)
-                    .onSubmit { Task { await ask() } }
                     .submitLabel(.send)
+                    .onChange(of: question) { _, typed in
+                        if typed.hasSuffix("\n") { Task { await ask() } }
+                    }
 
                 Button { Task { await ask() } } label: {
                     Image(systemName: "arrow.up.circle.fill").font(.title)
@@ -138,6 +144,7 @@ struct AskView: View {
         asking = true
         failure = nil
         question = ""
+        typing = false
         defer { asking = false }
 
         do {
