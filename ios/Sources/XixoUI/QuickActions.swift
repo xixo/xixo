@@ -17,6 +17,11 @@ final class Launch {
 }
 
 public final class XixoAppDelegate: NSObject, UIApplicationDelegate {
+    public func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        PhoneSync.register()
+        return true
+    }
+
     public func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                             options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         if let item = options.shortcutItem { _ = Launch.shared.take(item) }

@@ -6,6 +6,7 @@ public enum Route: Equatable, Sendable {
     case photos
     case note
     case link
+    case memo
     case item(String)
 
     public init?(url: URL) {
@@ -17,6 +18,7 @@ public enum Route: Equatable, Sendable {
         case "photos": self = .photos
         case "note": self = .note
         case "link": self = .link
+        case "memo": self = .memo
         case "item":
             guard let id = url.pathComponents.dropFirst().first, id.allSatisfy(\.isNumber) else { return nil }
             self = .item(id)
@@ -31,6 +33,7 @@ public enum Route: Equatable, Sendable {
         case .photos: URL(string: "xixo://photos")!
         case .note: URL(string: "xixo://note")!
         case .link: URL(string: "xixo://link")!
+        case .memo: URL(string: "xixo://memo")!
         case .item(let id): URL(string: "xixo://item/\(id)")!
         }
     }

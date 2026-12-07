@@ -21,6 +21,7 @@ struct CatalogView: View {
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
     @State private var searched = RecentSearches.load()
+    @AppStorage("syncOffered") private var syncOffered = false
 
     var body: some View {
         NavigationStack {
@@ -151,6 +152,9 @@ struct CatalogView: View {
             }
 
             if !query.isEmpty { askInstead }
+            #if os(iOS)
+            if query.isEmpty { phoneSync }
+            #endif
 
             ForEach(rows) { row in
                 NavigationLink(value: row.id) {
@@ -173,6 +177,11 @@ struct CatalogView: View {
             if !query.isEmpty {
                 askInstead.padding(.horizontal)
             }
+            #if os(iOS)
+            if query.isEmpty {
+                phoneSync.padding(.horizontal)
+            }
+            #endif
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 12) {
                 ForEach(rows) { row in
@@ -188,6 +197,47 @@ struct CatalogView: View {
             if hasMore { more.padding() }
         }
     }
+
+    #if os(iOS)
+    @ViewBuilder
+    private var phoneSync: some View {
+        let sync = PhoneSync.shared
+
+        if sync.busy {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text(syncing(sync)).font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+            }
+        } else if !sync.photos && !syncOffered {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Sync this phone", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.headline)
+                Text("Keep every photo, video, and voice memo from this phone in xixo. They upload over Wi-Fi in the background, and nothing is uploaded twice.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Button("Turn on sync") {
+                        syncOffered = true
+                        Task { if await sync.turnOnPhotos() { await store.syncPhone() } }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button("Not now") { syncOffered = true }
+                        .buttonStyle(.bordered)
+                }
+            }
+            .padding(.vertical, 6)
+        }
+    }
+
+    private func syncing(_ sync: PhoneSync) -> String {
+        var parts: [String] = []
+        if sync.waiting > 0 { parts.append("\(sync.waiting.formatted()) photos to sync") }
+        if sync.memos > 0 { parts.append(sync.memos == 1 ? "1 voice memo" : "\(sync.memos) voice memos") }
+        if parts.isEmpty { parts.append("Uploading \(sync.inFlight)") }
+        return parts.joined(separator: ", ")
+    }
+    #endif
 
     private var askInstead: some View {
         Button {

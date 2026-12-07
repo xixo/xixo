@@ -14,7 +14,7 @@ actor Images {
     private var loading: [String: Task<Data, Error>] = [:]
 
     func data(at path: String, from connection: Connection) async throws -> Data {
-        let key = await connection.origin.absoluteString + path
+        let key = connection.origin.absoluteString + path
         if let data = held.object(forKey: key as NSString) { return data as Data }
         if let task = loading[key] { return try await task.value }
 

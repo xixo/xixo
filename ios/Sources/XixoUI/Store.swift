@@ -66,8 +66,10 @@ public final class Store {
         CatalogCache.forget()
         RecentSearches.forget()
         await Images.shared.forget()
+        Destination.set(nil)
         #if os(iOS)
         Spotlight.forget()
+        PhoneSync.shared.forget()
         #endif
 
         stage = .signedOut
@@ -90,9 +92,10 @@ public final class Store {
         return true
     }
 
-    public func backUpPhotos() async {
+    public func syncPhone() async {
         #if os(iOS)
-        if case .signedIn(let connection) = stage { await PhotoBackup.shared.sync(connection: connection) }
+        if case .signedIn(let connection) = stage { PhoneSync.shared.connection = connection }
+        await PhoneSync.shared.sync()
         #endif
     }
 

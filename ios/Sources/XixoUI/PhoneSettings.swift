@@ -13,103 +13,126 @@ struct PhoneSettings: View {
     @State private var prompt = ""
     @State private var saving = false
     @State private var failure: String?
+    @State private var destination: Destination?
 
-    private var store_: Place? {
-        places.first { $0.defaultStorage } ?? places.first
+    private var folders: [Place] {
+        places.filter { $0.organizable || $0.defaultStorage }
+    }
+
+    private var target: Place? {
+        if let destination, let chosen = places.first(where: { $0.id == destination.id }) { return chosen }
+        return places.first { $0.defaultStorage }
     }
 
     private var organizer: Organizer? {
-        guard let folder = store_ else { return nil }
-        return organizers.first { $0.folder.id == folder.id }
+        guard let target else { return nil }
+        return organizers.first { $0.folder.id == target.id }
     }
 
     var body: some View {
-        #if os(iOS)
-        photosSection
-        #endif
-
         Section {
+            #if os(iOS)
+            photosToggle
+            #endif
+
             if !loaded {
                 ProgressView()
-            } else if let folder = store_ {
-                LabeledContent("Lands in", value: folder.shown)
-                LabeledContent("Under", value: "\(Phone.root)/")
+            } else if folders.isEmpty {
+                Text("Nothing accepts uploads yet. Attach storage on Resources.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker("Lands in", selection: Binding(get: { target?.id ?? "" }, set: { choose($0) })) {
+                    ForEach(folders) { place in
+                        Text(place.defaultStorage ? "\(place.shown) (default)" : place.shown).tag(place.id)
+                    }
+                }
+            }
 
+            #if os(iOS)
+            status
+            #endif
+        } header: {
+            Text("Phone sync")
+        } footer: {
+            Text("Photos, videos, and voice memos from this phone go to \(Phone.root)/ in this folder, over Wi-Fi and in the background. Nothing is uploaded twice.")
+        }
+        .task { await load() }
+        .sheet(isPresented: $editing) { promptSheet }
+
+        if loaded, let target {
+            Section {
                 if let organizer {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(organizer.prompt).font(.callout)
                         Text(organizerState(organizer)).font(.footnote).foregroundStyle(.secondary)
                     }
-                    Button("Change how it is organized") { prompt = organizer.prompt; editing = true }
-                } else if folder.organizable {
-                    Button("Organize phone content…") { prompt = Self.suggested; editing = true }
+                    Button("Change how it is filed") { prompt = organizer.prompt; editing = true }
+                } else if target.organizable {
+                    Button("File what the phone adds…") { prompt = Self.suggested; editing = true }
                 } else {
-                    Text("Organizers work on a folder a machine running xixo link shares writable. Attach one as the default storage to organize what the phone adds.")
+                    Text("Filing works on a folder that a machine running xixo link shares writable. Pick one above to file what the phone adds.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-            } else {
-                Text("Nothing accepts uploads yet. Attach storage on Resources.")
-                    .foregroundStyle(.secondary)
-            }
 
-            if let failure {
-                Text(failure).font(.footnote).foregroundStyle(.red)
+                if let failure {
+                    Text(failure).font(.footnote).foregroundStyle(.red)
+                }
+            } header: {
+                Text("Filing")
+            } footer: {
+                Text("Optional. An organizer moves what lands in \(target.shown) into folders by a prompt, every hour, and asks before any move it is unsure about.")
             }
-        } header: {
-            Text("From this phone")
-        } footer: {
-            Text("Photos, files, and shares from this phone land under \(Phone.root)/ in the default storage. An organizer files them by a prompt, every hour, and asks before it moves anything it is unsure about.")
         }
-        .task { await load() }
-        .sheet(isPresented: $editing) { promptSheet }
     }
 
     #if os(iOS)
-    @ViewBuilder
-    private var photosSection: some View {
-        let backup = PhotoBackup.shared
+    private var photosToggle: some View {
+        let sync = PhoneSync.shared
 
-        Section {
-            Toggle("Back up new photos", isOn: Binding(
-                get: { backup.enabled },
-                set: { on in
-                    Task {
-                        if on {
-                            if await backup.turnOn() { await backup.sync(connection: connection) }
-                        } else {
-                            backup.turnOff()
-                        }
+        return Toggle("Sync photos and videos", isOn: Binding(
+            get: { sync.photos },
+            set: { on in
+                Task {
+                    if on {
+                        if await sync.turnOnPhotos() { await store.syncPhone() }
+                    } else {
+                        sync.turnOffPhotos()
                     }
                 }
-            ))
-
-            if backup.enabled {
-                if backup.inFlight > 0 {
-                    LabeledContent("Uploading", value: "\(backup.inFlight)")
-                } else if backup.pending > 0 {
-                    LabeledContent("Waiting", value: "\(backup.pending)")
-                }
-                LabeledContent("Backed up", value: "\(backup.ledger.done.count)")
-                if let last = backup.ledger.lastRunAt {
-                    LabeledContent("Last checked", value: last.formatted(.relative(presentation: .named)))
-                }
-                if let told = backup.ledger.lastTold {
-                    Text(told).font(.footnote).foregroundStyle(.red)
-                }
-                Button("Check now") { Task { await backup.sync(connection: connection) } }
-            } else if backup.authorized == .denied {
-                Text("Allow xixo to read your photos in Settings to back them up.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
-        } header: {
-            Text("Photos")
-        } footer: {
-            Text("Photos and videos taken after you turn this on are uploaded over Wi-Fi to \(Phone.root)/\(Phone.Folder.photos.rawValue)/, in the background. A photo xixo already holds is not uploaded twice.")
+        ))
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        let sync = PhoneSync.shared
+
+        if sync.photos || sync.memos > 0 {
+            if sync.inFlight > 0 { LabeledContent("Uploading", value: "\(sync.inFlight)") }
+            if sync.waiting > 0 { LabeledContent("Waiting", value: sync.waiting.formatted()) }
+            if sync.memos > 0 { LabeledContent("Voice memos waiting", value: "\(sync.memos)") }
+            if sync.photos { LabeledContent("Synced", value: sync.ledger.done.count.formatted()) }
+            if let last = sync.ledger.lastRunAt {
+                LabeledContent("Last checked", value: last.formatted(.relative(presentation: .named)))
+            }
+            if let told = sync.ledger.lastTold {
+                Text(told).font(.footnote).foregroundStyle(.red)
+            }
+            Button("Sync now") { Task { await store.syncPhone() } }
+        } else if sync.authorized == .denied {
+            Text("Allow xixo to read your photos in Settings to sync them.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
     #endif
+
+    private func choose(_ id: String) {
+        guard let place = places.first(where: { $0.id == id }) else { return }
+        destination = place.defaultStorage ? nil : Destination(origin: connection.origin, id: place.id, name: place.shown)
+        Destination.set(destination)
+    }
 
     private var promptSheet: some View {
         NavigationStack {
@@ -121,7 +144,7 @@ struct PhoneSettings: View {
                     Text("Name the folders in your own words. The organizer proposes moves it is unsure about and makes the sure ones on its own.")
                 }
             }
-            .navigationTitle(organizer == nil ? "Organize phone content" : "Change the organizer")
+            .navigationTitle(organizer == nil ? "File phone content" : "Change the organizer")
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editing = false } }
@@ -139,8 +162,9 @@ struct PhoneSettings: View {
 
     static let suggested = """
     Files under \(Phone.root)/ come from my phone. File photos and videos from \(Phone.root)/\(Phone.Folder.photos.rawValue)/ \
-    under Photos by year and month. Put receipts and statements under Documents/Finance, other documents under Documents \
-    by what they are about, and leave anything you are unsure about where it is.
+    under Photos by year and month. File voice memos from \(Phone.root)/\(Phone.Folder.memos.rawValue)/ under Voice Memos \
+    by year. Put receipts and statements under Documents/Finance, other documents under Documents by what they are about, \
+    and leave anything you are unsure about where it is.
     """
 
     private func organizerState(_ organizer: Organizer) -> String {
@@ -154,11 +178,17 @@ struct PhoneSettings: View {
     }
 
     private func load() async {
+        destination = Destination.current(for: connection.origin)
+
         do {
             async let places = connection.run(Operations.places, Empty()).resources
             async let organizers = connection.run(Operations.organizers, Empty()).organizers
             self.places = try await places
             self.organizers = try await organizers
+            if let destination, !self.places.contains(where: { $0.id == destination.id }) {
+                self.destination = nil
+                Destination.set(nil)
+            }
             loaded = true
         } catch is CancellationError {
         } catch {
@@ -168,12 +198,12 @@ struct PhoneSettings: View {
     }
 
     private func save() async {
-        guard let folder = store_ else { return }
+        guard let target else { return }
         saving = true
         defer { saving = false }
 
         do {
-            let saved = try await connection.run(Operations.saveOrganizer, .init(id: organizer?.id, folderId: organizer == nil ? folder.id : nil,
+            let saved = try await connection.run(Operations.saveOrganizer, .init(id: organizer?.id, folderId: organizer == nil ? target.id : nil,
                                                                                 prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines)))
             organizers.removeAll { $0.id == saved.saveOrganizer.organizer.id }
             organizers.append(saved.saveOrganizer.organizer)

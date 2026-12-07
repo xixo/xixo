@@ -54,6 +54,34 @@ public struct Multipart: Sendable {
         return body
     }
 
+    public func write(file name: String, filename: String, contentType: String, from source: URL, to destination: URL) throws {
+        FileManager.default.createFile(atPath: destination.path, contents: nil)
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+
+        for part in parts {
+            try output.write(contentsOf: header(name: part.name, filename: part.filename, contentType: part.contentType))
+            try output.write(contentsOf: part.data)
+            try output.write(contentsOf: Data("\r\n".utf8))
+        }
+
+        try output.write(contentsOf: header(name: name, filename: filename, contentType: contentType))
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        while let chunk = try input.read(upToCount: 1 << 20), !chunk.isEmpty {
+            try output.write(contentsOf: chunk)
+        }
+        try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
+    }
+
+    private func header(name: String, filename: String?, contentType: String?) -> Data {
+        var disposition = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(quoted(name))\""
+        if let filename { disposition += "; filename=\"\(quoted(filename))\"" }
+        disposition += "\r\n"
+        if let contentType { disposition += "Content-Type: \(contentType)\r\n" }
+        return Data((disposition + "\r\n").utf8)
+    }
+
     private func quoted(_ value: String) -> String {
         value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
             .replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
@@ -180,9 +208,11 @@ public struct Outgoing: Sendable {
 }
 
 extension Connection {
-    public func upload(_ data: Data, named filename: String, type contentType: String, at path: String? = nil) async throws -> Upload {
+    public func upload(_ data: Data, named filename: String, type contentType: String, at path: String? = nil,
+                       into resource: String? = nil) async throws -> Upload {
         var parts = [Part(name: "file", filename: filename, contentType: contentType, data: data)]
         if let path { parts.append(Part(name: "path", value: path)) }
+        if let resource { parts.append(Part(name: "resource", value: resource)) }
         let form = Multipart(parts: parts)
 
         let (body, response) = try await send("/uploads", method: "POST", body: form.body, contentType: form.contentType)

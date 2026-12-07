@@ -15,12 +15,12 @@ public struct XixoScene: Scene {
             XixoRoot(store: store)
         }
         #if os(iOS)
-        .backgroundTask(.appRefresh(PhotoBackup.taskIdentifier)) {
-            await store.backUpPhotos()
+        .backgroundTask(.appRefresh(PhoneSync.refreshIdentifier)) {
+            await store.syncPhone()
         }
-        .backgroundTask(.urlSession(PhotoBackup.sessionIdentifier)) {
+        .backgroundTask(.urlSession(PhoneSync.sessionIdentifier)) {
             await withCheckedContinuation { done in
-                Task { @MainActor in PhotoBackup.shared.handleBackgroundEvents { done.resume() } }
+                Task { @MainActor in PhoneSync.shared.handleBackgroundEvents { done.resume() } }
             }
         }
         #endif
@@ -74,8 +74,8 @@ public struct XixoRoot: View {
         #endif
         #if os(iOS)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, case .signedIn(let connection) = store.stage {
-                Task { await PhotoBackup.shared.sync(connection: connection) }
+            if phase == .active, case .signedIn = store.stage {
+                Task { await store.syncPhone() }
             }
         }
         #endif

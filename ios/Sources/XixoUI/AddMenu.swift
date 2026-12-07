@@ -22,6 +22,7 @@ struct AddMenu: View {
     @State private var told: String?
     @State private var kept = 0
     @State private var shooting = false
+    @State private var recording = false
 
     struct Progress: Equatable {
         var done: Int
@@ -34,6 +35,7 @@ struct AddMenu: View {
             if Camera.isAvailable {
                 Button { shooting = true } label: { Label("Take a photo", systemImage: "camera") }
             }
+            Button { recording = true } label: { Label("Record a voice memo", systemImage: "mic") }
             #endif
             Button { pickingPhotos = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }
             #if os(iOS)
@@ -60,6 +62,7 @@ struct AddMenu: View {
             case .link: if store.take(.link) { linking = true }
             #if os(iOS)
             case .scan: if store.take(.scan), Scanner.isSupported { scanning = true }
+            case .memo: if store.take(.memo) { recording = true }
             #endif
             default: break
             }
@@ -81,6 +84,11 @@ struct AddMenu: View {
                 if !pages.isEmpty { Task { await send(scan: pages) } }
             }
             .ignoresSafeArea()
+        }
+        .sheet(isPresented: $recording) {
+            VoiceMemo { recording = false }
+                .presentationDetents([.medium])
+                .interactiveDismissDisabled()
         }
         .fullScreenCover(isPresented: $shooting) {
             Camera { image in
@@ -158,7 +166,7 @@ struct AddMenu: View {
                 let type = item.supportedContentTypes.first ?? .data
                 let name = Phone.filename(for: item, type: type)
                 let upload = try await connection.upload(data, named: name, type: type.preferredMIMEType ?? "application/octet-stream",
-                                                         at: Phone.path(.photos, name))
+                                                         at: Phone.path(.photos, name), into: destination)
                 upload.duplicate ? (twins += 1) : (kept += 1)
                 last = upload.id
             } catch {
@@ -184,7 +192,7 @@ struct AddMenu: View {
             do {
                 let data = try Data(contentsOf: url)
                 let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-                let upload = try await connection.upload(data, named: url.lastPathComponent, type: type, at: Phone.path(.files, url.lastPathComponent))
+                let upload = try await connection.upload(data, named: url.lastPathComponent, type: type, at: Phone.path(.files, url.lastPathComponent), into: destination)
                 upload.duplicate ? (twins += 1) : (kept += 1)
                 last = upload.id
             } catch {
@@ -206,7 +214,7 @@ struct AddMenu: View {
         let name = TakenPhoto.filename()
 
         do {
-            let upload = try await connection.upload(data, named: name, type: "image/jpeg", at: Phone.path(.photos, name))
+            let upload = try await connection.upload(data, named: name, type: "image/jpeg", at: Phone.path(.photos, name), into: destination)
             kept += 1
             await landed(upload.id)
         } catch {
@@ -226,7 +234,7 @@ struct AddMenu: View {
         let name = ScannedPDF.filename()
 
         do {
-            let upload = try await connection.upload(data, named: name, type: "application/pdf", at: Phone.path(.scans, name))
+            let upload = try await connection.upload(data, named: name, type: "application/pdf", at: Phone.path(.scans, name), into: destination)
             kept += 1
             await landed(upload.id)
         } catch {
@@ -252,6 +260,10 @@ struct AddMenu: View {
         }
     }
 
+    private var destination: String? {
+        Destination.current(for: connection.origin)?.id
+    }
+
     private func finish(kept count: Int, twins: Int, failed: Int, last: String?) async {
         if count + twins > 0 { kept += 1 }
         if let last {
@@ -270,6 +282,7 @@ enum Phone {
         case files = "Files"
         case scans = "Scans"
         case shared = "Shared"
+        case memos = "Voice Memos"
     }
 
     static let root = "iPhone"

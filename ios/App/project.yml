@@ -50,6 +50,7 @@ targets:
               - xixo
         UIBackgroundModes:
           - fetch
+          - processing
         UIApplicationShortcutItems:
           - UIApplicationShortcutItemType: xixo://ask
             UIApplicationShortcutItemTitle: Ask
@@ -57,16 +58,18 @@ targets:
           - UIApplicationShortcutItemType: xixo://scan
             UIApplicationShortcutItemTitle: Scan a document
             UIApplicationShortcutItemIconSymbolName: doc.viewfinder
+          - UIApplicationShortcutItemType: xixo://memo
+            UIApplicationShortcutItemTitle: Voice memo
+            UIApplicationShortcutItemIconSymbolName: mic
           - UIApplicationShortcutItemType: xixo://note
             UIApplicationShortcutItemTitle: Note
             UIApplicationShortcutItemIconSymbolName: note.text
-          - UIApplicationShortcutItemType: xixo://link
-            UIApplicationShortcutItemTitle: Link
-            UIApplicationShortcutItemIconSymbolName: link
         BGTaskSchedulerPermittedIdentifiers:
           - network.xixo.app.photos
+          - network.xixo.app.sync
         NSCameraUsageDescription: xixo uses the camera to scan documents into your catalog.
-        NSPhotoLibraryUsageDescription: xixo reads the photos you pick, and new photos when you turn on backup, to keep them in your catalog.
+        NSPhotoLibraryUsageDescription: xixo reads the photos you pick, and syncs your library when you turn on photo sync.
+        NSMicrophoneUsageDescription: xixo records voice memos into your catalog.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

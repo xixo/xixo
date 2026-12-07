@@ -144,3 +144,23 @@ import Testing
         #expect(Shared(redirectedTo: "/?shared=nothing").failed)
     }
 }
+
+@Suite struct MultipartTests {
+    @Test func aStreamedBodyMatchesTheOneBuiltInMemory() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let contents = Data((0..<3_000_000).map { UInt8($0 % 251) })
+        let source = folder.appending(path: "photo.jpg")
+        try contents.write(to: source)
+
+        let fields = [Part(name: "path", value: "iPhone/Camera/2026-12/photo.jpg"), Part(name: "resource", value: "7")]
+        let streamed = folder.appending(path: "body")
+        try Multipart(parts: fields, boundary: "b").write(file: "file", filename: "photo.jpg", contentType: "image/jpeg", from: source, to: streamed)
+
+        let built = Multipart(parts: fields + [Part(name: "file", filename: "photo.jpg", contentType: "image/jpeg", data: contents)], boundary: "b").body
+
+        #expect(try Data(contentsOf: streamed) == built)
+    }
+}
