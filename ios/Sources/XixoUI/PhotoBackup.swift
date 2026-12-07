@@ -105,22 +105,36 @@ public final class PhotoBackup: NSObject {
         schedule()
     }
 
-    private func enqueue(_ asset: PHAsset, connection: Connection, token: String) async {
-        guard let resource = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo || $0.type == .video })
-            ?? PHAssetResource.assetResources(for: asset).first else { return }
+    struct Exported: Sendable {
+        let filename: String
+        let type: String
+    }
 
+    nonisolated static func export(_ identifier: String, to file: URL) async throws -> Exported? {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else { return nil }
+        let resources = PHAssetResource.assetResources(for: asset)
+        guard let resource = resources.first(where: { $0.type == .photo || $0.type == .video }) ?? resources.first else { return nil }
+
+        try await PHAssetResourceManager.default().writeData(for: resource, toFile: file, options: nil)
+
+        return Exported(filename: resource.originalFilename,
+                        type: UTType(resource.uniformTypeIdentifier)?.preferredMIMEType ?? "application/octet-stream")
+    }
+
+    private func enqueue(_ asset: PHAsset, connection: Connection, token: String) async {
+        let identifier = asset.localIdentifier
+        let taken = asset.creationDate ?? .now
         let folder = FileManager.default.temporaryDirectory.appending(path: "backup", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let original = folder.appending(path: UUID().uuidString)
         let body = folder.appending(path: UUID().uuidString + ".multipart")
 
         do {
-            try await PHAssetResourceManager.default().writeData(for: resource, toFile: original, options: nil)
+            guard let exported = try await Self.export(identifier, to: original) else { return }
             let data = try Data(contentsOf: original, options: .mappedIfSafe)
-            let type = UTType(resource.uniformTypeIdentifier)?.preferredMIMEType ?? "application/octet-stream"
-            let path = Phone.path(.photos, resource.originalFilename, at: asset.creationDate ?? .now)
+            let path = Phone.path(.photos, exported.filename, at: taken)
             let form = Multipart(parts: [
-                Part(name: "file", filename: resource.originalFilename, contentType: type, data: data),
+                Part(name: "file", filename: exported.filename, contentType: exported.type, data: data),
                 Part(name: "path", value: path),
             ])
             try form.body.write(to: body, options: .atomic)
@@ -133,11 +147,11 @@ public final class PhotoBackup: NSObject {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
             let task = session.uploadTask(with: request, fromFile: body)
-            task.taskDescription = asset.localIdentifier
+            task.taskDescription = identifier
             task.resume()
             inFlight += 1
         } catch {
-            ledger.failed[asset.localIdentifier, default: 0] += 1
+            ledger.failed[identifier, default: 0] += 1
             ledger.lastTold = error.localizedDescription
             try? FileManager.default.removeItem(at: original)
             try? FileManager.default.removeItem(at: body)
