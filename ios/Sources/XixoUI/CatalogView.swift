@@ -20,6 +20,7 @@ struct CatalogView: View {
     @State private var kind: String?
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
+    @State private var searched = RecentSearches.load()
 
     var body: some View {
         NavigationStack {
@@ -28,6 +29,14 @@ struct CatalogView: View {
             }
             .navigationTitle(tenant?.name ?? "xixo")
             .searchable(text: $query, prompt: "Search your catalog")
+            .searchSuggestions {
+                if query.isEmpty {
+                    ForEach(searched, id: \.self) { recent in
+                        Label(recent, systemImage: "clock.arrow.circlepath").searchCompletion(recent)
+                    }
+                }
+            }
+            .onSubmit(of: .search) { searched = RecentSearches.add(query) }
             .plainTyping()
             .navigationDestination(for: String.self) { id in
                 FeedView(id: id, connection: connection)
@@ -141,6 +150,8 @@ struct CatalogView: View {
                     .listRowSeparator(.hidden)
             }
 
+            if !query.isEmpty { askInstead }
+
             ForEach(rows) { row in
                 NavigationLink(value: row.id) {
                     RowCell(row: row, connection: connection)
@@ -159,6 +170,10 @@ struct CatalogView: View {
                 filters.padding(.vertical, 4)
             }
 
+            if !query.isEmpty {
+                askInstead.padding(.horizontal)
+            }
+
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 12) {
                 ForEach(rows) { row in
                     NavigationLink(value: row.id) {
@@ -172,6 +187,21 @@ struct CatalogView: View {
 
             if hasMore { more.padding() }
         }
+    }
+
+    private var askInstead: some View {
+        Button {
+            searched = RecentSearches.add(query)
+            store.ask(query)
+        } label: {
+            Label {
+                Text("Ask xixo: \u{201C}\(query)\u{201D}").lineLimit(2)
+            } icon: {
+                Image(systemName: "sparkles")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(.tint)
     }
 
     @ViewBuilder

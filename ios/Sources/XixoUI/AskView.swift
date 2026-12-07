@@ -13,6 +13,7 @@ struct AskView: View {
     @State private var asking = false
     @State private var failure: String?
     @State private var history = AskHistory.load()
+    @State private var answered = 0
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -90,6 +91,16 @@ struct AskView: View {
         .onChange(of: store.pending, initial: true) { _, route in
             if about == nil, route == .ask, store.take(.ask) { typing = true }
         }
+        .onChange(of: store.question, initial: true) { _, text in
+            guard about == nil, let text else { return }
+            store.question = nil
+            noteId = nil
+            turns = []
+            failure = nil
+            question = text
+            Task { await ask() }
+        }
+        .sensoryFeedback(.success, trigger: answered)
     }
 
     private var earlier: some View {
@@ -228,7 +239,10 @@ struct AskView: View {
             do {
                 guard let latest = try await connection.run(Operations.analysis, .init(id: id)).analysis else { return }
                 if let index = turns.firstIndex(where: { $0.id == id }) { turns[index] = latest }
-                if latest.isSettled || latest.isWaiting { return }
+                if latest.isSettled || latest.isWaiting {
+                    if latest.status == "done" { answered += 1 }
+                    return
+                }
             } catch {
                 failure = store.failed(error)
                 return

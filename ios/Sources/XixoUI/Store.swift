@@ -16,6 +16,7 @@ public final class Store {
     public private(set) var busy = false
     var section: Screen = .catalog
     var pending: Route?
+    var question: String?
     public var failure: String?
 
     let transport: Transport
@@ -63,6 +64,7 @@ public final class Store {
         if case .signedIn(let connection) = stage { await connection.signOut() }
         AskHistory.save([])
         CatalogCache.forget()
+        RecentSearches.forget()
         await Images.shared.forget()
         #if os(iOS)
         Spotlight.forget()
@@ -75,6 +77,11 @@ public final class Store {
         guard let route = Route(url: url) else { return }
         section = route == .ask ? .ask : .catalog
         pending = route
+    }
+
+    func ask(_ text: String) {
+        question = text
+        section = .ask
     }
 
     func take(_ route: Route) -> Bool {

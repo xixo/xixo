@@ -20,6 +20,8 @@ struct AddMenu: View {
     @State private var link = ""
     @State private var progress: Progress?
     @State private var told: String?
+    @State private var kept = 0
+    @State private var shooting = false
 
     struct Progress: Equatable {
         var done: Int
@@ -28,6 +30,11 @@ struct AddMenu: View {
 
     var body: some View {
         Menu {
+            #if os(iOS)
+            if Camera.isAvailable {
+                Button { shooting = true } label: { Label("Take a photo", systemImage: "camera") }
+            }
+            #endif
             Button { pickingPhotos = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }
             #if os(iOS)
             if Scanner.isSupported {
@@ -75,7 +82,15 @@ struct AddMenu: View {
             }
             .ignoresSafeArea()
         }
+        .fullScreenCover(isPresented: $shooting) {
+            Camera { image in
+                shooting = false
+                if let image { Task { await send(photo: image) } }
+            }
+            .ignoresSafeArea()
+        }
         #endif
+        .sensoryFeedback(.success, trigger: kept)
         .sheet(isPresented: $linking) { linkSheet }
         .alert("Added", isPresented: Binding(get: { told != nil }, set: { if !$0 { told = nil } })) {
             Button("OK") {}
@@ -183,6 +198,22 @@ struct AddMenu: View {
     }
 
     #if os(iOS)
+    private func send(photo image: UIImage) async {
+        progress = Progress(done: 0, total: 1)
+        defer { progress = nil }
+
+        guard let data = image.jpegData(compressionQuality: 0.9) else { return }
+        let name = TakenPhoto.filename()
+
+        do {
+            let upload = try await connection.upload(data, named: name, type: "image/jpeg", at: Phone.path(.photos, name))
+            kept += 1
+            await landed(upload.id)
+        } catch {
+            told = store.failed(error)
+        }
+    }
+
     private func send(scan pages: [UIImage]) async {
         progress = Progress(done: 0, total: 1)
         defer { progress = nil }
@@ -196,6 +227,7 @@ struct AddMenu: View {
 
         do {
             let upload = try await connection.upload(data, named: name, type: "application/pdf", at: Phone.path(.scans, name))
+            kept += 1
             await landed(upload.id)
         } catch {
             told = store.failed(error)
@@ -212,7 +244,7 @@ struct AddMenu: View {
 
         do {
             let shared = try await connection.share(outgoing)
-            if shared.failed { told = shared.told }
+            if shared.failed { told = shared.told } else { kept += 1 }
             await landed(shared.id)
             if shared.id == nil && !shared.failed { told = shared.told }
         } catch {
@@ -220,11 +252,12 @@ struct AddMenu: View {
         }
     }
 
-    private func finish(kept: Int, twins: Int, failed: Int, last: String?) async {
+    private func finish(kept count: Int, twins: Int, failed: Int, last: String?) async {
+        if count + twins > 0 { kept += 1 }
         if let last {
             await landed(last)
         } else {
-            told = [(kept, "kept"), (twins, "already there"), (failed, "failed")].filter { $0.0 > 0 }
+            told = [(count, "kept"), (twins, "already there"), (failed, "failed")].filter { $0.0 > 0 }
                 .map { "\($0.0) \($0.1)" }.joined(separator: ", ") + "."
             await landed(nil)
         }
