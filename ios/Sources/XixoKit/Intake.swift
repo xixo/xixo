@@ -107,9 +107,7 @@ public struct Shared: Decodable, Sendable, Equatable {
         case "note": "Kept as a note."
         case "download": "xixo is downloading it."
         case "page": "xixo is taking a snapshot of the page."
-        case "files":
-            [(kept ?? 0, "kept"), (twins ?? 0, "already there"), (refused ?? 0, "refused")]
-                .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ") + "."
+        case "files": Self.tally([(kept, "kept"), (twins, "already there"), (refused, "refused")])
         case "nothing": "There was nothing to share."
         default: "xixo could not keep it."
         }
@@ -117,6 +115,14 @@ public struct Shared: Decodable, Sendable, Equatable {
 
     public var failed: Bool {
         shared == "refused" || shared == "nothing" || shared == "denied"
+    }
+
+    static func tally(_ counts: [(Int?, String)]) -> String {
+        var parts: [String] = []
+        for (count, word) in counts {
+            if let count, count > 0 { parts.append("\(count) \(word)") }
+        }
+        return parts.joined(separator: ", ") + "."
     }
 }
 
