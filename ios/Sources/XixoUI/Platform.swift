@@ -39,6 +39,15 @@ extension ToolbarItemPlacement {
 }
 
 enum Clipboard {
+    static func copy(_ url: URL) {
+        #if os(iOS)
+        UIPasteboard.general.url = url
+        #else
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        #endif
+    }
+
     static var url: URL? {
         #if os(iOS)
         UIPasteboard.general.url

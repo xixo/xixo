@@ -19,6 +19,7 @@ struct CatalogView: View {
     @State private var kinds: [Operations.TypesResult.Count] = []
     @State private var kind: String?
     @AppStorage("catalogGrid") private var grid = false
+    @State private var asking: Row?
 
     var body: some View {
         NavigationStack {
@@ -71,6 +72,16 @@ struct CatalogView: View {
                 await load()
             }
             .task { kinds = (try? await connection.run(Operations.types, Empty()).types.sorted { $0.count > $1.count }) ?? [] }
+            .sheet(item: $asking) { row in
+                NavigationStack {
+                    AskView(connection: connection, about: row)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { asking = nil }
+                            }
+                        }
+                }
+            }
             .sheet(isPresented: $showingSettings) {
                 SettingsView(connection: connection)
             }
@@ -134,6 +145,7 @@ struct CatalogView: View {
                 NavigationLink(value: row.id) {
                     RowCell(row: row, connection: connection)
                 }
+                .contextMenu { actions(for: row) }
             }
 
             if hasMore { more }
@@ -153,11 +165,27 @@ struct CatalogView: View {
                         Tile(row: row, connection: connection)
                     }
                     .buttonStyle(.plain)
+                    .contextMenu { actions(for: row) }
                 }
             }
             .padding(.horizontal)
 
             if hasMore { more.padding() }
+        }
+    }
+
+    @ViewBuilder
+    private func actions(for row: Row) -> some View {
+        let link = connection.origin.appending(path: "items/\(row.id)")
+
+        Button { asking = row } label: {
+            Label("Ask about this", systemImage: "sparkles")
+        }
+        ShareLink(item: link) {
+            Label("Share link", systemImage: "square.and.arrow.up")
+        }
+        Button { Clipboard.copy(link) } label: {
+            Label("Copy link", systemImage: "link")
         }
     }
 
