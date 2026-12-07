@@ -18,32 +18,13 @@ struct CatalogView: View {
     @State private var opened: String?
     @State private var kinds: [Operations.TypesResult.Count] = []
     @State private var kind: String?
+    @AppStorage("catalogGrid") private var grid = false
 
     var body: some View {
         NavigationStack {
-            List {
-                if kinds.count > 1 {
-                    filters
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                        .listRowSeparator(.hidden)
-                }
-
-                ForEach(rows) { row in
-                    NavigationLink(value: row.id) {
-                        RowCell(row: row, connection: connection)
-                    }
-                }
-
-                if hasMore {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
-                    .task { await loadMore() }
-                }
+            Group {
+                if grid { tiles } else { list }
             }
-            .listStyle(.plain)
             .navigationTitle(tenant?.name ?? "xixo")
             .searchable(text: $query, prompt: "Search your catalog")
             .plainTyping()
@@ -57,6 +38,13 @@ struct CatalogView: View {
                 if case .item(let id) = route, store.take(route!) { opened = id }
             }
             .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        grid.toggle()
+                    } label: {
+                        Label(grid ? "Show as a list" : "Show as a grid", systemImage: grid ? "list.bullet" : "square.grid.3x3")
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     AddMenu(connection: connection) { landed in
                         await load()
@@ -132,6 +120,54 @@ struct CatalogView: View {
                 ContentUnavailableView.search(text: query)
             }
         }
+    }
+
+    private var list: some View {
+        List {
+            if kinds.count > 1 {
+                filters
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowSeparator(.hidden)
+            }
+
+            ForEach(rows) { row in
+                NavigationLink(value: row.id) {
+                    RowCell(row: row, connection: connection)
+                }
+            }
+
+            if hasMore { more }
+        }
+        .listStyle(.plain)
+    }
+
+    private var tiles: some View {
+        ScrollView {
+            if kinds.count > 1 {
+                filters.padding(.vertical, 4)
+            }
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 12) {
+                ForEach(rows) { row in
+                    NavigationLink(value: row.id) {
+                        Tile(row: row, connection: connection)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+
+            if hasMore { more.padding() }
+        }
+    }
+
+    private var more: some View {
+        HStack {
+            Spacer()
+            ProgressView()
+            Spacer()
+        }
+        .task { await loadMore() }
     }
 
     private func load() async {

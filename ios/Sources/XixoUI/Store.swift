@@ -63,6 +63,7 @@ public final class Store {
         if case .signedIn(let connection) = stage { await connection.signOut() }
         AskHistory.save([])
         CatalogCache.forget()
+        await Images.shared.forget()
         #if os(iOS)
         Spotlight.forget()
         #endif
