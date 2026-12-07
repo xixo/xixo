@@ -226,7 +226,7 @@ struct FeedView: View {
         }
     }
 
-    private func change<T>(_ run: () async throws -> T) async {
+    private func change<T: Sendable>(_ run: () async throws -> T) async {
         do {
             _ = try await run()
             await load()
