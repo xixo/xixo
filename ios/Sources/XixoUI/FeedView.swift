@@ -33,7 +33,7 @@ struct FeedView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(feed?.kind.label ?? "")
+        .navigationTitle("")
         .inlineTitle()
         .toolbar {
             if let feed {
@@ -187,8 +187,8 @@ struct FeedView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(look.tint)
                 Text(feed.shown)
-                    .font(.title.weight(.bold))
-                    .lineLimit(4)
+                    .font(.title2.weight(.bold))
+                    .lineLimit(3)
                 Text("Added \(feed.createdAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -218,8 +218,8 @@ struct FeedView: View {
         Button(action: run) {
             if busy {
                 ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             } else {
                 tile(title, symbol: symbol)
             }
@@ -230,13 +230,14 @@ struct FeedView: View {
     private func tile(_ title: String, symbol: String) -> some View {
         VStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.title3)
+                .font(.title3.weight(.medium))
+                .foregroundStyle(Color.accentColor)
             Text(title)
-                .font(.caption.weight(.medium))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.primary)
         }
-        .foregroundStyle(.tint)
-        .frame(maxWidth: .infinity, minHeight: 60)
-        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func related(_ title: String, _ rows: [Row]) -> some View {
