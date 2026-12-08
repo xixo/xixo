@@ -127,7 +127,7 @@ func newIssuer(t *testing.T) *issuer {
 			return
 		}
 
-		assertion, err := jwt.ParseSigned(request.PostForm.Get("client_assertion"), []jose.SignatureAlgorithm{jose.ES256})
+		assertion, err := jwt.ParseSigned(request.PostForm.Get("client_assertion"), []jose.SignatureAlgorithm{jose.ES384, jose.ES256})
 		if err != nil {
 			refuse(err.Error())
 

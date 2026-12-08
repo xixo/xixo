@@ -229,7 +229,7 @@ func (c *Cable) check(request *http.Request, path string, origin bool) (*Proof, 
 		return nil, fmt.Errorf("origin %q", got)
 	}
 
-	signed, err := jose.ParseSigned(request.Header.Get("DPoP"), []jose.SignatureAlgorithm{jose.ES256})
+	signed, err := jose.ParseSigned(request.Header.Get("DPoP"), []jose.SignatureAlgorithm{jose.ES384, jose.ES256})
 	if err != nil {
 		return nil, err
 	}
