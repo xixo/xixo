@@ -33,6 +33,7 @@ struct PhoneSettings: View {
         Section {
             #if os(iOS)
             photosToggle
+            Toggle("Use cellular data", isOn: Binding(get: { PhoneSync.shared.cellular }, set: { PhoneSync.shared.useCellular($0) }))
             #endif
 
             if !loaded {
@@ -54,7 +55,7 @@ struct PhoneSettings: View {
         } header: {
             Text("Phone sync")
         } footer: {
-            Text("Photos, videos, and voice memos from this phone go to \(Phone.root)/ in this folder, over Wi-Fi and in the background. Nothing is uploaded twice.")
+            Text("Photos, videos, and voice memos from this phone go to \(Phone.root)/ in this folder, in the background. They upload over Wi-Fi only, unless Use cellular data is on. Nothing is uploaded twice.")
         }
         .task { await load() }
         .sheet(isPresented: $editing) { promptSheet }
@@ -109,7 +110,7 @@ struct PhoneSettings: View {
         let sync = PhoneSync.shared
 
         if sync.photos || sync.memos > 0 {
-            if !sync.onWiFi { LabeledContent("Network", value: "Waiting for Wi-Fi") }
+            if let waiting = sync.waitingFor { LabeledContent("Network", value: waiting) }
             if sync.inFlight > 0 { LabeledContent("Uploading", value: "\(sync.inFlight)") }
             if sync.waiting > 0 { LabeledContent("Waiting", value: sync.waiting.formatted()) }
             if sync.memos > 0 { LabeledContent("Voice memos waiting", value: "\(sync.memos)") }

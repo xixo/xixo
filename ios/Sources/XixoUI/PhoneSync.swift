@@ -35,10 +35,14 @@ public final class PhoneSync: NSObject {
     private(set) var authorized = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     private(set) var running = false
     private(set) var onWiFi = true
+    private(set) var online = true
+    private(set) var cellular = UserDefaults.standard.bool(forKey: "syncCellular")
 
     var photos: Bool { ledger.since != nil }
     var busy: Bool { inFlight > 0 || waiting > 0 || memos > 0 }
-    var moving: Bool { running || (inFlight > 0 && onWiFi) }
+    var canSend: Bool { onWiFi || (cellular && online) }
+    var moving: Bool { running || (inFlight > 0 && canSend) }
+    var waitingFor: String? { canSend ? nil : cellular ? "Waiting for a network" : "Waiting for Wi-Fi" }
 
     @ObservationIgnored var connection: Connection?
     @ObservationIgnored private var held: URLSession?
@@ -52,7 +56,7 @@ public final class PhoneSync: NSObject {
         let configuration = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
         configuration.isDiscretionary = false
         configuration.sessionSendsLaunchEvents = true
-        configuration.allowsCellularAccess = false
+        configuration.allowsCellularAccess = true
         let made = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         held = made
         return made
@@ -68,16 +72,26 @@ public final class PhoneSync: NSObject {
 
     private func watchNetwork() {
         path.pathUpdateHandler = { [weak self] update in
-            let wifi = update.status == .satisfied && !update.usesInterfaceType(.cellular)
-            Task { @MainActor in self?.reached(wifi: wifi) }
+            let online = update.status == .satisfied
+            let wifi = online && !update.usesInterfaceType(.cellular)
+            Task { @MainActor in self?.reached(wifi: wifi, online: online) }
         }
         path.start(queue: .global(qos: .utility))
     }
 
-    private func reached(wifi: Bool) {
-        guard wifi != onWiFi else { return }
+    private func reached(wifi: Bool, online: Bool) {
+        let could = canSend
         onWiFi = wifi
-        if wifi, waiting > 0 || memos > 0 { Task { await sync() } }
+        self.online = online
+        if canSend, !could, waiting > 0 || memos > 0 { Task { await sync() } }
+    }
+
+    func useCellular(_ on: Bool) {
+        guard on != cellular else { return }
+        cellular = on
+        UserDefaults.standard.set(on, forKey: "syncCellular")
+        held?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+        Task { await sync() }
     }
 
     func turnOnPhotos() async -> Bool {
@@ -202,7 +216,7 @@ public final class PhoneSync: NSObject {
         }
 
         var misses: [String] = []
-        for identifier in fresh where sent < room && onWiFi {
+        for identifier in fresh where sent < room && canSend {
             guard !Task.isCancelled else { break }
             switch await enqueue(photo: identifier, into: destination, connection: connection, token: token) {
             case .sent:
@@ -297,6 +311,7 @@ public final class PhoneSync: NSObject {
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.allowsCellularAccess = cellular
 
         let task = session.uploadTask(with: request, fromFile: body)
         task.taskDescription = sent.description(body: body.lastPathComponent)
@@ -305,28 +320,30 @@ public final class PhoneSync: NSObject {
         return true
     }
 
-    private func settle(_ description: String?, status: Int?) {
+    private func settle(_ description: String?, status: Int?, cancelled: Bool) {
         inFlight = max(inFlight - 1, 0)
         guard let sent = Sent(description: description) else { return }
         if let body = Sent.body(of: description) { try? FileManager.default.removeItem(at: Self.bodies.appending(path: body)) }
 
-        switch (status, sent) {
-        case (200, .photo(let identifier)), (202, .photo(let identifier)):
+        switch cancelled ? nil : (status, sent) {
+        case nil:
+            break
+        case (200, .photo(let identifier))?, (202, .photo(let identifier))?:
             ledger.done.insert(identifier)
             ledger.failed[identifier] = nil
             ledger.later?.remove(identifier)
             ledger.lastTold = nil
             waiting = max(waiting - 1, 0)
-        case (200, .memo(let name)), (202, .memo(let name)):
+        case (200, .memo(let name))?, (202, .memo(let name))?:
             try? FileManager.default.removeItem(at: Self.outbox.appending(path: name))
             memos = Self.outboxed().count
             ledger.lastTold = nil
-        case (401, _):
+        case (401, _)?:
             ledger.lastTold = "xixo refused the sign-in. Open xixo to sign in again."
-        case (_, .photo(let identifier)):
+        case (_, .photo(let identifier))?:
             ledger.failed[identifier, default: 0] += 1
             ledger.lastTold = status.map { "xixo answered \($0) to a photo." } ?? "An upload did not reach xixo."
-        case (_, .memo):
+        case (_, .memo)?:
             ledger.lastTold = status.map { "xixo answered \($0) to a voice memo." } ?? "An upload did not reach xixo."
         }
 
@@ -425,7 +442,8 @@ extension PhoneSync: URLSessionTaskDelegate, URLSessionDataDelegate {
     nonisolated public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let description = task.taskDescription
         let status = error == nil ? (task.response as? HTTPURLResponse)?.statusCode : nil
-        Task { @MainActor in self.settle(description, status: status) }
+        let cancelled = (error as? URLError)?.code == .cancelled
+        Task { @MainActor in self.settle(description, status: status, cancelled: cancelled) }
     }
 
     nonisolated public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

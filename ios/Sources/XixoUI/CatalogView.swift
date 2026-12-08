@@ -211,11 +211,11 @@ struct CatalogView: View {
                     if sync.moving {
                         ProgressView()
                     } else {
-                        Image(systemName: sync.onWiFi ? "pause.circle" : "wifi.slash").foregroundStyle(.secondary)
+                        Image(systemName: sync.canSend ? "pause.circle" : "wifi.slash").foregroundStyle(.secondary)
                     }
                     Text(syncing(sync)).font(.subheadline).foregroundStyle(.secondary)
                     Spacer()
-                    if !sync.moving && sync.onWiFi {
+                    if !sync.moving && sync.canSend {
                         Button("Sync now") { Task { await store.syncPhone(retrying: true) } }
                             .font(.subheadline)
                     }
@@ -251,7 +251,7 @@ struct CatalogView: View {
         if sync.memos > 0 { parts.append(sync.memos == 1 ? "1 voice memo" : "\(sync.memos) voice memos") }
         if parts.isEmpty { parts.append("Uploading \(sync.inFlight)") }
         let summary = parts.joined(separator: ", ")
-        return sync.onWiFi ? summary : "Waiting for Wi-Fi. " + summary
+        return sync.waitingFor.map { "\($0). \(summary)" } ?? summary
     }
     #endif
 
