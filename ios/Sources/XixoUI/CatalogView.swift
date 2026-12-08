@@ -206,24 +206,8 @@ struct CatalogView: View {
         let sync = PhoneSync.shared
 
         if sync.busy {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 10) {
-                    if sync.moving {
-                        ProgressView()
-                    } else {
-                        Image(systemName: sync.canSend ? "pause.circle" : "wifi.slash").foregroundStyle(.secondary)
-                    }
-                    Text(syncing(sync)).font(.subheadline).foregroundStyle(.secondary)
-                    Spacer()
-                    if !sync.moving && sync.canSend {
-                        Button("Sync now") { Task { await store.syncPhone(retrying: true) } }
-                            .font(.subheadline)
-                    }
-                }
-                if !sync.moving, let told = sync.ledger.lastTold {
-                    Text(told).font(.footnote).foregroundStyle(.secondary)
-                }
-            }
+            SyncCard(sync: sync) { Task { await store.syncPhone(retrying: true) } }
+                .listRowSeparator(.hidden)
         } else if !sync.photos && !syncOffered {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Sync this phone", systemImage: "arrow.triangle.2.circlepath")
@@ -241,17 +225,11 @@ struct CatalogView: View {
                         .buttonStyle(.bordered)
                 }
             }
-            .padding(.vertical, 6)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .listRowSeparator(.hidden)
         }
-    }
-
-    private func syncing(_ sync: PhoneSync) -> String {
-        var parts: [String] = []
-        if sync.waiting > 0 { parts.append("\(sync.waiting.formatted()) photos to sync") }
-        if sync.memos > 0 { parts.append(sync.memos == 1 ? "1 voice memo" : "\(sync.memos) voice memos") }
-        if parts.isEmpty { parts.append("Uploading \(sync.inFlight)") }
-        let summary = parts.joined(separator: ", ")
-        return sync.waitingFor.map { "\($0). \(summary)" } ?? summary
     }
     #endif
 

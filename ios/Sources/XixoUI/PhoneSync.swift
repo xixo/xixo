@@ -65,6 +65,7 @@ public final class PhoneSync: NSObject {
     override private init() {
         super.init()
         ledger = Self.load()
+        if ledger.lastTold?.contains("Domain") == true { ledger.lastTold = nil }
         memos = Self.outboxed().count
         observe()
         watchNetwork()
@@ -302,7 +303,7 @@ public final class PhoneSync: NSObject {
             try form.write(file: "file", filename: name, contentType: type, from: source, to: body)
         } catch {
             try? FileManager.default.removeItem(at: body)
-            ledger.lastTold = error.localizedDescription
+            ledger.lastTold = "The phone could not prepare an upload. It may be low on storage."
             return false
         }
 
