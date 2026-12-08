@@ -225,14 +225,15 @@ GEM
       net-pop
       net-smtp
     marcel (1.2.1)
-    masks (0.14.0)
+    masks (0.15.0)
       jwt (~> 3.1)
-    masks-server (0.16.0)
+    masks-server (0.18.0)
       bcrypt (~> 3.1.7)
       device_detector (~> 1.1)
       fido_metadata (~> 0.5)
       graphql (~> 2.6)
       jwt (~> 3.1)
+      maxmind-db (~> 1.2)
       openid_connect (~> 2.3)
       pg (~> 1.1)
       premailer-rails (~> 1.12)
@@ -245,6 +246,7 @@ GEM
       ruby-vips (~> 2.2)
       vite_rails (~> 3.0)
       webauthn (~> 3.4)
+    maxmind-db (1.5.0)
     mcp (1.12.0)
       json_schemer (>= 2.4)
     mini_mime (1.1.5)
@@ -561,8 +563,8 @@ DEPENDENCIES
   json (~> 2.21)
   jwt
   mail
-  masks (~> 0.14)
-  masks-server (~> 0.16)
+  masks (~> 0.15)
+  masks-server (~> 0.18)
   mcp
   mission_control-jobs
   net-imap
@@ -670,8 +672,9 @@ CHECKSUMS
   loofah (2.25.3) sha256=545f14eef0cc2a7de80df560530d593232b7c07e515c5c4e37532d9cb5b0185c
   mail (2.9.1) sha256=06574eca475253d6c18145dd70af80d0eb970182d55053497c5f4d797ea160e8
   marcel (1.2.1) sha256=1678e9360e32f9eafa917c80029e2f6d10b2715c66a4b87b6d0da9b9cd1f859f
-  masks (0.14.0) sha256=09cc6f79eaf4dca44ed881b3fe7b638c8c2896dde9110a2dc1e8949944b0266a
-  masks-server (0.16.0) sha256=a42971b3b1547b346ac920ccfb193ea45c1b4237d2eac713615b24527de591a4
+  masks (0.15.0) sha256=40cafbb20939b73d79cf34aa775b47e8c609feada68d215d4783dd5c15a72eba
+  masks-server (0.18.0) sha256=068dca4548dda2e1e3fb54eaa7f9415aa8a5a2f30d71467a3a12a9fe76410338
+  maxmind-db (1.5.0) sha256=b5345013d8b66bbf1ae7919bfeb631c9aeff1a901fa359dc931e78a9a7aefa37
   mcp (1.12.0) sha256=d5c987f571cae7c962083bbb7e192dff00b9a155a429ebd07390a0e8f7fc2937
   mini_mime (1.1.5) sha256=8681b7e2e4215f2a159f9400b5816d85e9d8c6c6b491e96a12797e798f8bccef
   minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
