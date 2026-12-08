@@ -38,23 +38,15 @@ struct FeedView: View {
         .toolbar {
             if let feed {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { asking = true } label: {
-                        Label("Ask about this", systemImage: "sparkles")
-                    }
-                }
-                ToolbarItem(placement: .secondaryAction) {
-                    ShareLink(item: connection.origin.appending(path: "items/\(feed.id)")) {
-                        Label("Share link", systemImage: "square.and.arrow.up")
-                    }
-                }
-                ToolbarItem(placement: .secondaryAction) {
-                    Button { draft = feed.note ?? ""; editingNote = true } label: {
-                        Label(feed.note?.isEmpty == false ? "Change the note" : "Add a note", systemImage: "square.and.pencil")
-                    }
-                }
-                ToolbarItem(placement: .secondaryAction) {
-                    Button { draft = feed.shown; renaming = true } label: {
-                        Label("Rename", systemImage: "character.cursor.ibeam")
+                    Menu {
+                        Button { draft = feed.shown; renaming = true } label: {
+                            Label("Rename", systemImage: "character.cursor.ibeam")
+                        }
+                        Button { Clipboard.copy(link(feed)) } label: {
+                            Label("Copy link", systemImage: "link")
+                        }
+                    } label: {
+                        Label("More", systemImage: "ellipsis")
                     }
                 }
             }
@@ -90,30 +82,10 @@ struct FeedView: View {
     private func loaded(_ feed: Feed) -> some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let path = feed.original?.hiresUrl ?? feed.thumbnailUrl {
-                        Picture(path: path, connection: connection)
-                            .frame(maxHeight: 320)
-                    }
-
-                    Text(feed.shown)
-                        .font(.title2.weight(.semibold))
-
-                    HStack(spacing: 6) {
-                        Label(feed.kind.label, systemImage: feed.kind.symbol)
-                        if let mime = feed.mime {
-                            Text("·")
-                            Text(mime)
-                        }
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                    Text("Added \(feed.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.footnote)
-                        .foregroundStyle(.tertiary)
-                }
-                .listRowSeparator(.hidden)
+                hero(feed)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
 
             if let summary = feed.summary, !summary.isEmpty {
@@ -180,6 +152,91 @@ struct FeedView: View {
         .navigationDestination(for: String.self) { id in
             FeedView(id: id, connection: connection)
         }
+    }
+
+    private func link(_ feed: Feed) -> URL {
+        connection.origin.appending(path: "items/\(feed.id)")
+    }
+
+    private func hero(_ feed: Feed) -> some View {
+        let look = feed.look
+
+        return VStack(alignment: .leading, spacing: 16) {
+            if let path = feed.original?.hiresUrl ?? feed.thumbnailUrl {
+                Button {
+                    if let original = feed.original { Task { await open(original) } }
+                } label: {
+                    Picture(path: path, connection: connection)
+                        .frame(maxWidth: .infinity, maxHeight: 460)
+                        .overlay(alignment: .bottomLeading) {
+                            if let badge = look.badge {
+                                Image(systemName: badge)
+                                    .font(.title3.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .shadow(color: .black.opacity(0.5), radius: 4)
+                                    .padding(12)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open \(feed.shown)")
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Label(look.name, systemImage: look.symbol)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(look.tint)
+                Text(feed.shown)
+                    .font(.title.weight(.bold))
+                    .lineLimit(4)
+                Text("Added \(feed.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 8) {
+                action("Ask", symbol: "sparkles") { asking = true }
+                ShareLink(item: link(feed)) {
+                    tile("Share", symbol: "square.and.arrow.up")
+                }
+                .buttonStyle(.borderless)
+                action(feed.note?.isEmpty == false ? "Note" : "Add note", symbol: "square.and.pencil") {
+                    draft = feed.note ?? ""
+                    editingNote = true
+                }
+                if let original = feed.original {
+                    action("Open", symbol: "arrow.up.forward.app", busy: opening == original.id) {
+                        Task { await open(original) }
+                    }
+                    .disabled(original.goneAt != nil)
+                }
+            }
+        }
+    }
+
+    private func action(_ title: String, symbol: String, busy: Bool = false, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            if busy {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 60)
+                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else {
+                tile(title, symbol: symbol)
+            }
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private func tile(_ title: String, symbol: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.title3)
+            Text(title)
+                .font(.caption.weight(.medium))
+        }
+        .foregroundStyle(.tint)
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func related(_ title: String, _ rows: [Row]) -> some View {

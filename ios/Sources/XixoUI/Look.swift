@@ -1,0 +1,134 @@
+import SwiftUI
+import XixoKit
+
+struct Look {
+    let name: String
+    let symbol: String
+    let tint: Color
+    var badge: String?
+
+    init(kind: Kind, mime: String?) {
+        let mime = mime ?? ""
+
+        switch kind {
+        case .note: self = Look(name: "Note", symbol: "note.text", tint: .yellow)
+        case .address: self = Look(name: "Link", symbol: "link", tint: .blue)
+        case .tag: self = Look(name: "Tag", symbol: "tag", tint: .green)
+        case .mime: self = Look(name: "Content type", symbol: "shippingbox", tint: .gray)
+        case .other: self = Look(name: "Item", symbol: "circle.dashed", tint: .gray)
+        case .file:
+            if mime.hasPrefix("image/") {
+                self = Look(name: "Photo", symbol: "photo", tint: .teal)
+            } else if mime.hasPrefix("video/") {
+                self = Look(name: "Video", symbol: "video", tint: .indigo, badge: "play.fill")
+            } else if mime.hasPrefix("audio/") {
+                self = Look(name: "Audio", symbol: "waveform", tint: .orange, badge: "waveform")
+            } else if mime == "application/pdf" {
+                self = Look(name: "PDF", symbol: "doc.richtext", tint: .red)
+            } else if mime.hasPrefix("text/") {
+                self = Look(name: "Text", symbol: "doc.plaintext", tint: .mint)
+            } else if mime.contains("zip") || mime.contains("tar") || mime.contains("compressed") {
+                self = Look(name: "Archive", symbol: "archivebox", tint: .brown)
+            } else {
+                self = Look(name: "File", symbol: "doc", tint: .gray)
+            }
+        }
+    }
+
+    private init(name: String, symbol: String, tint: Color, badge: String? = nil) {
+        self.name = name
+        self.symbol = symbol
+        self.tint = tint
+        self.badge = badge
+    }
+}
+
+extension Row {
+    var look: Look { Look(kind: kind, mime: mime) }
+}
+
+extension Feed {
+    var look: Look { Look(kind: kind, mime: mime) }
+}
+
+struct Day: Identifiable {
+    let id: Date
+    let title: String?
+    let rows: [Row]
+
+    static func group(_ rows: [Row], calendar: Calendar = .current) -> [Day] {
+        var days: [Day] = []
+        var current: (start: Date, rows: [Row])?
+
+        for row in rows {
+            let start = calendar.startOfDay(for: row.createdAt)
+            if current?.start == start {
+                current?.rows.append(row)
+            } else {
+                if let current { days.append(Day(id: current.start, title: named(current.start, calendar: calendar), rows: current.rows)) }
+                current = (start, [row])
+            }
+        }
+        if let current { days.append(Day(id: current.start, title: named(current.start, calendar: calendar), rows: current.rows)) }
+
+        return days
+    }
+
+    static func named(_ day: Date, calendar: Calendar) -> String {
+        if calendar.isDateInToday(day) { return "Today" }
+        if calendar.isDateInYesterday(day) { return "Yesterday" }
+        if let days = calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: .now)).day, days < 7 {
+            return day.formatted(.dateTime.weekday(.wide))
+        }
+        if calendar.isDate(day, equalTo: .now, toGranularity: .year) {
+            return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        }
+        return day.formatted(.dateTime.month(.abbreviated).day().year())
+    }
+}
+
+struct DayHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.headline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(.bar)
+    }
+}
+
+struct Poster: View {
+    let title: String
+    let look: Look
+    var compact = false
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            look.tint.opacity(0.18)
+
+            if compact {
+                Image(systemName: look.symbol)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(look.tint)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    Image(systemName: look.symbol)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(look.tint)
+                    Spacer(minLength: 6)
+                    Text(title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+    }
+}

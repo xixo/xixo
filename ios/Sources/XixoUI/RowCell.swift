@@ -7,8 +7,8 @@ struct RowCell: View {
     let connection: Connection
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Thumbnail(path: row.thumbnailUrl, connection: connection, fallback: row.kind.symbol)
+        HStack(alignment: .center, spacing: 12) {
+            Thumbnail(row: row, connection: connection)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.shown)
@@ -22,18 +22,12 @@ struct RowCell: View {
                         .lineLimit(2)
                 }
 
-                HStack(spacing: 6) {
-                    Text(row.kind.label)
-                    if let mime = row.mime {
-                        Text("·")
-                        Text(mime)
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
+                Text("\(row.look.name) · \(row.createdAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
     }
 }

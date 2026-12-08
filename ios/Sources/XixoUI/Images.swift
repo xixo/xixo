@@ -71,33 +71,30 @@ extension Image {
 }
 
 struct Thumbnail: View {
-    let path: String?
+    let row: Row
     let connection: Connection
-    let fallback: String
-    var size: CGFloat? = 52
+    var size: CGFloat = 56
 
     @State private var image: Image?
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(.quaternary)
-
             if let image {
                 image.resizable().scaledToFill()
             } else {
-                Image(systemName: fallback)
-                    .font(.system(size: (size ?? 100) * 0.3))
-                    .foregroundStyle(.secondary)
+                Poster(title: row.shown, look: row.look, compact: true)
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .task(id: path) {
-            guard let path, let data = try? await Images.shared.data(at: path, from: connection) else { return }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .task(id: row.thumbnailUrl) { image = await Remote.image(row.thumbnailUrl, connection) }
+    }
+}
 
-            image = Image(data: data)
-        }
+enum Remote {
+    static func image(_ path: String?, _ connection: Connection) async -> Image? {
+        guard let path, let data = try? await Images.shared.data(at: path, from: connection) else { return nil }
+        return Image(data: data)
     }
 }
 
@@ -131,18 +128,36 @@ struct Tile: View {
     let row: Row
     let connection: Connection
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .overlay { Thumbnail(path: row.thumbnailUrl, connection: connection, fallback: row.kind.symbol, size: nil) }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    @State private var image: Image?
 
-            Text(row.shown)
-                .font(.caption)
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-        }
-        .contentShape(Rectangle())
+    var body: some View {
+        let look = row.look
+
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if let image {
+                    image.resizable().scaledToFill().transition(.opacity)
+                } else {
+                    Poster(title: row.shown, look: look)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if image != nil, let badge = look.badge {
+                    Image(systemName: badge)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.5), radius: 3)
+                        .padding(7)
+                }
+            }
+            .clipped()
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(look.name), \(row.shown)")
+            .task(id: row.thumbnailUrl) {
+                let found = await Remote.image(row.thumbnailUrl, connection)
+                withAnimation(.easeOut(duration: 0.2)) { image = found }
+            }
     }
 }

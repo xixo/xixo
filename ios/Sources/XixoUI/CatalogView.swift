@@ -145,6 +145,10 @@ struct CatalogView: View {
         }
     }
 
+    private var days: [Day] {
+        query.isEmpty ? Day.group(rows) : [Day(id: .distantPast, title: nil, rows: rows)]
+    }
+
     private var list: some View {
         List {
             if kinds.count > 1 {
@@ -158,11 +162,22 @@ struct CatalogView: View {
             if query.isEmpty { phoneSync }
             #endif
 
-            ForEach(rows) { row in
-                NavigationLink(value: row.id) {
-                    RowCell(row: row, connection: connection)
+            ForEach(days) { day in
+                Section {
+                    ForEach(day.rows) { row in
+                        NavigationLink(value: row.id) {
+                            RowCell(row: row, connection: connection)
+                        }
+                        .contextMenu { actions(for: row) }
+                    }
+                } header: {
+                    if let title = day.title {
+                        Text(title)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .textCase(nil)
+                    }
                 }
-                .contextMenu { actions(for: row) }
             }
 
             if hasMore { more }
@@ -172,29 +187,36 @@ struct CatalogView: View {
 
     private var tiles: some View {
         ScrollView {
-            if kinds.count > 1 {
-                filters.padding(.vertical, 4)
-            }
+            VStack(spacing: 10) {
+                if kinds.count > 1 { filters }
 
-            if !query.isEmpty {
-                askInstead.padding(.horizontal)
+                if !query.isEmpty {
+                    askInstead.padding(.horizontal)
+                }
+                #if os(iOS)
+                if query.isEmpty {
+                    phoneSync.padding(.horizontal)
+                }
+                #endif
             }
-            #if os(iOS)
-            if query.isEmpty {
-                phoneSync.padding(.horizontal)
-            }
-            #endif
+            .padding(.vertical, 4)
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 12) {
-                ForEach(rows) { row in
-                    NavigationLink(value: row.id) {
-                        Tile(row: row, connection: connection)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2,
+                      pinnedViews: [.sectionHeaders]) {
+                ForEach(days) { day in
+                    Section {
+                        ForEach(day.rows) { row in
+                            NavigationLink(value: row.id) {
+                                Tile(row: row, connection: connection)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu { actions(for: row) }
+                        }
+                    } header: {
+                        if let title = day.title { DayHeader(title: title) }
                     }
-                    .buttonStyle(.plain)
-                    .contextMenu { actions(for: row) }
                 }
             }
-            .padding(.horizontal)
 
             if hasMore { more.padding() }
         }
