@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.10.0](https://github.com/xixo/xixo/compare/server-v0.9.0...server-v0.10.0) (2026-12-08)
+
+
+### Features
+
+* **ios:** items appear in Spotlight, and an item's note and title change from its page ([a18ef9c](https://github.com/xixo/xixo/commit/a18ef9c975a419536c82c26514bd3f83959e0921))
+* **ios:** pages the app opens in its browser view are signed in as you ([233d3a5](https://github.com/xixo/xixo/commit/233d3a5844c25be9c07cde0ac3433221cf84c945))
+* **ios:** phone sync can upload over cellular data when you turn it on ([7eadd4f](https://github.com/xixo/xixo/commit/7eadd4f5526bd91f2c1fd2898274b05380c60328))
+* **ios:** phone sync shows as a card with a progress ring, what it waits for, and one action ([20ffc63](https://github.com/xixo/xixo/commit/20ffc63b9f8cdb19bb4d91b757b2c60d0b6c1091))
+* **ios:** pressing an item in the catalog offers Ask about this, Share link, and Copy link ([39698f8](https://github.com/xixo/xixo/commit/39698f897a9ca4c576fdecf7036d871ff07134bb))
+* **ios:** the app icon offers Ask, Scan, Note, and Link, and the catalog opens from the last page it saw ([5277837](https://github.com/xixo/xixo/commit/527783761d928b711604841a2b9b5e22457f9aaa))
+* **ios:** the app opens xixo's settings and resources in a browser view ([af383e1](https://github.com/xixo/xixo/commit/af383e10c3a92eb71f6597520dd1b8ac0e66c47f))
+* **ios:** the Ask tab keeps the questions this phone asked and reopens each thread ([04bb6db](https://github.com/xixo/xixo/commit/04bb6dbd09fea7299a875943bcd538e83c0f47a0))
+* **ios:** the catalog shows as a grid of pictures, and pictures stay on the phone between launches ([2fad6c8](https://github.com/xixo/xixo/commit/2fad6c8829a8e28f492a7fa144d705114099aad6))
+* **ios:** the phone scans documents, filters the catalog by type, and answers Siri and Shortcuts ([0d0dd75](https://github.com/xixo/xixo/commit/0d0dd75c3d87955ea7d6ec5570eb0cdd55ee8dac))
+* **ios:** the phone syncs its photos, videos, and voice memos to a folder you pick ([bca89a3](https://github.com/xixo/xixo/commit/bca89a3b944451f47b2b69f4fdb50c1cf2147c60))
+* **ios:** the phone takes a photo straight into xixo, remembers recent searches, and hands a search to Ask ([f9695ba](https://github.com/xixo/xixo/commit/f9695ba9955c94caa0e226360152075fe9407ed6))
+* **ios:** widgets, Control Center buttons, and xixo:// links open Ask, Scan, Note, and Photos ([a384aa9](https://github.com/xixo/xixo/commit/a384aa913089790f250a3422571c6e5cd1b3c301))
+* **server:** an upload can name the resource it is stored in ([5f01192](https://github.com/xixo/xixo/commit/5f01192b91d97d82a4f487d95ad66022ba995341))
+* **server:** pages the iPhone app opens arrive signed in, on masks 0.15 and masks-server 0.18 ([8ebbe3d](https://github.com/xixo/xixo/commit/8ebbe3d761704953ca11524fb61776b66e3ffa84))
+
+
+### Fixes
+
+* **deps:** websocket-driver 0.9.2 closes two memory exhaustion advisories ([431c669](https://github.com/xixo/xixo/commit/431c66924ae345ed29728252a4217002b7aaff47))
+* **ios:** an item's edits compile under the Swift on the CI runner ([aa6837f](https://github.com/xixo/xixo/commit/aa6837fe0f0cac86d4d08186a64c051b04462397))
+* **ios:** phone sync stops on a run of failed photos, says it waits for Wi-Fi, and never gives up on a photo because of an outage ([1e50482](https://github.com/xixo/xixo/commit/1e50482c3726200bd6b399f37231f7cc059bedb2))
+* **ios:** photo backup exports a photo off the main actor by its identifier ([d47bd6b](https://github.com/xixo/xixo/commit/d47bd6b18935016d6e2025e3d69c90c859eb0aeb))
+* **ios:** Resources, Settings, and Open xixo open from the account menu ([835bb79](https://github.com/xixo/xixo/commit/835bb7961650f0f2793f6d60a6f51aedbcc02939))
+* **ios:** sign-in verifies the ID token masks issues against its published keys ([501ad47](https://github.com/xixo/xixo/commit/501ad4778d94d1dbe75f4937ad74ebf26955c1da))
+* **ios:** the share result text is built in steps the CI compiler can type-check ([11052ae](https://github.com/xixo/xixo/commit/11052ae5261e523450cf9c0215ea4e2195216c15))
+* **ios:** the share sheet reads a shared file's name before loading it, so it compiles under CI's Swift ([2e19467](https://github.com/xixo/xixo/commit/2e194675c17ae5739fd56d0a71baf7f42a5655f8))
+* **server:** an item without a thumbnail shows its preview in the catalog ([c8d2266](https://github.com/xixo/xixo/commit/c8d2266917868e3d2e05d86ed4f7806e2ee807fd))
+* **web:** the channel switcher on the server card is wide enough for its words ([4e3c87e](https://github.com/xixo/xixo/commit/4e3c87ec2d724c68f2d8c06beb84c359fc38ffec))
+
+
+### Performance
+
+* **server:** an uploaded picture has a thumbnail within seconds instead of after analysis ([41ef82f](https://github.com/xixo/xixo/commit/41ef82f7257bff32660772b39d6be477eb57f167))
+
 ## [0.9.0](https://github.com/xixo/xixo/compare/server-v0.8.0...server-v0.9.0) (2026-12-07)
 
 
