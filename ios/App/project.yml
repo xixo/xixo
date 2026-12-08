@@ -67,6 +67,7 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - network.xixo.app.photos
           - network.xixo.app.sync
+          - network.xixo.app.sync.continued.*
         NSCameraUsageDescription: xixo uses the camera to scan documents into your catalog.
         NSPhotoLibraryUsageDescription: xixo reads the photos you pick, and syncs your library when you turn on photo sync.
         NSMicrophoneUsageDescription: xixo records voice memos into your catalog.

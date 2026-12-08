@@ -4,6 +4,7 @@ import Foundation
 import Network
 import Observation
 import Photos
+import UIKit
 import UniformTypeIdentifiers
 import Masks
 import XixoKit
@@ -18,6 +19,10 @@ public final class PhoneSync: NSObject {
     public static let batch = 40
     static let overnightBatch = 300
     static let attempts = 3
+    static let exports = 4
+    static let parallel = 6
+    static let continuedPrefix = "network.xixo.app.sync.continued"
+    static let stalled: Duration = .seconds(120)
 
     struct Ledger: Codable {
         var since: Date?
@@ -46,9 +51,12 @@ public final class PhoneSync: NSObject {
 
     @ObservationIgnored var connection: Connection?
     @ObservationIgnored private var held: URLSession?
+    @ObservationIgnored private var heldDirect: URLSession?
+    @ObservationIgnored private var draining = false
     @ObservationIgnored private var finishedBackgroundEvents: (() -> Void)?
     @ObservationIgnored private let path = NWPathMonitor()
     @ObservationIgnored private var again = false
+    @ObservationIgnored private var continuing = false
     @ObservationIgnored private var observing = false
 
     private var session: URLSession {
@@ -61,6 +69,18 @@ public final class PhoneSync: NSObject {
         held = made
         return made
     }
+
+    private var direct: URLSession {
+        if let heldDirect { return heldDirect }
+        let configuration = URLSessionConfiguration.default
+        configuration.allowsCellularAccess = true
+        configuration.timeoutIntervalForRequest = 300
+        let made = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+        heldDirect = made
+        return made
+    }
+
+    private var awake: Bool { draining || UIApplication.shared.applicationState == .active }
 
     override private init() {
         super.init()
@@ -92,6 +112,7 @@ public final class PhoneSync: NSObject {
         cellular = on
         UserDefaults.standard.set(on, forKey: "syncCellular")
         held?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+        heldDirect?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
         Task { await sync() }
     }
 
@@ -125,6 +146,7 @@ public final class PhoneSync: NSObject {
         waiting = 0
         save()
         held?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+        heldDirect?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
         try? FileManager.default.removeItem(at: Self.outbox)
         try? FileManager.default.removeItem(at: Self.bodies)
         memos = 0
@@ -161,6 +183,69 @@ public final class PhoneSync: NSObject {
         }
     }
 
+    func keepGoing() {
+        guard #available(iOS 26, *), !continuing, canSend, waiting + memos > Self.batch else { return }
+
+        let identifier = "\(Self.continuedPrefix).\(UUID().uuidString)"
+        let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
+            MainActor.assumeIsolated {
+                guard let task = task as? BGContinuedProcessingTask else { return task.setTaskCompleted(success: false) }
+                PhoneSync.shared.drain(task)
+            }
+        }
+        guard registered else { return }
+
+        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: "Syncing this phone", subtitle: left)
+        request.strategy = .fail
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            continuing = true
+        } catch {
+            continuing = false
+        }
+    }
+
+    private var left: String {
+        let count = waiting + memos
+        return count == 1 ? "1 item left" : "\(count.formatted()) items left"
+    }
+
+    @available(iOS 26, *)
+    private func drain(_ task: BGContinuedProcessingTask) {
+        let total = waiting + memos + inFlight
+        let doneBefore = ledger.done.count
+        task.progress.totalUnitCount = Int64(max(total, 1))
+
+        draining = true
+        let work = Task { @MainActor in
+            var moved = ContinuousClock.now
+            var lastDone = doneBefore
+
+            while !Task.isCancelled, canSend, waiting + memos + inFlight > 0 {
+                await sync()
+                if ledger.done.count != lastDone {
+                    lastDone = ledger.done.count
+                    moved = .now
+                }
+                if ContinuousClock.now - moved > Self.stalled { break }
+                task.progress.completedUnitCount = Int64(min(max(lastDone - doneBefore, 0), total))
+                task.updateTitle("Syncing this phone", subtitle: left)
+                try? await Task.sleep(for: .seconds(3))
+            }
+
+            continuing = false
+            draining = false
+            task.setTaskCompleted(success: waiting + memos == 0)
+        }
+        task.expirationHandler = {
+            work.cancel()
+            Task { @MainActor in
+                PhoneSync.shared.continuing = false
+                PhoneSync.shared.draining = false
+            }
+        }
+    }
+
     public func handleBackgroundEvents(completion: @escaping () -> Void) {
         finishedBackgroundEvents = completion
         _ = session
@@ -177,7 +262,14 @@ public final class PhoneSync: NSObject {
         guard let connection = connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain) else { return }
         self.connection = connection
 
-        let flying = await Set(session.allTasks.compactMap { Sent(description: $0.taskDescription) })
+        var queued = await session.allTasks
+        if awake {
+            let stuck = queued.filter { $0.state == .running && $0.countOfBytesSent == 0 }
+            stuck.forEach { $0.cancel() }
+            queued.removeAll { stuck.contains($0) }
+        }
+        let all = queued + (await heldDirect?.allTasks ?? [])
+        let flying = Set(all.compactMap { Sent(description: $0.taskDescription) })
         inFlight = flying.count
 
         let outboxed = Self.outboxed().filter { !flying.contains(Sent.memo($0.lastPathComponent)) }
@@ -192,7 +284,7 @@ public final class PhoneSync: NSObject {
         }
         waiting = fresh.count
 
-        let room = max(batch - inFlight, 0)
+        let room = max((awake ? Self.parallel : batch) - inFlight, 0)
         guard room > 0, !outboxed.isEmpty || !fresh.isEmpty else { return }
 
         let token: String
@@ -217,22 +309,30 @@ public final class PhoneSync: NSObject {
         }
 
         var misses: [String] = []
-        for identifier in fresh where sent < room && canSend {
-            guard !Task.isCancelled else { break }
-            switch await enqueue(photo: identifier, into: destination, connection: connection, token: token) {
-            case .sent:
-                sent += 1
-                misses = []
-            case .gone:
-                misses = []
-            case .missed:
-                misses.append(identifier)
-            }
-            if misses.count >= Self.attempts {
-                misses.forEach(unstrike)
-                ledger.later = (ledger.later ?? []).union(misses)
-                ledger.lastTold = "The phone could not read its photos just now. Syncing tries again later."
-                break
+        var queue = fresh[...]
+        exporting: while sent < room, canSend, !queue.isEmpty, !Task.isCancelled {
+            let group = Array(queue.prefix(min(Self.exports, room - sent)))
+            queue = queue.dropFirst(group.count)
+
+            let prepared = await Self.prepare(group)
+
+            for found in prepared {
+                let identifier = found.identifier
+                switch enqueue(found, into: destination, connection: connection, token: token) {
+                case .sent:
+                    sent += 1
+                    misses = []
+                case .gone:
+                    misses = []
+                case .missed:
+                    misses.append(identifier)
+                }
+                if misses.count >= Self.attempts {
+                    misses.forEach(unstrike)
+                    ledger.later = (ledger.later ?? []).union(misses)
+                    ledger.lastTold = "The phone could not read its photos just now. Syncing tries again later."
+                    break exporting
+                }
             }
         }
 
@@ -271,23 +371,52 @@ public final class PhoneSync: NSObject {
         ledger.failed[identifier] = strikes > 1 ? strikes - 1 : nil
     }
 
-    private func enqueue(photo identifier: String, into destination: String?, connection: Connection, token: String) async -> Outcome {
-        try? FileManager.default.createDirectory(at: Self.bodies, withIntermediateDirectories: true)
-        let original = Self.bodies.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: original) }
+    struct Prepared: Sendable {
+        let index: Int
+        let identifier: String
+        let file: URL
+        let exported: Exported?
+        let failed: Bool
+    }
 
-        do {
-            guard let exported = try await Self.export(identifier, to: original) else {
-                ledger.failed[identifier, default: 0] = Self.attempts
-                return .gone
+    nonisolated static func prepare(_ identifiers: [String]) async -> [Prepared] {
+        try? FileManager.default.createDirectory(at: bodies, withIntermediateDirectories: true)
+
+        return await withTaskGroup(of: Prepared.self, returning: [Prepared].self) { tasks in
+            for (index, identifier) in identifiers.enumerated() {
+                tasks.addTask {
+                    let file = bodies.appending(path: UUID().uuidString)
+                    do {
+                        return Prepared(index: index, identifier: identifier, file: file,
+                                        exported: try await export(identifier, to: file), failed: false)
+                    } catch {
+                        return Prepared(index: index, identifier: identifier, file: file, exported: nil, failed: true)
+                    }
+                }
             }
-            let queued = enqueue(original, named: exported.filename, type: exported.type, path: Phone.path(.photos, exported.filename, at: exported.taken),
-                                 into: destination, as: .photo(identifier), connection: connection, token: token)
-            return queued ? .sent : .missed
-        } catch {
+            var found: [Prepared] = []
+            for await prepared in tasks { found.append(prepared) }
+            return found.sorted { $0.index < $1.index }
+        }
+    }
+
+    private func enqueue(_ prepared: Prepared, into destination: String?, connection: Connection, token: String) -> Outcome {
+        defer { try? FileManager.default.removeItem(at: prepared.file) }
+        let identifier = prepared.identifier
+
+        if prepared.failed {
             ledger.failed[identifier, default: 0] += 1
             return .missed
         }
+        guard let exported = prepared.exported else {
+            ledger.failed[identifier, default: 0] = Self.attempts
+            return .gone
+        }
+
+        let queued = enqueue(prepared.file, named: exported.filename, type: exported.type,
+                             path: Phone.path(.photos, exported.filename, at: exported.taken),
+                             into: destination, as: .photo(identifier), connection: connection, token: token)
+        return queued ? .sent : .missed
     }
 
     private func enqueue(_ source: URL, named name: String, type: String, path: String, into destination: String?,
@@ -314,7 +443,7 @@ public final class PhoneSync: NSObject {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.allowsCellularAccess = cellular
 
-        let task = session.uploadTask(with: request, fromFile: body)
+        let task = (awake ? direct : session).uploadTask(with: request, fromFile: body)
         task.taskDescription = sent.description(body: body.lastPathComponent)
         task.resume()
         inFlight += 1
@@ -341,18 +470,21 @@ public final class PhoneSync: NSObject {
             ledger.lastTold = nil
         case (401, _)?:
             ledger.lastTold = "xixo refused the sign-in. Open xixo to sign in again."
+        case (nil, _)?:
+            ledger.lastTold = "An upload did not reach xixo. Syncing tries it again."
         case (_, .photo(let identifier))?:
             ledger.failed[identifier, default: 0] += 1
-            ledger.lastTold = status.map { "xixo answered \($0) to a photo." } ?? "An upload did not reach xixo."
+            ledger.lastTold = status.map { "xixo answered \($0) to a photo." }
         case (_, .memo)?:
-            ledger.lastTold = status.map { "xixo answered \($0) to a voice memo." } ?? "An upload did not reach xixo."
+            ledger.lastTold = status.map { "xixo answered \($0) to a voice memo." }
         }
 
         save()
 
+        let stale = ledger.lastRunAt.map { $0.timeIntervalSinceNow < -120 } ?? true
+        if inFlight <= Self.batch / 2, status != 401 || stale, waiting > 0 || memos > 0 { Task { await sync() } }
+
         if inFlight == 0 {
-            let stale = ledger.lastRunAt.map { $0.timeIntervalSinceNow < -120 } ?? true
-            if status != 401 || stale, waiting > 0 || memos > 0 { Task { await sync() } }
             if let finishedBackgroundEvents {
                 self.finishedBackgroundEvents = nil
                 finishedBackgroundEvents()
@@ -372,14 +504,17 @@ public final class PhoneSync: NSObject {
                                         since as NSDate, PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         let fetched = PHAsset.fetchAssets(with: options)
-        var identifiers: [String] = []
-        identifiers.reserveCapacity(fetched.count)
-        fetched.enumerateObjects { asset, _, _ in identifiers.append(asset.localIdentifier) }
-        return identifiers
+        var photos: [String] = []
+        var videos: [String] = []
+        photos.reserveCapacity(fetched.count)
+        fetched.enumerateObjects { asset, _, _ in
+            if asset.mediaType == .video { videos.append(asset.localIdentifier) } else { photos.append(asset.localIdentifier) }
+        }
+        return photos + videos
     }
 
     static var outbox: URL { URL.applicationSupportDirectory.appending(path: "Outbox", directoryHint: .isDirectory) }
-    static var bodies: URL { URL.cachesDirectory.appending(path: "Uploads", directoryHint: .isDirectory) }
+    nonisolated static var bodies: URL { URL.cachesDirectory.appending(path: "Uploads", directoryHint: .isDirectory) }
 
     static func outboxed() -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: outbox, includingPropertiesForKeys: nil)) ?? []).sorted { $0.path < $1.path }

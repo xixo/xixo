@@ -2,6 +2,9 @@ import Foundation
 import Masks
 import Observation
 import XixoKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @MainActor
 @Observable
@@ -97,6 +100,7 @@ public final class Store {
         if case .signedIn(let connection) = stage { PhoneSync.shared.connection = connection }
         if retrying { PhoneSync.shared.retry() }
         await PhoneSync.shared.sync()
+        if UIApplication.shared.applicationState == .active { PhoneSync.shared.keepGoing() }
         #endif
     }
 
