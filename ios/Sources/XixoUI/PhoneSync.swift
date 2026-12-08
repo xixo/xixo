@@ -1,6 +1,7 @@
 #if os(iOS)
 import BackgroundTasks
 import Foundation
+import Network
 import Observation
 import Photos
 import UniformTypeIdentifiers
@@ -24,6 +25,7 @@ public final class PhoneSync: NSObject {
         var failed: [String: Int] = [:]
         var lastRunAt: Date?
         var lastTold: String?
+        var later: Set<String>?
     }
 
     private(set) var ledger = Ledger()
@@ -31,14 +33,17 @@ public final class PhoneSync: NSObject {
     private(set) var waiting = 0
     private(set) var memos = 0
     private(set) var authorized = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    private(set) var running = false
+    private(set) var onWiFi = true
 
     var photos: Bool { ledger.since != nil }
     var busy: Bool { inFlight > 0 || waiting > 0 || memos > 0 }
+    var moving: Bool { running || (inFlight > 0 && onWiFi) }
 
     @ObservationIgnored var connection: Connection?
     @ObservationIgnored private var held: URLSession?
     @ObservationIgnored private var finishedBackgroundEvents: (() -> Void)?
-    @ObservationIgnored private var syncing = false
+    @ObservationIgnored private let path = NWPathMonitor()
     @ObservationIgnored private var again = false
     @ObservationIgnored private var observing = false
 
@@ -58,6 +63,21 @@ public final class PhoneSync: NSObject {
         ledger = Self.load()
         memos = Self.outboxed().count
         observe()
+        watchNetwork()
+    }
+
+    private func watchNetwork() {
+        path.pathUpdateHandler = { [weak self] update in
+            let wifi = update.status == .satisfied && !update.usesInterfaceType(.cellular)
+            Task { @MainActor in self?.reached(wifi: wifi) }
+        }
+        path.start(queue: .global(qos: .utility))
+    }
+
+    private func reached(wifi: Bool) {
+        guard wifi != onWiFi else { return }
+        onWiFi = wifi
+        if wifi, waiting > 0 || memos > 0 { Task { await sync() } }
     }
 
     func turnOnPhotos() async -> Bool {
@@ -70,6 +90,13 @@ public final class PhoneSync: NSObject {
         observe()
         schedule()
         return true
+    }
+
+    func retry() {
+        ledger.failed = [:]
+        ledger.later = nil
+        ledger.lastTold = nil
+        save()
     }
 
     func turnOffPhotos() {
@@ -125,10 +152,10 @@ public final class PhoneSync: NSObject {
     }
 
     public func sync(batch: Int = batch) async {
-        guard !syncing else { again = true; return }
-        syncing = true
+        guard !running else { again = true; return }
+        running = true
         defer {
-            syncing = false
+            running = false
             if again { again = false; Task { await sync(batch: batch) } }
         }
 
@@ -144,7 +171,9 @@ public final class PhoneSync: NSObject {
         var fresh: [String] = []
         if photos, authorized == .authorized || authorized == .limited {
             let skipping = ledger.done.union(ledger.failed.filter { $0.value >= Self.attempts }.keys)
-            fresh = Self.assets(since: ledger.since ?? .distantPast).filter { !skipping.contains($0) && !flying.contains(Sent.photo($0)) }
+            let later = ledger.later ?? []
+            let found = Self.assets(since: ledger.since ?? .distantPast).filter { !skipping.contains($0) && !flying.contains(Sent.photo($0)) }
+            fresh = found.filter { !later.contains($0) } + found.filter { later.contains($0) }
         }
         waiting = fresh.count
 
@@ -172,9 +201,24 @@ public final class PhoneSync: NSObject {
             }
         }
 
-        for identifier in fresh where sent < room {
+        var misses: [String] = []
+        for identifier in fresh where sent < room && onWiFi {
             guard !Task.isCancelled else { break }
-            if await enqueue(photo: identifier, into: destination, connection: connection, token: token) { sent += 1 }
+            switch await enqueue(photo: identifier, into: destination, connection: connection, token: token) {
+            case .sent:
+                sent += 1
+                misses = []
+            case .gone:
+                misses = []
+            case .missed:
+                misses.append(identifier)
+            }
+            if misses.count >= Self.attempts {
+                misses.forEach(unstrike)
+                ledger.later = (ledger.later ?? []).union(misses)
+                ledger.lastTold = "The phone could not read its photos just now. Syncing tries again later."
+                break
+            }
         }
 
         ledger.lastRunAt = .now
@@ -203,7 +247,16 @@ public final class PhoneSync: NSObject {
                         taken: asset.creationDate ?? .now)
     }
 
-    private func enqueue(photo identifier: String, into destination: String?, connection: Connection, token: String) async -> Bool {
+    enum Outcome {
+        case sent, gone, missed
+    }
+
+    private func unstrike(_ identifier: String) {
+        guard let strikes = ledger.failed[identifier] else { return }
+        ledger.failed[identifier] = strikes > 1 ? strikes - 1 : nil
+    }
+
+    private func enqueue(photo identifier: String, into destination: String?, connection: Connection, token: String) async -> Outcome {
         try? FileManager.default.createDirectory(at: Self.bodies, withIntermediateDirectories: true)
         let original = Self.bodies.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: original) }
@@ -211,14 +264,14 @@ public final class PhoneSync: NSObject {
         do {
             guard let exported = try await Self.export(identifier, to: original) else {
                 ledger.failed[identifier, default: 0] = Self.attempts
-                return false
+                return .gone
             }
-            return enqueue(original, named: exported.filename, type: exported.type, path: Phone.path(.photos, exported.filename, at: exported.taken),
-                           into: destination, as: .photo(identifier), connection: connection, token: token)
+            let queued = enqueue(original, named: exported.filename, type: exported.type, path: Phone.path(.photos, exported.filename, at: exported.taken),
+                                 into: destination, as: .photo(identifier), connection: connection, token: token)
+            return queued ? .sent : .missed
         } catch {
             ledger.failed[identifier, default: 0] += 1
-            ledger.lastTold = error.localizedDescription
-            return false
+            return .missed
         }
     }
 
@@ -261,10 +314,13 @@ public final class PhoneSync: NSObject {
         case (200, .photo(let identifier)), (202, .photo(let identifier)):
             ledger.done.insert(identifier)
             ledger.failed[identifier] = nil
+            ledger.later?.remove(identifier)
+            ledger.lastTold = nil
             waiting = max(waiting - 1, 0)
         case (200, .memo(let name)), (202, .memo(let name)):
             try? FileManager.default.removeItem(at: Self.outbox.appending(path: name))
             memos = Self.outboxed().count
+            ledger.lastTold = nil
         case (401, _):
             ledger.lastTold = "xixo refused the sign-in. Open xixo to sign in again."
         case (_, .photo(let identifier)):
@@ -277,7 +333,8 @@ public final class PhoneSync: NSObject {
         save()
 
         if inFlight == 0 {
-            if status != 401, waiting > 0 || memos > 0 { Task { await sync() } }
+            let stale = ledger.lastRunAt.map { $0.timeIntervalSinceNow < -120 } ?? true
+            if status != 401 || stale, waiting > 0 || memos > 0 { Task { await sync() } }
             if let finishedBackgroundEvents {
                 self.finishedBackgroundEvents = nil
                 finishedBackgroundEvents()

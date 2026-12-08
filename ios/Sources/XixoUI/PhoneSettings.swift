@@ -109,6 +109,7 @@ struct PhoneSettings: View {
         let sync = PhoneSync.shared
 
         if sync.photos || sync.memos > 0 {
+            if !sync.onWiFi { LabeledContent("Network", value: "Waiting for Wi-Fi") }
             if sync.inFlight > 0 { LabeledContent("Uploading", value: "\(sync.inFlight)") }
             if sync.waiting > 0 { LabeledContent("Waiting", value: sync.waiting.formatted()) }
             if sync.memos > 0 { LabeledContent("Voice memos waiting", value: "\(sync.memos)") }
@@ -119,7 +120,8 @@ struct PhoneSettings: View {
             if let told = sync.ledger.lastTold {
                 Text(told).font(.footnote).foregroundStyle(.red)
             }
-            Button("Sync now") { Task { await store.syncPhone() } }
+            Button("Sync now") { Task { await store.syncPhone(retrying: true) } }
+                .disabled(sync.running)
         } else if sync.authorized == .denied {
             Text("Allow xixo to read your photos in Settings to sync them.")
                 .font(.footnote)

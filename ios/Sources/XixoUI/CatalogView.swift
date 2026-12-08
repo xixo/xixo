@@ -206,10 +206,23 @@ struct CatalogView: View {
         let sync = PhoneSync.shared
 
         if sync.busy {
-            HStack(spacing: 10) {
-                ProgressView()
-                Text(syncing(sync)).font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    if sync.moving {
+                        ProgressView()
+                    } else {
+                        Image(systemName: sync.onWiFi ? "pause.circle" : "wifi.slash").foregroundStyle(.secondary)
+                    }
+                    Text(syncing(sync)).font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    if !sync.moving && sync.onWiFi {
+                        Button("Sync now") { Task { await store.syncPhone(retrying: true) } }
+                            .font(.subheadline)
+                    }
+                }
+                if !sync.moving, let told = sync.ledger.lastTold {
+                    Text(told).font(.footnote).foregroundStyle(.secondary)
+                }
             }
         } else if !sync.photos && !syncOffered {
             VStack(alignment: .leading, spacing: 10) {
@@ -237,7 +250,8 @@ struct CatalogView: View {
         if sync.waiting > 0 { parts.append("\(sync.waiting.formatted()) photos to sync") }
         if sync.memos > 0 { parts.append(sync.memos == 1 ? "1 voice memo" : "\(sync.memos) voice memos") }
         if parts.isEmpty { parts.append("Uploading \(sync.inFlight)") }
-        return parts.joined(separator: ", ")
+        let summary = parts.joined(separator: ", ")
+        return sync.onWiFi ? summary : "Waiting for Wi-Fi. " + summary
     }
     #endif
 

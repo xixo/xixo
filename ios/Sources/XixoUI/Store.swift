@@ -92,9 +92,10 @@ public final class Store {
         return true
     }
 
-    public func syncPhone() async {
+    public func syncPhone(retrying: Bool = false) async {
         #if os(iOS)
         if case .signedIn(let connection) = stage { PhoneSync.shared.connection = connection }
+        if retrying { PhoneSync.shared.retry() }
         await PhoneSync.shared.sync()
         #endif
     }
