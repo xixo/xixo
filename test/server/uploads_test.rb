@@ -68,6 +68,40 @@ class UploadsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an uploaded picture has a thumbnail before analysis reaches it" do
+    require "vips"
+    picture = Vips::Image.black(1600, 1200).jpegsave_buffer
+
+    assert_enqueued_jobs 1, only: RenderThumbnailJob do
+      upload "lake.jpg", picture
+    end
+    perform_enqueued_jobs(only: RenderThumbnailJob)
+
+    Tenant.switch(@tenant) do
+      feed = Feed.find(response.parsed_body["feed_id"])
+      thumbnail = feed.references.in_role(Reference::THUMBNAIL).sole
+      kept = Vips::Image.new_from_buffer(thumbnail.resource.download(thumbnail.locator).read, "")
+
+      assert feed.staged?
+      assert_equal "image/jpeg", thumbnail.mime
+      assert_equal 320, kept.width
+      assert_equal 240, kept.height
+    end
+  end
+
+  test "an upload that is not a picture, or is not one vips can read, has no quick thumbnail" do
+    assert_no_enqueued_jobs only: RenderThumbnailJob do
+      upload "march.txt", "contents of march"
+    end
+
+    upload "broken.heic", "not a picture at all"
+    perform_enqueued_jobs(only: RenderThumbnailJob)
+
+    Tenant.switch(@tenant) do
+      assert_empty Reference.in_role(Reference::THUMBNAIL)
+    end
+  end
+
   test "an upload that names a resource is stored there instead of default storage" do
     phone = @allowed + "phone"
     phone.mkpath

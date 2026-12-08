@@ -38,6 +38,11 @@ app sends each photo, video, and voice memo this way to the folder its sync sett
 xixo answers `202` before any byte reaches a resource. Staged bytes wait in Active Storage, in the
 service `XIXO_STAGING_SERVICE` names in production.
 
+A staged JPEG, PNG, WebP, GIF, HEIC, HEIF, or AVIF of up to 100 MB has a thumbnail within seconds.
+The server renders it from the staged bytes, two at a time, ahead of sync and export work. Analysis
+replaces it with its own thumbnail when it finishes. Videos and other files show a thumbnail once
+analysis renders one.
+
 | Case | Result |
 | --- | --- |
 | any upload | the mime type comes from the path's extension, and the declared type is ignored |

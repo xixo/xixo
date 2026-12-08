@@ -37,6 +37,8 @@ class Intake
 
       return Landed.new(feed: feed) if staged.nil?
 
+      RenderThumbnailJob.perform_later(feed.id) if QuickThumbnail.wanted?(type, size)
+
       Landed.new(feed: feed, staged: staged, analysis: feed.analyze!(cause: cause))
     end
 
