@@ -31,9 +31,18 @@ public struct XixoRoot: View {
     let store: Store
 
     @Environment(\.scenePhase) private var scenePhase
+    private let lock = AppLock.shared
 
     public init(store: Store) {
         self.store = store
+    }
+
+    private var signedIn: Bool {
+        if case .signedIn = store.stage { true } else { false }
+    }
+
+    private var covered: Bool {
+        signedIn && lock.on && (lock.locked || scenePhase != .active)
     }
 
     public var body: some View {
@@ -57,8 +66,19 @@ public struct XixoRoot: View {
                 .id(ObjectIdentifier(connection))
             }
         }
+        #if !os(iOS)
+        .overlay { if covered { LockCover(lock: lock, asleep: scenePhase != .active) } }
+        #endif
         .environment(store)
         .task { store.restore() }
+        .onChange(of: signedIn && scenePhase == .active, initial: true) { _, awake in
+            if awake { Task { await lock.returned() } }
+        }
+        #if os(iOS)
+        .onChange(of: [covered, scenePhase != .active], initial: true) { _, state in
+            LockWindow.shared.show(state[0], asleep: state[1])
+        }
+        #endif
         .onOpenURL { store.open($0) }
         #if os(iOS)
         .onChange(of: Launch.shared.route, initial: true) { _, route in
@@ -74,6 +94,7 @@ public struct XixoRoot: View {
         #endif
         #if os(iOS)
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { lock.left() }
             if phase == .active, case .signedIn = store.stage {
                 Task { await store.syncPhone() }
             }
