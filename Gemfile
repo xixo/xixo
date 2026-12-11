@@ -11,20 +11,20 @@ gem "mcp"
 
 masks_client = ENV["MASKS_CLIENT_PATH"].to_s
 
-if File.file?(File.join(masks_client, "masks.gemspec"))
-  gem "masks", path: masks_client
+if File.file?(File.join(masks_client, "masks-client.gemspec"))
+  gem "masks-client", path: masks_client
 elsif Bundler.default_gemfile.basename.to_s == "Gemfile.local"
-  gem "masks", path: "../masks/client"
+  gem "masks-client", path: "../masks/client"
 else
-  gem "masks", "~> 0.15"
+  gem "masks-client", "~> 0.17"
 end
 
-masks_server = ENV["MASKS_SERVER_PATH"].to_s
+masks_engine = ENV["MASKS_SERVER_PATH"].to_s
 
-if File.file?(File.join(masks_server, "masks-server.gemspec"))
-  gem "masks-server", path: masks_server, require: false
+if File.file?(File.join(masks_engine, "masks.gemspec"))
+  gem "masks", path: masks_engine, require: false
 else
-  gem "masks-server", "~> 0.18", require: false
+  gem "masks", "~> 0.20", require: false
 end
 
 gem "vite_rails"

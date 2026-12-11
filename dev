@@ -75,7 +75,7 @@ end
 def masks_assets!
   engine = File.expand_path(ENV.fetch("MASKS_SERVER_DIR", "../masks/engine"), ROOT)
 
-  return unless File.file?(File.join(engine, "masks-server.gemspec"))
+  return unless File.file?(File.join(engine, "masks.gemspec"))
   return if File.file?(File.join(engine, "public/masks-assets/.vite/manifest.json"))
 
   die("The masks engine at #{engine} has no built assets, so the built-in masks cannot render a page. " \

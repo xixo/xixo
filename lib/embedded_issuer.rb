@@ -24,7 +24,7 @@ module EmbeddedIssuer
   end
 
   def migrations
-    File.join(Gem.loaded_specs.fetch("masks-server").full_gem_path, "db/migrate")
+    File.join(Gem.loaded_specs.fetch("masks").full_gem_path, "db/migrate")
   end
 
   def url(origin)
