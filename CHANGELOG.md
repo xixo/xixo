@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.11.0](https://github.com/xixo/xixo/compare/server-v0.10.0...server-v0.11.0) (2026-12-11)
+
+
+### Features
+
+* **ios:** the catalog is an edge-to-edge photo grid by day, and an item opens on its picture with actions under it ([2ddf8de](https://github.com/xixo/xixo/commit/2ddf8de8af951efab0c5dd72ca1216ea6ef37f98))
+* **ios:** xixo can lock behind Face ID, and hides its screen in the app switcher ([8485e9b](https://github.com/xixo/xixo/commit/8485e9b4dbe5ae24fddefbb570d5d169b932a070))
+
+
+### Fixes
+
+* **ios:** an item's title sits at a readable size, its actions read in white, and the bar drops the repeated type ([00d53f5](https://github.com/xixo/xixo/commit/00d53f5f6bb6c6ba2975aa82a5040a93cddfc087))
+* **ios:** CI builds the app on the macos-26 runner, whose Xcode 26.6 has the iOS 26 SDK ([8df57a3](https://github.com/xixo/xixo/commit/8df57a370e78ca3af5963bb4fe8428f02f814c80))
+* **ios:** photo sync sends uploads itself while xixo is open, six at a time ([1a731fa](https://github.com/xixo/xixo/commit/1a731fa4dcd024187def9aa05b7ae3dcd8ad0145))
+* **link:** the link builds with go1.26.12, x/net 0.64, and go-jose 4.1.9 ([30cd6d2](https://github.com/xixo/xixo/commit/30cd6d2ebc1b47909cb85b004f77440cb3b9b404))
+* **server:** the built-in masks comes from the masks-client 0.17 and masks 0.20 gems ([ffa7614](https://github.com/xixo/xixo/commit/ffa7614f1572862416e0f514a931e2ffc3544bce))
+
 ## [0.10.0](https://github.com/xixo/xixo/compare/server-v0.9.0...server-v0.10.0) (2026-12-08)
 
 
