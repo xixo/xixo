@@ -189,6 +189,11 @@ class Resource
       machine.read(folder, relative!(locator.to_h["path"]))
     end
 
+    def stream(locator, offset: 0, length: nil)
+      shared!
+      machine.stream(folder, relative!(locator.to_h["path"]), offset: offset, length: length)
+    end
+
     def digest_of(locator)
       shared!
       Fingerprint.reported(machine.ask("hash", { "folder" => folder, "path" => relative!(locator.to_h["path"]) },

@@ -48,16 +48,70 @@ class ServingTest < ActionDispatch::IntegrationTest
     assert_equal "hello", response.body
   end
 
+  test "a player gets the part of a video it asks for, and knows it may ask for parts" do
+    clip = content_of("clip.mp4", "0123456789", "video/mp4", size: 10)
+
+    get clip, headers: reader
+
+    assert_response :success
+    assert_equal "bytes", response.headers["Accept-Ranges"]
+    assert_equal "0123456789", response.body
+
+    get clip, headers: reader.merge("Range" => "bytes=2-5")
+
+    assert_response :partial_content
+    assert_equal "bytes 2-5/10", response.headers["Content-Range"]
+    assert_equal "4", response.headers["Content-Length"]
+    assert_equal "2345", response.body
+
+    get clip, headers: reader.merge("Range" => "bytes=7-")
+
+    assert_equal "bytes 7-9/10", response.headers["Content-Range"]
+    assert_equal "789", response.body
+
+    get clip, headers: reader.merge("Range" => "bytes=-3")
+
+    assert_equal "bytes 7-9/10", response.headers["Content-Range"]
+    assert_equal "789", response.body
+
+    get clip, headers: reader.merge("Range" => "bytes=4-99")
+
+    assert_equal "bytes 4-9/10", response.headers["Content-Range"]
+    assert_equal "456789", response.body
+  end
+
+  test "a range past the end is refused, and one xixo cannot place is answered whole" do
+    clip = content_of("clip.mp4", "0123456789", "video/mp4", size: 10)
+
+    get clip, headers: reader.merge("Range" => "bytes=10-")
+
+    assert_response :range_not_satisfiable
+    assert_equal "bytes */10", response.headers["Content-Range"]
+
+    get clip, headers: reader.merge("Range" => "bytes=0-1,4-5")
+
+    assert_response :success
+    assert_equal "0123456789", response.body
+
+    unsized = content_of("unsized.mp4", "0123456789", "video/mp4")
+    get unsized, headers: reader.merge("Range" => "bytes=2-5")
+
+    assert_response :success
+    assert_equal "0123456789", response.body
+  end
+
   private
 
     def reader
       host_for(@tenant).merge(bearer(@tenant, [ "xixo:catalog:read" ]))
     end
 
-    def content_of(name, body, mime)
+    def content_of(name, body, mime, size: nil)
       reference = Tenant.switch(@tenant) do
         @store.upload(name, body)
-        create_feed(mime: mime, resource: @store, locator_key: name, locator: { "key" => name }).references.first
+        create_feed(mime: mime, resource: @store, locator_key: name, locator: { "key" => name }).references.first.tap do |held|
+          held.update!(size: size) if size
+        end
       end
 
       "/references/#{reference.id}/content"

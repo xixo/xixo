@@ -30,6 +30,7 @@ class Resource < ApplicationRecord
   MAX_HOPS = 4
   MAX_TEXT = 100_000
   GLIMPSE_BYTES = MAX_TEXT * 4
+  STREAMED = 64.kilobytes
   DEFAULTABLE = { storage: :default_storage, inference: :default_inference }.freeze
   INTERNAL = { children: "Extracted children", derived: "Previews and thumbnails" }.freeze
   INTERNAL_MARK = "internal".freeze
@@ -715,6 +716,34 @@ class Resource < ApplicationRecord
   def reading
     @dropped = {}
     yield
+  end
+
+  def stream(locator, offset: 0, length: nil)
+    io = download(locator)
+
+    Enumerator.new do |yielder|
+      skipped(io, offset.to_i)
+      left = length
+
+      while left.nil? || left.positive?
+        chunk = io.read(left ? [ STREAMED, left ].min : STREAMED)
+        break if chunk.nil? || chunk.empty?
+
+        yielder << chunk
+        left -= chunk.bytesize if left
+      end
+    ensure
+      io.close if io.respond_to?(:close)
+    end
+  end
+
+  def skipped(io, offset)
+    return if offset.zero?
+    return io.seek(offset) if io.respond_to?(:seek)
+
+    while offset.positive? && (chunk = io.read([ STREAMED, offset ].min))
+      offset -= chunk.bytesize
+    end
   end
 
   def delegated?

@@ -452,6 +452,27 @@ class Resource
       end
     end
 
+    def stream(folder, path, offset: 0, length: nil)
+      args = { "folder" => folder, "path" => path }
+      args = args.merge("offset" => offset.to_i, "length" => length.to_i) if offset.to_i.positive? || length
+      exchange = asked("read", args)
+
+      Enumerator.new do |yielder|
+        settled = false
+
+        begin
+          Reading.new(self, exchange, size: nil).each { |bytes| yielder << bytes }
+          settled = true
+        rescue Refusal
+          settled = true
+          raise
+        ensure
+          LinkExchange.apart { LinkExchange.where(id: exchange.id).delete_all }
+          abandon(exchange) unless settled
+        end
+      end
+    end
+
     def glimpse(folder, path, limit:, within: ANSWERED_WITHIN)
       exchanged("read", { "folder" => folder, "path" => path, "limit" => limit }, within: within) do |answer|
         held = answer.result.to_h

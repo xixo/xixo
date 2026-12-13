@@ -215,6 +215,10 @@ class Reference < ApplicationRecord
     resource.reading { resource.download(locator) }
   end
 
+  def content(offset: 0, length: nil)
+    resource.reading { resource.stream(locator, offset: offset, length: length) }
+  end
+
   def dropped
     resource.dropped
   end

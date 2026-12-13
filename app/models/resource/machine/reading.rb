@@ -21,7 +21,7 @@ class Resource
 
         LinkExchange.apart do
           until done?
-            taken = take(held)
+            taken = take { |bytes| held.write(bytes) }
             next if taken.positive?
 
             stalled! if Time.current - @moved_at > READ_STALLS_AFTER
@@ -37,6 +37,19 @@ class Resource
         raise
       end
 
+      def each
+        LinkExchange.apart do
+          loop do
+            taken = take { |bytes| yield bytes }
+            next if taken.positive?
+            break if finished?
+
+            stalled! if Time.current - @moved_at > READ_STALLS_AFTER
+            @machine.waiting
+          end
+        end
+      end
+
       private
 
         def exchange
@@ -45,7 +58,7 @@ class Resource
           end
         end
 
-        def take(held)
+        def take
           return 0 if exchange.nil?
 
           chunks = LinkChunk.uncached do
@@ -54,12 +67,15 @@ class Resource
           contiguous = chunks.each_with_index.take_while { |chunk, index| chunk.seq == @next + index }.map(&:first)
           return 0 if contiguous.empty?
 
-          contiguous.each { |chunk| held.write(chunk.bytes) }
-          @written += contiguous.sum { |chunk| chunk.bytes.bytesize }
+          contiguous.each do |chunk|
+            @written += chunk.bytes.bytesize
+            raise Resource::Failed, "#{@machine.key}: xixo link sent more than it said it would" if @size && @written > @size
+
+            yield chunk.bytes
+          end
           @next += contiguous.size
           @moved_at = Time.current
           LinkChunk.where(id: contiguous.map(&:id)).delete_all
-          raise Resource::Failed, "#{@machine.key}: xixo link sent more than it said it would" if @written > @size
 
           contiguous.size
         end
@@ -71,6 +87,19 @@ class Resource
           raise Refusal, "#{@machine.key}: xixo link said #{held.error}" if held.refused?
 
           @written == @size
+        end
+
+        def finished?
+          held = LinkExchange.uncached { LinkExchange.find_by(id: exchange.id) }
+          raise Resource::Failed, "#{@machine.key}: xixo link's answer was lost" if held.nil?
+          raise Refusal, "#{@machine.key}: xixo link said #{held.error}" if held.refused?
+          return false unless held.answered?
+
+          said = held.result.to_h["size"]
+          raise Resource::Failed, "#{@machine.key}: xixo link said nothing of the size it sent" unless said.is_a?(Integer) && said >= 0
+          raise Resource::Failed, "#{@machine.key}: xixo link sent more than it said it would" if @written > said
+
+          @written == said
         end
 
         def stalled!
