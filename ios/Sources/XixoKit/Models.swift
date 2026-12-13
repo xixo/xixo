@@ -37,7 +37,8 @@ public struct Row: Codable, Identifiable, Hashable, Sendable {
     }
 
     public var shown: String {
-        title?.isEmpty == false ? title! : key
+        if kind == .mime { return ContentTypeName.named(key) }
+        return title?.isEmpty == false ? title! : key
     }
 
     public var kind: Kind {
@@ -175,7 +176,8 @@ public struct Feed: Decodable, Identifiable, Sendable {
     public let references: [Reference]
 
     public var shown: String {
-        title?.isEmpty == false ? title! : key
+        if kind == .mime { return ContentTypeName.named(key) }
+        return title?.isEmpty == false ? title! : key
     }
 
     public var kind: Kind {

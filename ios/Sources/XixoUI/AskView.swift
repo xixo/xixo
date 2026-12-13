@@ -5,6 +5,7 @@ import XixoKit
 struct AskView: View {
     let connection: Connection
     var about: Row?
+    var thread: String?
 
     @Environment(Store.self) private var store
     @State private var question = ""
@@ -87,7 +88,10 @@ struct AskView: View {
         .navigationDestination(for: String.self) { id in
             FeedView(id: id, connection: connection)
         }
-        .onAppear { typing = turns.isEmpty }
+        .onAppear { typing = turns.isEmpty && thread == nil }
+        .task {
+            if let thread, noteId == nil { await reopen(id: thread) }
+        }
         .onChange(of: store.pending, initial: true) { _, route in
             if about == nil, route == .ask, store.take(.ask) { typing = true }
         }
@@ -209,13 +213,17 @@ struct AskView: View {
     }
 
     private func reopen(_ asked: AskHistory.Entry) async {
+        await reopen(id: asked.id)
+    }
+
+    private func reopen(id: String) async {
         asking = true
         failure = nil
         defer { asking = false }
 
         do {
-            guard let feed = try await connection.run(Operations.asked, .init(id: asked.id)).feed else {
-                history.removeAll { $0.id == asked.id }
+            guard let feed = try await connection.run(Operations.asked, .init(id: id)).feed else {
+                history.removeAll { $0.id == id }
                 AskHistory.save(history)
                 return
             }

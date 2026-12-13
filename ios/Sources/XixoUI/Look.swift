@@ -14,7 +14,9 @@ struct Look {
         case .note: self = Look(name: "Note", symbol: "note.text", tint: .yellow)
         case .address: self = Look(name: "Link", symbol: "link", tint: .blue)
         case .tag: self = Look(name: "Tag", symbol: "tag", tint: .green)
-        case .mime: self = Look(name: "Content type", symbol: "shippingbox", tint: .gray)
+        case .mime:
+            let file = Look(kind: .file, mime: mime)
+            self = Look(name: "Content type", symbol: file.symbol, tint: file.tint)
         case .other: self = Look(name: "Item", symbol: "circle.dashed", tint: .gray)
         case .file:
             if mime.hasPrefix("image/") {
@@ -44,11 +46,11 @@ struct Look {
 }
 
 extension Row {
-    var look: Look { Look(kind: kind, mime: mime) }
+    var look: Look { Look(kind: kind, mime: kind == .mime ? key : mime) }
 }
 
 extension Feed {
-    var look: Look { Look(kind: kind, mime: mime) }
+    var look: Look { Look(kind: kind, mime: kind == .mime ? key : mime) }
 }
 
 struct Day: Identifiable {

@@ -22,7 +22,7 @@ struct RowCell: View {
                         .lineLimit(2)
                 }
 
-                Text("\(row.look.name) · \(row.createdAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))")
+                Text("\(row.kind == .mime ? row.key : row.look.name) · \(row.createdAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)

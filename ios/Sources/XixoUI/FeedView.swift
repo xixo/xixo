@@ -23,7 +23,9 @@ struct FeedView: View {
 
     var body: some View {
         Group {
-            if let feed {
+            if let feed, feed.asked {
+                AskView(connection: connection, thread: feed.id)
+            } else if let feed {
                 loaded(feed)
             } else if let failure {
                 ContentUnavailableView {
