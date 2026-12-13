@@ -47,9 +47,7 @@ struct CatalogView: View {
             }
             .onSubmit(of: .search) { searched = RecentSearches.add(query) }
             .plainTyping()
-            .navigationDestination(for: String.self) { id in
-                FeedView(id: id, connection: connection)
-            }
+            .feedDestinations(connection: connection)
             .navigationDestination(item: $opened) { id in
                 FeedView(id: id, connection: connection)
             }
@@ -116,6 +114,7 @@ struct CatalogView: View {
                                 Button("Done") { asking = nil }
                             }
                         }
+                        .feedDestinations(connection: connection)
                 }
             }
             .sheet(isPresented: Binding(get: { store.section == .ask }, set: { if !$0 { store.section = .catalog } })) {
@@ -126,6 +125,7 @@ struct CatalogView: View {
                                 Button("Done") { store.section = .catalog }
                             }
                         }
+                        .feedDestinations(connection: connection)
                 }
             }
             .sheet(isPresented: $showingSettings) {

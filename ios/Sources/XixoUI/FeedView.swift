@@ -84,6 +84,7 @@ struct FeedView: View {
                                 Button("Done") { asking = false }
                             }
                         }
+                        .feedDestinations(connection: connection)
                 }
             }
         }
@@ -202,12 +203,6 @@ struct FeedView: View {
                     }
                 }
             }
-        }
-        .navigationDestination(for: String.self) { id in
-            FeedView(id: id, connection: connection)
-        }
-        .navigationDestination(for: ConnectedRoute.self) { route in
-            ConnectedView(route: route, connection: connection)
         }
     }
 
@@ -400,5 +395,16 @@ struct Editor: View {
             .onAppear { focused = true }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+extension View {
+    func feedDestinations(connection: Connection) -> some View {
+        navigationDestination(for: String.self) { id in
+            FeedView(id: id, connection: connection)
+        }
+        .navigationDestination(for: ConnectedRoute.self) { route in
+            ConnectedView(route: route, connection: connection)
+        }
     }
 }

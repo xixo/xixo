@@ -49,7 +49,7 @@ struct AskView: View {
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-                    .onTapGesture { typing = false }
+                    .simultaneousGesture(TapGesture().onEnded { typing = false }, including: typing ? .all : .subviews)
                 }
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: turns.last?.said) { proxy.scrollTo(turns.last?.id, anchor: .bottom) }
@@ -84,9 +84,6 @@ struct AskView: View {
                     Button("New") { noteId = nil; turns = []; failure = nil; history = AskHistory.load() }
                 }
             }
-        }
-        .navigationDestination(for: String.self) { id in
-            FeedView(id: id, connection: connection)
         }
         .onAppear { typing = turns.isEmpty && thread == nil }
         .task {

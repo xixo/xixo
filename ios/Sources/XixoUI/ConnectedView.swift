@@ -42,9 +42,6 @@ struct ConnectedView: View {
                 ContentUnavailableView("Nothing connected", systemImage: "link")
             }
         }
-        .navigationDestination(for: String.self) { id in
-            FeedView(id: id, connection: connection)
-        }
         .task { await load(after: nil) }
     }
 
