@@ -22,7 +22,8 @@ public struct SignIn: Sendable {
     }
 
     public func begin(address: String, clientName: String) async throws -> Pending {
-        let origin = try Address.origin(from: address)
+        let id = try Address.id(from: address)
+        let origin = id.origin
         let resource: ResourceMetadata
 
         do {
@@ -33,7 +34,7 @@ public struct SignIn: Sendable {
 
         let pending = try await authorization.connect(issuer: resource.authorizationServers[0], clientName: clientName,
                                                       redirectURI: Self.redirectURI, scopes: Discovery.scopes(for: resource),
-                                                      resource: resource.resource)
+                                                      resource: resource.resource, loginHint: id.username)
 
         return Pending(origin: origin, resource: resource, authorization: pending)
     }

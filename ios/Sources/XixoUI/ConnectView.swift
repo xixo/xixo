@@ -2,7 +2,11 @@ import SwiftUI
 import XixoKit
 
 struct ConnectView: View {
-    static let verbs = ["make", "see", "watch", "read", "write", "send", "buy", "share", "keep"]
+    static let verbs: [(word: String, tone: Color)] = [
+        ("make", Color(tone: 0x8093CC)), ("see", Color(tone: 0xA684C4)), ("watch", Color(tone: 0x4FABB4)),
+        ("read", Color(tone: 0xE2705F)), ("write", Color(tone: 0x5F9FD0)), ("send", Color(tone: 0xDD8A52)),
+        ("buy", Color(tone: 0xC67D9E)), ("share", Color(tone: 0x6FB583)), ("keep", Color(tone: 0x7D8F96)),
+    ]
     static let beat: Duration = .milliseconds(2100)
 
     @Environment(Store.self) private var store
@@ -23,20 +27,19 @@ struct ConnectView: View {
                         .stroke(.white, style: StrokeStyle(lineWidth: 46 * 72 / 288, lineCap: .round, lineJoin: .round))
                         .frame(width: 72, height: 48)
 
-                    line
-                        .padding(.top, 22)
+                    Text("xixo.network")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .padding(.top, 18)
 
-                    Text("Yours to \(Self.verbs[at])")
-                        .font(.title3)
-                        .foregroundStyle(.white.opacity(0.78))
-                        .padding(.top, 14)
-                        .contentTransition(.identity)
+                    line
+                        .padding(.top, 6)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("The address of your xixo")
+                        Text("Enter your xixo id")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.white.opacity(0.78))
-                        TextField("", text: $address, prompt: Text("xixo.example.com").foregroundStyle(.white.opacity(0.45)))
+                        TextField("", text: $address, prompt: Text("username or xixo.example.com").foregroundStyle(.white.opacity(0.45)))
                             .textFieldStyle(.plain)
                             .font(.title3)
                             .foregroundStyle(.white)
@@ -96,21 +99,29 @@ struct ConnectView: View {
     private var line: some View {
         ZStack(alignment: .leading) {
             ForEach(Array(Self.verbs.enumerated()), id: \.offset) { index, verb in
-                (Text("xixo.network/").foregroundStyle(.white.opacity(0.62)) + Text(verb).foregroundStyle(.white))
+                (Text("Yours to ") + Text(verb.word).foregroundStyle(verb.tone) + Text("…"))
                     .opacity(index == at ? 1 : 0)
-                    .offset(y: index == at ? 0 : 8)
+                    .offset(y: index == at ? 0 : 10)
             }
         }
-        .font(.system(size: 36, weight: .bold))
-        .tracking(-1)
+        .font(.custom("HelveticaNeue-Bold", size: 40))
+        .tracking(-1.2)
+        .foregroundStyle(.white)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .accessibilityLabel("xixo.network, yours to \(Self.verbs.joined(separator: ", "))")
+        .accessibilityLabel("Yours to \(Self.verbs.map(\.word).joined(separator: ", "))")
     }
 
     private func connect() {
         editing = false
         Task { await store.signIn(address: address) }
+    }
+}
+
+extension Color {
+    init(tone hex: UInt32, mixedWithWhite white: Double = 0.3) {
+        let channel = { (shift: UInt32) in Double((hex >> shift) & 0xFF) / 255 * (1 - white) + white }
+        self.init(red: channel(16), green: channel(8), blue: channel(0))
     }
 }
 
