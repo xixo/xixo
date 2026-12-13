@@ -1,5 +1,5 @@
 import { Button, Loader, Tooltip } from '@mantine/core'
-import { useMediaQuery } from '@mantine/hooks'
+import { useMediaQuery, useReducedMotion } from '@mantine/hooks'
 import type { Account } from '@masks/client'
 import { IconLink, IconSearch } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -15,11 +15,11 @@ import {
 import { asUrl, type Intent, intentFor, shortly } from '../add'
 import { useSession } from '../hooks/useSession'
 import { useTitle } from '../hooks/useTitle'
+import { toned, toneOf } from '../looks'
 import { AddProvider, useAdd } from './Add'
 import { Audit } from './Audit'
 import { Catalog } from './Catalog'
 import { Connection } from './Connection'
-import { Cycle } from './Cycle'
 import { Face } from './Face'
 import { Fallen } from './Fallen'
 import { ItemDetail } from './ItemDetail'
@@ -31,6 +31,8 @@ import { SayProvider } from './Say'
 import { Settings, SignedIn } from './Settings'
 import { Shared } from './Shared'
 import { UploadsProvider } from './Uploads'
+
+const BEAT = 2100
 
 const VERBS: [string, string][] = [
   ['make', 'doc'],
@@ -91,8 +93,6 @@ function Gate({
 }) {
   useTitle('Sign in')
 
-  const [verb, setVerb] = useState(VERBS[0][0])
-
   return (
     <div className="gate">
       <div className="gate-inner">
@@ -100,12 +100,9 @@ function Gate({
           <Mark size={92} bare />
         </div>
 
-        <p className="gate-line">
-          <span className="wordmark">xixo.network</span>/
-          <Cycle words={VERBS} onChange={setVerb} />
-        </p>
+        <p className="gate-word">xixo.network</p>
 
-        <p className="gate-tagline">Yours to {verb}</p>
+        <Yours />
 
         <Button
           mt="var(--s6)"
@@ -120,6 +117,46 @@ function Gate({
         </Button>
       </div>
     </div>
+  )
+}
+
+function Yours() {
+  const still = useReducedMotion()
+  const [at, setAt] = useState(0)
+
+  useEffect(() => {
+    if (still) return
+
+    const tick = setInterval(
+      () => setAt((was) => (was + 1) % VERBS.length),
+      BEAT,
+    )
+
+    return () => clearInterval(tick)
+  }, [still])
+
+  const shown = still ? [VERBS[0]] : VERBS
+
+  return (
+    <p className="gate-line">
+      <span className="offscreen">
+        Yours to {VERBS.map(([word]) => word).join(', ')}
+      </span>
+      {shown.map(([word, family], index) => (
+        <span
+          key={word}
+          className="gate-layer"
+          data-on={still || index === at}
+          aria-hidden
+        >
+          Yours to{' '}
+          <span className="gate-verb" style={toned(toneOf(family))}>
+            {word}
+          </span>
+          …
+        </span>
+      ))}
+    </p>
   )
 }
 
