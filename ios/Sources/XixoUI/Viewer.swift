@@ -6,7 +6,7 @@ import UIKit
 
 struct Viewer: View {
     let feed: Feed
-    let reference: Reference
+    let media: Media
     let connection: Connection
 
     @Environment(\.dismiss) private var dismiss
@@ -71,13 +71,13 @@ struct Viewer: View {
     }
 
     private func load() async {
-        if let path = reference.thumbnailUrl ?? feed.thumbnailUrl, let small = await Remote.image(path, connection) {
+        if let path = media.thumbnailUrl ?? feed.thumbnailUrl, let small = await Remote.image(path, connection) {
             image = small
         }
 
         do {
-            let data = try await Images.shared.data(at: reference.hiresUrl ?? reference.contentUrl, from: connection)
-            guard let full = Image(data: data) else { throw XixoError.decoding("\(reference.filename) is not an image this phone can show.") }
+            let data = try await Images.shared.data(at: media.hiresUrl ?? media.contentUrl, from: connection)
+            guard let full = Image(data: data) else { throw XixoError.decoding("\(media.filename) is not an image this phone can show.") }
             image = full
             sharp = true
         } catch {
@@ -86,11 +86,6 @@ struct Viewer: View {
     }
 }
 
-extension Reference {
-    var isImage: Bool {
-        contentType.hasPrefix("image/")
-    }
-}
 
 extension View {
     func barsHidden(_ hidden: Bool) -> some View {
@@ -101,14 +96,14 @@ extension View {
         #endif
     }
 
-    func viewer(_ viewing: Binding<Reference?>, feed: Feed?, connection: Connection) -> some View {
+    func viewer(_ viewing: Binding<Media?>, feed: Feed?, connection: Connection) -> some View {
         #if os(iOS)
-        fullScreenCover(item: viewing) { reference in
-            if let feed { Viewer(feed: feed, reference: reference, connection: connection) }
+        fullScreenCover(item: viewing) { media in
+            if let feed { Viewer(feed: feed, media: media, connection: connection) }
         }
         #else
-        sheet(item: viewing) { reference in
-            if let feed { Viewer(feed: feed, reference: reference, connection: connection) }
+        sheet(item: viewing) { media in
+            if let feed { Viewer(feed: feed, media: media, connection: connection) }
         }
         #endif
     }

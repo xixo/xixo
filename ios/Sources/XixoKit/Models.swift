@@ -183,7 +183,15 @@ public struct Feed: Decodable, Identifiable, Sendable {
     }
 
     public var original: Reference? {
-        placements.first ?? references.first
+        placements.first
+    }
+
+    public var media: Media? {
+        if let original { return original.media }
+        guard staged else { return nil }
+
+        return Media(id: "feed-\(id)", contentUrl: "/feeds/\(id)/content", thumbnailUrl: thumbnailUrl, hiresUrl: nil,
+                     filename: shown, contentType: mime ?? "application/octet-stream", gone: false)
     }
 
     public var placements: [Reference] {
@@ -283,5 +291,30 @@ public enum Counts {
 
         let tenths = Int((value * 10).rounded())
         return tenths % 10 == 0 ? "\(tenths / 10)\(unit)" : "\(tenths / 10).\(tenths % 10)\(unit)"
+    }
+}
+
+public struct Media: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let contentUrl: String
+    public let thumbnailUrl: String?
+    public let hiresUrl: String?
+    public let filename: String
+    public let contentType: String
+    public let gone: Bool
+
+    public var plays: Bool {
+        contentType.hasPrefix("video/") || contentType.hasPrefix("audio/")
+    }
+
+    public var isImage: Bool {
+        contentType.hasPrefix("image/")
+    }
+}
+
+public extension Reference {
+    var media: Media {
+        Media(id: id, contentUrl: contentUrl, thumbnailUrl: thumbnailUrl, hiresUrl: hiresUrl,
+              filename: filename, contentType: contentType, gone: goneAt != nil)
     }
 }

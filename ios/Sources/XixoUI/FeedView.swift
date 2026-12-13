@@ -11,8 +11,8 @@ struct FeedView: View {
     @State private var feed: Feed?
     @State private var failure: String?
     @State private var previewing: URL?
-    @State private var playing: Reference?
-    @State private var viewing: Reference?
+    @State private var playing: Media?
+    @State private var viewing: Media?
     @State private var showingDetails = false
     @State private var connected = Page.empty
     @State private var opening: String?
@@ -48,11 +48,11 @@ struct FeedView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        if let original = feed.original {
-                            Button { Task { await open(original) } } label: {
-                                Label(original.plays ? "Play" : "Open", systemImage: original.plays ? "play" : "arrow.up.forward.app")
+                        if let media = feed.media {
+                            Button { Task { await open(media) } } label: {
+                                Label(media.plays ? "Play" : "Open", systemImage: media.plays ? "play" : "arrow.up.forward.app")
                             }
-                            .disabled(original.goneAt != nil)
+                            .disabled(media.gone)
                         }
                         Button {
                             draft = feed.note ?? ""
@@ -217,9 +217,9 @@ struct FeedView: View {
         let look = feed.look
 
         return VStack(alignment: .leading, spacing: 16) {
-            if let path = feed.original?.hiresUrl ?? feed.thumbnailUrl {
+            if let path = feed.media?.hiresUrl ?? feed.thumbnailUrl {
                 Button {
-                    if let original = feed.original { Task { await open(original) } }
+                    if let media = feed.media { Task { await open(media) } }
                 } label: {
                     Picture(path: path, connection: connection)
                         .frame(maxWidth: .infinity, maxHeight: 460)
@@ -233,7 +233,7 @@ struct FeedView: View {
                             }
                         }
                         .overlay {
-                            if let original = feed.original, opening == original.id {
+                            if let media = feed.media, opening == media.id {
                                 ProgressView().tint(.white)
                                     .padding(12)
                                     .background(.black.opacity(0.45), in: Circle())
@@ -254,6 +254,12 @@ struct FeedView: View {
                 Text("Added \(feed.createdAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                if feed.staged {
+                    Label("Not stored yet. xixo holds it while a pass reads it and picks the place it belongs in.", systemImage: "clock")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 4)
+                }
             }
             .padding(.horizontal, 16)
         }
@@ -296,7 +302,7 @@ struct FeedView: View {
             if opening == reference.id {
                 ProgressView()
             } else {
-                Button("Open") { Task { await open(reference) } }
+                Button("Open") { Task { await open(reference.media) } }
                     .buttonStyle(.bordered)
                     .disabled(reference.goneAt != nil)
             }
@@ -330,26 +336,25 @@ struct FeedView: View {
         }
     }
 
-    private func open(_ reference: Reference) async {
-        Trace.log("open \(reference.role) \(reference.contentType) \(reference.filename) gone=\(reference.goneAt != nil) refs=\(feed?.references.map { "\($0.role):\($0.contentType)" } ?? [])")
-        if reference.plays {
-            playing = reference
+    private func open(_ media: Media) async {
+        if media.plays {
+            playing = media
             return
         }
 
-        if reference.isImage {
-            viewing = reference
+        if media.isImage {
+            viewing = media
             return
         }
 
-        opening = reference.id
+        opening = media.id
         defer { opening = nil }
 
         do {
-            let data = try await connection.data(at: reference.contentUrl)
-            let folder = FileManager.default.temporaryDirectory.appending(path: "content/\(reference.id)", directoryHint: .isDirectory)
+            let data = try await connection.data(at: media.contentUrl)
+            let folder = FileManager.default.temporaryDirectory.appending(path: "content/\(media.id)", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let file = folder.appending(path: reference.filename)
+            let file = folder.appending(path: media.filename)
             try data.write(to: file, options: .atomic)
             previewing = file
         } catch {

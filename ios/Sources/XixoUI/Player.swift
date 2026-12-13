@@ -3,7 +3,7 @@ import SwiftUI
 import XixoKit
 
 struct Player: View {
-    let reference: Reference
+    let media: Media
     let connection: Connection
 
     @Environment(\.dismiss) private var dismiss
@@ -17,7 +17,7 @@ struct Player: View {
 
                 if let player {
                     VideoPlayer(player: player) {
-                        if reference.contentType.hasPrefix("audio/") {
+                        if media.contentType.hasPrefix("audio/") {
                             Image(systemName: "waveform")
                                 .font(.system(size: 96, weight: .light))
                                 .foregroundStyle(.white.opacity(0.7))
@@ -35,7 +35,7 @@ struct Player: View {
                         .tint(.white)
                 }
             }
-            .navigationTitle(reference.filename)
+            .navigationTitle(media.filename)
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -65,28 +65,26 @@ struct Player: View {
     private func start() async {
         do {
             let token = try await connection.bearer()
-            let asset = AVURLAsset(url: connection.url(at: reference.contentUrl),
+            let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
                                    options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
             let item = AVPlayerItem(asset: asset)
             let made = AVPlayer(playerItem: item)
             player = made
             made.play()
-            let began = Date.now
-            while item.status == .unknown, Date.now.timeIntervalSince(began) < 120 {
+            while item.status == .unknown {
                 try? await Task.sleep(for: .milliseconds(250))
+                if Task.isCancelled { return }
             }
-            Trace.log("player \(reference.filename) status=\(item.status.rawValue) after \(Date.now.timeIntervalSince(began))s error=\(item.error?.localizedDescription ?? "")")
+            if item.status == .failed {
+                player = nil
+                failure = item.error?.localizedDescription ?? "xixo did not hand over the file."
+            }
         } catch {
             failure = error.localizedDescription
         }
     }
 }
 
-extension Reference {
-    var plays: Bool {
-        contentType.hasPrefix("video/") || contentType.hasPrefix("audio/")
-    }
-}
 
 extension View {
     func darkBars() -> some View {
@@ -97,14 +95,14 @@ extension View {
         #endif
     }
 
-    func player(_ playing: Binding<Reference?>, connection: Connection) -> some View {
+    func player(_ playing: Binding<Media?>, connection: Connection) -> some View {
         #if os(iOS)
-        fullScreenCover(item: playing) { reference in
-            Player(reference: reference, connection: connection)
+        fullScreenCover(item: playing) { media in
+            Player(media: media, connection: connection)
         }
         #else
-        sheet(item: playing) { reference in
-            Player(reference: reference, connection: connection)
+        sheet(item: playing) { media in
+            Player(media: media, connection: connection)
         }
         #endif
     }
