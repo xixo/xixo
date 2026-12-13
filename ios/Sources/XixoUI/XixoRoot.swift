@@ -53,17 +53,8 @@ public struct XixoRoot: View {
             case .signedOut:
                 ConnectView()
             case .signedIn(let connection):
-                TabView(selection: Bindable(store).section) {
-                    Tab("Catalog", systemImage: "square.grid.2x2", value: Screen.catalog) {
-                        CatalogView(connection: connection)
-                    }
-                    Tab("Ask", systemImage: "sparkles", value: Screen.ask) {
-                        NavigationStack {
-                            AskView(connection: connection)
-                        }
-                    }
-                }
-                .id(ObjectIdentifier(connection))
+                CatalogView(connection: connection)
+                    .id(ObjectIdentifier(connection))
             }
         }
         #if !os(iOS)

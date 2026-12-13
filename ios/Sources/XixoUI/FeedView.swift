@@ -331,6 +331,7 @@ struct FeedView: View {
     }
 
     private func open(_ reference: Reference) async {
+        Trace.log("open \(reference.role) \(reference.contentType) \(reference.filename) gone=\(reference.goneAt != nil) refs=\(feed?.references.map { "\($0.role):\($0.contentType)" } ?? [])")
         if reference.plays {
             playing = reference
             return

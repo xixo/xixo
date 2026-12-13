@@ -67,9 +67,15 @@ struct Player: View {
             let token = try await connection.bearer()
             let asset = AVURLAsset(url: connection.url(at: reference.contentUrl),
                                    options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
-            let made = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+            let item = AVPlayerItem(asset: asset)
+            let made = AVPlayer(playerItem: item)
             player = made
             made.play()
+            let began = Date.now
+            while item.status == .unknown, Date.now.timeIntervalSince(began) < 120 {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            Trace.log("player \(reference.filename) status=\(item.status.rawValue) after \(Date.now.timeIntervalSince(began))s error=\(item.error?.localizedDescription ?? "")")
         } catch {
             failure = error.localizedDescription
         }

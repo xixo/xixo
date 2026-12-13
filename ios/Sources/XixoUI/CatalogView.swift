@@ -54,6 +54,11 @@ struct CatalogView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    Button { store.section = .ask } label: {
+                        Label("Ask", systemImage: "sparkles")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         grid.toggle()
                     } label: {
@@ -102,6 +107,16 @@ struct CatalogView: View {
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Done") { asking = nil }
+                            }
+                        }
+                }
+            }
+            .sheet(isPresented: Binding(get: { store.section == .ask }, set: { if !$0 { store.section = .catalog } })) {
+                NavigationStack {
+                    AskView(connection: connection)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { store.section = .catalog }
                             }
                         }
                 }
