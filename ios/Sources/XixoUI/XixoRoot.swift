@@ -72,7 +72,7 @@ public struct XixoRoot: View {
         .environment(store)
         .task { store.restore() }
         .onChange(of: signedIn && scenePhase == .active, initial: true) { _, awake in
-            if awake { Task { await lock.returned() } }
+            if awake { Task { Trace.log("lock returned on=\(lock.on) locked=\(lock.locked)"); await lock.returned(); Trace.log("lock done locked=\(lock.locked) failure=\(lock.failure ?? "")") } }
         }
         #if os(iOS)
         .onChange(of: [covered, scenePhase != .active], initial: true) { _, state in
@@ -96,7 +96,7 @@ public struct XixoRoot: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { lock.left() }
             if phase == .active, case .signedIn = store.stage {
-                Task { await store.syncPhone() }
+                Task { Trace.log("syncPhone start"); await store.syncPhone(); Trace.log("syncPhone end") }
             }
         }
         #endif

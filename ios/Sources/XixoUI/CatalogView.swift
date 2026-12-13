@@ -23,6 +23,7 @@ struct CatalogView: View {
     @State private var searched = RecentSearches.load()
     @AppStorage("syncOffered") private var syncOffered = false
     @State private var page: Pages?
+    @State private var moreShown = false
 
     var body: some View {
         NavigationStack {
@@ -82,7 +83,15 @@ struct CatalogView: View {
                 guard !Task.isCancelled else { return }
                 await load()
             }
-            .task { kinds = (try? await connection.run(Operations.types, Empty()).types.sorted { $0.count > $1.count }) ?? [] }
+            .task {
+                Trace.log("types start")
+                do {
+                    kinds = try await connection.run(Operations.types, Empty()).types.sorted { $0.count > $1.count }
+                    Trace.log("types answered \(kinds.count)")
+                } catch {
+                    Trace.log("types error \(error)")
+                }
+            }
             .sheet(item: $asking) { row in
                 NavigationStack {
                     AskView(connection: connection, about: row)
@@ -291,7 +300,12 @@ struct CatalogView: View {
             ProgressView()
             Spacer()
         }
-        .task { await loadMore() }
+        .frame(minHeight: 44)
+        .onScrollVisibilityChange(threshold: 0.1) { moreShown = $0 }
+        .task(id: "\(moreShown)|\(nextCursor ?? "")") {
+            guard moreShown else { return }
+            await loadMore()
+        }
     }
 
     private func load() async {
@@ -304,9 +318,13 @@ struct CatalogView: View {
             total = saved.total
         }
 
+        Trace.log("catalog load start query=\(query) kind=\(kind ?? "") cached=\(rows.count)")
+        let began = Date.now
+        defer { Trace.log("catalog load end after \(Date.now.timeIntervalSince(began))s rows=\(rows.count) failure=\(failure ?? "")") }
         do {
             if query.isEmpty {
                 let result = try await connection.run(Operations.catalog, .init(types: kind.map { [$0] }))
+                Trace.log("catalog answered \(result.feeds.nodes.count) of \(result.feeds.total)")
                 tenant = result.tenant ?? tenant
                 show(result.feeds, appending: false)
                 if kind == nil { CatalogCache.save(rows, total: total, origin: connection.origin) }
@@ -315,13 +333,19 @@ struct CatalogView: View {
                 show(result.search, appending: false)
             }
         } catch is CancellationError {
+            Trace.log("catalog load cancelled")
         } catch {
+            Trace.log("catalog load error \(error)")
             failure = store.failed(error)
         }
     }
 
     private func loadMore() async {
-        guard hasMore, !loading, let after = nextCursor else { return }
+        while loading {
+            try? await Task.sleep(for: .milliseconds(100))
+            if Task.isCancelled { return }
+        }
+        guard hasMore, let after = nextCursor else { return }
 
         loading = true
         defer { loading = false }

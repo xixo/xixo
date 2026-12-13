@@ -32,6 +32,7 @@ public final class Store {
 
     public func restore() {
         stage = Connection.restore(transport: transport, vaults: vaults).map { .signedIn($0) } ?? .signedOut
+        Trace.log("restore -> \(stage)")
     }
 
     public func signIn(address: String) async {
@@ -42,7 +43,9 @@ public final class Store {
         let signIn = SignIn(transport: transport, vaults: vaults)
 
         do {
+            Trace.log("signIn begin \(address)")
             let pending = try await signIn.begin(address: address, clientName: Self.clientName)
+            Trace.log("signIn pending \(pending.url.host() ?? "")")
             let callback: URL
 
             do {
@@ -52,10 +55,14 @@ public final class Store {
                 throw error
             }
 
+            Trace.log("signIn callback received")
             stage = .signedIn(try await signIn.finish(pending, callback: callback))
+            Trace.log("signIn finished")
         } catch MasksError.signInCancelled {
+            Trace.log("signIn cancelled")
             failure = nil
         } catch {
+            Trace.log("signIn failed \(error)")
             failure = error.localizedDescription
         }
     }
