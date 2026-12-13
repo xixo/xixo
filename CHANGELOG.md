@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.1](https://github.com/xixo/xixo/compare/server-v0.13.0...server-v0.13.1) (2026-12-13)
+
+
+### Fixes
+
+* **server:** a file xixo stored itself knows its size, so a video plays from the parts a player asks for ([3ea7af8](https://github.com/xixo/xixo/commit/3ea7af8e0fa9328e473ccdcf62ed976a6e923533))
+* **server:** the stored byte range is read with bound values, which the security scan can see are numbers ([d3dfb5b](https://github.com/xixo/xixo/commit/d3dfb5b183f6f270c464cae6cdb2169324e77287))
+
 ## [0.13.0](https://github.com/xixo/xixo/compare/server-v0.12.0...server-v0.13.0) (2026-12-13)
 
 
