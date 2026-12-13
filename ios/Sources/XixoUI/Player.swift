@@ -1,0 +1,92 @@
+import AVKit
+import SwiftUI
+import XixoKit
+
+struct Player: View {
+    let reference: Reference
+    let connection: Connection
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var player: AVPlayer?
+    @State private var failure: String?
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+
+                if let player {
+                    VideoPlayer(player: player) {
+                        if reference.contentType.hasPrefix("audio/") {
+                            Image(systemName: "waveform")
+                                .font(.system(size: 96, weight: .light))
+                                .foregroundStyle(.white.opacity(0.7))
+                        }
+                    }
+                    .ignoresSafeArea()
+                } else if let failure {
+                    ContentUnavailableView {
+                        Label("Could not play this", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(failure)
+                    }
+                } else {
+                    ProgressView()
+                        .tint(.white)
+                }
+            }
+            .navigationTitle(reference.filename)
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .darkBars()
+        }
+        .preferredColorScheme(.dark)
+        .task { await start() }
+        .onDisappear { player?.pause() }
+    }
+
+    private func start() async {
+        do {
+            let token = try await connection.bearer()
+            let asset = AVURLAsset(url: connection.url(at: reference.contentUrl),
+                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
+            let made = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+            player = made
+            made.play()
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+}
+
+extension Reference {
+    var plays: Bool {
+        contentType.hasPrefix("video/") || contentType.hasPrefix("audio/")
+    }
+}
+
+extension View {
+    func darkBars() -> some View {
+        #if os(iOS)
+        toolbarColorScheme(.dark, for: .navigationBar)
+        #else
+        self
+        #endif
+    }
+
+    func player(_ playing: Binding<Reference?>, connection: Connection) -> some View {
+        #if os(iOS)
+        fullScreenCover(item: playing) { reference in
+            Player(reference: reference, connection: connection)
+        }
+        #else
+        sheet(item: playing) { reference in
+            Player(reference: reference, connection: connection)
+        }
+        #endif
+    }
+}

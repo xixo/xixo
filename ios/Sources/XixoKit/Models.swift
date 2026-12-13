@@ -270,3 +270,18 @@ public struct Organizer: Decodable, Identifiable, Sendable, Equatable {
     public let waiting: Int
     public let folder: Folder
 }
+
+public enum Counts {
+    public static func short(_ count: Int) -> String {
+        if count < 1000 { return String(count) }
+        if count < 999_500 { return scaled(Double(count) / 1000, "k") }
+        return scaled(Double(count) / 1_000_000, "M")
+    }
+
+    private static func scaled(_ value: Double, _ unit: String) -> String {
+        if value >= 9.95 { return "\(Int(value.rounded()))\(unit)" }
+
+        let tenths = Int((value * 10).rounded())
+        return tenths % 10 == 0 ? "\(tenths / 10)\(unit)" : "\(tenths / 10).\(tenths % 10)\(unit)"
+    }
+}

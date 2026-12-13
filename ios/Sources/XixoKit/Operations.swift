@@ -97,6 +97,32 @@ public enum Operations {
     \(row)
     """)
 
+    public struct ConnectedVariables: Encodable, Sendable {
+        public var connectedTo: String
+        public var after: String?
+        public var limit: Int?
+
+        public init(connectedTo: String, after: String? = nil, limit: Int? = 50) {
+            self.connectedTo = connectedTo
+            self.after = after
+            self.limit = limit
+        }
+    }
+
+    public struct FeedsResult: Decodable, Sendable {
+        public let feeds: Page
+    }
+
+    public static let connected = Operation<ConnectedVariables, FeedsResult>(name: "Connected", document: """
+    query Connected($connectedTo: ID!, $after: ID, $limit: Int) {
+      feeds(connectedTo: $connectedTo, after: $after, limit: $limit) {
+        hasMore nextCursor total
+        nodes { ...Row }
+      }
+    }
+    \(row)
+    """)
+
     public struct TypesResult: Decodable, Sendable {
         public struct Count: Decodable, Sendable, Hashable {
             public let type: String

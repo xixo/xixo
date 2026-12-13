@@ -105,7 +105,7 @@ struct CatalogView: View {
             HStack(spacing: 8) {
                 chip("All", selected: kind == nil) { kind = nil }
                 ForEach(kinds.prefix(8), id: \.type) { counted in
-                    chip("\(Kind.named(counted.type)) \(counted.count)", selected: kind == counted.type) {
+                    chip("\(Kind.named(counted.type)) \(Counts.short(counted.count))", selected: kind == counted.type) {
                         kind = kind == counted.type ? nil : counted.type
                     }
                 }

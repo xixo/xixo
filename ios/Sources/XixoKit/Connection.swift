@@ -76,6 +76,14 @@ public actor Connection {
         }
     }
 
+    nonisolated public func url(at path: String) -> URL {
+        origin.appending(path: path.trimmingPrefix("/"))
+    }
+
+    public func bearer() async throws -> String {
+        try await session.accessToken()
+    }
+
     public func data(at path: String) async throws -> Data {
         let (data, response) = try await send(path, accept: "*/*")
 

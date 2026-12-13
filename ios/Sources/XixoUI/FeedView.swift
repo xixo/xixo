@@ -11,6 +11,8 @@ struct FeedView: View {
     @State private var feed: Feed?
     @State private var failure: String?
     @State private var previewing: URL?
+    @State private var playing: Reference?
+    @State private var connected = Page.empty
     @State private var opening: String?
     @State private var asking = false
     @State private var editingNote = false
@@ -77,6 +79,7 @@ struct FeedView: View {
         }
         .task(id: id) { await load() }
         .quickLookPreview($previewing)
+        .player($playing, connection: connection)
     }
 
     private func loaded(_ feed: Feed) -> some View {
@@ -132,6 +135,23 @@ struct FeedView: View {
                 }
             }
 
+            if !connected.nodes.isEmpty {
+                Section {
+                    ForEach(connected.nodes) { row in
+                        NavigationLink(value: row.id) {
+                            RowCell(row: row, connection: connection)
+                        }
+                    }
+                    if connected.hasMore {
+                        NavigationLink(value: ConnectedRoute(id: feed.id, title: feed.shown)) {
+                            Text("Show all \(Counts.short(connected.total))")
+                        }
+                    }
+                } header: {
+                    Text("Connected")
+                }
+            }
+
             ForEach(feed.groupedDetails, id: \.group) { group in
                 Section(group.group) {
                     ForEach(group.details, id: \.self) { detail in
@@ -151,6 +171,9 @@ struct FeedView: View {
         }
         .navigationDestination(for: String.self) { id in
             FeedView(id: id, connection: connection)
+        }
+        .navigationDestination(for: ConnectedRoute.self) { route in
+            ConnectedView(route: route, connection: connection)
         }
     }
 
@@ -302,6 +325,9 @@ struct FeedView: View {
                 return
             }
             feed = found
+            connected = found.connectedCount > 0
+                ? try await connection.run(Operations.connected, .init(connectedTo: id, limit: 12)).feeds
+                : .empty
         } catch is CancellationError {
         } catch {
             failure = store.failed(error)
@@ -309,6 +335,11 @@ struct FeedView: View {
     }
 
     private func open(_ reference: Reference) async {
+        if reference.plays {
+            playing = reference
+            return
+        }
+
         opening = reference.id
         defer { opening = nil }
 
