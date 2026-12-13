@@ -32,6 +32,8 @@ struct CatalogView: View {
             Group {
                 if grid { tiles } else { list }
             }
+            .opacity(loading && !query.isEmpty ? 0.4 : 1)
+            .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle(tenant?.name ?? "xixo")
             .searchable(text: $query, prompt: "Search your catalog")
             .searchSuggestions {
@@ -163,7 +165,18 @@ struct CatalogView: View {
             } actions: {
                 Button("Try again") { Task { await load() } }
             }
-        } else if rows.isEmpty && !loading {
+        } else if loading && (rows.isEmpty || !query.isEmpty) {
+            VStack {
+                if !query.isEmpty {
+                    searching
+                    Spacer()
+                } else {
+                    ProgressView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .allowsHitTesting(false)
+        } else if rows.isEmpty {
             if query.isEmpty {
                 ContentUnavailableView("Nothing in the catalog yet", systemImage: "tray",
                                        description: Text("Add a place or share something to xixo to start."))
@@ -171,6 +184,18 @@ struct CatalogView: View {
                 ContentUnavailableView.search(text: query)
             }
         }
+    }
+
+    private var searching: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text("Searching\u{2026}")
+                .font(.subheadline.weight(.medium))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.top, 8)
     }
 
     private var days: [Day] {
