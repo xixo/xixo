@@ -8,7 +8,7 @@ const allowedHosts = process.env.DEV_ALLOWED_HOSTS?.split(",").filter(Boolean);
 export default defineConfig({
   site: process.env.DOCS_SITE || "https://docs.xixo.network",
   image: { service: passthroughImageService() },
-  redirects: { "/overview/": "/" },
+  redirects: { "/overview/": "/", "/concepts/signing-in/": "/concepts/security/" },
   server: allowedHosts ? { host: true, allowedHosts } : {},
   vite: clientPort
     ? {
@@ -73,7 +73,6 @@ export default defineConfig({
             { label: "Resources", slug: "concepts/resources" },
             { label: "Search", slug: "concepts/search" },
             { label: "Agents and MCP", slug: "concepts/agents" },
-            { label: "Signing in", slug: "concepts/signing-in" },
             { label: "Settings", slug: "concepts/settings" },
             { label: "Security", slug: "concepts/security" },
           ],

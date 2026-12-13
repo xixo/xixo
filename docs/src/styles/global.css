@@ -284,11 +284,42 @@ header.header::after {
 
 /* ---- The splash -------------------------------------------------------- */
 
+/* The homepage is the brand blue edge to edge, like the app's gate, so
+   Starlight's tokens are remapped onto white for that one page. */
+:root:root:has(.splash) {
+  --sl-color-bg: var(--brand);
+  --sl-color-bg-nav: var(--brand);
+  --sl-color-bg-inline-code: rgb(255 255 255 / 14%);
+  --sl-color-hairline: rgb(255 255 255 / 22%);
+  --sl-color-hairline-light: rgb(255 255 255 / 22%);
+  --sl-color-hairline-shade: rgb(255 255 255 / 22%);
+  --sl-color-text: rgb(255 255 255 / 88%);
+  --sl-color-text-accent: #fff;
+  --sl-color-text-invert: var(--brand);
+  --sl-color-accent-high: #fff;
+  --sl-color-accent-low: rgb(255 255 255 / 14%);
+  --sl-color-white: #fff;
+  --sl-color-gray-1: rgb(255 255 255 / 92%);
+  --sl-color-gray-2: rgb(255 255 255 / 80%);
+  --sl-color-gray-3: rgb(255 255 255 / 64%);
+  --sl-color-gray-4: rgb(255 255 255 / 36%);
+  --sl-color-gray-5: rgb(255 255 255 / 22%);
+  --sl-color-gray-6: rgb(255 255 255 / 14%);
+  --sl-color-gray-7: rgb(255 255 255 / 8%);
+  --sl-color-black: var(--brand);
+  color-scheme: dark;
+}
+
+body:has(.splash) header.header::after {
+  display: none;
+}
+
+body:has(.splash) .site-title span {
+  color: #fff;
+}
+
 .splash {
-  margin-top: clamp(0.5rem, 3vh, 2rem);
-  padding: clamp(2rem, 7vh, 4.5rem) clamp(1.25rem, 5vw, 3.5rem);
-  border-radius: clamp(20px, 3vw, 36px);
-  background: var(--brand);
+  padding-block: clamp(2rem, 7vh, 4.5rem) clamp(1.5rem, 4vh, 2.5rem);
   color: #fff;
 }
 
@@ -312,7 +343,6 @@ header.header::after {
 
 .splash h1.splash-line {
   margin-top: 0.5rem;
-  display: grid;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-size: clamp(2.125rem, 7.5vw, 4.25rem);
   font-weight: 700;
@@ -329,6 +359,11 @@ header.header::after {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.splash-slot {
+  display: inline-grid;
+  vertical-align: top;
 }
 
 .splash-layer {
@@ -383,5 +418,18 @@ header.header::after {
 
 .overview {
   max-width: 48rem;
-  margin-block: 3rem 4rem;
+  margin-block: 1rem 4rem;
+}
+
+.overview h2 {
+  color: #fff;
+}
+
+.overview a {
+  color: #fff;
+}
+
+.overview td,
+.overview th {
+  border-color: rgb(255 255 255 / 22%);
 }

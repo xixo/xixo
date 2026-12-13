@@ -13,25 +13,12 @@ import Splash from "../../components/Splash.astro";
 <Splash>
   <p class="splash-lead">xixo builds one searchable index over the places your files and records already live.</p>
   <div class="splash-actions">
-    <LinkButton href="/quickstart/" icon="right-arrow">Quickstart</LinkButton>
+    <LinkButton href="/quickstart/" icon="right-arrow">Read the docs</LinkButton>
     <LinkButton href="https://xixo.network" variant="minimal" icon="external">Go to xixo.network</LinkButton>
   </div>
 </Splash>
 
 <div class="overview">
-
-```text
-folders on your machines ─┐
-buckets and mailboxes    ─┼─▶  xixo  ─▶  search, ask, tag, export, move
-calendars, RSS, Notion   ─┤
-git repositories         ─┘
-```
-
-- The bytes stay where they are. xixo stores where each thing lives and what analysis found in it.
-- The browser app talks to [GraphQL](/reference/graphql/). AI agents talk to the
-  [MCP endpoint](/concepts/agents/). Both take the same [masks](https://github.com/masksrb/masks)
-  access token.
-- Analysis runs on a model server you attach, such as Ollama on one of your machines.
 
 ## Where to start
 
@@ -53,9 +40,8 @@ git repositories         ─┘
 | [Resources](/concepts/resources/) | the places xixo reads from and writes to, and the machines that run xixo link |
 | [Search](/concepts/search/) | the index, and how lexical and semantic results combine |
 | [Agents and MCP](/concepts/agents/) | the tools an agent calls, and how a question is answered |
-| [Signing in](/concepts/signing-in/) | how xixo connects to masks |
 | [Settings](/concepts/settings/) | the personal and shared settings |
-| [Security](/concepts/security/) | each threat, and the defense |
+| [Security](/concepts/security/) | how xixo signs people in, each threat, and the defense |
 
 The reference pages are generated from the code or checked against it, so they match the running
 version.

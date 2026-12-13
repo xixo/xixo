@@ -1,6 +1,6 @@
 ---
 title: Security
-description: What xixo protects, the defense for each threat, and where each is described in full.
+description: How xixo signs people in, what it protects, the defense for each threat, and where each is described in full.
 ---
 
 xixo reads other people's files, fetches web pages, and gives text to models that call tools.
@@ -8,7 +8,7 @@ xixo reads other people's files, fetches web pages, and gives text to models tha
 | Threat | Defense | Described in |
 | --- | --- | --- |
 | One tenant reading another's catalog | Two isolation layers, one enforced by Postgres | [Isolation](/advanced/tenants/#isolation) |
-| A token issued for somewhere else | Issuer, audience, and tenant checked on every request | [Signing in](/concepts/signing-in/#tokens), [tokens](#tokens) |
+| A token issued for somewhere else | Issuer, audience, and tenant checked on every request | [Tokens](#tokens) |
 | A stolen database dump | Secrets encrypted at rest | [Secrets at rest](#secrets-at-rest) |
 | A resource or a URL that points inside the network | Every address resolved, checked, and pinned | [Reaching addresses](#reaching-addresses) |
 | A page that attacks the browser rendering it | A locked-down Chrome behind a checking proxy | [Rendering pages](#rendering-pages) |
@@ -21,10 +21,56 @@ xixo reads other people's files, fetches web pages, and gives text to models tha
 | An action nobody can account for | An audit event for every call and refusal | [Audit](/concepts/agents/#audit) |
 | A credential in an error message | Every error scrubbed | [Errors](#errors) |
 
+## Signing in
+
+xixo signs people in through a [masks](https://github.com/masksrb/masks) tenant and has no accounts
+of its own.
+
+| Setup | masks is at |
+| --- | --- |
+| default | `https://xixo.example.com/id`, served from xixo's processes with its own database, session cookie, and keys |
+| `MASKS_ISSUER_TEMPLATE` set | a masks server of its own. See [a masks server of your own](/advanced/own-masks/). |
+
+The masks tenant takes the catalog's name from `XIXO_TENANT`, which is `xixo` in the dev stack.
+
+### Connecting to masks
+
+1. `/auth/handshake` sends the browser to masks with xixo's name, resource URL, redirect URIs, and
+   scopes.
+2. A masks account that may approve connections approves it.
+3. xixo redeems the one-time initial access token at masks' registration endpoint, server to server.
+
+xixo stores the client id, and encrypts the secret and the registration token. Disconnecting deletes
+the registration in masks. Until someone signs in holding `xixo:settings:admin`, every sign-in asks
+for it, so the owner of the masks tenant becomes the first administrator.
+
+### The session
+
+| `GET /auth/session` | Means |
+| --- | --- |
+| `200` | the signed-in account |
+| `401`, `handshake_required` | xixo is not connected to masks |
+| `401`, `login_required` | nobody is signed in |
+
+Signing in asks for every `xixo:` scope except `xixo:settings:admin`. `/auth?privilege=admin` asks for
+it too, and masks grants it only when the person's scopes in masks cover it. See
+[who changes a resource](/concepts/resources/#who-changes-a-resource) and the
+[scopes reference](/reference/scopes/).
+
 ## Tokens
 
-`/graphql`, `/mcp`, `/uploads`, `/share`, and `/references/:id/content` verify a masks access token.
-See [signing in](/concepts/signing-in/#tokens).
+`/graphql`, `/mcp`, `/uploads`, `/share`, item content, and git requests to hosted repositories
+accept a masks access token in `Authorization: Bearer`, or the browser's session. One token works on
+every path, and its scopes decide what it reaches.
+
+With several catalogs, each has its own masks tenant, issuer, and audience. See
+[multiple tenants](/advanced/tenants/#signing-in).
+
+| Claim | Must be |
+| --- | --- |
+| issuer | xixo's masks issuer |
+| audience | `XIXO_PUBLIC_ORIGIN` followed by `/mcp` |
+| `tenant`, if present | xixo's catalog |
 
 | | |
 | --- | --- |

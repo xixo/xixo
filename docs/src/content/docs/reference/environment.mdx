@@ -32,7 +32,7 @@ after a change. [Self-hosting](/guides/self-hosting/) shows how to generate the 
 | `ENCRYPTION_DETERMINISTIC_KEY` | none | Required by Rails. No column uses it. |
 | `ENCRYPTION_KEY_DERIVATION_SALT` | none | Derives the per-column keys. |
 | `XIXO_PUBLIC_ORIGIN` | none | The origin each tenant is reached at, such as `https://xixo.example.com` or `https://%{subdomain}.xixo.example.com`. The origin plus `/mcp` is the token audience. Unset in development and test, xixo uses the request's host. |
-| `MASKS_ISSUER_TEMPLATE` | none | The issuer of a masks server run apart from xixo, such as `https://%{subdomain}.auth.example.com`. Unset, xixo serves its own masks at `/id`, with a fifth database ending in `_masks`. Read at boot. See [signing in](/concepts/signing-in/). |
+| `MASKS_ISSUER_TEMPLATE` | none | The issuer of a masks server run apart from xixo, such as `https://%{subdomain}.auth.example.com`. Unset, xixo serves its own masks at `/id`, with a fifth database ending in `_masks`. Read at boot. See [signing in](/concepts/security/#signing-in). |
 
 Production refuses to boot when `XIXO_PUBLIC_ORIGIN` is unset, or when `SECRET_KEY_BASE` or an
 `ENCRYPTION_` key is unset or starts with `dev_only_`. With `XIXO_TENANT`, `%{subdomain}` in either

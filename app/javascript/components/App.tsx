@@ -142,20 +142,21 @@ function Yours() {
       <span className="offscreen">
         Yours to {VERBS.map(([word]) => word).join(', ')}
       </span>
-      {shown.map(([word, family], index) => (
-        <span
-          key={word}
-          className="gate-layer"
-          data-on={still || index === at}
-          aria-hidden
-        >
-          Yours to{' '}
-          <span className="gate-verb" style={toned(toneOf(family))}>
-            {word}
+      <span aria-hidden>Yours to </span>
+      <span className="gate-slot" aria-hidden>
+        {shown.map(([word, family], index) => (
+          <span
+            key={word}
+            className="gate-layer"
+            data-on={still || index === at}
+          >
+            <span className="gate-verb" style={toned(toneOf(family))}>
+              {word}
+            </span>
+            …
           </span>
-          …
-        </span>
-      ))}
+        ))}
+      </span>
     </p>
   )
 }

@@ -2795,7 +2795,6 @@ a.entry:hover {
 
 .gate-line {
   margin: var(--s2) 0 0;
-  display: grid;
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-size: clamp(2.125rem, 7.5vw, 4.25rem);
   font-weight: 700;
@@ -2812,6 +2811,11 @@ a.entry:hover {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.gate-slot {
+  display: inline-grid;
+  vertical-align: top;
 }
 
 .gate-layer {

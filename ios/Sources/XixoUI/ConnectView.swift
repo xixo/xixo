@@ -97,11 +97,14 @@ struct ConnectView: View {
     }
 
     private var line: some View {
-        ZStack(alignment: .leading) {
-            ForEach(Array(Self.verbs.enumerated()), id: \.offset) { index, verb in
-                (Text("Yours to ") + Text(verb.word).foregroundStyle(verb.tone) + Text("…"))
-                    .opacity(index == at ? 1 : 0)
-                    .offset(y: index == at ? 0 : 10)
+        HStack(spacing: 0) {
+            Text("Yours to ")
+            ZStack(alignment: .leading) {
+                ForEach(Array(Self.verbs.enumerated()), id: \.offset) { index, verb in
+                    (Text(verb.word).foregroundStyle(verb.tone) + Text("…"))
+                        .opacity(index == at ? 1 : 0)
+                        .offset(y: index == at ? 0 : 10)
+                }
             }
         }
         .font(.custom("HelveticaNeue-Bold", size: 40))

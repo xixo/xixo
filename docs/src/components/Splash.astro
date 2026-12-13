@@ -25,13 +25,16 @@ const verbs = [
   <p class="splash-word">xixo.network</p>
   <h1 class="splash-line">
     <span class="offscreen">Yours to {verbs.map(([word]) => word).join(", ")}</span>
-    {
-      verbs.map(([word, family], index) => (
-        <span class="splash-layer" data-on={index === 0 ? "true" : "false"} aria-hidden="true">
-          Yours to <span class="splash-verb" style={`--tone: var(--k-${family})`}>{word}</span>…
-        </span>
-      ))
-    }
+    <span aria-hidden="true">Yours to </span>
+    <span class="splash-slot" aria-hidden="true">
+      {
+        verbs.map(([word, family], index) => (
+          <span class="splash-layer" data-on={index === 0 ? "true" : "false"}>
+            <span class="splash-verb" style={`--tone: var(--k-${family})`}>{word}</span>…
+          </span>
+        ))
+      }
+    </span>
   </h1>
   <slot />
 </section>
