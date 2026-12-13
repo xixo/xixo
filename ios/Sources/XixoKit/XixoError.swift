@@ -25,3 +25,11 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
         }
     }
 }
+
+public extension Error {
+    var isCancellation: Bool {
+        if self is CancellationError { return true }
+        if let failure = self as? URLError, failure.code == .cancelled { return true }
+        return false
+    }
+}

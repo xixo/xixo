@@ -324,7 +324,7 @@ struct FeedView: View {
             connected = found.connectedCount > 0
                 ? try await connection.run(Operations.connected, .init(connectedTo: id, limit: 12)).feeds
                 : .empty
-        } catch is CancellationError {
+        } catch where error.isCancellation {
         } catch {
             failure = store.failed(error)
         }

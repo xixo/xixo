@@ -24,6 +24,8 @@ struct CatalogView: View {
     @AppStorage("syncOffered") private var syncOffered = false
     @State private var page: Pages?
     @State private var moreShown = false
+    @State private var moreFailed = false
+    @State private var loadedFor: String?
 
     var body: some View {
         NavigationStack {
@@ -79,15 +81,17 @@ struct CatalogView: View {
             .overlay { empty }
             .refreshable { await load() }
             .task(id: "\(query)|\(kind ?? "")") {
+                let wanted = "\(query)|\(kind ?? "")"
+                guard loadedFor != wanted else { return }
                 if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
                 guard !Task.isCancelled else { return }
                 await load()
+                if failure == nil { loadedFor = wanted }
             }
             .task {
-                Trace.log("types start")
+                guard kinds.isEmpty else { return }
                 do {
                     kinds = try await connection.run(Operations.types, Empty()).types.sorted { $0.count > $1.count }
-                    Trace.log("types answered \(kinds.count)")
                 } catch {
                     Trace.log("types error \(error)")
                 }
@@ -297,13 +301,17 @@ struct CatalogView: View {
     private var more: some View {
         HStack {
             Spacer()
-            ProgressView()
+            if moreFailed {
+                Button("Load more") { Task { await loadMore() } }
+            } else {
+                ProgressView()
+            }
             Spacer()
         }
         .frame(minHeight: 44)
         .onScrollVisibilityChange(threshold: 0.1) { moreShown = $0 }
         .task(id: "\(moreShown)|\(nextCursor ?? "")") {
-            guard moreShown else { return }
+            guard moreShown, !moreFailed else { return }
             await loadMore()
         }
     }
@@ -332,8 +340,7 @@ struct CatalogView: View {
                 let result = try await connection.run(Operations.search, .init(query: query, types: kind.map { [$0] }))
                 show(result.search, appending: false)
             }
-        } catch is CancellationError {
-            Trace.log("catalog load cancelled")
+        } catch where error.isCancellation {
         } catch {
             Trace.log("catalog load error \(error)")
             failure = store.failed(error)
@@ -348,6 +355,7 @@ struct CatalogView: View {
         guard hasMore, let after = nextCursor else { return }
 
         loading = true
+        moreFailed = false
         defer { loading = false }
 
         do {
@@ -356,9 +364,11 @@ struct CatalogView: View {
             } else {
                 show(try await connection.run(Operations.search, .init(query: query, types: kind.map { [$0] }, after: after)).search, appending: true)
             }
-        } catch is CancellationError {
+        } catch where error.isCancellation {
         } catch {
-            failure = store.failed(error)
+            Trace.log("catalog more error \(error)")
+            _ = store.failed(error)
+            moreFailed = true
         }
     }
 
