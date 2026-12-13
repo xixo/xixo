@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.13.0](https://github.com/xixo/xixo/compare/server-v0.12.0...server-v0.13.0) (2026-12-13)
+
+
+### Features
+
+* **ios:** content types read as plain names with matching icons, and an asked note opens as its conversation ([378331f](https://github.com/xixo/xixo/commit/378331f57b342242a6e620d5ba6b5b496acdfbcd))
+* **ios:** the catalog narrows to photos, videos, and the other kinds of file, alone or together ([efa8e27](https://github.com/xixo/xixo/commit/efa8e27f1d331ef70197b6f4259781125a40e458))
+* **server:** a slice names several kinds of file at once ([9c48b35](https://github.com/xixo/xixo/commit/9c48b35a8b75274d2cf44fec3761b092d087691c))
+
+
+### Fixes
+
+* **ios:** each navigation stack declares its destinations once, so the back button and rows keep working after an Ask thread opens ([67999a4](https://github.com/xixo/xixo/commit/67999a4def7fd192c7e67866cc67e0a16464b618))
+* **server:** a model server's refusal reads as the reason it gave, not its raw body ([f3d88fa](https://github.com/xixo/xixo/commit/f3d88fa1178ca30ed2ec99dcc32b6d2b45a3c28e))
+
+
+### Performance
+
+* **server:** slice counts are tallied one part at a time, and unanalyzed files are found by an anti-join ([437550c](https://github.com/xixo/xixo/commit/437550c386e7264ba6403d77a8ef66c1034734d2))
+
 ## [0.12.0](https://github.com/xixo/xixo/compare/server-v0.11.0...server-v0.12.0) (2026-12-13)
 
 
