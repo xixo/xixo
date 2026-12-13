@@ -44,6 +44,12 @@ module FakeDisk
       FakeDisk.read(self, folder, path)
     end
 
+    def stream(folder, path, offset: 0, length: nil)
+      return super unless fake_disk?
+
+      FakeDisk.stream(self, folder, path, offset, length)
+    end
+
     def glimpse(folder, path, limit:, **)
       return super unless fake_disk?
 
@@ -143,6 +149,17 @@ module FakeDisk
       Tempfile.new("fake-disk", binmode: true).tap do |file|
         file.write(target.binread)
         file.rewind
+      end
+    end
+
+    def stream(machine, folder, path, offset, length)
+      target = confined(machine, folder, path)
+      refuse(machine, "no such file") unless target.file?
+
+      bytes = target.binread.byteslice(offset, length || target.size).to_s
+
+      Enumerator.new do |yielder|
+        (0...bytes.bytesize).step(Resource::STREAMED) { |from| yielder << bytes.byteslice(from, Resource::STREAMED) }
       end
     end
 
