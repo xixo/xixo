@@ -41,7 +41,7 @@ const VERBS: [string, string][] = [
   ['read', 'pdf'],
   ['write', 'text'],
   ['send', 'email'],
-  ['buy', 'pkpass'],
+  ['take', 'calendar'],
   ['share', 'contact'],
   ['keep', 'file'],
 ]
@@ -140,11 +140,7 @@ function Yours() {
       <span aria-hidden>Yours to </span>
       <span className="gate-slot" aria-hidden>
         {VERBS.map(([word, family], index) => (
-          <span
-            key={word}
-            className="gate-layer"
-            data-on={index === at}
-          >
+          <span key={word} className="gate-layer" data-on={index === at}>
             <span className="gate-verb" style={toned(toneOf(family))}>
               {word}
             </span>

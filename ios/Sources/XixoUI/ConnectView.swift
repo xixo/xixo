@@ -5,7 +5,7 @@ struct ConnectView: View {
     static let verbs: [(word: String, tone: Color)] = [
         ("make", Color(tone: 0x8093CC)), ("see", Color(tone: 0xA684C4)), ("watch", Color(tone: 0x4FABB4)),
         ("read", Color(tone: 0xE2705F)), ("write", Color(tone: 0x5F9FD0)), ("send", Color(tone: 0xDD8A52)),
-        ("buy", Color(tone: 0xC67D9E)), ("share", Color(tone: 0x6FB583)), ("keep", Color(tone: 0x7D8F96)),
+        ("take", Color(tone: 0x4FABB4)), ("share", Color(tone: 0x6FB583)), ("keep", Color(tone: 0x7D8F96)),
     ]
     static let beat: Duration = .milliseconds(2100)
 
@@ -90,9 +90,7 @@ struct ConnectView: View {
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.beat)
-                withAnimation(still ? .easeInOut(duration: 0.32).speed(2) : .easeInOut(duration: 0.32)) {
-                    at = (at + 1) % Self.verbs.count
-                }
+                at = (at + 1) % Self.verbs.count
             }
         }
     }
@@ -104,9 +102,10 @@ struct ConnectView: View {
                 ForEach(Array(Self.verbs.enumerated()), id: \.offset) { index, verb in
                     (Text(verb.word).foregroundStyle(verb.tone) + Text("…"))
                         .opacity(index == at ? 1 : 0)
-                        .offset(y: index == at || still ? 0 : 10)
+                        .offset(y: index == at || still ? 0 : 12)
                 }
             }
+            .animation(.easeInOut(duration: 0.32), value: at)
         }
         .font(.custom("HelveticaNeue-Bold", size: 40))
         .tracking(-1.2)
