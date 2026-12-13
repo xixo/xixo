@@ -43,6 +43,19 @@ struct Player: View {
                 }
             }
             .darkBars()
+            .overlay(alignment: .topLeading) {
+                if player == nil {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 36)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                    .accessibilityLabel("Close")
+                    .padding(16)
+                }
+            }
         }
         .preferredColorScheme(.dark)
         .task { await start() }

@@ -12,6 +12,8 @@ struct FeedView: View {
     @State private var failure: String?
     @State private var previewing: URL?
     @State private var playing: Reference?
+    @State private var viewing: Reference?
+    @State private var showingDetails = false
     @State private var connected = Page.empty
     @State private var opening: String?
     @State private var asking = false
@@ -40,15 +42,33 @@ struct FeedView: View {
         .toolbar {
             if let feed {
                 ToolbarItem(placement: .primaryAction) {
+                    Button { asking = true } label: {
+                        Label("Ask", systemImage: "sparkles")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button { draft = feed.shown; renaming = true } label: {
-                            Label("Rename", systemImage: "character.cursor.ibeam")
+                        if let original = feed.original {
+                            Button { Task { await open(original) } } label: {
+                                Label(original.plays ? "Play" : "Open", systemImage: original.plays ? "play" : "arrow.up.forward.app")
+                            }
+                            .disabled(original.goneAt != nil)
                         }
+                        Button {
+                            draft = feed.note ?? ""
+                            editingNote = true
+                        } label: {
+                            Label(feed.note?.isEmpty == false ? "Edit note" : "Add note", systemImage: "square.and.pencil")
+                        }
+                        ShareLink(item: link(feed))
                         Button { Clipboard.copy(link(feed)) } label: {
                             Label("Copy link", systemImage: "link")
                         }
+                        Button { draft = feed.shown; renaming = true } label: {
+                            Label("Rename", systemImage: "character.cursor.ibeam")
+                        }
                     } label: {
-                        Label("More", systemImage: "ellipsis")
+                        Label("More", systemImage: "ellipsis.circle")
                     }
                 }
             }
@@ -80,6 +100,7 @@ struct FeedView: View {
         .task(id: id) { await load() }
         .quickLookPreview($previewing)
         .player($playing, connection: connection)
+        .viewer($viewing, feed: feed, connection: connection)
     }
 
     private func loaded(_ feed: Feed) -> some View {
@@ -152,21 +173,32 @@ struct FeedView: View {
                 }
             }
 
-            ForEach(feed.groupedDetails, id: \.group) { group in
-                Section(group.group) {
-                    ForEach(group.details, id: \.self) { detail in
-                        LabeledContent(detail.label, value: detail.value)
-                            .lineLimit(4)
-                    }
-                }
-            }
-
             if !feed.children.isEmpty {
                 related("Inside it", feed.children)
             }
 
             if feed.thread.count > 1 {
                 related("Thread", feed.thread)
+            }
+
+            if !feed.details.isEmpty {
+                Section {
+                    DisclosureGroup(isExpanded: $showingDetails) {
+                        ForEach(feed.groupedDetails, id: \.group) { group in
+                            Text(group.group)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .textCase(.uppercase)
+                                .listRowSeparator(.hidden)
+                            ForEach(group.details, id: \.self) { detail in
+                                LabeledContent(detail.label, value: detail.value)
+                                    .lineLimit(4)
+                            }
+                        }
+                    } label: {
+                        Label("Details", systemImage: "info.circle")
+                    }
+                }
             }
         }
         .navigationDestination(for: String.self) { id in
@@ -200,6 +232,13 @@ struct FeedView: View {
                                     .padding(12)
                             }
                         }
+                        .overlay {
+                            if let original = feed.original, opening == original.id {
+                                ProgressView().tint(.white)
+                                    .padding(12)
+                                    .background(.black.opacity(0.45), in: Circle())
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open \(feed.shown)")
@@ -216,51 +255,8 @@ struct FeedView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-
-            HStack(spacing: 8) {
-                action("Ask", symbol: "sparkles") { asking = true }
-                ShareLink(item: link(feed)) {
-                    tile("Share", symbol: "square.and.arrow.up")
-                }
-                .buttonStyle(.borderless)
-                action(feed.note?.isEmpty == false ? "Note" : "Add note", symbol: "square.and.pencil") {
-                    draft = feed.note ?? ""
-                    editingNote = true
-                }
-                if let original = feed.original {
-                    action("Open", symbol: "arrow.up.forward.app", busy: opening == original.id) {
-                        Task { await open(original) }
-                    }
-                    .disabled(original.goneAt != nil)
-                }
-            }
+            .padding(.horizontal, 16)
         }
-    }
-
-    private func action(_ title: String, symbol: String, busy: Bool = false, run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            if busy {
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: 64)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            } else {
-                tile(title, symbol: symbol)
-            }
-        }
-        .buttonStyle(.borderless)
-    }
-
-    private func tile(_ title: String, symbol: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.title3.weight(.medium))
-                .foregroundStyle(Color.accentColor)
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.primary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func related(_ title: String, _ rows: [Row]) -> some View {
@@ -337,6 +333,11 @@ struct FeedView: View {
     private func open(_ reference: Reference) async {
         if reference.plays {
             playing = reference
+            return
+        }
+
+        if reference.isImage {
+            viewing = reference
             return
         }
 
