@@ -1,0 +1,7 @@
+---
+import Default from "@astrojs/starlight/components/PageTitle.astro";
+
+const home = Astro.locals.starlightRoute.id === "";
+---
+
+{!home && <Default {...Astro.props}><slot /></Default>}

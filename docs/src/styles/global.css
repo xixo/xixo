@@ -31,6 +31,8 @@
   --k-calendar: #4fabb4;
   --k-text: #5f9fd0;
   --k-doc: #8093cc;
+  --k-audio: #8c8ccb;
+  --k-video: #9987c8;
   --k-image: #a684c4;
   --k-pkpass: #c67d9e;
   --k-file: #7d8f96;
@@ -95,6 +97,8 @@
   --k-calendar: #1a6a75;
   --k-text: #2a5f8f;
   --k-doc: #46579b;
+  --k-audio: #55559a;
+  --k-video: #5e4b94;
   --k-image: #6d4a92;
   --k-pkpass: #8f4468;
   --k-file: #4c5b61;
@@ -280,7 +284,7 @@ header.header::after {
 
 /* ---- The splash -------------------------------------------------------- */
 
-.hero {
+.splash {
   margin-top: clamp(0.5rem, 3vh, 2rem);
   padding: clamp(2rem, 7vh, 4.5rem) clamp(1.25rem, 5vw, 3.5rem);
   border-radius: clamp(20px, 3vw, 36px);
@@ -288,139 +292,96 @@ header.header::after {
   color: #fff;
 }
 
-.hero h1,
-.hero .tagline {
+.splash > * {
+  margin: 0;
+}
+
+.splash .mark {
+  display: block;
+  width: 5.25rem;
+  height: auto;
+}
+
+.splash-word {
+  margin-top: 1.25rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgb(255 255 255 / 70%);
+}
+
+.splash h1.splash-line {
+  margin-top: 0.5rem;
+  display: grid;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: clamp(2.125rem, 7.5vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  line-height: 1.05;
   color: #fff;
+  white-space: nowrap;
 }
 
-.hero .tagline {
-  opacity: 0.8;
+.offscreen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.hero .sl-link-button.primary {
+.splash-layer {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(0.22em);
+  transition:
+    opacity 320ms ease,
+    transform 320ms ease;
+}
+
+.splash-layer[data-on="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+.splash-verb {
+  color: color-mix(in srgb, var(--tone) 70%, #fff);
+}
+
+.splash-lead {
+  margin-top: 2.25rem;
+  max-width: 34ch;
+  font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: rgb(255 255 255 / 85%);
+  text-wrap: pretty;
+}
+
+.splash-actions {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+}
+
+.splash .sl-link-button.primary {
   background: #fff;
   border-color: #fff;
   color: var(--brand);
 }
 
-.hero .sl-link-button.minimal {
+.splash .sl-link-button.minimal {
   color: #fff;
 }
 
-.hero :focus-visible {
+.splash :focus-visible {
   outline-color: #fff;
 }
 
-.hero h1 {
-  font-size: clamp(2.25rem, 8vw, 5.25rem);
-  line-height: 1.05;
-  letter-spacing: -0.032em;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.hero .tagline {
-  font-size: clamp(1.125rem, 2.2vw, 1.5rem);
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-  max-width: 22ch;
-}
-
-.hero .mark {
-  display: block;
-  width: min(62%, 15rem);
-  height: auto;
-  margin-inline: auto;
-}
-
-.hero .path {
-  font-family: var(--sl-font-mono);
-  font-weight: 600;
-  letter-spacing: -0.05em;
-  color: rgb(255 255 255 / 62%);
-}
-
-
-.panes {
-  display: grid;
-  gap: 1rem;
-  margin-block: 1rem 4rem;
-}
-
-.panes > div {
-  --radius: clamp(20px, 3vw, 28px);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin: 0;
-  padding: clamp(1.5rem, 5vw, 2rem) clamp(1.25rem, 5vw, 1.75rem);
-  border: 1px solid var(--sl-color-hairline-shade);
-  border-radius: var(--radius);
-  background: var(--sl-color-gray-6);
-  transition: border-color 0.15s;
-}
-
-.panes > div::before {
-  content: "";
-  width: 2.5rem;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--tone);
-}
-
-.panes > div:hover {
-  border-color: var(--tone);
-}
-
-.panes b {
-  font-size: clamp(1.5rem, 4.5vw, 1.75rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  color: var(--sl-color-white);
-}
-
-.panes b a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.panes b a::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius);
-}
-
-.panes b a:focus-visible {
-  outline: none;
-}
-
-.panes b a:focus-visible::after {
-  outline: 2px solid var(--sl-color-accent-high);
-  outline-offset: 3px;
-}
-
-.panes span {
-  font-size: clamp(1.0625rem, 2.5vw, 1.125rem);
-  line-height: 1.5;
-  color: var(--sl-color-gray-2);
-  text-wrap: pretty;
-}
-
-.panes span a {
-  position: relative;
-  z-index: 1;
-  white-space: nowrap;
-}
-
-@media (min-width: 50rem) {
-  .panes {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .panes span {
-    text-wrap: balance;
-  }
+.overview {
+  max-width: 48rem;
+  margin-block: 3rem 4rem;
 }

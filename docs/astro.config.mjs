@@ -8,6 +8,7 @@ const allowedHosts = process.env.DEV_ALLOWED_HOSTS?.split(",").filter(Boolean);
 export default defineConfig({
   site: process.env.DOCS_SITE || "https://docs.xixo.network",
   image: { service: passthroughImageService() },
+  redirects: { "/overview/": "/" },
   server: allowedHosts ? { host: true, allowedHosts } : {},
   vite: clientPort
     ? {
@@ -25,7 +26,10 @@ export default defineConfig({
         "An indexer for personal data. One searchable index across the places your files and records live, with a way back out.",
       favicon: "/icon.svg",
       logo: { src: "./src/assets/mark.svg", alt: "xixo" },
-      components: { SiteTitle: "./src/components/SiteTitle.astro" },
+      components: {
+        SiteTitle: "./src/components/SiteTitle.astro",
+        PageTitle: "./src/components/PageTitle.astro",
+      },
       customCss: ["./src/styles/global.css"],
       social: [
         {
@@ -38,7 +42,7 @@ export default defineConfig({
         {
           label: "Get started",
           items: [
-            { label: "Overview", slug: "overview" },
+            { label: "Overview", link: "/" },
             { label: "Quickstart", slug: "quickstart" },
             { label: "Self-hosting", slug: "guides/self-hosting" },
           ],

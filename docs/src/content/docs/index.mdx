@@ -4,33 +4,60 @@ description: One searchable index across everything you own, wherever it lives, 
 template: splash
 prev: false
 next: false
-hero:
-  title: <span class="path">docs</span>.xixo.network
-  tagline: documentation for <em>xixo</em>, an indexer for personal&nbsp;data.
-  image:
-    html: >-
-      <svg class="mark" viewBox="0 0 460 460" role="img" aria-label="The xixo mark"><path d="M109 160 L230 303 L351 160 M109 300 L230 157 L351 300" fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  actions:
-    - text: Read the docs
-      link: /overview/
-      icon: right-arrow
-    - text: Go to xixo.network
-      link: https://xixo.network
-      icon: external
-      variant: minimal
+tableOfContents: false
 ---
 
-<div class="panes">
-  <div style="--tone: var(--k-text)">
-    <b><a href="/quickstart/">Get started</a></b>
-    <span>Learn to <a href="/quickstart/">run it locally</a>, <a href="/guides/self-hosting/">self-host</a>, and <a href="/guides/connect-an-agent/">connect an agent</a>.</span>
+import { LinkButton } from "@astrojs/starlight/components";
+import Splash from "../../components/Splash.astro";
+
+<Splash>
+  <p class="splash-lead">xixo builds one searchable index over the places your files and records already live.</p>
+  <div class="splash-actions">
+    <LinkButton href="/quickstart/" icon="right-arrow">Quickstart</LinkButton>
+    <LinkButton href="https://xixo.network" variant="minimal" icon="external">Go to xixo.network</LinkButton>
   </div>
-  <div style="--tone: var(--k-data)">
-    <b><a href="/guides/attach-a-resource/">Guides</a></b>
-    <span><a href="/guides/attach-a-resource/">Attach a resource</a>, <a href="/guides/add-a-machine/">add a machine</a>, <a href="/guides/ask/">ask the catalog</a>, <a href="/guides/move-files/">move files</a>, <a href="/guides/export/">export it</a>, and <a href="/guides/host-a-repository/">host a repository</a>.</span>
-  </div>
-  <div style="--tone: var(--k-contact)">
-    <b><a href="/reference/graphql/">Reference</a></b>
-    <span>The <a href="/reference/graphql/">GraphQL</a> schema, the <a href="/reference/mcp/">MCP tools</a>, and <a href="/reference/resources/">every resource type</a>.</span>
-  </div>
+</Splash>
+
+<div class="overview">
+
+```text
+folders on your machines ─┐
+buckets and mailboxes    ─┼─▶  xixo  ─▶  search, ask, tag, export, move
+calendars, RSS, Notion   ─┤
+git repositories         ─┘
+```
+
+- The bytes stay where they are. xixo stores where each thing lives and what analysis found in it.
+- The browser app talks to [GraphQL](/reference/graphql/). AI agents talk to the
+  [MCP endpoint](/concepts/agents/). Both take the same [masks](https://github.com/masksrb/masks)
+  access token.
+- Analysis runs on a model server you attach, such as Ollama on one of your machines.
+
+## Where to start
+
+| | |
+| --- | --- |
+| Try it | [Quickstart](/quickstart/) |
+| Run it for real | [Self-hosting](/guides/self-hosting/) |
+| Add your files | [Attach a resource](/guides/attach-a-resource/) or [add a machine](/guides/add-a-machine/) |
+| Use it from an AI agent | [Connect an agent](/guides/connect-an-agent/) |
+
+## How it works
+
+| | |
+| --- | --- |
+| [Feeds](/concepts/feeds/) | the record for each file, note, address, tag, and content type |
+| [References](/concepts/references/) | where a feed's bytes live, and how xixo notices a change |
+| [Adding things](/concepts/adding/) | uploads, notes, snapshots, and syncs, and where a file is stored |
+| [Analysis](/concepts/analysis/) | the steps that read a feed and summarize it |
+| [Resources](/concepts/resources/) | the places xixo reads from and writes to, and the machines that run xixo link |
+| [Search](/concepts/search/) | the index, and how lexical and semantic results combine |
+| [Agents and MCP](/concepts/agents/) | the tools an agent calls, and how a question is answered |
+| [Signing in](/concepts/signing-in/) | how xixo connects to masks |
+| [Settings](/concepts/settings/) | the personal and shared settings |
+| [Security](/concepts/security/) | each threat, and the defense |
+
+The reference pages are generated from the code or checked against it, so they match the running
+version.
+
 </div>

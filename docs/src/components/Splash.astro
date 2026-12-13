@@ -1,0 +1,53 @@
+---
+const verbs = [
+  ["make", "doc"],
+  ["see", "image"],
+  ["watch", "video"],
+  ["read", "pdf"],
+  ["write", "text"],
+  ["send", "email"],
+  ["buy", "pkpass"],
+  ["share", "contact"],
+  ["keep", "file"],
+];
+---
+
+<section class="splash">
+  <svg class="mark" viewBox="86 134 288 192" role="img" aria-label="The xixo mark">
+    <path
+      d="M109 160 L230 303 L351 160 M109 300 L230 157 L351 300"
+      fill="none"
+      stroke="#fff"
+      stroke-width="46"
+      stroke-linecap="round"
+      stroke-linejoin="round"></path>
+  </svg>
+  <p class="splash-word">xixo.network</p>
+  <h1 class="splash-line">
+    <span class="offscreen">Yours to {verbs.map(([word]) => word).join(", ")}</span>
+    {
+      verbs.map(([word, family], index) => (
+        <span class="splash-layer" data-on={index === 0 ? "true" : "false"} aria-hidden="true">
+          Yours to <span class="splash-verb" style={`--tone: var(--k-${family})`}>{word}</span>…
+        </span>
+      ))
+    }
+  </h1>
+  <slot />
+</section>
+
+<script>
+  const beat = 2100;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const layers = Array.from(document.querySelectorAll<HTMLElement>(".splash-layer"));
+  let at = 0;
+
+  const tick = () => {
+    if (still.matches || layers.length < 2) return;
+    layers[at].dataset.on = "false";
+    at = (at + 1) % layers.length;
+    layers[at].dataset.on = "true";
+  };
+
+  setInterval(tick, beat);
+</script>
