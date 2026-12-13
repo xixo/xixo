@@ -25,8 +25,20 @@ class DatabaseResourceTest < ActiveSupport::TestCase
     Tenant.switch(@tenant) do
       locator = @storage.upload("notes/hello.md", "# Hello\n")
 
-      assert_equal({ "key" => "notes/hello.md" }, locator)
+      assert_equal({ "key" => "notes/hello.md", "size" => 8 }, locator)
       assert_equal "# Hello\n", @storage.download(locator).read
+    end
+  end
+
+  test "a part of a blob is read without the rest" do
+    Tenant.switch(@tenant) do
+      locator = @storage.upload("clip.bin", "0123456789")
+
+      assert_equal "234", @storage.stream(locator, offset: 2, length: 3).to_a.join
+      assert_equal "789", @storage.stream(locator, offset: 7).to_a.join
+      assert_equal "0123456789", @storage.stream(locator).to_a.join
+      assert_empty @storage.stream(locator, offset: 10).to_a
+      assert_raises(Resource::Failed) { @storage.stream({ "key" => "gone.bin" }).to_a }
     end
   end
 

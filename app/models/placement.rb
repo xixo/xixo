@@ -85,6 +85,7 @@ class Placement
       reference.role = Reference::ORIGINAL
       reference.locator = locator
       reference.mime = staged.mime
+      reference.size = staged.size
       reference.version = resource.version_for(locator)
       reference.analyzed_at = staged.analyzed_at
       reference.digest = staged.digest

@@ -15,6 +15,7 @@ class Resource
     end
 
     PAGE = 500
+    CHUNK = 1.megabyte
 
     def blobs
       ResourceBlob.where(resource_id: id)
@@ -42,7 +43,7 @@ class Resource
     end
 
     def locator_for(blob)
-      { "key" => blob.key, "updated_at" => blob.updated_at&.utc&.iso8601 }
+      { "key" => blob.key, "size" => blob.size, "updated_at" => blob.updated_at&.utc&.iso8601 }
     end
 
     def locator_key_for(blob)
@@ -60,6 +61,24 @@ class Resource
       StringIO.new(blob.bytes)
     end
 
+    def stream(locator, offset: 0, length: nil)
+      blob = blobs.select(:id, "octet_length(bytes) AS held").find_by(key: locator.fetch("key"))
+      raise Resource::Failed, "#{key}: no blob at #{locator['key']}" if blob.nil?
+
+      from = offset.to_i
+      stop = (length ? [ from + length.to_i, blob.held ].min : blob.held) - 1
+      tenant = Current.tenant
+
+      Enumerator.new do |yielder|
+        (from..stop).step(CHUNK) do |at|
+          taken = [ CHUNK, stop - at + 1 ].min
+          yielder << isolated(tenant) do
+            blobs.where(id: blob.id).pick(Arel.sql("substring(bytes from #{at + 1} for #{taken})"))
+          end
+        end
+      end
+    end
+
     def upload(name, body)
       content = body.respond_to?(:read) ? body.read : body.to_s
 
@@ -67,7 +86,7 @@ class Resource
       blob.tenant_id ||= tenant_id
       blob.update!(bytes: content)
 
-      { "key" => name }
+      { "key" => name, "size" => content.bytesize }
     end
 
     def command_list(prefix: nil)
@@ -96,5 +115,11 @@ class Resource
     def command_put(key:, body:)
       upload(key, body)
     end
+
+    private
+
+      def isolated(tenant, &)
+        tenant ? Tenant.switch(tenant, &) : yield
+      end
   end
 end

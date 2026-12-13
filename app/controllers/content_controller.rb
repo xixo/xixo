@@ -76,6 +76,8 @@ class ContentController < ApplicationController
         response.status = :partial_content
         response.headers["Content-Range"] = "bytes #{span.begin}-#{span.end}/#{size}"
         response.headers["Content-Length"] = span.size.to_s
+      elsif size.is_a?(Integer) && size.positive?
+        response.headers["Content-Length"] = size.to_s
       end
 
       self.response_body = yield(span)

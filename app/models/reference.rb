@@ -215,6 +215,10 @@ class Reference < ApplicationRecord
     resource.reading { resource.download(locator) }
   end
 
+  def size
+    super || locator.to_h["size"]&.to_i
+  end
+
   def content(offset: 0, length: nil)
     resource.reading { resource.stream(locator, offset: offset, length: length) }
   end

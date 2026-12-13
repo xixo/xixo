@@ -126,6 +126,25 @@ class ServingTest < ActionDispatch::IntegrationTest
     assert_response :range_not_satisfiable
   end
 
+  test "a file xixo stored itself knows its size, so a player gets the parts it asks for" do
+    reference = Tenant.switch(@tenant) do
+      locator = @store.upload("stored.mp4", "0123456789")
+      create_feed(mime: "video/mp4", resource: @store, locator_key: "stored.mp4", locator: locator).references.first
+    end
+
+    get "/references/#{reference.id}/content", headers: reader
+
+    assert_response :success
+    assert_equal "10", response.headers["Content-Length"]
+    assert_equal "0123456789", response.body
+
+    get "/references/#{reference.id}/content", headers: reader.merge("Range" => "bytes=2-5")
+
+    assert_response :partial_content
+    assert_equal "bytes 2-5/10", response.headers["Content-Range"]
+    assert_equal "2345", response.body
+  end
+
   test "an item with no upload held has nothing to serve" do
     feed = Tenant.switch(@tenant) { create_feed(mime: "video/mp4", resource: @store, locator_key: "placed.mp4") }
 

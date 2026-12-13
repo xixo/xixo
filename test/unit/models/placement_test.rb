@@ -21,6 +21,7 @@ class PlacementTest < ActiveSupport::TestCase
       assert_equal @archive, reference.resource
       assert_equal "receipts/march.txt", reference.locator_key
       assert_equal "paid", reference.download.read
+      assert_equal 4, reference.size
       assert_not feed.reload.staged?
       assert_equal 0, ActiveStorage::Blob.count
       assert_equal({ "resource" => "archive", "path" => "receipts/march.txt", "by" => "agent",
