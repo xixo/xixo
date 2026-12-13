@@ -2832,6 +2832,13 @@ a.entry:hover {
   transform: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .gate-layer {
+    transform: none;
+    transition: opacity 160ms ease;
+  }
+}
+
 .gate-verb {
   color: color-mix(in srgb, var(--tone) 70%, #fff);
 }

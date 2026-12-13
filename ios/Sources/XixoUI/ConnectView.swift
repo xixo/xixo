@@ -36,7 +36,7 @@ struct ConnectView: View {
                         .padding(.top, 6)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Enter your xixo id")
+                        Text("Enter your xixo address")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.white.opacity(0.78))
                         TextField("", text: $address, prompt: Text("username or xixo.example.com").foregroundStyle(.white.opacity(0.45)))
@@ -88,10 +88,11 @@ struct ConnectView: View {
         .preferredColorScheme(.dark)
         .onAppear { editing = address.isEmpty }
         .task {
-            guard !still else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.beat)
-                withAnimation(.easeInOut(duration: 0.32)) { at = (at + 1) % Self.verbs.count }
+                withAnimation(still ? .easeInOut(duration: 0.32).speed(2) : .easeInOut(duration: 0.32)) {
+                    at = (at + 1) % Self.verbs.count
+                }
             }
         }
     }
@@ -103,7 +104,7 @@ struct ConnectView: View {
                 ForEach(Array(Self.verbs.enumerated()), id: \.offset) { index, verb in
                     (Text(verb.word).foregroundStyle(verb.tone) + Text("…"))
                         .opacity(index == at ? 1 : 0)
-                        .offset(y: index == at ? 0 : 10)
+                        .offset(y: index == at || still ? 0 : 10)
                 }
             }
         }

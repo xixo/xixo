@@ -41,12 +41,11 @@ const verbs = [
 
 <script>
   const beat = 2100;
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const layers = Array.from(document.querySelectorAll<HTMLElement>(".splash-layer"));
   let at = 0;
 
   const tick = () => {
-    if (still.matches || layers.length < 2) return;
+    if (layers.length < 2) return;
     layers[at].dataset.on = "false";
     at = (at + 1) % layers.length;
     layers[at].dataset.on = "true";

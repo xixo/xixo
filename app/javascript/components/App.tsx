@@ -1,5 +1,5 @@
 import { Button, Loader, Tooltip } from '@mantine/core'
-import { useMediaQuery, useReducedMotion } from '@mantine/hooks'
+import { useMediaQuery } from '@mantine/hooks'
 import type { Account } from '@masks/client'
 import { IconLink, IconSearch } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -121,21 +121,16 @@ function Gate({
 }
 
 function Yours() {
-  const still = useReducedMotion()
   const [at, setAt] = useState(0)
 
   useEffect(() => {
-    if (still) return
-
     const tick = setInterval(
       () => setAt((was) => (was + 1) % VERBS.length),
       BEAT,
     )
 
     return () => clearInterval(tick)
-  }, [still])
-
-  const shown = still ? [VERBS[0]] : VERBS
+  }, [])
 
   return (
     <p className="gate-line">
@@ -144,11 +139,11 @@ function Yours() {
       </span>
       <span aria-hidden>Yours to </span>
       <span className="gate-slot" aria-hidden>
-        {shown.map(([word, family], index) => (
+        {VERBS.map(([word, family], index) => (
           <span
             key={word}
             className="gate-layer"
-            data-on={still || index === at}
+            data-on={index === at}
           >
             <span className="gate-verb" style={toned(toneOf(family))}>
               {word}

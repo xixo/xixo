@@ -380,6 +380,13 @@ body:has(.splash) .site-title span {
   transform: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .splash-layer {
+    transform: none;
+    transition: opacity 160ms ease;
+  }
+}
+
 .splash-verb {
   color: color-mix(in srgb, var(--tone) 70%, #fff);
 }
