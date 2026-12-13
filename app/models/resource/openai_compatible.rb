@@ -5,6 +5,7 @@ class Resource
   class OpenaiCompatible < Resource
     include Draining
     include Relaying
+    include Refusing
 
     DEFAULT_ROLE = "default"
     OPEN_TIMEOUT = 5
@@ -884,8 +885,7 @@ class Resource
           raise Resource::Unreachable, "#{key}: #{uri.host} answered #{response.code}"
         when Net::HTTPServerError then raise Resource::Failed, "#{key}: #{uri.host} answered #{response.code}"
         else
-          raise Resource::Unusable,
-                "#{key}: #{uri.host} answered #{response.code} — #{response.body.to_s.truncate(200)}"
+          raise Resource::Unusable, "#{key}: #{uri.host} answered #{response.code}: #{reason_given(response)}"
         end
       end
 

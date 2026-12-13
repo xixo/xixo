@@ -4,6 +4,7 @@ require "json"
 class Resource
   class Api < Resource
     include Draining
+    include Refusing
 
     class Gone < Resource::Failed; end
     class Expired < Resource::Failed; end
@@ -84,15 +85,15 @@ class Resource
         when Net::HTTPNotFound
           raise Gone, "#{key}: #{self.class.service} has no #{uri.path}"
         when Net::HTTPGone
-          raise Expired, "#{key}: #{self.class.service} no longer answers #{uri.path} — #{refused(response)}"
+          raise Expired, "#{key}: #{self.class.service} no longer answers #{uri.path} — #{reason_given(response)}"
         when Net::HTTPTooManyRequests, Net::HTTPForbidden
-          raise Resource::Failed, "#{key}: #{self.class.service} is rate limiting — #{refused(response)}"
+          raise Resource::Failed, "#{key}: #{self.class.service} is rate limiting — #{reason_given(response)}"
         when Net::HTTPServerError
           raise Resource::Failed, "#{key}: #{self.class.service} answered #{response.code}"
         when Net::HTTPSuccess
           bytes ? response.body.to_s : parsed(response)
         else
-          raise Resource::Unusable, "#{key}: #{self.class.service} answered #{response.code} — #{refused(response)}"
+          raise Resource::Unusable, "#{key}: #{self.class.service} answered #{response.code} — #{reason_given(response)}"
         end
       end
 
@@ -100,14 +101,6 @@ class Resource
         JSON.parse(response.body.to_s.presence || "{}")
       rescue JSON::ParserError
         raise Resource::Failed, "#{key}: #{self.class.service} did not answer with JSON"
-      end
-
-      def refused(response)
-        body = JSON.parse(response.body.to_s[0, 4096])
-        [ body["message"], body["error"], body.dig("error", "message") ]
-          .find { |said| said.is_a?(String) && said.present? } || "no reason given"
-      rescue JSON::ParserError
-        response.body.to_s.squish.truncate(120).presence || "no reason given"
       end
 
       def exchange(uri, verb, body, limit: MAX_BYTES)
