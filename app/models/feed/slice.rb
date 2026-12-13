@@ -100,12 +100,29 @@ class Feed
     end
 
     def counts(base)
-      {
-        where: where_counts(without(:where).apply(base)),
-        analysis: analysis_counts(without(:analysis).apply(base)),
-        kind: kind_counts(without(:kind).apply(base)),
-        when: when_counts(without(:when).apply(base))
-      }
+      Counts.new(self, base)
+    end
+
+    class Counts
+      def initialize(slice, base)
+        @slice = slice
+        @base = base
+      end
+
+      def where = @where ||= tally(:where, :where_counts)
+      def analysis = @analysis ||= tally(:analysis, :analysis_counts)
+      def kind = @kind ||= tally(:kind, :kind_counts)
+      def when = @when ||= tally(:when, :when_counts)
+
+      def to_h
+        { where: where, analysis: analysis, kind: kind, when: self.when }
+      end
+
+      private
+
+        def tally(part, counter)
+          @slice.send(counter, @slice.without(part).apply(@base))
+        end
     end
 
     def without(part)
@@ -148,7 +165,7 @@ class Feed
       end
 
       def never
-        Feed.files.where.not(id: Analysis.where.not(cause: "ask").select(:feed_id))
+        Feed.files.where.not(Analysis.where.not(cause: "ask").where("analyses.feed_id = feeds.id").arel.exists)
       end
 
       def in_state(state)

@@ -55,6 +55,16 @@ class FeedSliceTest < ActiveSupport::TestCase
     assert_match(/kind is one of .*, not poem/, refused.message)
   end
 
+  test "counts are tallied part by part, so asking for one kind of count runs only its queries" do
+    Tenant.switch(@tenant) do
+      counts = Feed::Slice.new(grant: nil).counts(Feed.all)
+
+      assert_queries_match(/analyses/, count: 0) { counts.kind }
+      assert_queries_match(/analyses/) { counts.analysis }
+      assert_equal %i[where analysis kind when], counts.to_h.keys
+    end
+  end
+
   private
 
     def kept(key, at:, mime:)
