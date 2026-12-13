@@ -19,6 +19,7 @@ const (
 	MostManifest = 4 << 20
 	MostBundles  = 8
 	MostTags     = 10000
+	MostTagPages = 50
 	Index        = "application/vnd.oci.image.index.v1+json"
 	Manifest     = "application/vnd.oci.image.manifest.v1+json"
 	DockerList   = "application/vnd.docker.distribution.manifest.list.v2+json"
@@ -103,20 +104,44 @@ func (c *Client) Tags(ctx context.Context, image string) ([]string, error) {
 		return nil, err
 	}
 
-	held := struct {
-		Tags []string `json:"tags"`
-	}{}
+	tags := []string{}
+	path := "/v2/" + name + "/tags/list?n=" + fmt.Sprint(MostTags)
 
-	raw, _, err := c.get(ctx, host, name, "/v2/"+name+"/tags/list?n="+fmt.Sprint(MostTags), "application/json", MostManifest)
-	if err != nil {
-		return nil, err
+	for page := 0; page < MostTagPages && path != ""; page++ {
+		held := struct {
+			Tags []string `json:"tags"`
+		}{}
+
+		raw, _, header, err := c.fetch(ctx, host, name, path, "application/json", MostManifest)
+		if err != nil {
+			return nil, err
+		}
+
+		if err := json.Unmarshal(raw, &held); err != nil {
+			return nil, err
+		}
+
+		tags = append(tags, held.Tags...)
+		path = nextPage(header.Get("Link"), "/v2/"+name+"/tags/list")
 	}
 
-	if err := json.Unmarshal(raw, &held); err != nil {
-		return nil, err
+	return tags, nil
+}
+
+var nextLink = regexp.MustCompile(`<([^>]+)>\s*;\s*rel="?next"?`)
+
+func nextPage(link, listing string) string {
+	found := nextLink.FindStringSubmatch(link)
+	if found == nil {
+		return ""
 	}
 
-	return held.Tags, nil
+	parsed, err := url.Parse(found[1])
+	if err != nil || parsed.Path != listing {
+		return ""
+	}
+
+	return parsed.Path + "?" + parsed.RawQuery
 }
 
 func (c *Client) Labels(ctx context.Context, image, digest string) (map[string]string, error) {
@@ -260,10 +285,16 @@ func (c *Client) blob(ctx context.Context, host, name, digest string, most int64
 }
 
 func (c *Client) get(ctx context.Context, host, name, path, accept string, most int64) ([]byte, string, error) {
+	raw, sum, _, err := c.fetch(ctx, host, name, path, accept, most)
+
+	return raw, sum, err
+}
+
+func (c *Client) fetch(ctx context.Context, host, name, path, accept string, most int64) ([]byte, string, http.Header, error) {
 	for attempt := 0; attempt < 2; attempt++ {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base(host)+path, nil)
 		if err != nil {
-			return nil, "", err
+			return nil, "", nil, err
 		}
 
 		request.Header.Set("Accept", accept)
@@ -273,7 +304,7 @@ func (c *Client) get(ctx context.Context, host, name, path, accept string, most 
 
 		response, err := c.client().Do(request)
 		if err != nil {
-			return nil, "", err
+			return nil, "", nil, err
 		}
 
 		raw, err := io.ReadAll(io.LimitReader(response.Body, most+1))
@@ -281,23 +312,23 @@ func (c *Client) get(ctx context.Context, host, name, path, accept string, most 
 
 		switch {
 		case err != nil:
-			return nil, "", err
+			return nil, "", nil, err
 		case response.StatusCode == http.StatusUnauthorized && attempt == 0:
 			if err := c.authorize(ctx, host, name, response.Header.Get("WWW-Authenticate")); err != nil {
-				return nil, "", err
+				return nil, "", nil, err
 			}
 
 			continue
 		case response.StatusCode == http.StatusNotFound:
-			return nil, "", fmt.Errorf("%w: %s/%s %s", ErrNotFound, host, name, path)
+			return nil, "", nil, fmt.Errorf("%w: %s/%s %s", ErrNotFound, host, name, path)
 		case response.StatusCode != http.StatusOK:
-			return nil, "", fmt.Errorf("%s answered %d for %s", host, response.StatusCode, path)
+			return nil, "", nil, fmt.Errorf("%s answered %d for %s", host, response.StatusCode, path)
 		case int64(len(raw)) > most:
-			return nil, "", fmt.Errorf("%s answered more than %d bytes for %s", host, most, path)
+			return nil, "", nil, fmt.Errorf("%s answered more than %d bytes for %s", host, most, path)
 		}
 
-		return raw, sha(raw), nil
+		return raw, sha(raw), response.Header, nil
 	}
 
-	return nil, "", fmt.Errorf("%s refused an anonymous pull of %s", host, name)
+	return nil, "", nil, fmt.Errorf("%s refused an anonymous pull of %s", host, name)
 }

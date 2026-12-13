@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -16,6 +18,7 @@ type fakeRegistry struct {
 	manifests map[string][]byte
 	blobs     map[string][]byte
 	tags      []string
+	pageSize  int
 	tokens    int
 	lie       bool
 }
@@ -65,7 +68,19 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Write(held)
 	case r.URL.Path == "/v2/xixo/xixo/tags/list":
-		json.NewEncoder(w).Encode(map[string]any{"tags": f.tags})
+		tags := f.tags
+		if f.pageSize > 0 {
+			from := 0
+			if last := r.URL.Query().Get("last"); last != "" {
+				from = slices.Index(tags, last) + 1
+			}
+			to := min(from+f.pageSize, len(tags))
+			if to < len(tags) {
+				w.Header().Set("Link", fmt.Sprintf("</v2/xixo/xixo/tags/list?last=%s&n=%d>; rel=\"next\"", tags[to-1], f.pageSize))
+			}
+			tags = tags[from:to]
+		}
+		json.NewEncoder(w).Encode(map[string]any{"tags": tags})
 	default:
 		http.NotFound(w, r)
 	}
@@ -181,5 +196,37 @@ func TestNamesAndTagsAreChecked(t *testing.T) {
 
 	if _, err := client.Digest(ctx, "ghcr.io/xixo/xixo", "missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("err %v", err)
+	}
+}
+
+func TestEveryPageOfTagsIsRead(t *testing.T) {
+	registry, client := newRegistry(t)
+	registry.tags = []string{"main", "latest", "0.1.0", "sha-aaaa", "0.2.0", "sha-bbbb", "0.10.0"}
+	registry.pageSize = 2
+
+	tags, err := client.Tags(context.Background(), "ghcr.io/xixo/xixo")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(tags, registry.tags) {
+		t.Fatalf("tags %v", tags)
+	}
+}
+
+func TestANextPageMustListTheSameImage(t *testing.T) {
+	if next := nextPage(`</v2/xixo/xixo/tags/list?last=a&n=2>; rel="next"`, "/v2/xixo/xixo/tags/list"); next != "/v2/xixo/xixo/tags/list?last=a&n=2" {
+		t.Fatalf("next %q", next)
+	}
+
+	for _, link := range []string{
+		"",
+		`</v2/xixo/xixo/tags/list?last=a>; rel="prev"`,
+		`</v2/other/image/tags/list?last=a>; rel="next"`,
+		`<https://evil.example/v2/xixo/xixo/manifests/main>; rel="next"`,
+	} {
+		if next := nextPage(link, "/v2/xixo/xixo/tags/list"); next != "" {
+			t.Fatalf("%s led to %q", link, next)
+		}
 	}
 }
