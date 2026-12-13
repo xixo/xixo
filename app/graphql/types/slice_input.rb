@@ -16,6 +16,8 @@ module Types
     argument :kind, String, required: false,
              description: "The kind of file, by its content type: #{MimeType.families.join(', ')}. file is everything " \
                           "the other kinds leave out."
+    argument :kinds, [ String ], required: false,
+             description: "Any of these kinds of file, instead of one."
     argument :since, GraphQL::Types::ISO8601DateTime, required: false,
              description: "Only feeds added at this moment or after it."
     argument :before, GraphQL::Types::ISO8601DateTime, required: false,

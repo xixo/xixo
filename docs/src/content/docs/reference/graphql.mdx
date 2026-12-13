@@ -1174,7 +1174,8 @@ A slice of the catalog, as a view keeps it.
 | --- | --- | --- |
 | `analysis` | `String` |  |
 | `before` | `ISO8601DateTime` |  |
-| `kind` | `String` |  |
+| `kind` | `String` | The kind of file, when the slice names one. |
+| `kinds` | `[String!]` | The kinds of file, when the slice names more than one. |
 | `machineId` | `ID` |  |
 | `resourceId` | `ID` |  |
 | `since` | `ISO8601DateTime` |  |
@@ -1712,6 +1713,7 @@ A slice of the catalog: where a feed lives, how far its analysis got, what kind 
 | `analysis` | `String` | analyzed, waiting, parked, or failed, by the feed's latest analysis. waiting covers a file no analysis has reached yet; parked, one waiting for a machine or a model server. |
 | `before` | `ISO8601DateTime` | Only feeds added before this moment. |
 | `kind` | `String` | The kind of file, by its content type: pdf, email, calendar, contact, pkpass, page, xlsx, doc, data, image, video, audio, text, file. file is everything the other kinds leave out. |
+| `kinds` | `[String!]` | Any of these kinds of file, instead of one. |
 | `machineId` | `ID` | Only feeds with an original on this machine: in a folder it shares, or in a resource reached through it. This server's own id covers every resource reached directly. |
 | `resourceId` | `ID` | Only feeds with an original in this one resource, such as a folder a machine shares. |
 | `since` | `ISO8601DateTime` | Only feeds added at this moment or after it. |

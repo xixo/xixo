@@ -113,6 +113,9 @@ class CatalogSliceTest < ActionDispatch::IntegrationTest
     assert_equal %w[old.csv], keys(FEEDS, slice: { before: 1.week.ago.iso8601 })
     assert_equal %w[photo.jpg], keys(FEEDS, slice: { machineId: @box.id, analysis: "analyzed", since: 1.week.ago.iso8601 })
     assert_equal [], keys(FEEDS, slice: { machineId: @box.id, kind: "pdf" })
+    assert_equal %w[clip.mp4 photo.jpg], keys(FEEDS, slice: { kinds: %w[image video] }).sort
+    assert_equal %w[clip.mp4 old.csv photo.jpg], keys(FEEDS, slice: { kinds: %w[image video data] }).sort
+    assert_equal %w[clip.mp4 photo.jpg], keys(SEARCH, query: nil, slice: { kinds: %w[image video] }).sort
   end
 
   test "the counts say what each choice would show, with the rest of the slice applied" do

@@ -38,6 +38,23 @@ class FeedSliceTest < ActiveSupport::TestCase
     end
   end
 
+  test "a slice names several kinds at once, and keeps one kind as kind" do
+    several = Feed::Slice.new(kinds: %w[image video], grant: nil)
+
+    assert_equal({ kinds: %w[image video] }, several.to_h)
+    assert_equal({ "kinds" => %w[image video] }, several.stored)
+    assert_nil several.kind
+
+    one = Feed::Slice.new(kinds: %w[pdf], grant: nil)
+
+    assert_equal({ kind: "pdf" }, one.to_h)
+    assert_equal "pdf", one.kind
+    assert_equal %w[image pdf], Feed::Slice.new(kind: "pdf", kinds: %w[image pdf], grant: nil).kinds
+
+    refused = assert_raises(ArgumentError) { Feed::Slice.new(kinds: %w[image poem], grant: nil) }
+    assert_match(/kind is one of .*, not poem/, refused.message)
+  end
+
   private
 
     def kept(key, at:, mime:)

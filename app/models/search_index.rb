@@ -344,11 +344,13 @@ module SearchIndex
       clauses << { terms: { resource_ids: resource_ids } } unless resource_ids.nil?
       added = { gte: since&.utc&.iso8601, lt: before&.utc&.iso8601 }.compact
       clauses << { range: { created_at: added } } if added.any?
-      clauses << kinded(kind) if kind
+      clauses << kinded(kind) if kind.present?
       clauses
     end
 
     def kinded(kind)
+      return { bool: { should: kind.map { |held| kinded(held) }, minimum_should_match: 1 } } if kind.is_a?(Array)
+
       rule = MimeType::FAMILIES[kind.to_s]
 
       if rule.nil?
