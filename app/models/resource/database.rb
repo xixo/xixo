@@ -73,7 +73,7 @@ class Resource
         (from..stop).step(CHUNK) do |at|
           taken = [ CHUNK, stop - at + 1 ].min
           yielder << isolated(tenant) do
-            blobs.where(id: blob.id).pick(Arel.sql("substring(bytes from #{at + 1} for #{taken})"))
+            blobs.where(id: blob.id).pick(Arel.sql(ResourceBlob.sanitize_sql_array([ "substring(bytes from ? for ?)", at + 1, taken ])))
           end
         end
       end
