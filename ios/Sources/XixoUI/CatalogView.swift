@@ -17,7 +17,9 @@ struct CatalogView: View {
     @State private var showingSettings = false
     @State private var opened: String?
     @State private var kinds: [Operations.TypesResult.Count] = []
-    @State private var kind: String?
+    @State private var familyCounts: [Operations.SliceCount] = []
+    @State private var shownType: String?
+    @State private var families: Set<String> = []
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
     @State private var searched = RecentSearches.load()
@@ -87,8 +89,8 @@ struct CatalogView: View {
             }
             .overlay { empty }
             .refreshable { await load() }
-            .task(id: "\(query)|\(kind ?? "")") {
-                let wanted = "\(query)|\(kind ?? "")"
+            .task(id: narrowed) {
+                let wanted = narrowed
                 guard loadedFor != wanted else { return }
                 if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
                 guard !Task.isCancelled else { return }
@@ -99,6 +101,9 @@ struct CatalogView: View {
                 guard kinds.isEmpty else { return }
                 do {
                     kinds = try await connection.run(Operations.types, Empty()).types.sorted { $0.count > $1.count }
+                    familyCounts = try await connection.run(Operations.kindCounts, Empty()).sliceCounts.kind
+                        .filter { $0.count > 0 }.sorted { $0.count > $1.count }
+                    Trace.log("kinds \(kinds.count) families \(familyCounts.map { "\($0.key)=\($0.count)" }.joined(separator: " "))")
                 } catch {
                     Trace.log("types error \(error)")
                 }
@@ -130,13 +135,36 @@ struct CatalogView: View {
         }
     }
 
+    private var narrowed: String {
+        "\(query)|\(shownType ?? "")|\(families.sorted().joined(separator: ","))"
+    }
+
+    private var typesWanted: [String]? {
+        shownType.map { [$0] }
+    }
+
+    private var sliceWanted: Operations.SliceVariables? {
+        Operations.SliceVariables(kinds: families)
+    }
+
+    private var unnarrowed: Bool {
+        shownType == nil && families.isEmpty
+    }
+
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("All", selected: kind == nil) { kind = nil }
-                ForEach(kinds.prefix(8), id: \.type) { counted in
-                    chip("\(Kind.named(counted.type)) \(Counts.short(counted.count))", selected: kind == counted.type) {
-                        kind = kind == counted.type ? nil : counted.type
+                chip("All", selected: unnarrowed) { shownType = nil; families = [] }
+                ForEach(familyCounts.prefix(8), id: \.key) { counted in
+                    chip("\(Family.named(counted.key)) \(Counts.short(counted.count))", selected: families.contains(counted.key)) {
+                        shownType = nil
+                        if families.contains(counted.key) { families.remove(counted.key) } else { families.insert(counted.key) }
+                    }
+                }
+                ForEach(kinds.filter { Kind(type: $0.type) != .file }, id: \.type) { counted in
+                    chip("\(Kind.named(counted.type)) \(Counts.short(counted.count))", selected: shownType == counted.type) {
+                        families = []
+                        shownType = shownType == counted.type ? nil : counted.type
                     }
                 }
             }
@@ -199,13 +227,13 @@ struct CatalogView: View {
     }
 
     private var days: [Day] {
-        let facets = kind.map { [Kind.tag, Kind.mime].contains(Kind(type: $0)) } ?? false
+        let facets = shownType.map { [Kind.tag, Kind.mime].contains(Kind(type: $0)) } ?? false
         return query.isEmpty && !facets ? Day.group(rows) : [Day(id: .distantPast, title: nil, rows: rows)]
     }
 
     private var list: some View {
         List {
-            if kinds.count > 1 {
+            if kinds.count > 1 || !familyCounts.isEmpty {
                 filters
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowSeparator(.hidden)
@@ -242,7 +270,7 @@ struct CatalogView: View {
     private var tiles: some View {
         ScrollView {
             VStack(spacing: 10) {
-                if kinds.count > 1 { filters }
+                if kinds.count > 1 || !familyCounts.isEmpty { filters }
 
                 if !query.isEmpty {
                     askInstead.padding(.horizontal)
@@ -362,23 +390,23 @@ struct CatalogView: View {
         failure = nil
         defer { loading = false }
 
-        if rows.isEmpty, query.isEmpty, kind == nil, let saved = CatalogCache.saved(for: connection.origin) {
+        if rows.isEmpty, query.isEmpty, unnarrowed, let saved = CatalogCache.saved(for: connection.origin) {
             rows = saved.rows
             total = saved.total
         }
 
-        Trace.log("catalog load start query=\(query) kind=\(kind ?? "") cached=\(rows.count)")
+        Trace.log("catalog load start \(narrowed) cached=\(rows.count)")
         let began = Date.now
         defer { Trace.log("catalog load end after \(Date.now.timeIntervalSince(began))s rows=\(rows.count) failure=\(failure ?? "")") }
         do {
             if query.isEmpty {
-                let result = try await connection.run(Operations.catalog, .init(types: kind.map { [$0] }))
+                let result = try await connection.run(Operations.catalog, .init(types: typesWanted, slice: sliceWanted))
                 Trace.log("catalog answered \(result.feeds.nodes.count) of \(result.feeds.total)")
                 tenant = result.tenant ?? tenant
                 show(result.feeds, appending: false)
-                if kind == nil { CatalogCache.save(rows, total: total, origin: connection.origin) }
+                if unnarrowed { CatalogCache.save(rows, total: total, origin: connection.origin) }
             } else {
-                let result = try await connection.run(Operations.search, .init(query: query, types: kind.map { [$0] }))
+                let result = try await connection.run(Operations.search, .init(query: query, types: typesWanted, slice: sliceWanted))
                 show(result.search, appending: false)
             }
         } catch where error.isCancellation {
@@ -401,9 +429,9 @@ struct CatalogView: View {
 
         do {
             if query.isEmpty {
-                show(try await connection.run(Operations.catalog, .init(types: kind.map { [$0] }, after: after)).feeds, appending: true)
+                show(try await connection.run(Operations.catalog, .init(types: typesWanted, slice: sliceWanted, after: after)).feeds, appending: true)
             } else {
-                show(try await connection.run(Operations.search, .init(query: query, types: kind.map { [$0] }, after: after)).search, appending: true)
+                show(try await connection.run(Operations.search, .init(query: query, types: typesWanted, slice: sliceWanted, after: after)).search, appending: true)
             }
         } catch where error.isCancellation {
         } catch {

@@ -8,14 +8,27 @@ public enum Operations {
     }
     """
 
+    public struct SliceVariables: Encodable, Sendable, Hashable {
+        public var kind: String?
+        public var kinds: [String]?
+
+        public init?(kinds: some Collection<String>) {
+            guard !kinds.isEmpty else { return nil }
+            if kinds.count == 1 { kind = kinds.first } else { self.kinds = kinds.sorted() }
+        }
+    }
+
     public struct ListVariables: Encodable, Sendable {
         public var types: [String]?
+        public var slice: SliceVariables?
         public var topLevel: Bool?
         public var after: String?
         public var limit: Int?
 
-        public init(types: [String]? = nil, topLevel: Bool? = true, after: String? = nil, limit: Int? = 50) {
+        public init(types: [String]? = nil, slice: SliceVariables? = nil, topLevel: Bool? = true, after: String? = nil,
+                    limit: Int? = 50) {
             self.types = types
+            self.slice = slice
             self.topLevel = topLevel
             self.after = after
             self.limit = limit
@@ -28,9 +41,9 @@ public enum Operations {
     }
 
     public static let catalog = Operation<ListVariables, CatalogResult>(name: "Catalog", document: """
-    query Catalog($types: [String!], $topLevel: Boolean, $after: ID, $limit: Int) {
+    query Catalog($types: [String!], $slice: SliceInput, $topLevel: Boolean, $after: ID, $limit: Int) {
       tenant { id name subdomain }
-      feeds(types: $types, topLevel: $topLevel, after: $after, limit: $limit) {
+      feeds(types: $types, slice: $slice, topLevel: $topLevel, after: $after, limit: $limit) {
         hasMore nextCursor total
         nodes { ...Row }
       }
@@ -41,12 +54,14 @@ public enum Operations {
     public struct SearchVariables: Encodable, Sendable {
         public var query: String
         public var types: [String]?
+        public var slice: SliceVariables?
         public var after: String?
         public var limit: Int?
 
-        public init(query: String, types: [String]? = nil, after: String? = nil, limit: Int? = 50) {
+        public init(query: String, types: [String]? = nil, slice: SliceVariables? = nil, after: String? = nil, limit: Int? = 50) {
             self.query = query
             self.types = types
+            self.slice = slice
             self.after = after
             self.limit = limit
         }
@@ -57,8 +72,8 @@ public enum Operations {
     }
 
     public static let search = Operation<SearchVariables, SearchResult>(name: "Search", document: """
-    query Search($query: String, $types: [String!], $after: ID, $limit: Int) {
-      search(query: $query, types: $types, after: $after, limit: $limit) {
+    query Search($query: String, $types: [String!], $slice: SliceInput, $after: ID, $limit: Int) {
+      search(query: $query, types: $types, slice: $slice, after: $after, limit: $limit) {
         hasMore nextCursor total
         nodes { ...Row }
       }
@@ -134,6 +149,23 @@ public enum Operations {
 
     public static let types = Operation<Empty, TypesResult>(name: "Types", document: """
     query Types { types { type count } }
+    """)
+
+    public struct KindCountsResult: Decodable, Sendable {
+        public struct Counts: Decodable, Sendable {
+            public let kind: [SliceCount]
+        }
+
+        public let sliceCounts: Counts
+    }
+
+    public struct SliceCount: Decodable, Sendable, Hashable {
+        public let key: String
+        public let count: Int
+    }
+
+    public static let kindCounts = Operation<Empty, KindCountsResult>(name: "KindCounts", document: """
+    query KindCounts { sliceCounts(topLevel: true) { kind { key count } } }
     """)
 }
 

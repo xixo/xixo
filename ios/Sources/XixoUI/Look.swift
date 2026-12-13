@@ -134,3 +134,15 @@ struct Poster: View {
         }
     }
 }
+
+enum Family {
+    private static let names: [String: String] = [
+        "image": "Photos", "video": "Videos", "audio": "Audio", "pdf": "PDFs", "doc": "Documents",
+        "xlsx": "Spreadsheets", "email": "Email", "calendar": "Calendars", "contact": "Contacts",
+        "pkpass": "Passes", "page": "Pages", "data": "Data files", "text": "Text", "file": "Other files",
+    ]
+
+    static func named(_ key: String) -> String {
+        names[key] ?? key.prefix(1).uppercased() + key.dropFirst()
+    }
+}

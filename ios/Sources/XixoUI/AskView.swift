@@ -147,8 +147,20 @@ struct AskView: View {
             if let said = turn.said, !said.isEmpty {
                 Text(markdown(said))
                     .textSelection(.enabled)
-            } else if let error = turn.error, turn.status == "failed" {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            } else if turn.status == "failed" {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("xixo could not answer this.", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline.weight(.medium))
+                    if let error = turn.error, !error.isEmpty {
+                        Text(error)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(4)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             } else if turn.isWaiting {
                 Label(turn.waiting ?? "Waiting for a model server.", systemImage: "clock").foregroundStyle(.secondary)
             } else if turn.status == "cancelled" {
