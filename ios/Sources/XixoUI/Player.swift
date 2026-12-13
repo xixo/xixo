@@ -44,7 +44,7 @@ struct Player: View {
             }
             .darkBars()
             .overlay(alignment: .topLeading) {
-                if player == nil {
+                if player == nil, failure == nil {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.body.weight(.semibold))
