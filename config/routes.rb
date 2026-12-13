@@ -15,6 +15,7 @@ Rails.application.routes.draw do
   post "/share", to: "shares#create"
 
   get "/references/:id/content", to: "content#show", as: :reference_content
+  get "/feeds/:id/content", to: "content#staged", as: :feed_content
 
   get "/link/uploads/:request", to: "link_uploads#show", as: :link_upload
   get "/link.sh", to: "links#script", as: :link_script, format: false

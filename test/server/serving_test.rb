@@ -100,6 +100,40 @@ class ServingTest < ActionDispatch::IntegrationTest
     assert_equal "0123456789", response.body
   end
 
+  test "an upload that is not stored yet plays from where it is held, in the parts a player asks for" do
+    feed = Tenant.switch(@tenant) do
+      Feed.create!(type: Feed::FILE, key: "clip.mov").tap do |held|
+        Staged.stage!(held, path: "phone/clip.mov", body: "0123456789", mime: "video/quicktime")
+      end
+    end
+
+    get "/feeds/#{feed.id}/content", headers: reader
+
+    assert_response :success
+    assert_equal "video/quicktime", response.headers["Content-Type"]
+    assert_match(/\Ainline;.*clip\.mov/, response.headers["Content-Disposition"])
+    assert_equal "bytes", response.headers["Accept-Ranges"]
+    assert_equal "0123456789", response.body
+
+    get "/feeds/#{feed.id}/content", headers: reader.merge("Range" => "bytes=2-5")
+
+    assert_response :partial_content
+    assert_equal "bytes 2-5/10", response.headers["Content-Range"]
+    assert_equal "2345", response.body
+
+    get "/feeds/#{feed.id}/content", headers: reader.merge("Range" => "bytes=10-")
+
+    assert_response :range_not_satisfiable
+  end
+
+  test "an item with no upload held has nothing to serve" do
+    feed = Tenant.switch(@tenant) { create_feed(mime: "video/mp4", resource: @store, locator_key: "placed.mp4") }
+
+    get "/feeds/#{feed.id}/content", headers: reader
+
+    assert_response :not_found
+  end
+
   private
 
     def reader
