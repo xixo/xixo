@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.11.0](https://github.com/xixo/xixo/compare/server-v0.10.0...server-v0.11.0) (2026-12-13)
+
+
+### Features
+
+* **ios:** a video or recording plays as it streams, an item lists what is connected to it, and the filters count in thousands ([4f00dbe](https://github.com/xixo/xixo/commit/4f00dbe36f718b61314582b388c2f4611bf26f9b))
+* **ios:** an image opens full screen at full resolution with pinch to zoom, the item page keeps its actions in the toolbar and its details folded, and a loading player can be closed ([71327ff](https://github.com/xixo/xixo/commit/71327ffafd4dbc3f6e6791cf58c580b2f6b97f69))
+* **ios:** the catalog is an edge-to-edge photo grid by day, and an item opens on its picture with actions under it ([2ddf8de](https://github.com/xixo/xixo/commit/2ddf8de8af951efab0c5dd72ca1216ea6ef37f98))
+* **ios:** the connect screen takes a xixo id, a bare username on xixo.network or a server with an optional username, and the username prefills the masks sign-in ([e7e8452](https://github.com/xixo/xixo/commit/e7e8452414d9a621884ae243b06a9cb66e973b6c))
+* **ios:** the sign-in screen is the web's gate, on brand with the mark, the cycling line, and Yours to make ([7dfb4bd](https://github.com/xixo/xixo/commit/7dfb4bd918208d312a12537fb0dd4917babdb4e4))
+* **ios:** the tab bar is gone, Ask opens as a sheet from the catalog, and the app traces what an item opens and how long a video takes to start ([b290927](https://github.com/xixo/xixo/commit/b2909272629e3d1c7d82b7c00d707fd07d74b1e9))
+* **ios:** xixo can lock behind Face ID, and hides its screen in the app switcher ([8485e9b](https://github.com/xixo/xixo/commit/8485e9b4dbe5ae24fddefbb570d5d169b932a070))
+* **server:** a file streams from its machine as the bytes arrive, in the byte ranges a player asks for ([2102518](https://github.com/xixo/xixo/commit/21025182e82f539f5c738f707e462ebba063ad59))
+* **web:** the gate reads xixo.network, then Yours to make… in bold Helvetica with the word slid in, coloured by its kind ([74d954c](https://github.com/xixo/xixo/commit/74d954c657159862b6e6849fc78efe3a9d52c9bc))
+
+
+### Fixes
+
+* **ios:** a request cut off by leaving the screen no longer shows as a failure, a page that fails to load offers to load again under the list, and coming back to the catalog keeps the pages it had ([865575e](https://github.com/xixo/xixo/commit/865575ee46517a13d302890e50a197c329a0a0f1))
+* **ios:** an item's title sits at a readable size, its actions read in white, and the bar drops the repeated type ([00d53f5](https://github.com/xixo/xixo/commit/00d53f5f6bb6c6ba2975aa82a5040a93cddfc087))
+* **ios:** CI builds the app on the macos-26 runner, whose Xcode 26.6 has the iOS 26 SDK ([8df57a3](https://github.com/xixo/xixo/commit/8df57a370e78ca3af5963bb4fe8428f02f814c80))
+* **ios:** photo sync sends uploads itself while xixo is open, six at a time ([1a731fa](https://github.com/xixo/xixo/commit/1a731fa4dcd024187def9aa05b7ae3dcd8ad0145))
+* **ios:** the catalog loads its next page whenever the spinner is on screen, so a page that was skipped while another load ran no longer leaves the list stuck, and the app keeps a trace of sign-in and loading ([79882ba](https://github.com/xixo/xixo/commit/79882ba6bbd6e9395448da6ae987a769f37df5e9))
+* **ios:** the word keeps changing with Reduce Motion on, by a fade instead of a slide, on the phone, the web gate, and the docs, and the field asks for a xixo address ([1367324](https://github.com/xixo/xixo/commit/136732416542b67bd99399520b71d7ffe39b745e))
+* **ios:** the word slides in through an explicit animation on the stack, and take replaces buy on every splash ([4eb3330](https://github.com/xixo/xixo/commit/4eb3330e6c02f86929ea7952356b642a3eef8da9))
+* **link:** the link builds with go1.26.12, x/net 0.64, and go-jose 4.1.9 ([30cd6d2](https://github.com/xixo/xixo/commit/30cd6d2ebc1b47909cb85b004f77440cb3b9b404))
+* **server:** the built-in masks comes from the masks-client 0.17 and masks 0.20 gems ([ffa7614](https://github.com/xixo/xixo/commit/ffa7614f1572862416e0f514a931e2ffc3544bce))
+
+
+### Documentation
+
+* the homepage is the splash, xixo.network and Yours to make…, with the overview below it ([ee0981f](https://github.com/xixo/xixo/commit/ee0981f7ef1f0420fe346ab70976d3038b049812))
+* the homepage is xixo blue edge to edge, Yours to stays still while the word changes, and signing in lives on the security page ([099abe5](https://github.com/xixo/xixo/commit/099abe5916e22475b550ddfbc900459df3a5b8f1))
+
 ## [0.10.0](https://github.com/xixo/xixo/compare/server-v0.9.0...server-v0.10.0) (2026-12-08)
 
 
