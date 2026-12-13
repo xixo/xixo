@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.12.0](https://github.com/xixo/xixo/compare/server-v0.11.0...server-v0.12.0) (2026-12-13)
+
+
+### Features
+
+* **ios:** a search shows Searching while it runs and dims the results it is about to replace ([53dfae0](https://github.com/xixo/xixo/commit/53dfae02e7b1092aa0e5e56fe8b28a6649e58620))
+* **ios:** an upload that is not stored yet plays and opens from where xixo holds it, says so on its page, and a video that cannot play says why ([a9a8ce5](https://github.com/xixo/xixo/commit/a9a8ce5f06e96bfce5a8f1fe811ca7c67804fdd5))
+* **server:** an upload that is not stored yet is served from where it is held, in the byte ranges a player asks for ([0aafd7c](https://github.com/xixo/xixo/commit/0aafd7c3a87b8ac6365d2990c3bbdd0543f2a113))
+
+
+### Fixes
+
+* **ios:** the player's corner close button shows only while it is still loading ([376d9d9](https://github.com/xixo/xixo/commit/376d9d930ad157d6119cef94692417e8a9d836bf))
+* **updater:** the registry's tag listing is read page by page, so a release past the first two hundred tags is found and applied ([8737e1d](https://github.com/xixo/xixo/commit/8737e1d798c38e65d349a93f5d5cdc26ec8eafaa))
+
 ## [0.11.0](https://github.com/xixo/xixo/compare/server-v0.10.0...server-v0.11.0) (2026-12-13)
 
 
