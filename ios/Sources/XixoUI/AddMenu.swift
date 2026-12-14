@@ -23,6 +23,8 @@ struct AddMenu: View {
     @State private var kept = 0
     @State private var shooting = false
     @State private var recording = false
+    @State private var adding = false
+    @State private var chosen: AddChoice?
 
     struct Progress: Equatable {
         var done: Int
@@ -30,23 +32,7 @@ struct AddMenu: View {
     }
 
     var body: some View {
-        Menu {
-            #if os(iOS)
-            if Camera.isAvailable {
-                Button { shooting = true } label: { Label("Take a photo", systemImage: "camera") }
-            }
-            Button { recording = true } label: { Label("Record a voice memo", systemImage: "mic") }
-            #endif
-            Button { pickingPhotos = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }
-            #if os(iOS)
-            if Scanner.isSupported {
-                Button { scanning = true } label: { Label("Scan a document", systemImage: "doc.viewfinder") }
-            }
-            #endif
-            Button { pickingFiles = true } label: { Label("Files", systemImage: "folder") }
-            Button { writing = true } label: { Label("Note", systemImage: "note.text") }
-            Button { linking = true } label: { Label("Link", systemImage: "link") }
-        } label: {
+        Button { adding = true } label: {
             if let progress {
                 ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
                     .progressViewStyle(.circular)
@@ -55,6 +41,13 @@ struct AddMenu: View {
             }
         }
         .disabled(progress != nil)
+        .sensoryFeedback(.selection, trigger: adding) { _, opened in opened }
+        .coverOrSheet(isPresented: $adding, onDismiss: open) {
+            AddPanel { choice in
+                chosen = choice
+                adding = false
+            }
+        }
         .onChange(of: store.pending, initial: true) { _, route in
             switch route {
             case .photos: if store.take(.photos) { pickingPhotos = true }
@@ -104,6 +97,21 @@ struct AddMenu: View {
             Button("OK") {}
         } message: {
             Text(told ?? "")
+        }
+    }
+
+    private func open() {
+        guard let choice = chosen else { return }
+        chosen = nil
+
+        switch choice {
+        case .camera: shooting = true
+        case .memo: recording = true
+        case .photos: pickingPhotos = true
+        case .scan: scanning = true
+        case .files: pickingFiles = true
+        case .note: writing = true
+        case .link: linking = true
         }
     }
 
