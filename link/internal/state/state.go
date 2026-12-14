@@ -29,6 +29,11 @@ type Config struct {
 	Lend     *bool            `json:"lend"`
 	Parts    []string         `json:"parts"`
 	Releases string           `json:"releases,omitempty"`
+	Sharing  *bool            `json:"writable_from_xixo,omitempty"`
+}
+
+func (c *Config) SharesFromXixo() bool {
+	return c.Sharing == nil || *c.Sharing
 }
 
 func (c *Config) Unsigned() bool {

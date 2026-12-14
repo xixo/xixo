@@ -188,3 +188,64 @@ func AllowUnsigned(path string) error {
 
 	return written(path, append(encoded, '\n'), configMode())
 }
+
+var ErrSharingFixed = errors.New("this machine keeps writable_from_xixo off in its configuration, so what it shares writable changes only there")
+
+func Share(path, folder string, writable bool) (*Config, error) {
+	held, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
+	raw := map[string]json.RawMessage{}
+	if err := json.Unmarshal(held, &raw); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+
+	config := &Config{}
+	if err := json.Unmarshal(held, config); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+
+	if !config.SharesFromXixo() {
+		return nil, ErrSharingFixed
+	}
+
+	folder = filepath.Clean(folder)
+	listed := []any{}
+	found := false
+
+	for _, shared := range config.Folders {
+		if shared.Path == folder {
+			shared.Writable = writable
+			found = true
+		}
+
+		if shared.Writable {
+			listed = append(listed, shared)
+		} else {
+			listed = append(listed, shared.Path)
+		}
+	}
+
+	if !found {
+		return nil, fmt.Errorf("this machine does not share %s, and xixo cannot add a folder", folder)
+	}
+
+	raw["folders"], _ = json.Marshal(listed)
+
+	encoded, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+
+	if err := json.Unmarshal(encoded, config); err != nil {
+		return nil, err
+	}
+
+	if err := config.check(); err != nil {
+		return nil, err
+	}
+
+	return config, written(path, append(encoded, '\n'), configMode())
+}

@@ -66,19 +66,23 @@ its approval. After that, xixo link [updates itself](#updates).
   reads, or as `{"path", "writable"}`. No folder may lie inside another.
 - The configuration is the only place the shared folders are named. xixo reads
   inside them and nowhere else, writes only inside the writable ones, and
-  nothing xixo sends changes the list.
+  nothing xixo sends adds a folder or takes one away. An administrator who
+  operates the machine can ask xixo link, from xixo, to share a folder on the
+  list writable or read-only; xixo link rewrites the configuration and restarts.
+  `writable_from_xixo` set to `false` keeps that on the machine too.
 
 ### What xixo may do
 
 The machine describes itself when it links up and each time it connects, and
 xixo plans what the machine does from that. An administrator approves the plan
-and changes it on the machine's card. Two keys in the configuration set a limit
+and changes it on the machine's card. Three keys in the configuration set a limit
 xixo cannot cross:
 
 | Key | Allows | Left out |
 | --- | --- | --- |
 | `lend` | xixo reading the bytes of a shared file, for a download, a preview, or an extraction on another machine | allowed |
 | `parts` | the parts named, out of `models` | all of them |
+| `writable_from_xixo` | an operator asking from xixo that a shared folder be shared writable, or read-only again | allowed |
 
 ```json
 {
@@ -86,7 +90,8 @@ xixo cannot cross:
   "issuer": "https://id.example.com",
   "folders": ["/srv/media"],
   "lend": false,
-  "parts": []
+  "parts": [],
+  "writable_from_xixo": false
 }
 ```
 

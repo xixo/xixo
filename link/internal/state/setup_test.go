@@ -104,3 +104,51 @@ func TestUnitBindsEachFolder(t *testing.T) {
 		t.Fatal("a template without @USER@ was used")
 	}
 }
+
+func TestShareTurnsAFolderWritableAndBackAndRefusesTheRest(t *testing.T) {
+	root := t.TempDir()
+	media := filepath.Join(root, "media")
+	inbox := filepath.Join(root, "inbox")
+	os.Mkdir(media, 0o755)
+	os.Mkdir(inbox, 0o755)
+	path := filepath.Join(root, "etc", "config.json")
+
+	if _, err := Setup(path, "https://xixo.example", "https://id.example", []string{media, inbox + ":rw"}); err != nil {
+		t.Fatal(err)
+	}
+
+	held, err := Share(path, media, true)
+	if err != nil || len(held.Folders) != 2 || !held.Folders[0].Writable || !held.Folders[1].Writable {
+		t.Fatalf("folders %+v: %v", held, err)
+	}
+
+	raw, _ := os.ReadFile(path)
+	if !strings.Contains(string(raw), `"writable": true`) || !strings.Contains(string(raw), `"xixo": "https://xixo.example"`) {
+		t.Fatalf("config %s", raw)
+	}
+
+	held, err = Share(path, inbox, false)
+	if err != nil || held.Folders[1].Writable || !held.Folders[0].Writable {
+		t.Fatalf("folders %+v: %v", held, err)
+	}
+
+	raw, _ = os.ReadFile(path)
+	if !strings.Contains(string(raw), `"`+inbox+`"`) || strings.Contains(string(raw), `"path": "`+inbox) {
+		t.Fatalf("a read-only folder is a plain path: %s", raw)
+	}
+
+	if _, err := Share(path, filepath.Join(root, "elsewhere"), true); err == nil || !strings.Contains(err.Error(), "cannot add a folder") {
+		t.Fatalf("an unshared folder: %v", err)
+	}
+
+	fixed := strings.Replace(string(raw), `"xixo":`, `"writable_from_xixo": false, "xixo":`, 1)
+	os.WriteFile(path, []byte(fixed), 0o644)
+
+	if _, err := Share(path, media, false); err != ErrSharingFixed {
+		t.Fatalf("a fixed configuration: %v", err)
+	}
+
+	if after, _ := os.ReadFile(path); string(after) != fixed {
+		t.Fatal("a refused share changed the configuration")
+	}
+}

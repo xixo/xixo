@@ -4,6 +4,7 @@ Documentation=https://github.com/xixo/xixo/tree/main/link
 
 [Path]
 PathChanged=/run/xixo-link/update.json
+PathChanged=/run/xixo-link/share.json
 Unit=xixo-link-fetch.service
 
 [Install]

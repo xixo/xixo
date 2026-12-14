@@ -351,7 +351,7 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		if built, _ := strconv.ParseInt(serial, 10, 64); built > 0 {
 			running.Identity.Serial = built
 		}
-		running.Updates = updater(ctx, *updates, *releases, *stateDir, config, running, func() { restart(errRestart) })
+		running.Updates = updater(ctx, *updates, *releases, *stateDir, *configPath, config, running, func() { restart(errRestart) })
 		running.Parts = keeper(*updates == modeSystemd, *configPath, *stateDir, config)
 		defer running.Parts.Wait()
 
@@ -451,6 +451,50 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		}
 
 		fmt.Fprintf(stdout, "\nSigned in to %s. The sign-in is kept in %s.\n", strings.TrimSuffix(*xixo, "/"), person.DefaultPath())
+
+		return nil
+	case "upload":
+		xixo := set.String("xixo", "", "the address of xixo, when you are signed in to more than one")
+		into := set.String("into", "", "the key of the place the file goes, such as media-2-movies; left off, xixo chooses")
+		as := set.String("as", "", "the path to keep the file under; left off, the file's own name")
+
+		if err := parse(); err != nil {
+			return err
+		}
+
+		if set.NArg() != 1 {
+			return errors.New("upload takes one file")
+		}
+
+		chosen, err := chosenXixo(*xixo)
+		if err != nil {
+			return err
+		}
+
+		token, err := personToken(ctx, chosen)
+		if err != nil {
+			return err
+		}
+
+		uploaded, err := link.Upload(ctx, link.Uploading{
+			Xixo: chosen, Token: token, File: set.Arg(0), Path: *as, Into: *into,
+			Client: dial.Client(0), Out: progressOut(stdout),
+		})
+		if err != nil {
+			return err
+		}
+
+		if uploaded.Duplicate {
+			fmt.Fprintf(stdout, "xixo already has this file, as %s.\n", uploaded.Twin)
+
+			return nil
+		}
+
+		fmt.Fprintf(stdout, "Sent %s to %s as %s. xixo looks at it next, then puts it away", filepath.Base(set.Arg(0)), chosen, uploaded.Path)
+		if *into != "" {
+			fmt.Fprintf(stdout, " in %s", *into)
+		}
+		fmt.Fprintf(stdout, ". Feed %s.\n", uploaded.FeedID)
 
 		return nil
 	case "git-credential":
@@ -690,6 +734,14 @@ func workDir() string {
 	}
 
 	return work
+}
+
+func progressOut(stdout io.Writer) io.Writer {
+	if terminal.Is(os.Stdout) {
+		return stdout
+	}
+
+	return nil
 }
 
 func sentence(said string) string {

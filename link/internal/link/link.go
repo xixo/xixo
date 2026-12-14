@@ -451,6 +451,7 @@ func (s *session) listen(ctx context.Context) {
 			told := struct {
 				Update   *update.Target            `json:"update"`
 				RollBack *update.Target            `json:"roll_back"`
+				Share    *update.Share             `json:"share"`
 				Parts    map[string]parts.Settings `json:"parts"`
 				Cancel   string                    `json:"cancel"`
 			}{}
@@ -462,6 +463,12 @@ func (s *session) listen(ctx context.Context) {
 
 			if told.RollBack != nil {
 				s.rollBackTo(ctx, *told.RollBack)
+
+				continue
+			}
+
+			if told.Share != nil {
+				s.shareTo(ctx, *told.Share)
 
 				continue
 			}

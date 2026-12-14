@@ -44,6 +44,8 @@ func (u *Updater) Apply(ctx context.Context) error {
 		return err
 	}
 
+	u.shared(ctx)
+
 	if back, ok := u.askedBack(); ok {
 		if u.handled(back) {
 			return nil

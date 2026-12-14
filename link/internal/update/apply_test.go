@@ -417,3 +417,65 @@ func TestTheUpdaterGoesBackToAReleaseItHoldsWhenXixoAsks(t *testing.T) {
 		t.Fatalf("a release this machine lacks gave %v", err)
 	}
 }
+
+func TestAShareRequestRewritesTheConfigAndTheUnitAndRestartsXixoLink(t *testing.T) {
+	held := machine(t)
+	updater := held.updater(false)
+	asked := Share{Folder: held.media, Writable: true, RequestedAt: time.Now().UTC()}
+	Write(filepath.Join(held.requests, ShareFile), asked, 0o644)
+
+	if err := updater.Apply(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := state.LoadConfig(held.layout.Config())
+	if err != nil || len(config.Folders) != 1 || !config.Folders[0].Writable {
+		t.Fatalf("config %+v: %v", config, err)
+	}
+
+	unit, _ := os.ReadFile(filepath.Join(held.layout.Units(), Service))
+	if !strings.Contains(string(unit), "BindPaths=\"-"+held.media+"\"") || strings.Contains(string(unit), "BindReadOnlyPaths") {
+		t.Fatalf("unit %s", unit)
+	}
+
+	for _, want := range []string{"systemctl daemon-reload", "systemctl restart xixo-link"} {
+		if !held.ranLine(want) {
+			t.Fatalf("did not run %q in:\n%s", want, strings.Join(*held.ran, "\n"))
+		}
+	}
+
+	told := ShareResult{}
+	if err := Read(filepath.Join(held.results, ShareResultFile), &told); err != nil || !told.OK || told.Folder != held.media || !told.Writable {
+		t.Fatalf("result %+v: %v", told, err)
+	}
+
+	before := len(*held.ran)
+	if err := updater.Apply(context.Background()); err != nil || len(*held.ran) != before {
+		t.Fatalf("a share already handled ran again: %v, %v", err, (*held.ran)[before:])
+	}
+
+	elsewhere := Share{Folder: filepath.Join(t.TempDir(), "elsewhere"), Writable: true, RequestedAt: time.Now().UTC()}
+	Write(filepath.Join(held.requests, ShareFile), elsewhere, 0o644)
+
+	if err := updater.Apply(context.Background()); err != nil || len(*held.ran) != before {
+		t.Fatalf("an unshared folder: %v, %v", err, (*held.ran)[before:])
+	}
+
+	if err := Read(filepath.Join(held.results, ShareResultFile), &told); err != nil || told.OK || !strings.Contains(told.Error, "cannot add a folder") {
+		t.Fatalf("result %+v: %v", told, err)
+	}
+
+	requester := &Requester{Dir: held.requests, Results: held.results, Self: Self{Version: "0.2.0"}}
+	if warnings := requester.Warnings(); len(warnings) != 1 || !strings.Contains(warnings[0], "could not share "+elsewhere.Folder+" writable") {
+		t.Fatalf("warnings %v", warnings)
+	}
+
+	if err := requester.Share(context.Background(), Share{Folder: held.media, Writable: false}); err != nil {
+		t.Fatal(err)
+	}
+
+	written := Share{}
+	if err := Read(filepath.Join(held.requests, ShareFile), &written); err != nil || written.Folder != held.media || written.Writable || written.RequestedAt.IsZero() {
+		t.Fatalf("request %+v: %v", written, err)
+	}
+}

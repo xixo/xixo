@@ -60,7 +60,7 @@ func executable() (string, error) {
 	return filepath.EvalSymlinks(self)
 }
 
-func updater(ctx context.Context, mode, releases, stateDir string, config *state.Config, running *link.Link, restart func()) link.Updater {
+func updater(ctx context.Context, mode, releases, stateDir, configPath string, config *state.Config, running *link.Link, restart func()) link.Updater {
 	switch mode {
 	case modeSystemd:
 		if self, err := installedBinary(); err == nil {
@@ -80,7 +80,7 @@ func updater(ctx context.Context, mode, releases, stateDir string, config *state
 		held := &update.Stager{
 			Xixo: config.Xixo, Releases: releases, State: stateDir, Self: running.Identity,
 			Client: dial.Fetcher(), Restart: restart, Vouch: vouchFor(config, filepath.Dir(releases)),
-			Supervisor: filepath.Join(filepath.Dir(releases), "bin", "xixo-link"), Relaunch: relaunch,
+			Supervisor: filepath.Join(filepath.Dir(releases), "bin", "xixo-link"), Config: configPath, Relaunch: relaunch,
 		}
 
 		if home, err := os.UserHomeDir(); err == nil {

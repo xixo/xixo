@@ -168,7 +168,7 @@ func (r *Requester) Offer(_ context.Context, target Target) error {
 }
 
 func (r *Requester) Warnings() []string {
-	return r.book().warnings(r.Self, r.Results)
+	return append(r.book().warnings(r.Self, r.Results), r.shareWarnings()...)
 }
 
 func (r *Requester) Connected() error {

@@ -45,6 +45,7 @@ type Stager struct {
 	Home       string
 	Agent      string
 	Supervisor string
+	Config     string
 	Relaunch   func(context.Context) error
 	once       sync.Once
 	ledger     *ledger
