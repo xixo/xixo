@@ -470,6 +470,13 @@ func (r *Runner) pull(ctx context.Context, port int, model string) error {
 		return errors.New(response.Status)
 	}
 
+	if err := lines.Err(); err != nil {
+		r.status.Pulls[index].Error = err.Error()
+		r.note(StateRunning, "")
+
+		return err
+	}
+
 	r.status.Pulls[index].Ready = true
 	r.note(StateRunning, "")
 
