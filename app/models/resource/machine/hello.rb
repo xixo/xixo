@@ -28,6 +28,7 @@ class Resource
           "updates" => (said["updates"] if UPDATES.include?(said["updates"])),
           "lend" => said["lend"] == true,
           "git" => said["git"] == true,
+          "starts" => said["starts"] == true,
           "protocol" => counted(said["protocol"]),
           "release" => digest(said["release"]),
           "serial" => counted(said["serial"]),

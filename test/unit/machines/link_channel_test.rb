@@ -220,6 +220,46 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     assert_equal 0, Tenant.switch(@tenant) { LinkExchange.count }
   end
 
+  test "a question that waits for a start is let go when the link never begins it" do
+    connected
+    perform :hello, HELLO.merge("starts" => true)
+    machine = fresh
+
+    error = assert_raises(Resource::Machine::NotStarted) do
+      Tenant.switch(@tenant) { machine.exchanged("extract", {}, within: 5.seconds, started_within: 0.2.seconds, &:result) }
+    end
+
+    assert_match(/did not start extract in 0.2 seconds/, error.message)
+    sent = told(machine)
+    assert_equal({ "cancel" => sent.find { |message| message["verb"] == "extract" }["request"] }, sent.last)
+    assert_equal 0, Tenant.switch(@tenant) { LinkExchange.count }
+  end
+
+  test "a question the link has begun gets its whole time from that start" do
+    connected
+    perform :hello, HELLO.merge("starts" => true)
+
+    machine = asking(fresh) { |asked| perform :started, "request" => asked["request"] }
+    error = assert_raises(Resource::Unreachable) do
+      Tenant.switch(@tenant) { machine.exchanged("extract", {}, within: 0.3.seconds, started_within: 0.1.seconds, &:result) }
+    end
+
+    assert_not_kind_of Resource::Machine::NotStarted, error
+    assert_match(/did not answer extract in 0.3 seconds/, error.message)
+  end
+
+  test "a link that does not announce starts is given its whole time without one" do
+    connected
+    perform :hello, HELLO
+
+    error = assert_raises(Resource::Unreachable) do
+      Tenant.switch(@tenant) { fresh.exchanged("extract", {}, within: 0.2.seconds, started_within: 0.05.seconds, &:result) }
+    end
+
+    assert_not_kind_of Resource::Machine::NotStarted, error
+    assert_match(/did not answer extract/, error.message)
+  end
+
   test "a machine that is not connected is not asked" do
     assert_raises(Resource::Offline) { Tenant.switch(@tenant) { fresh.ask("health") } }
   end

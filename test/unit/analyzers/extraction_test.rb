@@ -203,6 +203,25 @@ class ExtractionTest < ActiveSupport::TestCase
     Tenant.switch(@tenant) { assert_equal "parked", feed.reload.analyses.last.status }
   end
 
+  test "a machine that does not begin the work in time holds the file as a wait, not as a missed answer" do
+    feed = Tenant.switch(@tenant) { on_machine("plan.txt") }
+    idle = ->(verb, *, **) { raise Resource::Machine::NotStarted, "box: xixo link did not start #{verb} in 1 minute" }
+
+    assert_no_enqueued_jobs(only: AnalyzeFeedJob) do
+      with_method(Resource::Machine, :exchanged, idle) { analyze(feed) }
+    end
+
+    Tenant.switch(@tenant) do
+      analysis = feed.reload.analyses.last
+      assert_equal [ "parked", @machine.id, "text" ], [ analysis.status, analysis.waits_on_id, analysis.waits_for ]
+      assert_no_match(/#{AnalyzeFeedJob::UNANSWERED}/, analysis.logs.to_s)
+      assert_equal "Waiting for box to finish the work it already has.", analysis.waiting
+
+      ResumeParkedJob.perform_now
+      assert_equal "queued", analysis.reload.status
+    end
+  end
+
   test "a refusal that is not about being busy is a failed read, not a wait" do
     feed = Tenant.switch(@tenant) { on_machine("plan.txt") }
     refused = ->(*, **) { raise Resource::Machine::Refusal, "box: xixo link said the file is gone" }
@@ -361,7 +380,7 @@ class ExtractionTest < ActiveSupport::TestCase
 
     def answering(asked, steps, digests: {}, &)
       sha = method(:sha)
-      exchanged = lambda do |verb, args = {}, within: nil, &block|
+      exchanged = lambda do |verb, args = {}, within: nil, started_within: nil, &block|
         asked << [ verb, args, key ]
         next block.call(FakeLink::Answer.new({ "size" => 0 }, {})) if verb == "read"
 

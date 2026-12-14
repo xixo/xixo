@@ -20,6 +20,10 @@ class LinkChannel < ApplicationCable::Channel
     within { |linked| linked.changed!(data) }
   end
 
+  def started(data)
+    within { |linked| LinkExchange.for(linked, data["request"])&.started! }
+  end
+
   def reply(data)
     within do |linked|
       exchange = LinkExchange.for(linked, data["request"])

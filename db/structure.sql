@@ -460,7 +460,8 @@ CREATE TABLE public.link_exchanges (
     expected bigint,
     sent bigint DEFAULT 0 NOT NULL,
     sent_seq integer DEFAULT 0 NOT NULL,
-    blob_id bigint
+    blob_id bigint,
+    started_at timestamp(6) without time zone
 );
 
 ALTER TABLE ONLY public.link_exchanges FORCE ROW LEVEL SECURITY;
@@ -2987,6 +2988,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214160000'),
 ('20261214030000'),
 ('20261213220000'),
 ('20261207020000'),

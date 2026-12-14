@@ -111,6 +111,14 @@ class LinkExchange < ApplicationRecord
       end
   end
 
+  def started!
+    LinkExchange.asked.where(id: id, started_at: nil).update_all(started_at: Time.current, updated_at: Time.current).positive?
+  end
+
+  def started?
+    started_at.present?
+  end
+
   def answer!(result)
     settle!(LinkExchange.asked, status: "answered", result: result)
   end

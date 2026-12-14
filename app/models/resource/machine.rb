@@ -1,6 +1,7 @@
 class Resource
   class Machine < Resource
     class Refusal < Resource::Failed; end
+    class NotStarted < Resource::Unreachable; end
 
     MOST_CHUNKED = 256.kilobytes
     QUIET_AFTER = 3.minutes
@@ -410,9 +411,9 @@ class Resource
       exchanged(verb, args, within: within, &:result)
     end
 
-    def exchanged(verb, args = {}, within: ANSWERED_WITHIN)
+    def exchanged(verb, args = {}, within: ANSWERED_WITHIN, started_within: nil)
       exchange = asked(verb, args, within: within)
-      result = awaited(exchange, verb, within)
+      result = awaited(exchange, verb, within, (started_within if announces_starts?))
       settled = true
 
       yield Answer.new(self, exchange, result)
@@ -498,6 +499,10 @@ class Resource
 
     def waiting
       sleep(@pause || POLLED_EVERY)
+    end
+
+    def announces_starts?
+      machine["starts"] == true
     end
 
     def greeted!(said, session:)
@@ -728,18 +733,27 @@ class Resource
         raise Resource::Failed, "#{key}: an upload is larger than #{LinkExchange::MOST_RECEIVED} bytes"
       end
 
-      def awaited(exchange, verb, within)
-        LinkExchange.apart { waited(exchange, verb, within) }
+      def awaited(exchange, verb, within, started_within = nil)
+        LinkExchange.apart { waited(exchange, verb, within, started_within) }
       end
 
-      def waited(exchange, verb, within)
+      def waited(exchange, verb, within, started_within)
         deadline = within.from_now
+        starts_by = started_within&.from_now
         @pause = POLLED_EVERY
 
         loop do
           held = LinkExchange.uncached { LinkExchange.find(exchange.id) }
           return held.result if held.answered?
           raise Refusal, "#{key}: xixo link said #{held.error}" if held.refused?
+
+          if starts_by && held.started?
+            deadline = held.started_at + within
+            starts_by = nil
+          elsif starts_by && Time.current > starts_by
+            held.refuse!("not started in #{started_within.inspect}")
+            raise NotStarted, "#{key}: xixo link did not start #{verb} in #{started_within.inspect}"
+          end
 
           if Time.current > deadline
             held.refuse!("no answer in #{within.inspect}")

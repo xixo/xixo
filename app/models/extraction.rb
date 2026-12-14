@@ -1,5 +1,6 @@
 class Extraction
   WITHIN = 30.minutes
+  STARTED_WITHIN = 1.minute
   MOST_FILES = 64
   BUSY = /ask again later/
 
@@ -30,11 +31,14 @@ class Extraction
     @machine, source = route
     source ||= uploaded
 
-    machine.exchanged(verb, asked(source), within: WITHIN) { |answer| received(answer) }
+    machine.exchanged(verb, asked(source), within: WITHIN, started_within: STARTED_WITHIN) { |answer| received(answer) }
     self
   rescue Resource::Offline => e
     close!
     raise waiting(e.message, machine: source.is_a?(Hash) && source["folder"] ? machine : nil)
+  rescue Resource::Machine::NotStarted => e
+    close!
+    raise waiting(e.message, machine: machine)
   rescue Resource::Unreachable => e
     close!
     raise waiting(e.message, machine: machine)

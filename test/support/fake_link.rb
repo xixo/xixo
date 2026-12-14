@@ -61,7 +61,7 @@ module FakeLink
       FakeLink.forgotten << request
     end
 
-    def exchanged(verb, args = {}, within: nil)
+    def exchanged(verb, args = {}, within: nil, started_within: nil)
       yield FakeLink.answer(verb, args)
     end
   end
