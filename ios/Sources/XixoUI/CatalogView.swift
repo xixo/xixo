@@ -28,6 +28,7 @@ struct CatalogView: View {
     @State private var moreFailed = false
     @State private var loadedFor: String?
     @State private var showingRecordings = false
+    @State private var person: Person?
 
     var body: some View {
         NavigationStack {
@@ -36,7 +37,8 @@ struct CatalogView: View {
             }
             .opacity(loading && !query.isEmpty ? 0.4 : 1)
             .animation(.easeInOut(duration: 0.15), value: loading)
-            .navigationTitle(tenant?.name ?? "xixo")
+            .navigationTitle("xixo")
+            .inlineTitle()
             .searchable(text: $query, prompt: "Search your catalog")
             .searchSuggestions {
                 if query.isEmpty {
@@ -59,6 +61,9 @@ struct CatalogView: View {
                 if route == .recordings, store.take(.recordings) { showingRecordings = true }
             }
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    XixoMark()
+                }
                 ToolbarItem(placement: .primaryAction) {
                     AddMenu(connection: connection) { landed in
                         await load()
@@ -67,10 +72,12 @@ struct CatalogView: View {
                 }
                 ToolbarItem(placement: .leadingBar) {
                     Button { showingSettings = true } label: {
-                        Label("Account", systemImage: "person.crop.circle")
+                        AccountBadge(person: person)
                     }
+                    .buttonStyle(.plain)
                 }
             }
+            .task { person = await connection.account().person }
             .overlay { empty }
             .refreshable { await load() }
             .task(id: narrowed) {
