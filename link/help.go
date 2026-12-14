@@ -23,6 +23,7 @@ var commands = []about{
 	{"version", "", "Print the version of xixo link.", true},
 	{"help", "", "Show this list.", true},
 	{"login", "--xixo URL", "Sign in to xixo from this computer, to add machines over ssh and to push to its repositories.", true},
+	{"upload", "FILE [--into KEY] [--as PATH]", "Send a file from this computer to xixo. xixo looks at it and puts it where it belongs, or in the place --into names.", true},
 	{"add", "HOST [FOLDER[:rw] ...]", "Link up a machine over ssh, from this computer. It installs xixo link there and enrolls it.", true},
 	{"remove", "HOST", "Unlink a machine over ssh: uninstall xixo link there and put the machine away in xixo.", true},
 	{"git-credential", "get", "Hand git the token for a xixo you signed in to. Git runs this as a credential helper.", false},

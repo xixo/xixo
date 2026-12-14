@@ -118,6 +118,20 @@ class UploadsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an upload names its place by key as well as by id" do
+    phone = @allowed + "phone"
+    phone.mkpath
+    held = Tenant.switch(@tenant) { disk_folder(phone, key: "phone-#{SecureRandom.hex(4)}", name: "Phone") }
+
+    upload "cat.txt", "a cat", resource: held.key
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    assert_equal "a cat", (phone + "cat.txt").read
+
+    upload "owl.txt", "an owl", resource: "nowhere-#{SecureRandom.hex(3)}"
+    assert_response :unprocessable_entity
+  end
+
   test "an upload that names a resource it cannot see is refused" do
     theirs = Tenant.switch(@other) { Resource::Database.create!(key: "theirs-#{SecureRandom.hex(3)}", name: "Theirs") }
 

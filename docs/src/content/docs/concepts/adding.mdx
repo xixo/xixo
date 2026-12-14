@@ -32,8 +32,20 @@ curl https://xixo.example.com/uploads \
 { "feed_id": 41, "type": "xixo:file", "mime": "application/pdf", "path": "leases/lease.pdf", "analysis_id": 90 }
 ```
 
-Add `-F resource=7` to store the file in that resource instead of the default storage. The phone
-app sends each photo, video, and voice memo this way to the folder its sync settings name.
+Add `-F resource=7`, or `-F resource=media-movies` with the resource's key, to store the file in
+that resource instead of the default storage. The phone app sends each photo, video, and voice memo
+this way to the folder its sync settings name.
+
+From a computer you are signed in on, xixo link sends a file the same way, as you:
+
+```sh
+xixo-link login --xixo https://xixo.example.com
+xixo-link upload ~/Movies/holiday.mov
+xixo-link upload ~/Movies/holiday.mov --into media-movies --as 2026/holiday.mov
+```
+
+It streams the file, shows how far a large one has come, and prints the feed it became. With
+`--into`, the file goes to that resource. Without it, xixo chooses as it does for any upload.
 
 xixo answers `202` before any byte reaches a resource. Staged bytes wait in Active Storage, in the
 service `XIXO_STAGING_SERVICE` names in production.
@@ -69,12 +81,18 @@ A download keeps its final URL as its source. See
 | --- | --- | --- |
 | `return` | before the analyzer runs | the resource already holding this path, if it still accepts the file |
 | `upload` | before the analyzer runs | the resource the upload named, if it accepts the file |
+| `default` | before the analyzer runs | the place big files land, when the default storage is too small for the file |
 | `agent` | during the analysis | the resource the [agent](/concepts/agents/#the-agent) picks with `feed` and `do: "place"` |
-| `default` | after the agent | the default storage, or the first candidate by key |
+| `default` | after the agent | the default storage, then the place big files land, then the first candidate by key |
 
 A candidate is an active storage resource that accepts the file's type and size, and that the person
 who added the file can see: one everyone shares, or a folder held for the operators of a machine the
-person operates. With none, the analysis fails and the file stays staged.
+person operates. A folder a machine shares read-only is never chosen by default. With none, the
+analysis fails and the file stays staged.
+
+The default storage caps the size it takes: the database holds files of up to 64 MB. An
+administrator names a storage resource as the place big files land with **Take big files** in its
+menu, and a file the default storage is too small for goes there as soon as it arrives.
 
 Each placement records a `placement` step with the resource, path, step, and reason. When another
 feed holds the path, xixo adds the feed's id to the name, as `lease-41.pdf`. The staged copy is then

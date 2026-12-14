@@ -38,8 +38,11 @@ class UploadsController < ApplicationController
     def destination
       return nil if params[:resource].blank?
 
-      Resource.visible_to(grant).stores.find_by(id: params[:resource]) ||
-        raise(Intake::Unusable, "#{params[:resource]} is not a place an upload can go")
+      stores = Resource.visible_to(grant).stores
+      named = params[:resource].to_s
+
+      stores.find_by(key: named) || (named.match?(/\A\d+\z/) && stores.find_by(id: named)) ||
+        raise(Intake::Unusable, "#{named} is not a place an upload can go")
     end
 
     def already_there(feed)
