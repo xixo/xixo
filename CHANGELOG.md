@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.14.0](https://github.com/xixo/xixo/compare/server-v0.13.1...server-v0.14.0) (2026-12-14)
+
+
+### Features
+
+* **ios:** phone sync is chosen by category, with switches for photos, videos, and screenshots ([0d4feb4](https://github.com/xixo/xixo/commit/0d4feb41773dcd48e5fa9d33cf1b23d050efc616))
+* **ios:** resources and settings are native screens, and the account shows the person's name ([1e6bf12](https://github.com/xixo/xixo/commit/1e6bf124d1fde07df6c6622c202a33bf3fb3f987))
+
+
+### Fixes
+
+* **ios:** phone sync removes upload files it no longer needs, so the app stops filling the phone ([153fa2d](https://github.com/xixo/xixo/commit/153fa2dab955b0dd41a7d4b2cf3e0081fc2fdb3f))
+* **ios:** the web page views are back, so the app builds until the native pages replace them ([61d47cc](https://github.com/xixo/xixo/commit/61d47ccafad32562fddceadb080bd01020b7dc0e))
+* **ios:** the web page views stay gone, since the native screens on main no longer use them ([a023e75](https://github.com/xixo/xixo/commit/a023e7561434f71c3982e61a6a228694532a2ea0))
+* **server:** a long video keeps playing and a long upload finishes, because the image no longer cuts a connection off after thirty seconds ([0383340](https://github.com/xixo/xixo/commit/038334022d7ac2225b19df9571a29a24eb73604d))
+
 ## [0.13.1](https://github.com/xixo/xixo/compare/server-v0.13.0...server-v0.13.1) (2026-12-13)
 
 
