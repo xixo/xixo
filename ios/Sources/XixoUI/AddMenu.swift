@@ -122,24 +122,11 @@ struct AddMenu: View {
     }
 
     private var noteSheet: some View {
-        NavigationStack {
-            Form {
-                TextField("Title", text: $title)
-                TextField("Write a note", text: $text, axis: .vertical)
-                    .lineLimit(6...20)
-            }
-            .navigationTitle("New note")
-            .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { writing = false } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Keep") {
-                        writing = false
-                        Task { await send(Outgoing(text: text, title: title)) }
-                    }
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
+        NoteEditor(title: $title, text: $text) {
+            writing = false
+        } keep: {
+            writing = false
+            Task { await send(Outgoing(text: text, title: title)) }
         }
     }
 
