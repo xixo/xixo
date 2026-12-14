@@ -33,6 +33,15 @@ struct PhoneSettings: View {
         Section {
             #if os(iOS)
             photosToggle
+            if PhoneSync.shared.photos {
+                ForEach(PhoneSync.Category.allCases) { category in
+                    Toggle(category.shown, isOn: Binding(
+                        get: { PhoneSync.shared.categories.contains(category) },
+                        set: { PhoneSync.shared.sync(category, on: $0) }
+                    ))
+                    .padding(.leading, 20)
+                }
+            }
             Toggle("Use cellular data", isOn: Binding(get: { PhoneSync.shared.cellular }, set: { PhoneSync.shared.useCellular($0) }))
             #endif
 
@@ -55,7 +64,7 @@ struct PhoneSettings: View {
         } header: {
             Text("Phone sync")
         } footer: {
-            Text("Photos, videos, and voice memos from this phone go to \(Phone.root)/ in this folder, in the background. They upload over Wi-Fi only, unless Use cellular data is on. Nothing is uploaded twice.")
+            Text("What you pick from this phone goes to \(Phone.root)/ in this folder, in the background. Voice memos recorded in xixo upload as soon as you save them. Uploads use Wi-Fi only, unless Use cellular data is on. Nothing is uploaded twice.")
         }
         .task { await load() }
         .sheet(isPresented: $editing) { promptSheet }

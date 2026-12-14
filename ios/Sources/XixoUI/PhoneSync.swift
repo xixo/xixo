@@ -42,6 +42,37 @@ public final class PhoneSync: NSObject {
     private(set) var onWiFi = true
     private(set) var online = true
     private(set) var cellular = UserDefaults.standard.bool(forKey: "syncCellular")
+    private(set) var categories = Category.stored()
+
+    enum Category: String, CaseIterable, Identifiable {
+        case photos, videos, screenshots
+
+        var id: String { rawValue }
+
+        var shown: String {
+            switch self {
+            case .photos: "Photos"
+            case .videos: "Videos"
+            case .screenshots: "Screenshots"
+            }
+        }
+
+        static let key = "syncCategories"
+
+        static func stored() -> Set<Category> {
+            guard let kept = UserDefaults.standard.stringArray(forKey: key) else { return Set(allCases) }
+            return Set(kept.compactMap(Category.init))
+        }
+
+        var predicate: String {
+            let screenshot = PHAssetMediaSubtype.photoScreenshot.rawValue
+            return switch self {
+            case .photos: "(mediaType == \(PHAssetMediaType.image.rawValue) AND (mediaSubtypes & \(screenshot)) == 0)"
+            case .videos: "mediaType == \(PHAssetMediaType.video.rawValue)"
+            case .screenshots: "(mediaType == \(PHAssetMediaType.image.rawValue) AND (mediaSubtypes & \(screenshot)) != 0)"
+            }
+        }
+    }
 
     var photos: Bool { ledger.since != nil }
     var busy: Bool { inFlight > 0 || waiting > 0 || memos > 0 }
@@ -113,6 +144,12 @@ public final class PhoneSync: NSObject {
         UserDefaults.standard.set(on, forKey: "syncCellular")
         held?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
         heldDirect?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+        Task { await sync() }
+    }
+
+    func sync(_ category: Category, on: Bool) {
+        if on { categories.insert(category) } else { categories.remove(category) }
+        UserDefaults.standard.set(categories.map(\.rawValue).sorted(), forKey: Category.key)
         Task { await sync() }
     }
 
@@ -279,7 +316,7 @@ public final class PhoneSync: NSObject {
         if photos, authorized == .authorized || authorized == .limited {
             let skipping = ledger.done.union(ledger.failed.filter { $0.value >= Self.attempts }.keys)
             let later = ledger.later ?? []
-            let found = Self.assets(since: ledger.since ?? .distantPast).filter { !skipping.contains($0) && !flying.contains(Sent.photo($0)) }
+            let found = Self.assets(since: ledger.since ?? .distantPast, of: categories).filter { !skipping.contains($0) && !flying.contains(Sent.photo($0)) }
             fresh = found.filter { !later.contains($0) } + found.filter { later.contains($0) }
         }
         waiting = fresh.count
@@ -498,10 +535,11 @@ public final class PhoneSync: NSObject {
         PHPhotoLibrary.shared().register(self)
     }
 
-    nonisolated static func assets(since: Date) -> [String] {
+    nonisolated static func assets(since: Date, of categories: Set<Category>) -> [String] {
+        guard !categories.isEmpty else { return [] }
         let options = PHFetchOptions()
-        options.predicate = NSPredicate(format: "creationDate > %@ AND (mediaType == %d OR mediaType == %d)",
-                                        since as NSDate, PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
+        let kinds = Category.allCases.filter { categories.contains($0) }.map(\.predicate).joined(separator: " OR ")
+        options.predicate = NSPredicate(format: "creationDate > %@ AND (\(kinds))", since as NSDate)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         let fetched = PHAsset.fetchAssets(with: options)
         var photos: [String] = []
