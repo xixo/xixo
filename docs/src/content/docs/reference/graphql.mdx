@@ -39,6 +39,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `setup` | [`Setup!`](#setup) | `xixo:resources:read` | What a new install still needs: storage, a model server, and an MCP client. |
 | `sliceCounts`<br />`query: String`<br />`types: [String!]`<br />`connectedTo: ID`<br />`topLevel: Boolean`<br />`slice: SliceInput` | [`SliceCounts!`](#slicecounts) | `xixo:catalog:read` | How many feeds each choice of a slice would list, for the same listing or search the slice narrows. A search counts among its best 200 matches. |
 | `tenant` | [`Tenant`](#tenant) | `xixo:catalog:read` |  |
+| `todoLists` | [`[TodoList!]!`](#todolist) | `xixo:catalog:read` | The todo lists of the person signed in, "To do" first, then by title. |
 | `types` | [`[TypeCount!]!`](#typecount) | `xixo:catalog:read` |  |
 | `usage`<br />`days: Int` | [`Usage!`](#usage) | `xixo:settings:read` | How the catalog has been used over the last 7 or 30 days. |
 | `waitingForMachines` | [`[WaitingFiles!]!`](#waitingfiles) | `xixo:resources:read` | Files from no machine in particular, or from one that lends them, whose reading waits for a connected machine that reads for others and has their program, by kind. |
@@ -50,6 +51,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | Field | Type | Needs | Description |
 | --- | --- | --- | --- |
 | `addNote`<br />`input: AddNoteInput!` | [`AddNotePayload`](#addnotepayload) | `xixo:catalog:write` |  |
+| `addTodo`<br />`input: AddTodoInput!` | [`AddTodoPayload`](#addtodopayload) | `xixo:catalog:write` | Adds a todo to the end of a list, or to "To do" when no list is given. |
 | `analyzeFeed`<br />`input: AnalyzeFeedInput!` | [`AnalyzeFeedPayload`](#analyzefeedpayload) | `xixo:catalog:write` |  |
 | `approveLinkRequest`<br />`input: ApproveLinkRequestInput!` | [`ApproveLinkRequestPayload`](#approvelinkrequestpayload) | `xixo:resources:command` | Approves a machine asking to link up, with the plan xixo made from its description. xixo hands xixo link on it a single-use enrollment token for masks, and the machine shows up once it enrolls. |
 | `archiveResource`<br />`input: ArchiveResourceInput!` | [`ArchiveResourcePayload`](#archiveresourcepayload) | `xixo:resources:command` |  |
@@ -57,6 +59,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `attachResource`<br />`input: AttachResourceInput!` | [`AttachResourcePayload`](#attachresourcepayload) | `xixo:resources:command` |  |
 | `cancelAnalysis`<br />`input: CancelAnalysisInput!` | [`CancelAnalysisPayload`](#cancelanalysispayload) | `xixo:catalog:write` |  |
 | `cancelRun`<br />`input: CancelRunInput!` | [`CancelRunPayload`](#cancelrunpayload) | `xixo:catalog:write` |  |
+| `changeTodo`<br />`input: ChangeTodoInput!` | [`ChangeTodoPayload`](#changetodopayload) | `xixo:catalog:write` | Changes a todo: its text, its due date, whether it is done, or the list it is on. |
 | `checkResource`<br />`input: CheckResourceInput!` | [`CheckResourcePayload`](#checkresourcepayload) | `xixo:resources:command` |  |
 | `connectFeeds`<br />`input: ConnectFeedsInput!` | [`ConnectFeedsPayload`](#connectfeedspayload) | `xixo:catalog:write` |  |
 | `decideProposal`<br />`input: DecideProposalInput!` | [`DecideProposalPayload`](#decideproposalpayload) | `xixo:resources:command` | Approves or declines a move an organizer proposed. An approval starts a move run, which copies the file to its new place, checks the hashes, and removes the original. Approving a twin removes the other copy at once, after the machine checks its bytes. Needs xixo:resources:command and an operator of both machines. |
@@ -70,12 +73,15 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `noteFeed`<br />`input: NoteFeedInput!` | [`NoteFeedPayload`](#notefeedpayload) | `xixo:catalog:write` |  |
 | `pauseFeed`<br />`input: PauseFeedInput!` | [`PauseFeedPayload`](#pausefeedpayload) | `xixo:catalog:write` |  |
 | `removeOrganizer`<br />`input: RemoveOrganizerInput!` | [`RemoveOrganizerPayload`](#removeorganizerpayload) | `xixo:resources:command` | Stops organizing a folder. The prompt and its runs are deleted, and the proposals still waiting are declined. Files it already moved stay where they are. Only an administrator removes one. |
+| `removeTodo`<br />`input: RemoveTodoInput!` | [`RemoveTodoPayload`](#removetodopayload) | `xixo:catalog:write` | Deletes a todo. |
+| `removeTodoList`<br />`input: RemoveTodoListInput!` | [`RemoveTodoListPayload`](#removetodolistpayload) | `xixo:catalog:write` | Deletes a todo list and every todo on it. |
 | `renameFeed`<br />`input: RenameFeedInput!` | [`RenameFeedPayload`](#renamefeedpayload) | `xixo:catalog:write` |  |
 | `requestMachineUpdate`<br />`input: RequestMachineUpdateInput!` | [`RequestMachineUpdatePayload`](#requestmachineupdatepayload) | `xixo:settings:write` | Steers how xixo link on the machines updates. With a machine: update_now offers it the release at once, ahead of the rollout; pause and resume turn its updates off and on; first makes it the machine that updates first on its platform; roll_back tells it to go back to the release before, which it still holds. Without a machine, pause and resume stop and continue the rollout for every machine. |
 | `requestServerUpdate`<br />`input: RequestServerUpdateInput!` | [`RequestServerUpdatePayload`](#requestserverupdatepayload) | `xixo:settings:write` | Asks xixo-updater on this server to update now, pause, resume, roll back to the build before, or follow another channel. The updater takes the request within a few seconds and records who asked. |
 | `runFeed`<br />`input: RunFeedInput!` | [`RunFeedPayload`](#runfeedpayload) | `xixo:catalog:write` |  |
 | `saveFeed`<br />`input: SaveFeedInput!` | [`SaveFeedPayload`](#savefeedpayload) | `xixo:catalog:write` |  |
 | `saveOrganizer`<br />`input: SaveOrganizerInput!` | [`SaveOrganizerPayload`](#saveorganizerpayload) | `xixo:resources:command` | Sets up or changes the organizer of a folder a machine shares writable. Its prompt runs on a schedule, every hour unless interval says otherwise, and proposes moves into the folder. Only an administrator sets one up. |
+| `saveTodoList`<br />`input: SaveTodoListInput!` | [`SaveTodoListPayload`](#savetodolistpayload) | `xixo:catalog:write` | Makes a todo list for the person signed in, or renames one when given its id. |
 | `setDefaultInference`<br />`input: SetDefaultInferenceInput!` | [`SetDefaultInferencePayload`](#setdefaultinferencepayload) | `xixo:resources:command` |  |
 | `setDefaultLargeFiles`<br />`input: SetDefaultLargeFilesInput!` | [`SetDefaultLargeFilesPayload`](#setdefaultlargefilespayload) | `xixo:resources:command` | Names the storage place where big files land: an upload the default storage is too small for goes here instead. |
 | `setDefaultStorage`<br />`input: SetDefaultStorageInput!` | [`SetDefaultStoragePayload`](#setdefaultstoragepayload) | `xixo:resources:command` |  |
@@ -115,6 +121,16 @@ Autogenerated return type of AddNote.
 | --- | --- | --- |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `feed` | [`Feed!`](#feed) |  |
+
+### AddTodoPayload
+
+Autogenerated return type of AddTodo.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `list` | [`TodoList!`](#todolist) |  |
+| `todo` | [`Todo!`](#todo) |  |
 
 ### Analysis
 
@@ -310,6 +326,15 @@ Autogenerated return type of CancelRun.
 | `cancelled` | `Boolean!` |  |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `run` | [`Run!`](#run) |  |
+
+### ChangeTodoPayload
+
+Autogenerated return type of ChangeTodo.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `todo` | [`Todo!`](#todo) |  |
 
 ### CheckResourcePayload
 
@@ -840,6 +865,24 @@ Autogenerated return type of RemoveOrganizer.
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `removed` | `Boolean!` |  |
 
+### RemoveTodoListPayload
+
+Autogenerated return type of RemoveTodoList.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
+
+### RemoveTodoPayload
+
+Autogenerated return type of RemoveTodo.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
+
 ### RenameFeedPayload
 
 Autogenerated return type of RenameFeed.
@@ -981,6 +1024,15 @@ Autogenerated return type of SaveOrganizer.
 | --- | --- | --- |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `organizer` | [`Organizer!`](#organizer) |  |
+
+### SaveTodoListPayload
+
+Autogenerated return type of SaveTodoList.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `list` | [`TodoList!`](#todolist) |  |
 
 ### Schedule
 
@@ -1279,6 +1331,35 @@ Autogenerated return type of TagFeeds.
 | `name` | `String!` |
 | `subdomain` | `String!` |
 
+### Todo
+
+One thing to do on a todo list. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `createdAt` | `ISO8601DateTime!` |  |
+| `done` | `Boolean!` | Whether it is checked off. |
+| `doneAt` | `ISO8601DateTime` | When it was checked off. |
+| `doneBy` | `String` | person or xixo, for a todo that is checked off. |
+| `dueOn` | `ISO8601Date` | The day it is due, when it has one. |
+| `id` | `ID!` |  |
+| `listId` | `ID!` | The list it is on. |
+| `madeBy` | `String!` | person when someone added it, or xixo when xixo found it in a note or a voice memo. |
+| `source` | [`Feed`](#feed) | The item it came from, when the person reading can read it. |
+| `text` | `String!` | What to do, in a short sentence. |
+
+### TodoList
+
+A todo list. Each person sees their own lists. "To do" is the list xixo adds the tasks it finds in a person's notes and voice memos to. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `ID!` |  |
+| `inbox` | `Boolean!` | Whether this is "To do", where xixo adds what it finds. |
+| `openCount` | `Int!` | How many todos on it are not checked off. |
+| `title` | `String!` |  |
+| `todos` | [`[Todo!]!`](#todo) | Its open todos in order, then the 20 checked off most recently. |
+
 ### TypeCount
 
 | Field | Type |
@@ -1383,6 +1464,17 @@ Autogenerated input type of AddNote
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `title` | `String` | Left off, the first line of the note names it. |
 
+### AddTodoInput
+
+Autogenerated input type of AddTodo
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `dueOn` | `ISO8601Date` |  |
+| `listId` | `ID` | The list to add it to. Empty adds it to "To do". |
+| `text` | `String!` |  |
+
 ### AnalyzeFeedInput
 
 Autogenerated input type of AnalyzeFeed
@@ -1454,6 +1546,19 @@ Autogenerated input type of CancelRun
 | --- | --- | --- |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `id` | `ID!` |  |
+
+### ChangeTodoInput
+
+Autogenerated input type of ChangeTodo
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `done` | `Boolean` |  |
+| `dueOn` | `ISO8601Date` | Null clears the due date. |
+| `id` | `ID!` |  |
+| `listId` | `ID` | Moves it to the end of this list. |
+| `text` | `String` |  |
 
 ### CheckResourceInput
 
@@ -1588,6 +1693,24 @@ Autogenerated input type of RemoveOrganizer
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `id` | `ID!` |  |
 
+### RemoveTodoInput
+
+Autogenerated input type of RemoveTodo
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
+
+### RemoveTodoListInput
+
+Autogenerated input type of RemoveTodoList
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
+
 ### RenameFeedInput
 
 Autogenerated input type of RenameFeed
@@ -1659,6 +1782,16 @@ Autogenerated input type of SaveOrganizer
 | `movesPerRun` | `Int` | The most files one run moves on its own. Null gets 20. |
 | `prompt` | `String!` | How the folder is organized, in your own words. |
 | `runsOnId` | `ID` | The model server the prompt runs on. Null runs it on the one analysis uses. |
+
+### SaveTodoListInput
+
+Autogenerated input type of SaveTodoList
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID` |  |
+| `title` | `String!` |  |
 
 ### SetDefaultInferenceInput
 
@@ -1847,6 +1980,12 @@ What a view of the catalog picks out: a type, a search, and a slice, the way the
 ### BigInt
 
 Represents non-fractional signed whole numeric values. Since the value may exceed the size of a 32-bit integer, it's encoded as a string.
+
+A scalar, serialized as a string.
+
+### ISO8601Date
+
+An ISO 8601-encoded date
 
 A scalar, serialized as a string.
 

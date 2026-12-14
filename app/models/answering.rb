@@ -36,8 +36,11 @@ class Answering
     it, say plainly that the catalog does not have it, and set "world" to true when the
     question is about the world as it is now, such as the weather, a price, or the news. When the parts
     do not answer it, set "wanted" to what would have: a file, a resource, or a way of looking it up.
+    Set "todo" to true, and leave "answer" empty, when the question asks to see, add to, change, or
+    check off what is on their todo lists, such as "add milk to my shopping list" or "what do I still
+    have to do this week".
 
-    Respond with JSON: {"answer": "...", %<shape>s"world": false, "wanted": null}
+    Respond with JSON: {"answer": "...", %<shape>s"world": false, "todo": false, "wanted": null}
   TEXT
 
   COMPUTE = <<~TEXT.squish.freeze
@@ -54,8 +57,8 @@ class Answering
   WORDS = { type: "string" }.freeze
   SHAPE = {
     type: "object",
-    properties: { answer: WORDS, world: { type: "boolean" }, wanted: { anyOf: [ NOTHING, WORDS ] } },
-    required: %w[answer world wanted]
+    properties: { answer: WORDS, world: { type: "boolean" }, todo: { type: "boolean" }, wanted: { anyOf: [ NOTHING, WORDS ] } },
+    required: %w[answer world todo wanted]
   }.freeze
   COMPUTING = SHAPE.merge(properties: {
     answer: WORDS,
@@ -66,6 +69,7 @@ class Answering
       required: %w[table op]
     } ] },
     world: { type: "boolean" },
+    todo: { type: "boolean" },
     wanted: { anyOf: [ NOTHING, WORDS ] }
   }).freeze
 
@@ -120,6 +124,8 @@ class Answering
 
     @analysis&.log_info("answer", "read #{evidence.pieces.size} part(s) of #{evidence.feeds.size} feed(s)")
     replied = asked(prompt, computing: evidence.tables.any?)
+    return Answer.new(said: "", reason: :todo, drew_on: [], unsupported: []) if replied["todo"] == true
+
     computed = nil
 
     COMPUTES.times do |round|
@@ -206,8 +212,18 @@ class Answering
     end
 
     def asked(text, computing: false)
-      @inference.summarize(text, role: ROLE, analysis: @analysis, temperature: STEADY,
-                                 schema: computing ? COMPUTING : SHAPE)
+      unwrapped(@inference.summarize(text, role: ROLE, analysis: @analysis, temperature: STEADY,
+                                           schema: computing ? COMPUTING : SHAPE))
+    end
+
+    def unwrapped(replied)
+      nested = replied["answer"]
+      return replied unless nested.is_a?(String) && nested.lstrip.start_with?("{")
+
+      inner = JSON.parse(nested)
+      inner.is_a?(Hash) && inner.key?("answer") ? replied.merge(inner) : replied
+    rescue JSON::ParserError
+      replied
     end
 
     def computing(spec, again:)
@@ -221,7 +237,7 @@ class Answering
     end
 
     def said_in(replied)
-      held = replied["answer"].presence || replied.except("compute", "world").values.grep(String).max_by(&:length)
+      held = replied["answer"].presence || replied.except("compute", "world", "todo").values.grep(String).max_by(&:length)
       held.to_s.strip
     end
 

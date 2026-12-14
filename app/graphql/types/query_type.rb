@@ -161,6 +161,13 @@ module Types
       slice_of(slice).counts(base)
     end
 
+    field :todo_lists, [ Types::TodoListType ], null: false, grants: "xixo:catalog:read",
+          description: "The todo lists of the person signed in, \"To do\" first, then by title."
+
+    def todo_lists
+      TodoList.visible_to(context[:grant]).in_order
+    end
+
     field :types, [ Types::TypeCountType ], null: false, grants: "xixo:catalog:read"
 
     def types

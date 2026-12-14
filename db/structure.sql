@@ -1031,6 +1031,84 @@ ALTER SEQUENCE public.tenants_id_seq OWNED BY public.tenants.id;
 
 
 --
+-- Name: todo_lists; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.todo_lists (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    title character varying NOT NULL,
+    readers character varying[],
+    inbox boolean DEFAULT false NOT NULL,
+    made_by character varying DEFAULT 'person'::character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.todo_lists FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: todo_lists_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.todo_lists_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: todo_lists_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.todo_lists_id_seq OWNED BY public.todo_lists.id;
+
+
+--
+-- Name: todos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.todos (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    todo_list_id bigint NOT NULL,
+    feed_id bigint,
+    text character varying NOT NULL,
+    due_on date,
+    "position" integer DEFAULT 0 NOT NULL,
+    done_at timestamp(6) without time zone,
+    made_by character varying DEFAULT 'person'::character varying NOT NULL,
+    done_by character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.todos FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: todos_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.todos_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: todos_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.todos_id_seq OWNED BY public.todos.id;
+
+
+--
 -- Name: update_checks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1226,6 +1304,20 @@ ALTER TABLE ONLY public.tallies ALTER COLUMN id SET DEFAULT nextval('public.tall
 --
 
 ALTER TABLE ONLY public.tenants ALTER COLUMN id SET DEFAULT nextval('public.tenants_id_seq'::regclass);
+
+
+--
+-- Name: todo_lists id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.todo_lists ALTER COLUMN id SET DEFAULT nextval('public.todo_lists_id_seq'::regclass);
+
+
+--
+-- Name: todos id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.todos ALTER COLUMN id SET DEFAULT nextval('public.todos_id_seq'::regclass);
 
 
 --
@@ -1441,6 +1533,22 @@ ALTER TABLE ONLY public.tallies
 
 ALTER TABLE ONLY public.tenants
     ADD CONSTRAINT tenants_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: todo_lists todo_lists_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.todo_lists
+    ADD CONSTRAINT todo_lists_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: todos todos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.todos
+    ADD CONSTRAINT todos_pkey PRIMARY KEY (id);
 
 
 --
@@ -2236,6 +2344,34 @@ CREATE UNIQUE INDEX index_tenants_on_subdomain ON public.tenants USING btree (su
 
 
 --
+-- Name: index_todo_lists_on_tenant_id_and_title; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_todo_lists_on_tenant_id_and_title ON public.todo_lists USING btree (tenant_id, title);
+
+
+--
+-- Name: index_todos_on_feed_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_todos_on_feed_id ON public.todos USING btree (feed_id);
+
+
+--
+-- Name: index_todos_on_tenant_id_and_due_on; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_todos_on_tenant_id_and_due_on ON public.todos USING btree (tenant_id, due_on) WHERE (done_at IS NULL);
+
+
+--
+-- Name: index_todos_on_todo_list_id_and_done_at_and_position; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_todos_on_todo_list_id_and_done_at_and_position ON public.todos USING btree (todo_list_id, done_at, "position");
+
+
+--
 -- Name: index_update_checks_on_tenant_id_and_version; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2280,6 +2416,14 @@ ALTER TABLE ONLY public.runs
 
 ALTER TABLE ONLY public.analyses
     ADD CONSTRAINT fk_rails_0c7b97356e FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: todos fk_rails_0efe2c3433; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.todos
+    ADD CONSTRAINT fk_rails_0efe2c3433 FOREIGN KEY (feed_id) REFERENCES public.feeds(id) ON DELETE SET NULL;
 
 
 --
@@ -2379,6 +2523,14 @@ ALTER TABLE ONLY public.settings
 
 
 --
+-- Name: todos fk_rails_3e71219006; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.todos
+    ADD CONSTRAINT fk_rails_3e71219006 FOREIGN KEY (todo_list_id) REFERENCES public.todo_lists(id) ON DELETE CASCADE;
+
+
+--
 -- Name: active_storage_attachments fk_rails_416c0e3daf; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2392,6 +2544,14 @@ ALTER TABLE ONLY public.active_storage_attachments
 
 ALTER TABLE ONLY public.active_storage_variant_records
     ADD CONSTRAINT fk_rails_44b5c7c4a1 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: todos fk_rails_52ad4f9198; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.todos
+    ADD CONSTRAINT fk_rails_52ad4f9198 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
 
 
 --
@@ -2496,6 +2656,14 @@ ALTER TABLE ONLY public.analyses
 
 ALTER TABLE ONLY public.active_storage_variant_records
     ADD CONSTRAINT fk_rails_993965df05 FOREIGN KEY (blob_id) REFERENCES public.active_storage_blobs(id);
+
+
+--
+-- Name: todo_lists fk_rails_9c462be327; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.todo_lists
+    ADD CONSTRAINT fk_rails_9c462be327 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
 
 
 --
@@ -2969,11 +3137,37 @@ CREATE POLICY tenant_isolation ON public.tallies USING ((tenant_id = (NULLIF(cur
 
 
 --
+-- Name: todo_lists tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.todo_lists USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
+-- Name: todos tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.todos USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: update_checks tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY tenant_isolation ON public.update_checks USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
 
+
+--
+-- Name: todo_lists; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.todo_lists ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: todos; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.todos ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: update_checks; Type: ROW SECURITY; Schema: public; Owner: -
@@ -2988,6 +3182,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214230000'),
 ('20261214160000'),
 ('20261214030000'),
 ('20261213220000'),

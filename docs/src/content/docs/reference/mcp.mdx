@@ -18,6 +18,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | [`connect`](#connect) | `xixo:catalog:write` |
 | [`resource`](#resource) | `xixo:resources:read` |
 | [`move`](#move) | `xixo:resources:command` |
+| [`todos`](#todos) | `xixo:catalog:read` |
 
 ## search
 
@@ -107,6 +108,23 @@ Move files from a folder on a machine running xixo link into another folder, on 
 | `into` | string |  | A folder inside to. Left off, the files land at its top. |
 | `run` | string |  | The id of a move already started, to see how far it has come. |
 | `stop` | boolean |  | With run, stops the move after the files it is moving. |
+
+
+## todos
+
+Needs `xixo:catalog:read`.
+
+The todo lists of the person this call speaks for. do=lists answers with every list, its id, its title, and how many todos are open. "To do" is the list xixo adds the tasks it finds in notes and voice memos to. do=show with id answers with that list's open todos in order and the ones done most recently, each with its id, text, due date, and the id of the item it came from. do=add with text adds a todo, to the list named by list, its id or its title, which is made when no list has that title, or to "To do" when list is empty. due is a date written YYYY-MM-DD, and from is the id of the catalog item it came from. do=check and do=uncheck with id mark a todo done or not done. do=change with id changes its text, its due date, or, with list, the list it is on. An empty due clears the date. do=remove with id deletes a todo. do=make_list with title makes a list, do=rename_list with id and title renames one, and do=remove_list with id deletes a list and every todo on it.
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `do` | string, one of `lists` `show` `add` `check` `uncheck` `change` `remove` `make_list` `rename_list` `remove_list` | yes | What to do. |
+| `id` | string |  | The id of the list for show, rename_list, and remove_list, or of the todo for check, uncheck, change, and remove. |
+| `list` | string |  | For add and change: the id or the title of a list. |
+| `text` | string |  | For add and change: one thing to do or to get, in a few words, such as "Milk" or "Call the plumber". Add each thing on its own. |
+| `due` | string |  | For add and change: the date it is due, YYYY-MM-DD. |
+| `from` | string |  | For add: the id of the catalog item the todo came from. |
+| `title` | string |  | For make_list and rename_list: the list's title. |
 
 
 ## Resource commands

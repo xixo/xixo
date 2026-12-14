@@ -5,7 +5,8 @@ module Tool
       Tool::Feeds,
       Tool::Connect,
       Tool::Resources,
-      Tool::Move
+      Tool::Move,
+      Tool::Todos
     ]
   end
 end

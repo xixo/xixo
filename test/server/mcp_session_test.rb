@@ -95,7 +95,7 @@ class McpSessionTest < ActionDispatch::IntegrationTest
     narrow = call(@tenant, [ "xixo:catalog:read" ], "tools/list").dig("result", "tools").map { |t| t["name"] }
     wide = call(@tenant, ALL, "tools/list").dig("result", "tools").map { |t| t["name"] }
 
-    assert_equal [ "search", "feed" ].sort, narrow.sort
+    assert_equal [ "search", "feed", "todos" ].sort, narrow.sort
     assert_includes wide, "resource"
     assert_not_includes narrow, "resource"
   end

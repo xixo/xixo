@@ -36,6 +36,10 @@ module Mutations
           raise(GraphQL::ExecutionError, "no resource with id #{id}")
       end
 
+      def todo_list!(id)
+        TodoList.visible_to(context[:grant]).find_by(id: id) || raise(GraphQL::ExecutionError, "no list with id #{id}")
+      end
+
       def run!(id)
         Run.visible_to(context[:grant]).find_by(id: id) || raise(GraphQL::ExecutionError, "no run with id #{id}")
       end

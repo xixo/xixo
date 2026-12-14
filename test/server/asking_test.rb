@@ -408,6 +408,56 @@ class AskingTest < ActionDispatch::IntegrationTest
     assert(@server.prompts.any? { |prompt| prompt.include?(%(key "exa")) }, "the agent is told the web search")
   end
 
+  test "a question about a todo list goes to an agent with the todos tool, which keeps the list for the asker" do
+    @server.answer_tool_call("todos", do: "add", list: "Groceries", text: "Milk")
+    @server.answer_tool_call("todos", do: "remove_list", id: "1")
+    @server.answer("I added Milk to Groceries.")
+
+    asked = ask("Add milk to my groceries list")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      analysis = Analysis.find(asked.dig("analysis", "id"))
+      list = TodoList.find_by!(title: "Groceries")
+
+      assert_equal "I added Milk to Groceries.", analysis.step_result("text")
+      assert_equal [ "Milk" ], list.todos.pluck(:text)
+      assert_equal [ "xixo" ], list.todos.pluck(:made_by)
+      assert_equal [ analysis.requested_by ], list.readers
+      assert analysis.requested_by.present?
+    end
+    assert(@server.prompts.any? { |prompt| prompt.include?("about their todo lists") }, "the agent is told the question is about todo lists")
+    assert(@server.prompts.none? { |prompt| prompt.include?(%("todo": false)) }, "todo wording skips the answering model")
+  end
+
+  test "the answering model routes a todo question the wording misses" do
+    @server.answer_json(answer: "", world: false, todo: true, wanted: nil)
+    @server.answer_tool_call("todos", do: "add", text: "Buy a birthday card for Sam")
+    @server.answer("I added Buy a birthday card for Sam.")
+
+    asked = ask("Sam's birthday is Friday, I still need a card")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      analysis = Analysis.find(asked.dig("analysis", "id"))
+
+      assert_equal "I added Buy a birthday card for Sam.", analysis.step_result("text")
+      assert_equal [ "Buy a birthday card for Sam" ], TodoList.find_by!(inbox: true).todos.pluck(:text)
+    end
+  end
+
+  test "an answer the model nested as JSON inside its answer is unwrapped" do
+    nested = { answer: "The catalog does not have it.", world: false, todo: false, wanted: nil }.to_json
+    @server.answer_json(answer: nested, world: false, todo: false, wanted: nil)
+
+    asked = ask("What colour is my front door?")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal "The catalog does not have it.", Analysis.find(asked.dig("analysis", "id")).step_result("text")
+    end
+  end
+
   test "a question with no model to answer it fails with the reason" do
     Tenant.switch(@tenant) { Resource.destroy_all }
 

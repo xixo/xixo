@@ -61,6 +61,7 @@ module Analyzer
       begin
         attempt { analyze } if reference
         attempt { summarize! }
+        attempt { found_todos! }
         attempt { captioned! }
         left_out!
       rescue Analyzer::Waiting => e
@@ -486,6 +487,26 @@ module Analyzer
         end
       rescue Resource::Unusable => e
         raise Analyzer::Failed, e.message
+      end
+
+      def found_todos!
+        return unless Todo::Finding.wanted?(feed)
+
+        body = step_result(:text).presence || step_result(:transcript).presence
+        return if body.blank?
+
+        finding = Todo::Finding.new(feed, analysis: analysis, body: body, noun: summary_noun == "recording" ? "voice memo" : "note",
+                                          on: todo_written_on)
+        return if finding.inference.nil?
+
+        step(:todos, digest: finding.digest) { Analyzer.inferring(finding.inference.last) { finding.call } }
+      rescue Resource::Failed, Resource::Unusable => e
+        raise Analyzer::Failed, e.message
+      end
+
+      def todo_written_on
+        recorded = Recording.of(feed)&.recorded_at if summary_noun == "recording"
+        (recorded || feed.created_at || Time.current).in_time_zone.to_date
       end
 
       def shaped(answer)

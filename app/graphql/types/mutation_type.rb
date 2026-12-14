@@ -14,6 +14,11 @@ module Types
     field :set_feed_lifetime, mutation: Mutations::SetFeedLifetime, grants: "xixo:catalog:write"
     field :forget_feed, mutation: Mutations::ForgetFeed, grants: "xixo:catalog:write"
     field :connect_feeds, mutation: Mutations::ConnectFeeds, grants: "xixo:catalog:write"
+    field :add_todo, mutation: Mutations::AddTodo, grants: "xixo:catalog:write"
+    field :change_todo, mutation: Mutations::ChangeTodo, grants: "xixo:catalog:write"
+    field :remove_todo, mutation: Mutations::RemoveTodo, grants: "xixo:catalog:write"
+    field :save_todo_list, mutation: Mutations::SaveTodoList, grants: "xixo:catalog:write"
+    field :remove_todo_list, mutation: Mutations::RemoveTodoList, grants: "xixo:catalog:write"
     field :split_reference, mutation: Mutations::SplitReference, grants: "xixo:catalog:write"
 
     field :attach_resource, mutation: Mutations::AttachResource, grants: "xixo:resources:command"
