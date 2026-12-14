@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0](https://github.com/xixo/xixo/compare/server-v0.14.0...server-v0.15.0) (2026-12-14)
+
+
+### Features
+
+* **server:** a connector is offered the administrator scope at sign-in, so an administrator can choose defaults through tools ([75cb748](https://github.com/xixo/xixo/commit/75cb748b7a422bf48e5918cfc54f57ee591ca303))
+* **server:** big files land on the machine chosen for them, and reach it without passing through the database ([7f0716d](https://github.com/xixo/xixo/commit/7f0716df50f47fb8e1b2265f49ecd96f060497e5))
+
+
+### Fixes
+
+* **ios:** signing out keeps the record of what the phone has uploaded, so signing back in does not send it all again ([d0ee57f](https://github.com/xixo/xixo/commit/d0ee57f26b141cea81fee83e9f297584f0cd7eaa))
+
 ## [0.14.0](https://github.com/xixo/xixo/compare/server-v0.13.1...server-v0.14.0) (2026-12-14)
 
 
