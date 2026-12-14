@@ -201,7 +201,7 @@ struct ResourceDetail: View {
                     }
                     LabeledContent("Updates", value: machine.updates ? "On" : "Paused")
                     if let seen = machine.seenAt {
-                        LabeledContent("Last heard", value: seen.formatted(.relative(presentation: .named)))
+                        LabeledContent("Last seen", value: seen.formatted(.relative(presentation: .named)))
                     }
                 }
 
@@ -227,7 +227,7 @@ struct ResourceDetail: View {
                         LabeledContent("Last checked", value: checked.formatted(.relative(presentation: .named)))
                     }
                     if let error = resource.checkError, !error.isEmpty {
-                        Text(error).font(.footnote).foregroundStyle(.orange)
+                        Text(Resource.plain(error)).font(.footnote).foregroundStyle(.orange)
                     }
                 }
             }

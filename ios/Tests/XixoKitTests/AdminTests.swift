@@ -29,6 +29,25 @@ import Masks
         #expect(read.trouble == "media is offline")
     }
 
+    @Test func aMachineThatIsAwaySaysWhenItWasLastSeen() throws {
+        let away = Self.resource
+            .replacingOccurrences(of: "\"checkError\":null", with: "\"checkError\":\"studio: xixo link was last heard from 2026-10-13T01:10:56Z\"")
+            .replacingOccurrences(of: "\"machine\":null", with: """
+            "machine":{"hostname":"studio","system":null,"model":null,"kind":"desktop","version":null,"release":null,"current":null,
+             "updates":true,"updateState":"idle","connected":false,"seenAt":"2026-10-13T01:10:56Z","folders":[],"writable":[]}
+            """)
+        let read = try GraphQLJSON.decoder.decode(Resource.self, from: Data(away.utf8))
+        let now = ISO8601DateFormatter().date(from: "2026-12-14T00:00:00Z")!
+
+        #expect(read.trouble(at: now, locale: Locale(identifier: "en_US")) == "Not connected · last seen 2 months ago")
+    }
+
+    @Test func aCheckErrorReadsInPlainWords() {
+        #expect(Resource.plain("box: the machine is not linked. Run the link-up command on it again")
+            == "The machine isn't linked. Run the link-up command on it again")
+        #expect(Resource.plain("photos: Errno::ECONNREFUSED") == "It didn't answer when xixo last checked")
+    }
+
     @Test func aSettingShowsItsOptionsWithTheirUnit() {
         let pixels = Setting(key: "thumbnail_size", level: "shared", value: nil, defaultValue: "320", allowed: ["160", "320"],
                              label: "Thumbnail width", note: nil, unit: "px")

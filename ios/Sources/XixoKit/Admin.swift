@@ -56,11 +56,42 @@ public struct Resource: Decodable, Identifiable, Hashable, Sendable {
     }
 
     public var trouble: String? {
+        trouble(at: .now)
+    }
+
+    public func trouble(at now: Date, locale: Locale = .autoupdatingCurrent) -> String? {
         if needsConnect { return "Needs connecting" }
         if offline { return offlineHost.map { "\($0) is offline" } ?? "Offline" }
-        if let checkError, !checkError.isEmpty { return checkError }
-        if let machine, !machine.connected { return "Not connected" }
+        if let machine, !machine.connected { return absence(of: machine, at: now, locale: locale) }
+        if let checkError, !checkError.isEmpty { return Self.plain(checkError) }
         return nil
+    }
+
+    private func absence(of machine: Machine, at now: Date, locale: Locale) -> String {
+        if let checkError, Self.unlinked.contains(where: { checkError.contains($0.0) }) {
+            return Self.plain(checkError)
+        }
+        guard let seen = machine.seenAt else { return "Not connected yet" }
+
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = .named
+        return "Not connected · last seen \(formatter.localizedString(for: min(seen, now), relativeTo: now))"
+    }
+
+    private static let unlinked: [(String, String)] = [
+        ("link beside the server has not enrolled yet", "xixo link on this server hasn't connected yet"),
+        ("the machine is not linked", "The machine isn't linked. Run the link-up command on it again"),
+    ]
+
+    private static let plainErrors: [(String, String)] = unlinked + [
+        ("link has never connected", "The machine hasn't connected yet"),
+        ("link was last heard from", "The machine isn't connected"),
+        ("not connected to masks", "This xixo isn't connected to masks"),
+    ]
+
+    public static func plain(_ error: String) -> String {
+        plainErrors.first { error.contains($0.0) }?.1 ?? "It didn't answer when xixo last checked"
     }
 }
 
