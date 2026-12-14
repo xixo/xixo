@@ -308,6 +308,7 @@ public final class PhoneSync: NSObject {
         let all = queued + (await heldDirect?.allTasks ?? [])
         let flying = Set(all.compactMap { Sent(description: $0.taskDescription) })
         inFlight = flying.count
+        Self.sweep(keeping: Set(all.compactMap { Sent.body(of: $0.taskDescription) }))
 
         let outboxed = Self.outboxed().filter { !flying.contains(Sent.memo($0.lastPathComponent)) }
         memos = Self.outboxed().count
@@ -365,6 +366,7 @@ public final class PhoneSync: NSObject {
                     misses.append(identifier)
                 }
                 if misses.count >= Self.attempts {
+                    prepared.forEach { try? FileManager.default.removeItem(at: $0.file) }
                     misses.forEach(unstrike)
                     ledger.later = (ledger.later ?? []).union(misses)
                     ledger.lastTold = "The phone could not read its photos just now. Syncing tries again later."
@@ -553,6 +555,13 @@ public final class PhoneSync: NSObject {
 
     static var outbox: URL { URL.applicationSupportDirectory.appending(path: "Outbox", directoryHint: .isDirectory) }
     nonisolated static var bodies: URL { URL.cachesDirectory.appending(path: "Uploads", directoryHint: .isDirectory) }
+
+    nonisolated static func sweep(keeping live: Set<String>) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: bodies, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !live.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
 
     static func outboxed() -> [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: outbox, includingPropertiesForKeys: nil)) ?? []).sorted { $0.path < $1.path }
