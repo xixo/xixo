@@ -88,8 +88,9 @@ module Types
     field :services, [ Types::MachineServiceType ], null: false,
           description: "Model servers xixo link found listening on the machine."
     field :parts, [ Types::MachinePartType ], null: false,
-          description: "The parts xixo link runs on the machine, with each one's state. The models part runs Ollama " \
-                       "when the plan runs models and no model server was found."
+          description: "The parts xixo link runs on the machine, with each one's state. When the plan runs models and " \
+                       "no model server was found, the models part runs Ollama and the transcription part runs " \
+                       "whisper.cpp's server."
 
     def hostname = object.machine["hostname"]
     def os = object.machine["os"]

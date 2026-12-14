@@ -611,7 +611,7 @@ What xixo link on a machine last said about it. Resolves only for a token carryi
 | `memoryTotal` | `BigInt` |  |
 | `model` | `String` | The hardware model it reported when it linked up, such as MacBook Pro (16-inch, 2023). |
 | `os` | `String` |  |
-| `parts` | [`[MachinePart!]!`](#machinepart) | The parts xixo link runs on the machine, with each one's state. The models part runs Ollama when the plan runs models and no model server was found. |
+| `parts` | [`[MachinePart!]!`](#machinepart) | The parts xixo link runs on the machine, with each one's state. When the plan runs models and no model server was found, the models part runs Ollama and the transcription part runs whisper.cpp's server. |
 | `plan` | [`[PlanLine!]!`](#planline) | What the machine does, as xixo plans it from the machine's description: catalog, keep, extract, and models. Keep is possible for the server's own machine, a server, and a machine online nine of the last ten days. An administrator turns a line off with setMachinePlan. |
 | `protocol` | `Int!` | The protocol xixo link speaks. xixo accepts the protocol it speaks and the one before. A link from before protocols speaks 0. |
 | `release` | `String` | The version of xixo link this xixo ships. |

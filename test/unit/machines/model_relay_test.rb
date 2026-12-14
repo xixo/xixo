@@ -114,6 +114,44 @@ class ModelRelayTest < ActiveSupport::TestCase
     end
   end
 
+  test "audio for a transcription is held for xixo link to fetch, and the form goes to the server's transcription path" do
+    answered = { "text" => "hello there", "segments" => [ { "start" => 0.0, "text" => "hello there" }, { "start" => 2.5, "text" => "again" } ] }
+    @answers["/v1/audio/transcriptions"] = { "status" => 200, "content_type" => "application/json", "body" => answered.to_json }
+
+    Tenant.switch(@tenant) do
+      listening = server_at("http://127.0.0.1:11441/v1", { "transcription" => "ggml-small-q8_0.bin" }, key: "whisper-studio")
+
+      assert_equal "[00:01:00] hello there\n[00:01:02] again", listening.transcribe(Resource::OpenaiCompatible.silence, from: 60)
+
+      verb, args = @asked.sole
+      assert_equal "relay", verb
+      assert_equal [ 11_441, "POST", "/v1/audio/transcriptions", 900 ], args.values_at("port", "method", "path", "within")
+      assert_nil args["body"], "the form never rides the stream"
+      assert_match(/\Amultipart\/form-data; boundary=\h{32}\z/, args["content_type"])
+
+      received, body = fetched_as_the_link_would(args["upload"])
+      assert_equal args["size"], received
+      boundary = args["content_type"][/boundary=(\h+)/, 1]
+      assert_includes body, "--#{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"heard.wav\"\r\nContent-Type: audio/wav\r\n\r\nRIFF"
+      assert_includes body, "name=\"model\"\r\n\r\nggml-small-q8_0.bin\r\n"
+      assert_includes body, "name=\"response_format\"\r\n\r\nverbose_json\r\n"
+      assert body.end_with?("--#{boundary}--\r\n")
+      assert_equal args["size"], body.bytesize
+
+      assert listening.check!
+    end
+  end
+
+  test "an older xixo link that cannot take an upload for a model server is told to update" do
+    RelayingMachine.script = ->(*) { raise Resource::Machine::Refusal, "studio: xixo link said the request's args do not fit: json: unknown field \"upload\"" }
+
+    Tenant.switch(@tenant) do
+      listening = server_at("http://127.0.0.1:11441/v1", { "transcription" => "ggml-small-q8_0.bin" }, key: "whisper-studio")
+      error = assert_raises(Resource::Unusable) { listening.transcribe(Resource::OpenaiCompatible.silence) }
+      assert_match(/update xixo link on studio/, error.message)
+    end
+  end
+
   test "a server on no linked machine still dials directly" do
     Tenant.switch(@tenant) do
       assert_nil server_at("http://10.9.9.9:11434/v1", { "fast" => "qwen3:8b" }, key: "elsewhere", via: nil).relayed_by
@@ -121,6 +159,20 @@ class ModelRelayTest < ActiveSupport::TestCase
   end
 
   private
+
+    def fetched_as_the_link_would(upload)
+      Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do
+          Tenant.switch(@tenant) do
+            held = LinkExchange.taken!(Resource::Machine.find(@machine.id), upload)
+            body = +"".b
+            LinkExchange::Sending.new(held).each { |bytes| body << bytes }
+            held.destroy!
+            [ held.received, body ]
+          end
+        end
+      end.value
+    end
 
     def server_at(base_url, models, key: "ollama-studio", via: @machine)
       Resource::OpenaiCompatible.find_by(key: key) ||

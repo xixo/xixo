@@ -830,9 +830,22 @@ class Resource
       end
 
       def form(uri, fields)
-        Net::HTTP::Post.new(uri, headers.except("Content-Type")).tap do |request|
-          request.set_form(fields, "multipart/form-data")
+        boundary = SecureRandom.hex(16)
+        body = fields.map { |name, value, options| formed(boundary, name, value, options) }.join + "--#{boundary}--\r\n"
+
+        Net::HTTP::Post.new(uri, headers.merge("Content-Type" => "multipart/form-data; boundary=#{boundary}")).tap do |request|
+          request.body = body
         end
+      end
+
+      def formed(boundary, name, value, options = nil)
+        disposition = "Content-Disposition: form-data; name=\"#{name}\""
+        if options
+          disposition += "; filename=\"#{options[:filename]}\"\r\nContent-Type: #{options[:content_type]}"
+          value = value.read
+        end
+
+        "--#{boundary}\r\n#{disposition}\r\n\r\n".b + value.to_s.b + "\r\n".b
       end
 
       def lines(heard, from = 0)

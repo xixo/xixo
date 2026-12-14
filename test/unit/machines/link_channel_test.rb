@@ -397,24 +397,41 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     Tenant.switch(@tenant) { assert_equal 0, fresh.about["gpus"].first["memory"] }
   end
 
-  test "hello on a machine with a usable GPU and no model server wants the models part, and the part's server is attached once it runs" do
+  test "hello on a machine with a usable GPU and no model server wants the models and transcription parts, and each part's server is attached once it runs" do
     connected
     stream = LinkChannel.broadcasting_for(@machine)
     gpu = { "maker" => "NVIDIA", "model" => "NVIDIA GeForce GTX 1070", "memory" => 8_589_934_592, "driver" => "580.178.04" }
 
     perform :hello, HELLO.merge("details" => { "readers" => %w[pdf], "gpus" => [ gpu ], "services" => [] })
 
-    assert_equal [ { "parts" => { "models" => { "port" => 11_440, "models" => %w[qwen3:8b gemma3:4b nomic-embed-text], "context" => 32_768, "keep_alive" => "30m" } } } ],
+    assert_equal [ { "parts" => { "models" => { "port" => 11_440, "models" => %w[qwen3:8b gemma3:4b nomic-embed-text], "context" => 32_768, "keep_alive" => "30m" },
+                                  "transcription" => { "port" => 11_441, "models" => %w[ggml-small-q8_0.bin] } } } ],
                  ActionCable.server.pubsub.broadcasts(stream).map { |held| JSON.parse(held) }
     Tenant.switch(@tenant) do
       assert_equal "Run models on its NVIDIA GeForce GTX 1070, 8 GB.", fresh.plan.last.says
       assert_empty Resource::OpenaiCompatible.where(via_id: @machine.id)
     end
 
-    perform :health, HEALTH.merge("parts" => [ { "name" => "models", "version" => "0.40.6", "state" => "fetching", "pulls" => [] } ])
+    perform :health, HEALTH.merge("parts" => [ { "name" => "models", "version" => "0.40.6", "state" => "fetching", "pulls" => [] },
+                                               { "name" => "transcription", "version" => "1.9.6", "state" => "fetching",
+                                                 "pulls" => [ { "model" => "ggml-small-q8_0.bin", "done" => 1000, "total" => 264_464_607, "ready" => false } ] } ])
     Tenant.switch(@tenant) do
-      assert_equal [ { "name" => "models", "version" => "0.40.6", "state" => "fetching", "pulls" => [] } ], fresh.parts
+      assert_equal [ { "name" => "models", "version" => "0.40.6", "state" => "fetching", "pulls" => [] },
+                     { "name" => "transcription", "version" => "1.9.6", "state" => "fetching",
+                       "pulls" => [ { "model" => "ggml-small-q8_0.bin", "done" => 1000, "total" => 264_464_607, "ready" => false } ] } ], fresh.parts
       assert_empty Resource::OpenaiCompatible.where(via_id: @machine.id)
+    end
+
+    perform :health, HEALTH.merge("parts" => [ { "name" => "models", "version" => "0.40.6", "state" => "fetching", "pulls" => [] },
+                                               { "name" => "transcription", "version" => "1.9.6", "state" => "running", "port" => 11_441,
+                                                 "pulls" => [ { "model" => "ggml-small-q8_0.bin", "done" => 264_464_607, "total" => 264_464_607, "ready" => true } ] } ])
+    Tenant.switch(@tenant) do
+      listening = Resource::OpenaiCompatible.where(via_id: @machine.id).sole
+      assert_equal [ "whisper-box", "Whisper on box", "http://127.0.0.1:11441/v1", "transcription" ],
+                   [ listening.key, listening.name, listening.details["base_url"], listening.details["part"] ]
+      assert_equal({ "transcription" => "ggml-small-q8_0.bin" }, listening.details["models"])
+      assert_not listening.default_inference?, "a server that only transcribes is no default for chat"
+      assert_equal listening, Resource.for_declared_role(:transcription)
     end
 
     perform :health, HEALTH.merge("parts" => [ { "name" => "models", "version" => "0.40.6", "state" => "running", "port" => 11_440,
@@ -425,7 +442,7 @@ class LinkChannelTest < ActionCable::Channel::TestCase
       assert_equal [ "running", 11_440 ], part.values_at("state", "port")
       assert_equal [ { "model" => "qwen3:8b", "done" => 50, "total" => 100, "ready" => false }, { "model" => "x", "done" => 0, "total" => 0, "ready" => false, "error" => "gone" } ], part["pulls"]
 
-      attached = Resource::OpenaiCompatible.where(via_id: @machine.id).sole
+      attached = Resource::OpenaiCompatible.where(via_id: @machine.id).find_by!(key: "ollama-box")
       assert_equal [ "ollama-box", "Ollama on box", "http://127.0.0.1:11440/v1", "models" ], [ attached.key, attached.name, attached.details["base_url"], attached.details["part"] ]
       assert_equal({ "default" => "qwen3:8b", "vision" => "gemma3:4b", "embedding" => "nomic-embed-text" }, attached.details["models"])
       assert attached.default_inference?

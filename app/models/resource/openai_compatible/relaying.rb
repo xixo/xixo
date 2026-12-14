@@ -6,8 +6,9 @@ class Resource
       extend ActiveSupport::Concern
 
       RELAY_SLACK = 15
-      UNKNOWN_VERB = /does not know the verb/
+      UNKNOWN_VERB = /does not know the verb|args do not fit|passes on only what xixo asks/
       NOT_YET = /runs no model server of that kind|ask again later/
+      FORM = "multipart/".freeze
 
       module Held
         attr_writer :held
@@ -26,12 +27,13 @@ class Resource
       private
 
         def relayed(machine, uri, timeout, reading, request)
-          relayable!(machine, request)
+          relayable!(machine)
 
-          answered = machine.ask("relay", {
-            "port" => uri.port, "method" => request.method, "path" => uri.request_uri,
-            "body" => request.body, "authorization" => request["Authorization"], "within" => timeout
-          }.compact, within: (timeout + RELAY_SLACK).seconds).to_h
+          asked = { "port" => uri.port, "method" => request.method, "path" => uri.request_uri,
+                    "authorization" => request["Authorization"], "within" => timeout }
+          asked.merge!(carried(machine, request))
+
+          answered = machine.ask("relay", asked.compact, within: (timeout + RELAY_SLACK).seconds).to_h
 
           held_response(answered, reading)
         rescue Resource::Machine::Refusal => e
@@ -42,18 +44,20 @@ class Resource
           raise Resource::Failed, e.message
         end
 
-        def relayable!(machine, request)
+        def relayable!(machine)
           unless machine.connected?
             raise Resource::Offline, "#{key}: #{machine.key} is offline, so xixo cannot reach the model server on it"
           end
 
-          unless machine.offers?("models")
-            raise Resource::Unusable, "#{key}: #{machine.key} does not let xixo use its model servers. Turn on models for it on its card"
-          end
+          return if machine.offers?("models")
 
-          return unless request["Content-Type"].to_s.start_with?("multipart/")
+          raise Resource::Unusable, "#{key}: #{machine.key} does not let xixo use its model servers. Turn on models for it on its card"
+        end
 
-          raise Resource::Unusable, "#{key}: xixo link passes only text to a model server, so it cannot send audio to transcribe"
+        def carried(machine, request)
+          return { "body" => request.body } unless request["Content-Type"].to_s.start_with?(FORM)
+
+          machine.upload(StringIO.new(request.body.to_s.b)).merge("content_type" => request["Content-Type"])
         end
 
         def held_response(answered, reading)

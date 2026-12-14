@@ -307,8 +307,13 @@ class Resource
         )
         next Rails.logger.warn("#{key} could not attach #{made.key}: #{made.errors.full_messages.to_sentence}") unless made.save
 
-        made.make_default_inference! if Resource.capable_of(:inference).where.not(id: made.id).none?
+        made.make_default_inference! if chats?(made) && Resource.capable_of(:inference).where.not(id: made.id).none? { |held| chats?(held) }
       end
+    end
+
+    def chats?(server)
+      !server.is_a?(OpenaiCompatible) || server.models.except(OpenaiCompatible::TRANSCRIPTION_ROLE, OpenaiCompatible::EMBEDDING_ROLE).any? ||
+        server.models.empty?
     end
 
     def lends?
@@ -571,7 +576,7 @@ class Resource
     def wanted_parts
       return {} unless plans?("models") && Plan.installs_models?(planned_about)
 
-      { Parts::MODELS => Parts.settings_for(Parts.gpu_for_models(planned_about)) }
+      Parts.wanted_for(Parts.gpu_for_models(planned_about))
     end
 
     def tell_parts!
@@ -794,12 +799,14 @@ class Resource
 
       def served_parts
         gpu = Parts.gpu_for_models(planned_about)
-        return [] if gpu.nil?
 
         parts.filter_map do |part|
-          next unless part["name"] == Parts::MODELS && part["state"] == "running" && part["port"].present?
+          next unless part["state"] == "running" && part["port"].present?
 
-          { "kind" => "ollama", "port" => part["port"], "part" => Parts::MODELS, "models" => Parts.roles_for(gpu) }
+          roles = Parts.roles_served(part["name"], gpu)
+          next if roles.nil?
+
+          { "kind" => Parts::KINDS.fetch(part["name"]), "port" => part["port"], "part" => part["name"], "models" => roles }
         end
       end
 

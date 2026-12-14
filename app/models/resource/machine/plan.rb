@@ -3,7 +3,8 @@ class Resource
     module Plan
       KEYS = %w[catalog keep extract models].freeze
       KEEPERS = "a server, or a machine online nine of the last ten days".freeze
-      SERVED_AS = { "ollama" => "Ollama", "lmstudio" => "LM Studio" }.freeze
+      SERVED_AS = { "ollama" => "Ollama", "lmstudio" => "LM Studio", "whisper" => "Whisper" }.freeze
+      FOUND_KINDS = %w[ollama lmstudio].freeze
       USABLE_GPUS = %w[NVIDIA Apple].freeze
 
       Line = Data.define(:key, :says, :why, :on, :possible) do
@@ -83,14 +84,15 @@ class Resource
         if gpu
           roles = Parts.roles_for(gpu)
           return Line.new(key: "models", says: "Run models on its #{named(gpu)}, #{sized(gpu)}.",
-                          why: "xixo installs Ollama on it and pulls #{roles.values.uniq.to_sentence}.", on: true, possible: true)
+                          why: "xixo installs Ollama on it and pulls #{roles.values.uniq.to_sentence}, and whisper.cpp to transcribe recordings.",
+                          on: true, possible: true)
         end
 
         Line.new(key: "models", says: "Run no models.", why: without_models(about), on: false, possible: false)
       end
 
       def found_server(about)
-        Array(about["services"]).find { |service| SERVED_AS.key?(service["kind"]) }
+        Array(about["services"]).find { |service| FOUND_KINDS.include?(service["kind"]) }
       end
 
       def installs_models?(about)

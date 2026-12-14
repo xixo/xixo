@@ -2,9 +2,13 @@ class Resource
   class Machine
     module Parts
       MODELS = "models".freeze
-      NAMES = [ MODELS ].freeze
+      TRANSCRIPTION = "transcription".freeze
+      NAMES = [ MODELS, TRANSCRIPTION ].freeze
+      KINDS = { MODELS => "ollama", TRANSCRIPTION => "whisper" }.freeze
       STATES = %w[missing fetching starting running failed stopped].freeze
       PORT = 11440
+      TRANSCRIPTION_PORT = 11441
+      TRANSCRIPTION_MODEL = "ggml-small-q8_0.bin".freeze
       CONTEXT = 32_768
       KEEP_ALIVE = "30m".freeze
       MOST_PULLS = 16
@@ -36,6 +40,25 @@ class Resource
 
       def settings_for(gpu)
         { "port" => PORT, "models" => roles_for(gpu).values.uniq, "context" => CONTEXT, "keep_alive" => KEEP_ALIVE }
+      end
+
+      def transcription_settings
+        { "port" => TRANSCRIPTION_PORT, "models" => [ TRANSCRIPTION_MODEL ] }
+      end
+
+      def transcription_roles
+        { OpenaiCompatible::TRANSCRIPTION_ROLE => TRANSCRIPTION_MODEL }
+      end
+
+      def wanted_for(gpu)
+        { MODELS => settings_for(gpu), TRANSCRIPTION => transcription_settings }
+      end
+
+      def roles_served(name, gpu)
+        case name
+        when MODELS then roles_for(gpu) if gpu
+        when TRANSCRIPTION then transcription_roles
+        end
       end
 
       def statuses(said)
