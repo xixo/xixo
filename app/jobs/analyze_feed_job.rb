@@ -332,7 +332,7 @@ class AnalyzeFeedJob < ApplicationJob
     def unplaced(feed)
       return nil unless feed.reload.staged?
 
-      offered = Placement.candidates(feed).map do |resource|
+      offered = Placement.candidates(feed, by: analysis.grant).map do |resource|
         "- `#{resource.key}`, #{resource.name}#{', the default' if resource.default_storage?}"
       end
 

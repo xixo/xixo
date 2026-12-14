@@ -138,7 +138,7 @@ module Tool
       destination = ::Resource.visible_to(Current.grant).find_by(key: key.to_s.strip.delete_prefix("`").delete_suffix("`"))
       return Placement.new(feed).place!(destination, reason: reason) if destination
 
-      accepting = Placement.candidates(feed).pluck(:key)
+      accepting = Placement.candidates(feed, by: Current.grant).pluck(:key)
       raise ArgumentError, "no resource called #{key}" if accepting.empty?
 
       raise ArgumentError, "no resource called #{key}; the ones that accept this feed are #{accepting.to_sentence}"
@@ -175,7 +175,7 @@ module Tool
       return nil if held.nil?
 
       { path: held.path, mime: held.mime, size: held.size,
-        accepted_by: Placement.candidates(feed).pluck(:key) }
+        accepted_by: Placement.candidates(feed, by: Current.grant).pluck(:key) }
     end
 
     SHOWN_ELSEWHERE = %w[text outline sheets tables].freeze

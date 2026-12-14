@@ -152,7 +152,31 @@ class PlacementTest < ActiveSupport::TestCase
     end
   end
 
+  test "a folder held for a machine's operators takes a file one of them adds, and no one else's" do
+    Tenant.switch(@tenant) do
+      @default.update_columns(serving: @default.serving.merge("up_to" => 10))
+      Resource.where(id: @archive.id).update_all(archived_at: Time.current)
+      attic = disk_folder(Dir.mktmpdir("attic"), key: "attic", name: "Attic", for_operators: true)
+      attic.via.update!(details: attic.via.details.merge("operators" => [ "alice" ]))
+
+      strangers = staged("holiday.mov", "x" * 20)
+      Current.set(grant: person("bob")) { Analysis.open!(feed: strangers, cause: "upload") }
+      assert_raises(Placement::Nowhere) { Placement.new(strangers).settled! }
+      assert_equal [], Placement.candidates(strangers, by: person("bob")).to_a
+
+      feed = staged("holiday.mov", "x" * 20)
+      Current.set(grant: person("alice")) { Analysis.open!(feed: feed, cause: "upload") }
+      assert_equal [ attic ], Placement.candidates(feed, by: person("alice")).to_a
+      assert_equal attic, Placement.new(feed).settled!.resource
+      assert_not feed.reload.staged?
+    end
+  end
+
   private
+
+    def person(subject)
+      Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => subject, "scope" => Grant::SIGN_IN.join(" ")))
+    end
 
     def staged(path, body)
       feed = Feed.create!(type: Feed::FILE, key: File.basename(path), title: File.basename(path))

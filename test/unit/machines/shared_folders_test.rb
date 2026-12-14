@@ -176,6 +176,26 @@ class SharedFoldersTest < ActiveSupport::TestCase
     Tenant.switch(@tenant) { assert_equal %w[alice bob], feed.reload.readers }
   end
 
+  test "making a folder held for its operators the default storage shows it to everyone" do
+    Tenant.switch(@tenant) do
+      @machine.reload.greeted!({ "folders" => [ "/srv/inbox" ], "writable" => [ "/srv/inbox" ], "keep" => true,
+                                 "details" => { "kind" => "server" } }, session: SecureRandom.hex(4))
+      inbox = Resource::Filesystem.find_by!(via_id: @machine.id)
+      assert inbox.for_operators?
+
+      refused = assert_raises(Resource::Refused) { Current.set(grant: grant("bob")) { inbox.make_default_storage! } }
+      assert_match(/only an administrator/, refused.message)
+      assert inbox.reload.for_operators?
+      assert_not inbox.default_storage?
+
+      Current.set(grant: grant("alice", administrator: true)) { inbox.make_default_storage! }
+
+      assert_not inbox.reload.for_operators?
+      assert inbox.default_storage?
+      assert_includes Resource.visible_to(grant("carol")), inbox
+    end
+  end
+
   test "a change to who operates the machine changes who reads its folders' items" do
     documents, feed = Tenant.switch(@tenant) do
       greet([ "/srv/data/Documents" ])

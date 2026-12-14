@@ -74,6 +74,12 @@ class Resource < ApplicationRecord
   scope :attended, -> { where.not(type: "database", key: INTERNAL.keys.map(&:to_s)) }
   scope :external, -> { where.not(type: "database").or(where.not(key: INTERNAL.keys.map(&:to_s))) }
   scope :shared, -> { where(owner_subject: nil, for_operators: false) }
+  scope :landing_for, ->(grant) {
+    next shared if grant&.speaks_for.blank?
+
+    held = where(owner_subject: nil)
+    held.where(for_operators: false).or(held.where(for_operators: true).where(OPERATED, grant.speaks_for))
+  }
   scope :reachable_by, ->(grant) {
     held = where(owner_subject: [ nil, grant&.speaks_for ].uniq, for_operators: false)
     next held if grant&.speaks_for.blank?
@@ -241,8 +247,8 @@ class Resource < ApplicationRecord
       resources.serving ->> 'up_to' IS NULL OR (resources.serving ->> 'up_to')::bigint >= ?
     SQL
 
-    def accepting(mime, size: nil)
-      scope = active.shared.where(ACCEPTS, mime.to_s)
+    def accepting(mime, size: nil, by: nil)
+      scope = active.landing_for(by).where(ACCEPTS, mime.to_s)
 
       size.nil? ? scope : scope.where(ROOM, size.to_i)
     end
@@ -251,8 +257,8 @@ class Resource < ApplicationRecord
       capable_of(:storage).where.not(key: INTERNAL.keys.map(&:to_s))
     end
 
-    def placeable(mime, size: nil)
-      stores.accepting(mime, size: size)
+    def placeable(mime, size: nil, by: nil)
+      stores.accepting(mime, size: size, by: by)
     end
 
     def internal!(key)
@@ -507,12 +513,21 @@ class Resource < ApplicationRecord
       raise ArgumentError, "#{key} is not #{capability} — it cannot be the default"
     end
 
+    shown_to_everyone!
+
     transaction do
       Resource.where(column => true).where.not(id: id).update_all(column => false)
       update!(column => true)
     end
 
     self
+  end
+
+  def shown_to_everyone!
+    return unless for_operators?
+
+    via.hold_for!(self, everyone: true, grant: Current.grant)
+    reload
   end
 
   def make_default!(named = nil)
@@ -534,6 +549,8 @@ class Resource < ApplicationRecord
 
   def make_default_large_files!
     raise ArgumentError, "#{key} is not storage, so big files cannot land there" unless storage?
+
+    shown_to_everyone!
 
     transaction do
       Resource.where(default_large_files: true).where.not(id: id).update_all(default_large_files: false)

@@ -6,11 +6,11 @@ class Placement
 
   attr_reader :feed, :analysis
 
-  def self.candidates(feed)
+  def self.candidates(feed, by: nil)
     staged = feed.staged
     return Resource.none if staged.nil?
 
-    Resource.placeable(staged.mime, size: staged.size).order(:key)
+    Resource.placeable(staged.mime, size: staged.size, by: by).order(:key)
   end
 
   def initialize(feed, analysis: nil)
@@ -21,7 +21,7 @@ class Placement
   def returned!
     held = feed.references.originals.first
     return nil if held.nil? || !feed.staged?
-    return nil unless self.class.candidates(feed).exists?(held.resource_id)
+    return nil unless candidates.exists?(held.resource_id)
 
     place!(held.resource, reason: "it replaces the file already at #{held.path}", by: "return")
   end
@@ -30,14 +30,13 @@ class Placement
     wanted = feed.staged&.destination_id
     return nil if wanted.nil?
 
-    chosen = self.class.candidates(feed).find_by(id: wanted)
+    chosen = candidates.find_by(id: wanted)
     return nil if chosen.nil?
 
     place!(chosen, reason: "the upload named #{chosen.key}", by: "upload")
   end
 
   def oversized!
-    candidates = self.class.candidates(feed)
     return nil if feed.staged.nil? || candidates.exists?(default_storage: true)
 
     chosen = candidates.find_by(default_large_files: true)
@@ -49,8 +48,8 @@ class Placement
   def settled!
     return nil unless feed.reload.staged?
 
-    candidates = self.class.candidates(feed).select(&:takes_uploads?)
-    chosen = candidates.find(&:default_storage?) || candidates.find(&:default_large_files?) || candidates.first
+    taking = candidates.select(&:takes_uploads?)
+    chosen = taking.find(&:default_storage?) || taking.find(&:default_large_files?) || taking.first
 
     raise Nowhere, "nothing accepts #{feed.staged.filename}, so it stays staged" if chosen.nil?
 
@@ -60,7 +59,7 @@ class Placement
   def place!(resource, reason:, by: "agent")
     staged = feed.staged || raise(Refused, "feed #{feed.id} has nothing waiting to be placed")
 
-    unless self.class.candidates(feed).exists?(resource.id) && resource.takes_uploads?
+    unless candidates.exists?(resource.id) && resource.takes_uploads?
       raise Refused, "#{resource.key} does not accept a #{staged.mime} of #{staged.size} bytes"
     end
 
@@ -73,6 +72,10 @@ class Placement
     feed.references.reset
 
     reference
+  end
+
+  def candidates
+    self.class.candidates(feed, by: analysis&.grant || Current.grant)
   end
 
   private

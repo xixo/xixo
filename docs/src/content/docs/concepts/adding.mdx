@@ -72,8 +72,9 @@ A download keeps its final URL as its source. See
 | `agent` | during the analysis | the resource the [agent](/concepts/agents/#the-agent) picks with `feed` and `do: "place"` |
 | `default` | after the agent | the default storage, or the first candidate by key |
 
-A candidate is an active, shared storage resource that accepts the file's type and size. With none,
-the analysis fails and the file stays staged.
+A candidate is an active storage resource that accepts the file's type and size, and that the person
+who added the file can see: one everyone shares, or a folder held for the operators of a machine the
+person operates. With none, the analysis fails and the file stays staged.
 
 Each placement records a `placement` step with the resource, path, step, and reason. When another
 feed holds the path, xixo adds the feed's id to the name, as `lease-41.pdf`. The staged copy is then
