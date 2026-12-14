@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.0](https://github.com/xixo/xixo/compare/server-v0.15.0...server-v0.16.0) (2026-12-14)
+
+
+### Features
+
+* **link:** a file is sent to xixo from your computer with xixo-link upload, and an upload names its place by key ([603c82d](https://github.com/xixo/xixo/commit/603c82d989471bd3e14d7da05dee386e53ce9a68))
+* **link:** xixo asks the machine to share a folder writable, and xixo link rewrites its own configuration and restarts ([ef1b450](https://github.com/xixo/xixo/commit/ef1b450f3ff63d7bfc51e38b9e59c80916c597d7))
+* **server:** a file lands in a folder held for a machine's operators when one of them added it, and making it a default shows it to everyone ([76135d0](https://github.com/xixo/xixo/commit/76135d0a70ae27ddaf3cf59572e655d4fc6c840c))
+* **server:** an administrator shows a machine's folder to everyone through the resource tool ([1af15e7](https://github.com/xixo/xixo/commit/1af15e74c39b7e939b496881db52321ccf7dd00e))
+* **server:** an administrator who operates a machine chooses which of its folders take files, from the Resources page or the resource tool ([2717c34](https://github.com/xixo/xixo/commit/2717c340b85c8dd8e968c23c722ba76e9d835bcb))
+
 ## [0.15.0](https://github.com/xixo/xixo/compare/server-v0.14.0...server-v0.15.0) (2026-12-14)
 
 
