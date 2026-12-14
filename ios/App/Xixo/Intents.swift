@@ -15,7 +15,7 @@ enum IntentFailure: Error, CustomLocalizedStringResourceConvertible {
 
 struct AskXixo: AppIntent {
     static let title: LocalizedStringResource = "Ask xixo"
-    static let description = IntentDescription("Asks your catalog a question and answers from what it holds.")
+    static let description = IntentDescription("Asks xixo a question and answers from your notes, files, and saved pages.")
 
     @Parameter(title: "Question", requestValueDialog: "What do you want to ask?")
     var question: String
@@ -45,7 +45,7 @@ struct AskXixo: AppIntent {
 
 struct AddNoteToXixo: AppIntent {
     static let title: LocalizedStringResource = "Add a note to xixo"
-    static let description = IntentDescription("Keeps a note in your catalog.")
+    static let description = IntentDescription("Keeps a note in xixo.")
 
     @Parameter(title: "Note", requestValueDialog: "What should the note say?")
     var text: String
@@ -62,7 +62,7 @@ struct AddNoteToXixo: AppIntent {
 
 struct KeepLinkInXixo: AppIntent {
     static let title: LocalizedStringResource = "Keep a link in xixo"
-    static let description = IntentDescription("Keeps a web page or a file at an address in your catalog.")
+    static let description = IntentDescription("Keeps a web page, or the file at a link, in xixo.")
 
     @Parameter(title: "Link")
     var url: URL

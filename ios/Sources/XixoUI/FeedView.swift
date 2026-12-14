@@ -329,7 +329,7 @@ struct FeedView: View {
 
         do {
             guard let found = try await connection.run(Operations.feed, .init(id: id)).feed else {
-                failure = "This item is not in the catalog, or your sign-in cannot read it."
+                failure = "xixo doesn't have this item, or your account can't open it."
                 return
             }
             feed = found

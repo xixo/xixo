@@ -29,13 +29,8 @@ struct AskView: View {
                         }
 
                         if turns.isEmpty && !asking {
-                            if history.isEmpty || about != nil {
-                                ContentUnavailableView("Ask your catalog", systemImage: "sparkles",
-                                                       description: Text("xixo answers from what it holds and shows what it drew on."))
-                                    .padding(.top, 60)
-                            } else {
-                                earlier
-                            }
+                            if about == nil && !history.isEmpty { earlier }
+                            starters
                         }
 
                         ForEach(turns) { turn in
@@ -51,30 +46,41 @@ struct AskView: View {
                     .contentShape(Rectangle())
                     .simultaneousGesture(TapGesture().onEnded { typing = false }, including: typing ? .all : .subviews)
                 }
+                .defaultScrollAnchor(.bottom)
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: turns.last?.said) { proxy.scrollTo(turns.last?.id, anchor: .bottom) }
             }
 
-            Divider()
-
-            HStack(alignment: .bottom, spacing: 10) {
-                TextField(about == nil ? "Ask anything" : "Ask about it", text: $question, axis: .vertical)
-                    .lineLimit(1...5)
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField(about == nil ? "Ask xixo anything" : "Ask about it", text: $question, axis: .vertical)
+                    .lineLimit(1...6)
                     .textFieldStyle(.plain)
                     .focused($typing)
                     .submitLabel(.send)
+                    .padding(.leading, 16)
+                    .padding(.vertical, 12)
                     .onChange(of: question) { _, typed in
                         if typed.hasSuffix("\n") { Task { await ask() } }
                     }
 
                 Button { Task { await ask() } } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.title)
+                    Image(systemName: "arrow.up")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(sendable ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: Circle())
                 }
-                .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || asking)
+                .buttonStyle(.plain)
+                .disabled(!sendable)
+                .accessibilityLabel("Send")
+                .padding(.trailing, 6)
+                .padding(.bottom, 6)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-            .background(.bar)
+            .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.quaternary))
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
         }
         .navigationTitle("Ask")
         .inlineTitle()
@@ -102,6 +108,73 @@ struct AskView: View {
             Task { await ask() }
         }
         .sensoryFeedback(.success, trigger: answered)
+    }
+
+    private var sendable: Bool {
+        !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !asking
+    }
+
+    private struct Starter: Identifiable {
+        let text: String
+        let symbol: String
+        let tint: Color
+        var sends = true
+        var id: String { text }
+    }
+
+    private var offered: [Starter] {
+        if about != nil {
+            return [
+                Starter(text: "What is this?", symbol: "questionmark", tint: .indigo),
+                Starter(text: "Sum it up in three points", symbol: "list.bullet", tint: .teal),
+                Starter(text: "What else do I have like it?", symbol: "square.stack", tint: .orange)
+            ]
+        }
+        return [
+            Starter(text: "What do I still have to do?", symbol: "checklist", tint: .green),
+            Starter(text: "Add milk to my groceries list", symbol: "cart", tint: .orange, sends: false),
+            Starter(text: "What did I save this week?", symbol: "clock", tint: .indigo),
+            Starter(text: "Find my most recent receipt", symbol: "doc.text.magnifyingglass", tint: .teal)
+        ]
+    }
+
+    private var starters: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if about == nil && history.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Ask xixo")
+                        .font(.largeTitle.bold())
+                    Text("It answers from your notes, files, and saved pages, keeps your todo lists, and shows where each answer came from.")
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.bottom, 8)
+            }
+
+            ForEach(offered) { starter in
+                Button {
+                    question = starter.text
+                    if starter.sends { Task { await ask() } } else { typing = true }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: starter.symbol)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(starter.tint.gradient, in: Circle())
+                        Text(starter.text)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: starter.sends ? "arrow.up" : "pencil")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(12)
+                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private var earlier: some View {

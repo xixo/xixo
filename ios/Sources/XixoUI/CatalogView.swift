@@ -39,7 +39,7 @@ struct CatalogView: View {
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
-            .searchable(text: $query, prompt: "Search your catalog")
+            .searchable(text: $query, prompt: "Search xixo")
             .searchSuggestions {
                 if query.isEmpty {
                     ForEach(searched, id: \.self) { recent in
@@ -207,8 +207,8 @@ struct CatalogView: View {
             .allowsHitTesting(false)
         } else if rows.isEmpty {
             if query.isEmpty {
-                ContentUnavailableView("Nothing in the catalog yet", systemImage: "tray",
-                                       description: Text("Add a place or share something to xixo to start."))
+                ContentUnavailableView("Nothing in xixo yet", systemImage: "tray",
+                                       description: Text("Tap the plus button to add a note, a photo, or a file."))
             } else {
                 ContentUnavailableView.search(text: query)
             }

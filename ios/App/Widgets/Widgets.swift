@@ -41,7 +41,7 @@ struct Actions: Widget {
             ActionsView()
         }
         .configurationDisplayName("xixo")
-        .description("Ask your catalog, scan a document, or add a note.")
+        .description("Ask xixo, scan a document, or add a note.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }

@@ -38,7 +38,7 @@ struct RecordingView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         NavigationLink(value: feed.id) {
-                            Label("Show in catalog", systemImage: "square.grid.2x2")
+                            Label("Open in xixo", systemImage: "square.grid.2x2")
                         }
                         Button { draft = feed.shown; renaming = true } label: {
                             Label("Rename", systemImage: "character.cursor.ibeam")
@@ -193,7 +193,7 @@ struct RecordingView: View {
 
         do {
             guard let found = try await connection.run(Operations.feed, .init(id: id)).feed else {
-                failure = "This recording is not in the catalog, or your sign-in cannot read it."
+                failure = "xixo doesn't have this recording, or your account can't open it."
                 return
             }
             feed = found

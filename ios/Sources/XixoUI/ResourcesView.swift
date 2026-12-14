@@ -269,7 +269,7 @@ struct ResourceDetail: View {
                                 .disabled(working != nil)
                         }
                     } footer: {
-                        Text("Archiving hides it and stops syncing. What it indexed stays in the catalog until it is deleted from xixo on a computer.")
+                        Text("Archiving hides it and stops syncing. What xixo already read from it stays in xixo until you delete it on a computer.")
                     }
                 }
             }

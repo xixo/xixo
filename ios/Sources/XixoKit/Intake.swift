@@ -130,8 +130,8 @@ public struct Shared: Decodable, Sendable, Equatable {
 
     public var told: String {
         switch shared {
-        case "kept": "Kept in your catalog."
-        case "twin": "Already in your catalog."
+        case "kept": "Kept in xixo."
+        case "twin": "Already in xixo."
         case "note": "Kept as a note."
         case "download": "xixo is downloading it."
         case "page": "xixo is taking a snapshot of the page."
