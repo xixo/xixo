@@ -1,0 +1,123 @@
+name: whisper-server
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The whisper.cpp release to build whisper-server from, such as 1.9.6
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  SOURCE: https://github.com/ggml-org/whisper.cpp
+  VERSION: ${{ inputs.version }}
+  COMMON: >-
+    -DCMAKE_BUILD_TYPE=Release
+    -DBUILD_SHARED_LIBS=OFF
+    -DGGML_NATIVE=OFF
+    -DGGML_OPENMP=OFF
+    -DWHISPER_BUILD_TESTS=OFF
+    -DWHISPER_BUILD_EXAMPLES=ON
+    -DWHISPER_BUILD_SERVER=ON
+    -DWHISPER_SDL2=OFF
+  X86: >-
+    -DGGML_AVX=ON
+    -DGGML_AVX2=ON
+    -DGGML_FMA=ON
+    -DGGML_F16C=ON
+
+jobs:
+  linux:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+
+    steps:
+      - name: Fetch whisper.cpp
+        run: git clone --depth 1 --branch "v$VERSION" "$SOURCE" whisper.cpp
+
+      - name: Build whisper-server for the processor, with nothing to load at run time
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          flags="$COMMON -DCMAKE_EXE_LINKER_FLAGS=-static"
+          [ "$ARCH" = amd64 ] && flags="$flags $X86"
+          cmake -S whisper.cpp -B build $flags
+          cmake --build build --config Release --target whisper-server --parallel
+          file build/bin/whisper-server
+          build/bin/whisper-server --help 2>&1 | head -3 || true
+
+      - name: Pack it
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: tar -czf "whisper-server-linux-$ARCH.tgz" -C build/bin whisper-server
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: whisper-server-linux-${{ matrix.arch }}
+          path: whisper-server-linux-${{ matrix.arch }}.tgz
+          if-no-files-found: error
+
+  darwin:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Fetch whisper.cpp
+        run: git clone --depth 1 --branch "v$VERSION" "$SOURCE" whisper.cpp
+
+      - name: Build whisper-server for Apple silicon, with Metal in the binary
+        run: |
+          cmake -S whisper.cpp -B build-arm64 $COMMON -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON
+          cmake --build build-arm64 --config Release --target whisper-server --parallel
+          lipo build-arm64/bin/whisper-server -verify_arch arm64
+          tar -czf whisper-server-darwin-arm64.tgz -C build-arm64/bin whisper-server
+
+      - name: Build whisper-server for Intel Macs
+        run: |
+          cmake -S whisper.cpp -B build-amd64 $COMMON $X86 -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DGGML_METAL=OFF
+          cmake --build build-amd64 --config Release --target whisper-server --parallel
+          lipo build-amd64/bin/whisper-server -verify_arch x86_64
+          tar -czf whisper-server-darwin-amd64.tgz -C build-amd64/bin whisper-server
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: whisper-server-darwin
+          path: whisper-server-darwin-*.tgz
+          if-no-files-found: error
+
+  release:
+    needs: [linux, darwin]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: built
+          merge-multiple: true
+
+      - name: Write the SHA-256 of each build
+        working-directory: built
+        run: sha256sum whisper-server-*.tgz | tee SHA256SUMS
+
+      - name: Attach the builds to a prerelease named for the whisper.cpp version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: whisper-server-v${{ inputs.version }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "whisper-server $VERSION" \
+            --notes "whisper.cpp's server, built from $SOURCE/releases/tag/v$VERSION by the whisper-server workflow for xixo link's transcription part. CPU on Linux, Metal on Apple silicon."
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber built/whisper-server-*.tgz built/SHA256SUMS
