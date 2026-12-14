@@ -111,6 +111,7 @@ struct AddMenu: View {
         chosen = nil
 
         switch choice {
+        case .ask: store.section = .ask
         case .camera: shooting = true
         case .memo: recording = true
         case .photos: pickingPhotos = true

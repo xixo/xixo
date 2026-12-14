@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum AddChoice: CaseIterable, Identifiable {
-    case camera, memo, photos, scan, files, note, link
+    case ask, camera, memo, photos, scan, files, note, link
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .ask: "Ask xixo"
         case .camera: "Take a photo"
         case .memo: "Record a voice memo"
         case .photos: "Choose photos"
@@ -19,6 +20,7 @@ enum AddChoice: CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .ask: "sparkles"
         case .camera: "camera.fill"
         case .memo: "mic.fill"
         case .photos: "photo.on.rectangle"
@@ -31,6 +33,7 @@ enum AddChoice: CaseIterable, Identifiable {
 
     var tint: Color {
         switch self {
+        case .ask: .purple
         case .camera, .photos: .teal
         case .memo: .orange
         case .scan: .red
@@ -63,26 +66,16 @@ struct AddPanel: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture { choose(nil) }
-                .ignoresSafeArea()
-
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Text("Add to xixo")
-                        .font(.largeTitle.bold())
-                    Spacer()
-                    Button { choose(nil) } label: {
-                        Image(systemName: "xmark")
-                            .font(.title3.weight(.semibold))
-                            .frame(width: 44, height: 44)
-                            .background(.thickMaterial, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
+        ScrollView {
+            VStack(alignment: .trailing, spacing: 16) {
+                Button { choose(nil) } label: {
+                    Image(systemName: "xmark")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background(.thickMaterial, in: Circle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
 
                 VStack(spacing: 12) {
                     ForEach(rows, id: \.self) { row in
@@ -96,7 +89,11 @@ struct AddPanel: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
+            .padding(.bottom, 20)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .contentShape(Rectangle())
+        .onTapGesture { choose(nil) }
     }
 }
 
@@ -119,7 +116,7 @@ struct AddTile: View {
                     .lineLimit(2)
                     .foregroundStyle(.primary)
             }
-            .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
             .padding(18)
             .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))

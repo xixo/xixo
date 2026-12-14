@@ -65,11 +65,6 @@ struct CatalogView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showingRecordings = true } label: {
-                        Label("Recordings", systemImage: "waveform")
-                    }
-                }
-                ToolbarItem(placement: .primaryAction) {
                     Button {
                         grid.toggle()
                     } label: {
