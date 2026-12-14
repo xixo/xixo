@@ -28,6 +28,7 @@ struct CatalogView: View {
     @State private var moreFailed = false
     @State private var loadedFor: String?
     @State private var showingRecordings = false
+    @State private var showingTodos = false
     @State private var person: Person?
 
     var body: some View {
@@ -56,9 +57,13 @@ struct CatalogView: View {
             .navigationDestination(isPresented: $showingRecordings) {
                 RecordingsView(connection: connection)
             }
+            .navigationDestination(isPresented: $showingTodos) {
+                TodosView(connection: connection)
+            }
             .onChange(of: store.pending, initial: true) { _, route in
                 if case .item(let id) = route, store.take(route!) { opened = id }
                 if route == .recordings, store.take(.recordings) { showingRecordings = true }
+                if route == .todos, store.take(.todos) { showingTodos = true }
             }
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -155,6 +160,15 @@ struct CatalogView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(grid ? "Show as a list" : "Show as a grid")
+                Button { showingTodos = true } label: {
+                    Label("To do", systemImage: "checklist")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.green.opacity(0.15), in: Capsule())
+                }
+                .buttonStyle(.plain)
                 chip("All", selected: unnarrowed) { shownType = nil; families = [] }
                 ForEach(familyCounts.prefix(8), id: \.key) { counted in
                     chip("\(Family.named(counted.key)) \(Counts.short(counted.count))", selected: families.contains(counted.key)) {

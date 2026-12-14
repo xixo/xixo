@@ -112,6 +112,7 @@ struct AddMenu: View {
 
         switch choice {
         case .ask: store.section = .ask
+        case .todo: store.pending = .todos
         case .camera: shooting = true
         case .memo: recording = true
         case .photos: pickingPhotos = true

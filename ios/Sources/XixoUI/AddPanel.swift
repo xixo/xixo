@@ -1,13 +1,14 @@
 import SwiftUI
 
 enum AddChoice: CaseIterable, Identifiable {
-    case ask, camera, memo, photos, scan, files, note, link
+    case ask, todo, camera, memo, photos, scan, files, note, link
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .ask: "Ask xixo"
+        case .todo: "Add a todo"
         case .camera: "Take a photo"
         case .memo: "Record a voice memo"
         case .photos: "Choose photos"
@@ -21,6 +22,7 @@ enum AddChoice: CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .ask: "sparkles"
+        case .todo: "checklist"
         case .camera: "camera.fill"
         case .memo: "mic.fill"
         case .photos: "photo.on.rectangle"
@@ -34,6 +36,7 @@ enum AddChoice: CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .ask: .purple
+        case .todo: .green
         case .camera, .photos: .teal
         case .memo: .orange
         case .scan: .red
