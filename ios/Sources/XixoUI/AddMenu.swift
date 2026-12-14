@@ -44,8 +44,17 @@ struct AddMenu: View {
         .sensoryFeedback(.selection, trigger: adding) { _, opened in opened }
         .coverOrSheet(isPresented: $adding, onDismiss: open) {
             AddPanel { choice in
-                chosen = choice
+                if choice == .files {
+                    pickingFiles = true
+                } else {
+                    chosen = choice
+                    adding = false
+                }
+            }
+            .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                guard case .success(let urls) = result, !urls.isEmpty else { return }
                 adding = false
+                Task { await send(files: urls) }
             }
         }
         .onChange(of: store.pending, initial: true) { _, route in
@@ -65,9 +74,6 @@ struct AddMenu: View {
             guard !items.isEmpty else { return }
             picked = []
             Task { await send(photos: items) }
-        }
-        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { Task { await send(files: urls) } }
         }
         .sheet(isPresented: $writing) { noteSheet }
         #if os(iOS)
@@ -109,7 +115,7 @@ struct AddMenu: View {
         case .memo: recording = true
         case .photos: pickingPhotos = true
         case .scan: scanning = true
-        case .files: pickingFiles = true
+        case .files: break
         case .note: writing = true
         case .link: linking = true
         }
