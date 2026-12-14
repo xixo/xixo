@@ -7,8 +7,7 @@ class ResumeParkedJob < ApplicationJob
   limits_concurrency to: 1, key: ->(*) { "resume-parked/#{Current.tenant&.id}" }, duration: 5.minutes
 
   def perform(machine_id = nil)
-    room = BATCH - Analysis.where(status: "queued").count
-    return if room <= 0
+    room = [ BATCH - Analysis.where(status: "queued").count, 0 ].max
 
     held = servable(machine_id).order(:id).limit(room + 1).to_a
     held.first(room).each { |analysis| resume(analysis) }
@@ -19,6 +18,8 @@ class ResumeParkedJob < ApplicationJob
   private
 
     def again(machine_id)
+      return unless Rails.cache.write("resume-parked/#{Current.tenant&.id}/again", true, expires_in: AGAIN_IN, unless_exist: true)
+
       self.class.set(wait: AGAIN_IN).perform_later(machine_id)
     end
 
