@@ -62,7 +62,7 @@ The first extractor in this list that handles the file's type reads it:
 | --- | --- | --- | --- |
 | `pdf` | PDF | `info`, `text`, and on macOS `outline` | [documents](documents/README.md) |
 | `image` | `image/*` | `dimensions`, `deviation`, `frames`, `location`, `ocr` | [documents](documents/README.md) |
-| `media` | `audio/*` and `video/*` | `probe`, `signal` | [rich](rich/README.md) |
+| `media` | `audio/*` and `video/*` | `probe`, `signal`, `memo`, `transcript` | [rich](rich/README.md) |
 | `doc` | `.doc`, `.docx`, `.odt` | `info`, `text` | [documents](documents/README.md) |
 | `epub` | EPUB | `book`, `text` | [rich](rich/README.md) |
 | `xlsx` | `.xlsx`, `.xls`, `.ods` | `sheets`, `tables`, `outline`, `text` | [rich](rich/README.md) |

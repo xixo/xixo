@@ -109,7 +109,9 @@ module FakeLink
         file.except(:body).merge(request_file: id, size: body.bytesize, mime: file[:mime] || "image/jpeg")
       end
 
-      [ { extractor: extractor, steps: steps.transform_values { |value| { result: value } }, dropped: dropped, files: listed }, held ]
+      written = steps.transform_values { |value| value.is_a?(Hash) && value.key?(:result) ? value : { result: value } }
+
+      [ { extractor: extractor, steps: written, dropped: dropped, files: listed }, held ]
     end
 
     def placeholder(file)

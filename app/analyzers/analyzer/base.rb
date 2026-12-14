@@ -7,9 +7,9 @@ module Analyzer
     DECODED = "decoded by its byte order mark, as UTF-8, or as Windows-1252".freeze
     STEPS = %w[
       metadata derived info text dimensions deviation frames location ocr probe signal shape tables events
-      outline contacts pass size format listing headers thread attachments book sheets
+      outline contacts pass size format listing headers thread attachments book sheets memo transcript
     ].freeze
-    CAPPED = %w[text ocr].freeze
+    CAPPED = %w[text ocr transcript].freeze
     MOST_CHILDREN = 100
 
     attr_reader :feed, :reference, :analysis, :waiting

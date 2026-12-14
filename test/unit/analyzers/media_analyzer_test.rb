@@ -260,6 +260,63 @@ class MediaAnalyzerTest < ActiveSupport::TestCase
     Tenant.switch(@tenant) { assert_not steps_at("silent.mp4").key?("signal") }
   end
 
+  test "a recording read from the Voice Memos app keeps the transcript it carries, and the transcriber is not asked" do
+    server = listening!
+    memo = { "title" => "Garden plan for the spring", "folder" => "Garden", "recorded_at" => "2026-12-13T09:14:22Z",
+             "duration" => 156.4, "deleted" => false }
+    FakeLink.script = lambda do |*|
+      FakeLink.extracted(
+        { "probe" => { "duration" => 156.4, "title" => "Garden plan for the spring", "date" => "2026-12-13T09:14:22Z",
+                       "streams" => [ { "type" => "audio", "codec" => "aac", "channels" => 1 } ] },
+          "memo" => memo,
+          "transcript" => { result: "[00:00:00] Okay, garden plan.\n[00:00:05] Order seed.", digest: Recording::SPOKEN } },
+        extractor: "media"
+      )
+    end
+
+    analyze_feed_at "standup.m4a"
+    asked = FakeLink.asked.size
+
+    Tenant.switch(@tenant) do
+      steps = steps_at("standup.m4a")
+      feed = feed_at("standup.m4a")
+
+      assert_equal "[00:00:00] Okay, garden plan.\n[00:00:05] Order seed.", steps.dig("transcript", "result")
+      assert_equal Recording::SPOKEN, steps.dig("transcript", "digest")
+      assert_empty server.heard, "a transcript the file carries is not transcribed again"
+      assert_equal memo, steps.dig("memo", "result")
+      assert_includes feed.tags.map(&:key), "voice memo"
+      assert_match(/transcript : the recording carries its own transcript/, Analysis.newest_first.first.logs)
+
+      recording = Recording.of(feed)
+      assert_equal 156.4, recording.duration
+      assert_equal Time.zone.parse("2026-12-13T09:14:22Z"), recording.recorded_at
+      assert_equal "Garden", recording.folder
+      assert recording.memo
+      assert_not recording.deleted
+
+      analyzer = Analyzer::Media.new(feed, analysis: feed.analysis)
+      assert_match(/Voice memo from the Voice Memos app in the folder Garden\./, analyzer.summary_prompt)
+      assert_not analyzer.wants_files?, "the machine's sound is not wanted when the words are already here"
+    end
+
+    analyze_feed_at "standup.m4a"
+    assert_equal asked, FakeLink.asked.size, "a carried transcript is never reason to read the file again"
+  end
+
+  test "a recording with no memo step is a plain recording" do
+    analyze_feed_at "tone.m4a"
+
+    Tenant.switch(@tenant) do
+      recording = Recording.of(feed_at("tone.m4a"))
+
+      assert_in_delta 1.0, recording.duration, 0.2
+      assert_nil recording.transcript
+      assert_not recording.memo
+      assert_nil Recording.of(Feed.tag!("tone")), "a tag is no recording"
+    end
+  end
+
   private
 
     def listening!

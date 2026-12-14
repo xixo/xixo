@@ -437,6 +437,7 @@ Resolves only for a token carrying `xixo:catalog:read`.
 | `note` | `String` | What you wrote about it, in your own words. |
 | `origin` | `String!` | resource when synced from one, feed when an analysis minted it. |
 | `parent` | [`Feed`](#feed) | The file it was extracted from, when it was. |
+| `recording` | [`Recording`](#recording) | Its length, when it was recorded, and its transcript, for an audio or video file that was read. |
 | `references` | [`[Reference!]!`](#reference) |  |
 | `schedule` | [`Schedule`](#schedule) |  |
 | `sentAt` | `ISO8601DateTime` | When an email says it was sent. |
@@ -792,6 +793,19 @@ A move an organizer proposed: one file, the folder inside the organized folder i
 | `undoUntil` | `ISO8601DateTime` | When the 30 days to undo it end. |
 | `undoable` | `Boolean!` | Whether undoProposal sends the file back now: a finished move, within 30 days of its approval, whose file still lives in the organized folder. |
 | `undoneAt` | `ISO8601DateTime` | When the file arrived back where it came from. |
+
+### Recording
+
+What a machine's extraction and the analysis found out about an audio or video file. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `deleted` | `Boolean!` | Whether the Voice Memos app has it in Recently Deleted, where it stays for thirty days. |
+| `duration` | `Float` | Its length in seconds. |
+| `folder` | `String` | The folder it is in in the Voice Memos app. |
+| `memo` | `Boolean!` | Whether it is a voice memo: tagged voice memo, in a Voice Memos folder, or read from the Voice Memos app. |
+| `recordedAt` | `ISO8601DateTime` | When it was recorded, from the Voice Memos app or the file's own date tag. |
+| `transcript` | `String` | What is said in it, a timestamp on each line, as [00:01:04] Order the seed. From the Voice Memos app's own transcript when the file carries one, otherwise from the transcription model. |
 
 ### Reference
 

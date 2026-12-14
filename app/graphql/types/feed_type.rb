@@ -31,6 +31,8 @@ module Types
     field :details, [ Types::DetailType ], null: false,
           description: "Everything its last analysis read out of it that has a name and a value, " \
                        "such as embedded metadata, dimensions, and document info, grouped by where it came from."
+    field :recording, Types::RecordingType,
+          description: "Its length, when it was recorded, and its transcript, for an audio or video file that was read."
     field :thumbnail_url, String
     field :created_at, GraphQL::Types::ISO8601DateTime, null: false
 
@@ -88,6 +90,10 @@ module Types
 
     def details
       Details.of(object.analysis)
+    end
+
+    def recording
+      Recording.of(object)
     end
 
     def unsummarized

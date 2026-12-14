@@ -29,11 +29,12 @@ module Analyzer
     def analyze
       heard
       seen
+      filed
     end
 
     def wants_files?
       listening = Resource.for_declared_role(:transcription)
-      return false if listening.nil? || !audio?
+      return false if listening.nil? || !audio? || spoken?
 
       held = analysis&.step("transcript").to_h
       !held.key?("result") || held["digest"] != transcript_digest(listening)
@@ -51,6 +52,11 @@ module Analyzer
         return
       end
 
+      if spoken?
+        analysis&.log_skip(log_context, "transcript", "the recording carries its own transcript")
+        return
+      end
+
       attempt { step(:transcript, digest: transcript_digest(listening)) { transcribe(listening) } }
     end
 
@@ -63,8 +69,14 @@ module Analyzer
       attempt { step(:scenes, digest: digest) { scenes(shown, seeing) } }
     end
 
+    def filed
+      return if step_hash(:memo).empty?
+
+      feed.connect!(Feed.tag!(Recording::TAG))
+    end
+
     def file_facts
-      [ super, duration_said, streams_said, tags_said, sound_said ].compact_blank.join("\n")
+      [ super, memo_said, duration_said, streams_said, tags_said, sound_said ].compact_blank.join("\n")
     end
 
     def summary_body
@@ -88,6 +100,21 @@ module Analyzer
     end
 
     private
+
+      def spoken?
+        analysis&.step("transcript").to_h["digest"] == Recording::SPOKEN
+      end
+
+      def memo_said
+        held = step_hash(:memo)
+        return nil if held.empty?
+
+        [
+          "Voice memo from the Voice Memos app#{" in the folder #{held['folder']}" if held['folder'].present?}.",
+          ("Recorded: #{held['recorded_at']}" if held["recorded_at"].present?),
+          ("The Voice Memos app has it in Recently Deleted." if held["deleted"] == true)
+        ].compact.join("\n")
+      end
 
       def transcript_digest(listening)
         [ WRITTEN_AS, listening.key, listening.model_for(:transcription) ].join("/")

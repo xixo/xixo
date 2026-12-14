@@ -35,6 +35,8 @@ class Intake
         [ held, Staged.stage!(held, path: key, body: body, mime: type, source: source, digest: digest, destination: destination) ]
       end
 
+      Recording.file!(feed, key)
+
       return Landed.new(feed: feed) if staged.nil?
 
       RenderThumbnailJob.perform_later(feed.id) if QuickThumbnail.wanted?(type, size)

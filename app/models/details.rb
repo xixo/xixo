@@ -13,6 +13,7 @@ class Details
     "probe" => "Streams and tags",
     "info" => "Document",
     "signal" => "Sound",
+    "memo" => "Voice memo",
     "location" => "Coordinates",
     "listing" => "Contents",
     "dropped" => "Left out"

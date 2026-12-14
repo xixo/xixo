@@ -11,6 +11,13 @@ Reads every `audio/*` and `video/*` type with `ffmpeg` and `ffprobe`.
   tags such as title, artist, and album.
 - `signal`, for audio: loudness, loudness range, peak, silences, and the
   spectrum's centroid and flatness.
+- `memo`, for a recording in the Voice Memos app's folder on a Mac, beside its
+  `CloudRecordings.db`: the title, folder, recorded time, length, and whether
+  the app has it in Recently Deleted, read with `sqlite3` from a copy of the
+  database. The title and time also fill the probe's `title` and `date` tags.
+- `transcript`, when the Voice Memos app wrote one into the file: its lines,
+  each with the second it starts, with the digest `spoken by Voice Memos`. The
+  server keeps it and sends no `audio` to a transcription model.
 - `audio` files for transcription, `heard-0.wav` and on, at 16 kHz mono, each
   with `at`, the second it starts from. All of them together hold at most
   `settings.transcribe` seconds, one hour by default. Each holds at most ten
