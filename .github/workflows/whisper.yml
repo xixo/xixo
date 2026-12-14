@@ -49,9 +49,12 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          flags="$COMMON -DCMAKE_EXE_LINKER_FLAGS=-static"
-          [ "$ARCH" = amd64 ] && flags="$flags $X86"
-          cmake -S whisper.cpp -B build $flags
+          read -ra flags <<< "$COMMON -DCMAKE_EXE_LINKER_FLAGS=-static"
+          if [ "$ARCH" = amd64 ]; then
+            read -ra x86 <<< "$X86"
+            flags+=("${x86[@]}")
+          fi
+          cmake -S whisper.cpp -B build "${flags[@]}"
           cmake --build build --config Release --target whisper-server --parallel
           file build/bin/whisper-server
           build/bin/whisper-server --help 2>&1 | head -3 || true
@@ -78,14 +81,17 @@ jobs:
 
       - name: Build whisper-server for Apple silicon, with Metal in the binary
         run: |
-          cmake -S whisper.cpp -B build-arm64 $COMMON -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON
+          read -ra common <<< "$COMMON"
+          cmake -S whisper.cpp -B build-arm64 "${common[@]}" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON
           cmake --build build-arm64 --config Release --target whisper-server --parallel
           lipo build-arm64/bin/whisper-server -verify_arch arm64
           tar -czf whisper-server-darwin-arm64.tgz -C build-arm64/bin whisper-server
 
       - name: Build whisper-server for Intel Macs
         run: |
-          cmake -S whisper.cpp -B build-amd64 $COMMON $X86 -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DGGML_METAL=OFF
+          read -ra common <<< "$COMMON"
+          read -ra x86 <<< "$X86"
+          cmake -S whisper.cpp -B build-amd64 "${common[@]}" "${x86[@]}" -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DGGML_METAL=OFF
           cmake --build build-amd64 --config Release --target whisper-server --parallel
           lipo build-amd64/bin/whisper-server -verify_arch x86_64
           tar -czf whisper-server-darwin-amd64.tgz -C build-amd64/bin whisper-server
