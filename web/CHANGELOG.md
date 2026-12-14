@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/xixo/xixo/compare/client-v0.12.0...client-v0.13.0) (2026-12-14)
+
+
+### Features
+
+* **server:** an administrator who operates a machine chooses which of its folders take files, from the Resources page or the resource tool ([2717c34](https://github.com/xixo/xixo/commit/2717c340b85c8dd8e968c23c722ba76e9d835bcb))
+
 ## [0.12.0](https://github.com/xixo/xixo/compare/client-v0.11.0...client-v0.12.0) (2026-12-14)
 
 
