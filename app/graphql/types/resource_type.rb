@@ -12,6 +12,8 @@ module Types
     field :items_count, Integer, null: false
     field :default_storage, Boolean, null: false
     field :default_inference, Boolean, null: false
+    field :default_large_files, Boolean, null: false,
+          description: "Whether big files land here: an upload the default storage is too small for goes to this place."
     field :sync_interval, Integer
     field :next_sync_at, GraphQL::Types::ISO8601DateTime
     field :synced_at, GraphQL::Types::ISO8601DateTime

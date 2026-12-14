@@ -104,6 +104,54 @@ class PlacementTest < ActiveSupport::TestCase
     end
   end
 
+  test "a file the default storage is too small for lands where big files go, before anything else" do
+    Tenant.switch(@tenant) do
+      @default.update_columns(serving: @default.serving.merge("up_to" => 10))
+      @archive.make_default_large_files!
+      feed = staged("holiday.mov", "x" * 20)
+      analysis = Analysis.open!(feed: feed, cause: "upload")
+
+      reference = Placement.new(feed, analysis: analysis).oversized!
+
+      assert_equal @archive, reference.resource
+      assert_equal "big files land in archive", analysis.reload.step_result("placement")["reason"]
+      assert_not feed.reload.staged?
+    end
+  end
+
+  test "a file the default storage has room for waits for the analysis, then settles in default storage" do
+    Tenant.switch(@tenant) do
+      @archive.make_default_large_files!
+      feed = staged("note.txt", "small")
+
+      assert_nil Placement.new(feed).oversized!
+      assert feed.reload.staged?
+      assert_equal @default, Placement.new(feed).settled!.resource
+    end
+  end
+
+  test "settling a big file with no place for big files takes the first place with room" do
+    Tenant.switch(@tenant) do
+      @default.update_columns(serving: @default.serving.merge("up_to" => 10))
+      feed = staged("holiday.mov", "x" * 20)
+
+      assert_nil Placement.new(feed).oversized!
+      assert_equal @archive, Placement.new(feed).settled!.resource
+    end
+  end
+
+  test "a folder a machine shares read-only is never where a file settles" do
+    Tenant.switch(@tenant) do
+      @default.update_columns(serving: @default.serving.merge("up_to" => 10))
+      Resource.where(id: @archive.id).update_all(archived_at: Time.current)
+      disk_folder(Dir.mktmpdir("attic"), key: "attic", name: "Attic", writable: false)
+      feed = staged("holiday.mov", "x" * 20)
+
+      assert_raises(Placement::Nowhere) { Placement.new(feed).settled! }
+      assert feed.reload.staged?
+    end
+  end
+
   private
 
     def staged(path, body)

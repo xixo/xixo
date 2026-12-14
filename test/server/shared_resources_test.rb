@@ -62,6 +62,16 @@ class SharedResourcesTest < ActionDispatch::IntegrationTest
     Tenant.switch(@tenant) { assert_not @store.reload.default_storage? }
   end
 
+  test "a member cannot choose where big files land, and an administrator can" do
+    body = graphql(Grant::SIGN_IN, %(mutation { setDefaultLargeFiles(input: { id: "#{@store.id}" }) { resource { key } } }))
+
+    assert_match(/only an administrator chooses/, body.dig("errors", 0, "message"))
+
+    body = graphql(Grant::SCOPES, %(mutation { setDefaultLargeFiles(input: { id: "#{@store.id}" }) { resource { key defaultLargeFiles } } }))
+
+    assert_equal({ "key" => "store", "defaultLargeFiles" => true }, body.dig("data", "setDefaultLargeFiles", "resource"))
+  end
+
   test "a member still changes and puts away a place that is only theirs" do
     body = graphql(Grant::SIGN_IN, %(mutation { archiveResource(input: { id: "#{@mine.id}", archived: true }) { resource { key } } }))
 

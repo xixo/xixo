@@ -41,7 +41,8 @@ module Tool
       machine is online. do=change with input {"name":
       "...", "settings": {...}, "via": "..."} changes one, keeping every setting it is not given, and
       an empty via reaches it directly. do=default makes one the default for what it serves, storage
-      or inference, named with input {"for": "..."} when it serves both. Credentials never travel
+      or inference, named with input {"for": "..."} when it serves both; {"for": "large_files"} makes
+      a storage place the one big files land in when the default storage is too small for them. Credentials never travel
       through here: a type that needs a password, a token, or a key is attached or changed in the app,
       and one that connects through masks comes back with the address a person opens to connect it.
       A machine with xixo link answers do=health, and offers only the tools its own config names:

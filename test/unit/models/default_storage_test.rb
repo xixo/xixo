@@ -55,6 +55,25 @@ class DefaultStorageTest < ActiveSupport::TestCase
     end
   end
 
+  test "big files land where the tenant says, and only a storage place can be that" do
+    Tenant.switch(@tenant) do
+      assert_nil Resource.default_large_files
+
+      @bucket.make_default_large_files!
+      assert_equal @bucket, Resource.default_large_files
+
+      @database.make_default_large_files!
+      assert_equal @database, Resource.default_large_files
+      assert_not @bucket.reload.default_large_files?
+
+      assert_equal :large_files, @bucket.make_default!("large_files")
+      assert_equal @bucket, Resource.default_large_files
+
+      gpu = Resource::Gpu.create!(key: "gpu-box", name: "GPU")
+      assert_raises(ArgumentError) { gpu.make_default_large_files! }
+    end
+  end
+
   test "a resource that is not storage cannot be the default" do
     Tenant.switch(@tenant) do
       gpu = Resource::Gpu.create!(key: "gpu-box", name: "GPU")

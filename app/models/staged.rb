@@ -45,10 +45,14 @@ class Staged
     mime.presence || "application/octet-stream"
   end
 
+  class Opened < File
+    attr_accessor :blob
+  end
+
   def download
     service = blob.service
 
-    return File.open(service.path_for(blob.key), "rb") if service.respond_to?(:path_for)
+    return Opened.open(service.path_for(blob.key), "rb").tap { |file| file.blob = blob } if service.respond_to?(:path_for)
 
     StringIO.new(blob.download)
   end

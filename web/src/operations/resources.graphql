@@ -17,6 +17,7 @@ query Resources($archived: Boolean) {
     itemsCount
     defaultStorage
     defaultInference
+    defaultLargeFiles
     syncInterval
     nextSyncAt
     syncedAt
@@ -320,6 +321,15 @@ mutation SetDefaultStorage($id: ID!) {
     resource {
       id
       defaultStorage
+    }
+  }
+}
+
+mutation SetDefaultLargeFiles($id: ID!) {
+  setDefaultLargeFiles(input: { id: $id }) {
+    resource {
+      id
+      defaultLargeFiles
     }
   }
 }

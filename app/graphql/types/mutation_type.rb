@@ -29,6 +29,7 @@ module Types
     field :check_resource, mutation: Mutations::CheckResource, grants: "xixo:resources:command"
     field :set_default_storage, mutation: Mutations::SetDefaultStorage, grants: "xixo:resources:command"
     field :set_default_inference, mutation: Mutations::SetDefaultInference, grants: "xixo:resources:command"
+    field :set_default_large_files, mutation: Mutations::SetDefaultLargeFiles, grants: "xixo:resources:command"
     field :set_sync_interval, mutation: Mutations::SetSyncInterval, grants: "xixo:resources:command"
 
     field :set_setting, mutation: Mutations::SetSetting, grants: "xixo:settings:write"

@@ -82,6 +82,10 @@ class Resource
       machine.present? && machine.writable_folders.include?(folder)
     end
 
+    def takes_uploads?
+      writable?
+    end
+
     SPACE = "space".freeze
 
     def space?

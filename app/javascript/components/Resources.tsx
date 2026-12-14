@@ -51,6 +51,7 @@ import {
   RequestMachineUpdateDocument,
   ResourcesDocument,
   SetDefaultInferenceDocument,
+  SetDefaultLargeFilesDocument,
   SetDefaultStorageDocument,
   SetFolderForEveryoneDocument,
   SetMachinePlanDocument,
@@ -126,6 +127,7 @@ interface Resource {
   syncable: boolean
   defaultStorage: boolean
   defaultInference: boolean
+  defaultLargeFiles: boolean
   itemsCount: number
   capabilities: string[]
   syncInterval?: number | null
@@ -584,6 +586,10 @@ export function Resources() {
     SetDefaultInferenceDocument,
     'That could not take questions.',
   )
+  const takeBig = useAloud(
+    SetDefaultLargeFilesDocument,
+    'That could not take big files.',
+  )
   const setInterval = useAloud(
     SetSyncIntervalDocument,
     'That schedule could not be set.',
@@ -757,6 +763,14 @@ export function Resources() {
       if (!answered) return
 
       say({ text: `${resource.key} answers questions now.` })
+      refetch()
+    },
+    takeBig: async (resource) => {
+      const answered = await takeBig.execute({ id: resource.id })
+
+      if (!answered) return
+
+      say({ text: `Big files land in ${resource.key} now.` })
       refetch()
     },
     schedule: async (resource, seconds) => {
@@ -1152,6 +1166,7 @@ interface Acts {
   sync: (resource: Resource) => void
   takeDrops: (resource: Resource) => void
   takeQuestions: (resource: Resource) => void
+  takeBig: (resource: Resource) => void
   schedule: (resource: Resource, seconds: number | null) => Promise<boolean>
   change: (resource: Resource) => void
   history: (resource: Resource) => void
@@ -1639,6 +1654,11 @@ function ResourceRow({
               <IconSparkles size={11} stroke={2} /> answers questions
             </span>
           )}
+          {resource.defaultLargeFiles && (
+            <span className="rrow-badge">
+              <IconServer size={11} stroke={2} /> big files land here
+            </span>
+          )}
           {resource.personal && (
             <span className="rrow-badge" data-plain="true">
               <IconLock size={11} stroke={2} /> only you
@@ -1913,6 +1933,15 @@ function More({
                   onClick={() => acts.takeDrops(resource)}
                 >
                   Take drops
+                </Menu.Item>
+              )}
+              {administrator && resource.capabilities.includes('storage') && (
+                <Menu.Item
+                  disabled={resource.defaultLargeFiles}
+                  leftSection={<IconServer size={15} />}
+                  onClick={() => acts.takeBig(resource)}
+                >
+                  Take big files
                 </Menu.Item>
               )}
               {administrator && resource.capabilities.includes('inference') && (

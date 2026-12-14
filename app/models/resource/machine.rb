@@ -489,11 +489,11 @@ class Resource
     def upload(io)
       raise Resource::Offline, "#{key}: xixo link is not connected" unless connected?
 
-      LinkExchange.apart { staged(io) }
+      LinkExchange.apart { held(io) }
     end
 
     def forget(request)
-      LinkExchange.apart { LinkExchange.where(resource_id: id, request: request.to_s).delete_all }
+      LinkExchange.apart { LinkExchange.where(resource_id: id, request: request.to_s).destroy_all }
     end
 
     def waiting
@@ -702,27 +702,30 @@ class Resource
         exchange
       end
 
-      def staged(io)
+      def held(io)
         raise Resource::Failed, "#{key}: xixo link already has #{LinkExchange::MOST_OPEN} questions open" if LinkExchange.crowded?(self)
+        too_big! if io.respond_to?(:size) && io.size.to_i > LinkExchange::MOST_RECEIVED
 
-        exchange = LinkExchange.create!(resource_id: id, request: SecureRandom.uuid, verb: LinkExchange::UPLOAD)
-        size = 0
+        blob = io.respond_to?(:blob) && io.blob ? io.blob : kept(io)
 
-        (0..).each do |seq|
-          part = io.read(MOST_CHUNKED)
-          break if part.nil?
-
-          size += part.bytesize
-          raise Resource::Failed, "#{key}: an upload is larger than #{LinkExchange::MOST_RECEIVED} bytes" if size > LinkExchange::MOST_RECEIVED
-
-          exchange.chunks.create!(seq: seq, bytes: part)
+        if blob.byte_size > LinkExchange::MOST_RECEIVED
+          blob.purge unless ActiveStorage::Attachment.exists?(blob_id: blob.id)
+          too_big!
         end
 
-        exchange.update_columns(received: size)
-        { "upload" => exchange.request, "size" => size }
-      rescue StandardError
-        LinkExchange.where(id: exchange.id).delete_all if exchange
-        raise
+        exchange = LinkExchange.create!(resource_id: id, request: SecureRandom.uuid, verb: LinkExchange::UPLOAD,
+                                        blob_id: blob.id, received: blob.byte_size)
+
+        { "upload" => exchange.request, "size" => blob.byte_size }
+      end
+
+      def kept(io)
+        ActiveStorage::Blob.create_and_upload!(io: io, filename: "upload", content_type: "application/octet-stream",
+                                               identify: false)
+      end
+
+      def too_big!
+        raise Resource::Failed, "#{key}: an upload is larger than #{LinkExchange::MOST_RECEIVED} bytes"
       end
 
       def awaited(exchange, verb, within)

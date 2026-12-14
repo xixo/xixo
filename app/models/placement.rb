@@ -36,22 +36,31 @@ class Placement
     place!(chosen, reason: "the upload named #{chosen.key}", by: "upload")
   end
 
+  def oversized!
+    candidates = self.class.candidates(feed)
+    return nil if feed.staged.nil? || candidates.exists?(default_storage: true)
+
+    chosen = candidates.find_by(default_large_files: true)
+    return nil if chosen.nil? || !chosen.takes_uploads?
+
+    place!(chosen, reason: "big files land in #{chosen.key}", by: "default")
+  end
+
   def settled!
     return nil unless feed.reload.staged?
 
-    candidates = self.class.candidates(feed)
-    chosen = candidates.find_by(default_storage: true) || candidates.first
+    candidates = self.class.candidates(feed).select(&:takes_uploads?)
+    chosen = candidates.find(&:default_storage?) || candidates.find(&:default_large_files?) || candidates.first
 
     raise Nowhere, "nothing accepts #{feed.staged.filename}, so it stays staged" if chosen.nil?
 
-    place!(chosen, reason: chosen.default_storage? ? "default storage" : "the only place that accepts it",
-                   by: "default")
+    place!(chosen, reason: settled_reason(chosen), by: "default")
   end
 
   def place!(resource, reason:, by: "agent")
     staged = feed.staged || raise(Refused, "feed #{feed.id} has nothing waiting to be placed")
 
-    unless self.class.candidates(feed).exists?(resource.id)
+    unless self.class.candidates(feed).exists?(resource.id) && resource.takes_uploads?
       raise Refused, "#{resource.key} does not accept a #{staged.mime} of #{staged.size} bytes"
     end
 
@@ -67,6 +76,13 @@ class Placement
   end
 
   private
+
+    def settled_reason(chosen)
+      return "default storage" if chosen.default_storage?
+      return "big files land in #{chosen.key}" if chosen.default_large_files?
+
+      "the only place that accepts it"
+    end
 
     def upload(resource, key, staged)
       io = staged.download

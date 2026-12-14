@@ -400,7 +400,10 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     staged = Tenant.switch(@tenant) { fresh.upload(StringIO.new("twelve bytes")) }
     perform :chunk, "request" => staged["upload"], "seq" => 1, "data" => Base64.strict_encode64("planted")
 
-    assert_equal 1, Tenant.switch(@tenant) { LinkChunk.count }
+    Tenant.switch(@tenant) do
+      assert_equal 0, LinkChunk.count
+      assert_equal "twelve bytes", LinkExchange.find_by(request: staged["upload"]).blob.download
+    end
   end
 
   test "a file's chunks are kept when they arrive after the reply, in any order" do

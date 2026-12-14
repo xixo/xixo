@@ -13,7 +13,7 @@ class BrokerTransactionTest < ActiveSupport::TestCase
 
   teardown do
     Tenant.switch(@tenant) do
-      LinkExchange.delete_all
+      LinkExchange.destroy_all
       Resource.delete_all
     end
     @tenant.destroy!

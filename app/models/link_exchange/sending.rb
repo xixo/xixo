@@ -7,7 +7,9 @@ class LinkExchange
       @tenant = Current.tenant
     end
 
-    def each
+    def each(&block)
+      return sent_from_file(&block) if @exchange.blob_id
+
       from = 0
 
       loop do
@@ -21,5 +23,12 @@ class LinkExchange
         from += chunks.size
       end
     end
+
+    private
+
+      def sent_from_file(&block)
+        blob = Tenant.switch(@tenant) { @exchange.blob }
+        blob.download(&block)
+      end
   end
 end

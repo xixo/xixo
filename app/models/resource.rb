@@ -370,6 +370,7 @@ class Resource < ApplicationRecord
     end
 
     def default_storage = default_for(:storage)
+    def default_large_files = active.find_by(default_large_files: true)
     def default_storage! = default_for!(:storage)
     def default_inference = default_for(:inference)
     def default_inference! = default_for!(:inference)
@@ -515,6 +516,11 @@ class Resource < ApplicationRecord
   end
 
   def make_default!(named = nil)
+    if named.to_s == "large_files"
+      make_default_large_files!
+      return :large_files
+    end
+
     served = DEFAULTABLE.keys & capabilities
     raise ArgumentError, "#{key} serves neither storage nor inference, so it is no default" if served.empty?
     raise ArgumentError, "#{key} serves #{served.to_sentence}; say which it is the default for" if named.blank? && served.many?
@@ -524,6 +530,21 @@ class Resource < ApplicationRecord
 
     make_default_for!(capability)
     capability
+  end
+
+  def make_default_large_files!
+    raise ArgumentError, "#{key} is not storage, so big files cannot land there" unless storage?
+
+    transaction do
+      Resource.where(default_large_files: true).where.not(id: id).update_all(default_large_files: false)
+      update!(default_large_files: true)
+    end
+
+    self
+  end
+
+  def takes_uploads?
+    true
   end
 
   def make_default_storage! = make_default_for!(:storage)

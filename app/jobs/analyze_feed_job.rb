@@ -89,7 +89,7 @@ class AnalyzeFeedJob < ApplicationJob
 
     def read(feed)
       placement = Placement.new(feed, analysis: analysis)
-      placement.returned! || placement.directed!
+      placement.returned! || placement.directed! || placement.oversized!
 
       unless feed.address?
         analyzer = Analyzer.for(feed, analysis: analysis)

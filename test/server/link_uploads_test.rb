@@ -96,6 +96,53 @@ class LinkUploadsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "an upload waits as a file on the server, not in rows, and goes once the machine has it" do
+    Tenant.switch(@tenant) do
+      exchange = LinkExchange.find_by(request: @staged["upload"])
+
+      assert_equal 0, exchange.chunks.count
+      assert_equal @body.bytesize, exchange.blob.byte_size
+      assert_equal @body.bytesize, exchange.received
+    end
+
+    fetch(client_id: "box-client")
+    assert_equal @body, response.body.b
+
+    Tenant.switch(@tenant) { Resource::Machine.find(@machine.id).forget(@staged["upload"]) }
+
+    Tenant.switch(@tenant) do
+      assert_nil LinkExchange.find_by(request: @staged["upload"])
+      assert_equal 0, ActiveStorage::Blob.count
+    end
+  end
+
+  test "a staged upload hands its own file to the machine, and keeps it until the feed lets go" do
+    feed = body = nil
+    Tenant.switch(@tenant) do
+      feed = Feed.create!(type: Feed::FILE, key: "clip.mov", title: "clip.mov")
+      body = SecureRandom.random_bytes(3000)
+      Staged.stage!(feed, path: "clip.mov", body: body, mime: "video/quicktime")
+    end
+
+    Tenant.switch(@tenant) { @staged = Resource::Machine.find(@machine.id).upload(feed.staged.download) }
+
+    Tenant.switch(@tenant) do
+      assert_equal 2, ActiveStorage::Blob.count
+      assert_equal feed.upload.blob, LinkExchange.find_by(request: @staged["upload"]).blob
+    end
+
+    fetch(client_id: "box-client")
+    assert_equal body, response.body.b
+
+    Tenant.switch(@tenant) { Resource::Machine.find(@machine.id).forget(@staged["upload"]) }
+
+    Tenant.switch(@tenant) do
+      assert feed.reload.staged?
+      assert_equal 2, ActiveStorage::Blob.count
+      assert_equal body, feed.staged.download.read
+    end
+  end
+
   private
 
     def part(relayed, from, client_id:)

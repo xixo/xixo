@@ -19,6 +19,7 @@ class LinkExchange < ApplicationRecord
 
   belongs_to :resource
   belongs_to :parent, class_name: "LinkExchange", optional: true
+  belongs_to :blob, class_name: "ActiveStorage::Blob", optional: true
   has_many :chunks, class_name: "LinkChunk", dependent: :delete_all
   has_many :files, class_name: "LinkExchange", foreign_key: :parent_id, inverse_of: :parent, dependent: :delete_all
 
@@ -28,6 +29,8 @@ class LinkExchange < ApplicationRecord
   scope :asked, -> { where(status: "asked") }
   scope :open, -> { where(status: %w[asked answered]) }
   scope :stale, -> { where(updated_at: ...KEPT_FOR.ago) }
+
+  before_destroy :let_go_of_the_file
 
   class << self
     def for(machine, request)
@@ -181,6 +184,12 @@ class LinkExchange < ApplicationRecord
     end
 
   private
+
+    def let_go_of_the_file
+      return if blob.nil? || ActiveStorage::Attachment.exists?(blob_id: blob_id)
+
+      blob.purge
+    end
 
     def settle!(open, **columns)
       open.where(id: id).update_all(**columns, answered_at: Time.current, updated_at: Time.current).positive?

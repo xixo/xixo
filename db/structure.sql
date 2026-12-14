@@ -459,7 +459,8 @@ CREATE TABLE public.link_exchanges (
     updated_at timestamp(6) without time zone NOT NULL,
     expected bigint,
     sent bigint DEFAULT 0 NOT NULL,
-    sent_seq integer DEFAULT 0 NOT NULL
+    sent_seq integer DEFAULT 0 NOT NULL,
+    blob_id bigint
 );
 
 ALTER TABLE ONLY public.link_exchanges FORCE ROW LEVEL SECURITY;
@@ -790,7 +791,8 @@ CREATE TABLE public.resources (
     probing_since timestamp(6) without time zone,
     offline_host character varying,
     offline_last_seen_at timestamp(6) without time zone,
-    for_operators boolean DEFAULT false NOT NULL
+    for_operators boolean DEFAULT false NOT NULL,
+    default_large_files boolean DEFAULT false NOT NULL
 );
 
 ALTER TABLE ONLY public.resources FORCE ROW LEVEL SECURITY;
@@ -2079,6 +2081,13 @@ CREATE UNIQUE INDEX index_resources_on_one_default_inference_per_tenant ON publi
 
 
 --
+-- Name: index_resources_on_one_default_large_files_per_tenant; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_resources_on_one_default_large_files_per_tenant ON public.resources USING btree (tenant_id) WHERE default_large_files;
+
+
+--
 -- Name: index_resources_on_one_default_storage_per_tenant; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2978,6 +2987,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261214030000'),
 ('20261213220000'),
 ('20261207020000'),
 ('20261206160000'),
