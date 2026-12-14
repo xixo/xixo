@@ -159,8 +159,9 @@ mutation {
 - A public address is refused there as firmly as a loopback one. `XIXO_ALLOW_PRIVATE_FETCH` and
   the `_ORIGINS` lists do not widen it.
 - A `git` resource behind a transport takes only an `http` or `https` URL.
-- xixo link passes only a model server's own requests, while the plan's **Models** line is on. It
-  carries no audio, so it cannot transcribe.
+- xixo link passes only a model server's own requests, while the plan's **Models** line is on. Audio
+  for a transcription never rides the connection: xixo holds the request as an upload, and xixo link
+  fetches it, at most 64 MB, and posts it to the server.
 - A chain of transports is at most four hops.
 
 A check tests the transport first and fails with `<key> is reached through <transport>, which is

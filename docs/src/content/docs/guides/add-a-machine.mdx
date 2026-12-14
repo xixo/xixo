@@ -148,7 +148,12 @@ Through MCP, the `resource` tool does the same:
 
 With no model server running, and an NVIDIA GPU of 4 GB or more (driver other than nouveau) or an
 Apple chip with 16 GB or more, the **Models** line reads "Run models on its NVIDIA GeForce GTX 1070,
-8 GB." With it on, xixo link installs Ollama, checks its SHA-256, and pulls:
+8 GB." With it on, xixo link installs two parts, checks the SHA-256 of each, and pulls:
+
+| Part | Runs | Models |
+| --- | --- | --- |
+| `models` | Ollama | by memory, from the table below |
+| `transcription` | whisper.cpp's server | `ggml-small-q8_0.bin`, 264 MB, in any language |
 
 | Memory | Models |
 | --- | --- |
@@ -156,10 +161,12 @@ Apple chip with 16 GB or more, the **Models** line reads "Run models on its NVID
 | 6 GB to 24 GB | `qwen3:8b`, `gemma3:4b`, `nomic-embed-text` |
 | 24 GB and up | `qwen3:14b`, `gemma3:12b`, `nomic-embed-text` |
 
-xixo attaches it as **Ollama on studio**, the default for inference when there is no other. On Linux
-it runs as `xixo-link-part@models`, as the user `xixo-link-part`, with no view of home folders, `/srv`,
-`/mnt`, or `/media`. Turning **Models** off stops it, and the models stay in
-`/var/lib/xixo-link-part/models`. See
+xixo attaches them as **Ollama on studio**, the default for inference when there is no other, and
+**Whisper on studio**, which transcribes [recordings](/guides/keep-your-recordings/). On Linux each
+part runs as `xixo-link-part@models` or `xixo-link-part@transcription`, as the user `xixo-link-part`,
+with no view of home folders, `/srv`, `/mnt`, or `/media`. Whisper runs on the processor on Linux
+and on the GPU on a Mac. Turning **Models** off stops both, and the models stay in
+`/var/lib/xixo-link-part/models` and `/var/lib/xixo-link-part/transcription`. See
 [what xixo may do](https://github.com/xixo/xixo/tree/main/link#what-xixo-may-do).
 
 ## A model server it found
