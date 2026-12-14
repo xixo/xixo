@@ -107,6 +107,33 @@ public enum Operations {
           id role locatorKey filename contentType size contentUrl thumbnailUrl hiresUrl analyzedAt goneAt
           resource { id key type }
         }
+        recording { duration recordedAt transcript folder deleted memo }
+      }
+    }
+    \(row)
+    """)
+
+    public struct RecordingsVariables: Encodable, Sendable {
+        public var slice = SliceVariables(kinds: ["audio"])
+        public var topLevel: Bool? = true
+        public var after: String?
+        public var limit: Int?
+
+        public init(after: String? = nil, limit: Int? = 50) {
+            self.after = after
+            self.limit = limit
+        }
+    }
+
+    public struct RecordingsResult: Decodable, Sendable {
+        public let feeds: RecordingPage
+    }
+
+    public static let recordings = Operation<RecordingsVariables, RecordingsResult>(name: "Recordings", document: """
+    query Recordings($slice: SliceInput, $topLevel: Boolean, $after: ID, $limit: Int) {
+      feeds(slice: $slice, topLevel: $topLevel, after: $after, limit: $limit) {
+        hasMore nextCursor total
+        nodes { ...Row recording { duration recordedAt memo deleted } }
       }
     }
     \(row)

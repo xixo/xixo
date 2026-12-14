@@ -27,6 +27,7 @@ struct CatalogView: View {
     @State private var moreShown = false
     @State private var moreFailed = false
     @State private var loadedFor: String?
+    @State private var showingRecordings = false
 
     var body: some View {
         NavigationStack {
@@ -50,13 +51,22 @@ struct CatalogView: View {
             .navigationDestination(item: $opened) { id in
                 FeedView(id: id, connection: connection)
             }
+            .navigationDestination(isPresented: $showingRecordings) {
+                RecordingsView(connection: connection)
+            }
             .onChange(of: store.pending, initial: true) { _, route in
                 if case .item(let id) = route, store.take(route!) { opened = id }
+                if route == .recordings, store.take(.recordings) { showingRecordings = true }
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { store.section = .ask } label: {
                         Label("Ask", systemImage: "sparkles")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showingRecordings = true } label: {
+                        Label("Recordings", systemImage: "waveform")
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {

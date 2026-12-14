@@ -174,6 +174,7 @@ public struct Feed: Decodable, Identifiable, Sendable {
     public let tags: [Row]
     public let mimes: [Row]
     public let references: [Reference]
+    public let recording: Recording?
 
     public var shown: String {
         if kind == .mime { return ContentTypeName.named(key) }
@@ -318,5 +319,120 @@ public extension Reference {
     var media: Media {
         Media(id: id, contentUrl: contentUrl, thumbnailUrl: thumbnailUrl, hiresUrl: hiresUrl,
               filename: filename, contentType: contentType, gone: goneAt != nil)
+    }
+}
+
+public struct Recording: Decodable, Hashable, Sendable {
+    public let duration: Double?
+    public let recordedAt: Date?
+    public let transcript: String?
+    public let folder: String?
+    public let deleted: Bool
+    public let memo: Bool
+
+    public init(duration: Double? = nil, recordedAt: Date? = nil, transcript: String? = nil, folder: String? = nil,
+                deleted: Bool = false, memo: Bool = false) {
+        self.duration = duration
+        self.recordedAt = recordedAt
+        self.transcript = transcript
+        self.folder = folder
+        self.deleted = deleted
+        self.memo = memo
+    }
+
+    public var lines: [Transcript.Line] {
+        Transcript.lines(transcript ?? "")
+    }
+
+    public static func length(_ seconds: Double) -> String {
+        let whole = Duration.seconds(seconds.rounded())
+        return seconds >= 3600 ? whole.formatted(.time(pattern: .hourMinuteSecond)) : whole.formatted(.time(pattern: .minuteSecond))
+    }
+}
+
+public struct RecordingRow: Decodable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let type: String
+    public let key: String
+    public let title: String?
+    public let mime: String?
+    public let summary: String?
+    public let thumbnailUrl: String?
+    public let staged: Bool
+    public let analyzedAt: Date?
+    public let unsummarized: String?
+    public let createdAt: Date
+    public let parent: Row.Parent?
+    public let recording: Recording?
+
+    public var row: Row {
+        Row(id: id, type: type, key: key, title: title, mime: mime, summary: summary, thumbnailUrl: thumbnailUrl, staged: staged,
+            analyzedAt: analyzedAt, unsummarized: unsummarized, createdAt: createdAt, parent: parent)
+    }
+
+    public var shown: String {
+        title?.isEmpty == false ? title! : key
+    }
+
+    public var moment: Date {
+        recording?.recordedAt ?? createdAt
+    }
+}
+
+public struct RecordingPage: Decodable, Sendable {
+    public let hasMore: Bool
+    public let nextCursor: String?
+    public let total: Int
+    public let nodes: [RecordingRow]
+
+    public static let empty = RecordingPage(hasMore: false, nextCursor: nil, total: 0, nodes: [])
+
+    public init(hasMore: Bool, nextCursor: String?, total: Int, nodes: [RecordingRow]) {
+        self.hasMore = hasMore
+        self.nextCursor = nextCursor
+        self.total = total
+        self.nodes = nodes
+    }
+}
+
+public enum Transcript {
+    public struct Line: Identifiable, Hashable, Sendable {
+        public let id: Int
+        public let at: Double
+        public let text: String
+
+        public var stamp: String {
+            Recording.length(at)
+        }
+    }
+
+    public static func lines(_ text: String) -> [Line] {
+        var lines: [Line] = []
+        var last = 0.0
+
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty else { continue }
+
+            var at = last
+            var said = line
+            if line.hasPrefix("["), let close = line.firstIndex(of: "]") {
+                let parts = line[line.index(after: line.startIndex)..<close].split(separator: ":").compactMap { Double($0) }
+                if parts.count == 3 {
+                    at = parts[0] * 3600 + parts[1] * 60 + parts[2]
+                    said = line[line.index(after: close)...].trimmingCharacters(in: .whitespaces)
+                }
+            }
+            guard !said.isEmpty else { continue }
+
+            last = at
+            lines.append(Line(id: lines.count, at: at, text: said))
+        }
+
+        return lines
+    }
+
+    public static func current(in lines: [Line], at time: Double) -> Line.ID? {
+        lines.last { $0.at <= time + 0.25 }?.id
     }
 }
