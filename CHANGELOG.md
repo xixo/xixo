@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.17.0](https://github.com/xixo/xixo/compare/server-v0.16.0...server-v0.17.0) (2026-12-14)
+
+
+### Features
+
+* **ios:** a Recordings screen lists every recording and plays it with its transcript ([28e9bd1](https://github.com/xixo/xixo/commit/28e9bd10b3bbd8ea7f4dcc5b096830843c4a5def))
+* **link:** a Mac's Voice Memos recordings are read with their titles and their own transcripts ([2e9e29c](https://github.com/xixo/xixo/commit/2e9e29c91c62c0dddd8034fd5838d80570f2ad90))
+* **server:** a feed's recording holds its length, its time, and its transcript, and a Voice Memos transcript is kept as it is ([9737dec](https://github.com/xixo/xixo/commit/9737dec6ac8a8e288a019a5f371a99057f3953e7))
+* **web:** the link-up dialog keeps a Mac's Voice Memos with one switch ([f08efef](https://github.com/xixo/xixo/commit/f08efef76bd50158dc0134c0bc1126f9d1fe96fc))
+
+
+### Fixes
+
+* an extraction waits one minute for the machine to begin before it holds an analysis slot for the whole wait ([6b71ca0](https://github.com/xixo/xixo/commit/6b71ca07deaf98484ef952eb06ead2b0a9da608a))
+* **ios:** the catalog opens items on a xixo older than 0.17, and the recording screens say so ([fc91dce](https://github.com/xixo/xixo/commit/fc91dce13b5cdad74dae963080c6ce808842ba39))
+* **link:** every request xixo link takes is answered once, and an extraction says when it begins ([041cee7](https://github.com/xixo/xixo/commit/041cee735c15c2ab0fdaf01c1976e4f01d942b0e))
+* the parked-analysis sweep comes back by itself while the queue is full ([f920f9d](https://github.com/xixo/xixo/commit/f920f9d6698eb6cc5cd4bf9d91112c0cf702ab63))
+
 ## [0.16.0](https://github.com/xixo/xixo/compare/server-v0.15.0...server-v0.16.0) (2026-12-14)
 
 
