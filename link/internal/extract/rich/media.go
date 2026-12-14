@@ -132,6 +132,7 @@ func (Media) Extract(ctx context.Context, in extract.Input) (*extract.Output, er
 		return nil, err
 	}
 
+	spokenAlready := memoed(ctx, in, out, probe)
 	out.Set("probe", probe)
 
 	if probe.audio() && !in.Skipped("signal") {
@@ -142,7 +143,7 @@ func (Media) Extract(ctx context.Context, in extract.Input) (*extract.Output, er
 		}
 	}
 
-	if probe.audio() && !in.Skipped("transcript") {
+	if probe.audio() && !in.Skipped("transcript") && !spokenAlready {
 		if err := heard(ctx, in, out, probe); err != nil {
 			out.Fail("audio", err)
 		}

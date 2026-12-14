@@ -51,6 +51,7 @@ func (MacMedia) Extract(ctx context.Context, in extract.Input) (*extract.Output,
 		return nil, err
 	}
 
+	spokenAlready := memoed(ctx, in, out, probe)
 	out.Set("probe", probe)
 
 	span := in.Set.Settled().Transcribe
@@ -64,7 +65,7 @@ func (MacMedia) Extract(ctx context.Context, in extract.Input) (*extract.Output,
 		}
 	}
 
-	if probe.audio() && !in.Skipped("transcript") {
+	if probe.audio() && !in.Skipped("transcript") && !spokenAlready {
 		if err := macHeard(ctx, in, out, probe, span); err != nil {
 			out.Fail("audio", err)
 		}

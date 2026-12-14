@@ -23,6 +23,7 @@ import (
 var Skipped = []string{
 	".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", ".tox", ".Trash", ".Trashes", ".Spotlight-V100",
 	".fseventsd", ".DS_Store", "._*", "Thumbs.db", "desktop.ini", ".xixo-*.part",
+	"CloudRecordings.db*", "*.waveform", "*.composition",
 }
 
 const MostListed = 500
