@@ -20,6 +20,7 @@ struct FeedView: View {
     @State private var editingNote = false
     @State private var renaming = false
     @State private var draft = ""
+    @State private var reading: AttributedString?
 
     var body: some View {
         Group {
@@ -113,6 +114,14 @@ struct FeedView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+            }
+
+            if let reading {
+                Section {
+                    Text(reading)
+                        .textSelection(.enabled)
+                        .padding(.vertical, 4)
+                }
             }
 
             if let summary = feed.summary, !summary.isEmpty {
@@ -324,6 +333,7 @@ struct FeedView: View {
                 return
             }
             feed = found
+            reading = await read(found.media)
             connected = found.connectedCount > 0
                 ? try await connection.run(Operations.connected, .init(connectedTo: id, limit: 12)).feeds
                 : .empty
@@ -332,6 +342,22 @@ struct FeedView: View {
             failure = store.failed(error)
         }
     }
+
+    private func read(_ media: Media?) async -> AttributedString? {
+        guard let media, media.contentType.hasPrefix("text/"), !media.gone,
+              let data = try? await connection.data(at: media.contentUrl) else { return nil }
+
+        let text = String(decoding: data.prefix(Self.readable), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+
+        let shown = data.count > Self.readable ? text + "…" : text
+        guard media.contentType == "text/markdown",
+              let marked = try? AttributedString(markdown: shown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        else { return AttributedString(shown) }
+        return marked
+    }
+
+    private static let readable = 200_000
 
     private func open(_ media: Media) async {
         if media.plays {

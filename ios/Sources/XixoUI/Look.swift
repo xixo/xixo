@@ -27,6 +27,8 @@ struct Look {
                 self = Look(name: "Audio", symbol: "waveform", tint: .orange, badge: "waveform")
             } else if mime == "application/pdf" {
                 self = Look(name: "PDF", symbol: "doc.richtext", tint: .red)
+            } else if mime == "text/markdown" {
+                self = Look(name: "Note", symbol: "note.text", tint: .yellow)
             } else if mime.hasPrefix("text/") {
                 self = Look(name: "Text", symbol: "doc.plaintext", tint: .mint)
             } else if mime.contains("zip") || mime.contains("tar") || mime.contains("compressed") {
