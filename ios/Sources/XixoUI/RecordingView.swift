@@ -8,6 +8,8 @@ struct RecordingView: View {
 
     @Environment(Store.self) private var store
     @State private var feed: Feed?
+    @State private var recording = Recording()
+    @State private var unheard: String?
     @State private var failure: String?
     @State private var playback = Playback()
     @State private var renaming = false
@@ -62,7 +64,6 @@ struct RecordingView: View {
     }
 
     private func loaded(_ feed: Feed) -> some View {
-        let recording = feed.recording ?? Recording()
         let lines = recording.lines
 
         return ScrollViewReader { proxy in
@@ -112,8 +113,8 @@ struct RecordingView: View {
                     }
                 } else {
                     Section("Transcript") {
-                        Text(feed.analyzedAt == nil ? "The words are written down once the recording is analyzed."
-                                                   : "No words were heard in this recording.")
+                        Text(unheard ?? (feed.analyzedAt == nil ? "The words are written down once the recording is analyzed."
+                                                                : "No words were heard in this recording."))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -131,7 +132,7 @@ struct RecordingView: View {
     }
 
     private var current: Transcript.Line.ID? {
-        Transcript.current(in: feed?.recording?.lines ?? [], at: playback.time)
+        Transcript.current(in: recording.lines, at: playback.time)
     }
 
     private func controls(_ recording: Recording) -> some View {
@@ -197,9 +198,28 @@ struct RecordingView: View {
             }
             feed = found
         } catch where error.isCancellation {
+            return
         } catch {
             failure = store.failed(error)
+            return
         }
+
+        do {
+            recording = try await connection.run(Operations.recording, .init(id: id)).feed?.recording ?? Recording()
+            unheard = nil
+        } catch where error.isCancellation {
+        } catch {
+            guard let said = store.failed(error) else { return }
+            unheard = Older.said(said) ?? "The transcript did not load: \(said)"
+        }
+    }
+}
+
+enum Older {
+    static func said(_ failure: String) -> String? {
+        guard failure.contains("'recording'"), failure.contains("exist") else { return nil }
+
+        return "Your xixo is older than this app. Update xixo to 0.17 or newer for recordings."
     }
 }
 

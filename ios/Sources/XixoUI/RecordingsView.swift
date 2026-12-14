@@ -127,7 +127,8 @@ struct RecordingsView: View {
             rows = more ? rows + fetched.nodes : fetched.nodes
         } catch where error.isCancellation {
         } catch {
-            failure = store.failed(error)
+            let said = store.failed(error)
+            failure = said.flatMap(Older.said) ?? said
         }
     }
 }

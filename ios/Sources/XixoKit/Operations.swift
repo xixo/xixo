@@ -107,10 +107,25 @@ public enum Operations {
           id role locatorKey filename contentType size contentUrl thumbnailUrl hiresUrl analyzedAt goneAt
           resource { id key type }
         }
-        recording { duration recordedAt transcript folder deleted memo }
       }
     }
     \(row)
+    """)
+
+    public struct RecordingResult: Decodable, Sendable {
+        public let feed: Recorded?
+
+        public struct Recorded: Decodable, Sendable {
+            public let recording: Recording?
+        }
+    }
+
+    public static let recording = Operation<IdVariables, RecordingResult>(name: "RecordingDetail", document: """
+    query RecordingDetail($id: ID!) {
+      feed(id: $id) {
+        recording { duration recordedAt transcript folder deleted memo }
+      }
+    }
     """)
 
     public struct RecordingsVariables: Encodable, Sendable {

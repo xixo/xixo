@@ -174,7 +174,6 @@ public struct Feed: Decodable, Identifiable, Sendable {
     public let tags: [Row]
     public let mimes: [Row]
     public let references: [Reference]
-    public let recording: Recording?
 
     public var shown: String {
         if kind == .mime { return ContentTypeName.named(key) }
