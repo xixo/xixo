@@ -22,9 +22,7 @@ class Grant
 
   ADMINISTRATIVE = %w[xixo:settings:admin].freeze
 
-  SETTINGS = %w[xixo:settings:read xixo:settings:write xixo:settings:admin].freeze
-
-  OFFERED = DESCRIBED.except(*SETTINGS).freeze
+  OFFERED = DESCRIBED
 
   SIGN_IN = (SCOPES - ADMINISTRATIVE).freeze
 
@@ -70,7 +68,8 @@ class Grant
     scopes.include?(scope.to_s)
   end
 
-  ADMINISTERING = "Sign in as an administrator on the Resources page, then try again".freeze
+  ADMINISTERING = "Sign in as an administrator on the Resources page, or connect again and approve the " \
+                  "administrator scope, then try again".freeze
 
   def administers?
     ADMINISTRATIVE.all? { |scope| permits?(scope) }

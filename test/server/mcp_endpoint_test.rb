@@ -51,14 +51,14 @@ class McpEndpointTest < ActionDispatch::IntegrationTest
                  "an auth server has no other way to render these as sentences"
   end
 
-  test "a client is offered the scopes its tools check, and never the settings ones" do
+  test "a client is offered every scope, the administrator one included" do
     get "/.well-known/oauth-protected-resource", headers: host_for(@tenant)
 
     offered = response.parsed_body["scopes_supported"]
 
     assert_includes offered, "xixo:resources:command"
-    assert_empty offered & Grant::SETTINGS,
-                 "an authorization server that bounds what clients register refuses the whole request over one of these"
+    assert_includes offered, "xixo:settings:admin",
+                    "masks grants it only to a person who holds it, and a connector has no other way to ask"
   end
 
   test "a token minted for one tenant is refused by another" do

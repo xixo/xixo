@@ -8,7 +8,9 @@ module ReferencePages
       <<~TEXT
         xixo publishes its scopes beneath the `#{::Grant::NAMESPACE}` namespace of the masks tenant it
         signs in with. A token carries the ones its holder was granted; anything outside the namespace
-        is ignored. `#{::Grant::ADMINISTRATIVE.join('`, `')}` is never asked for at sign-in.
+        is ignored. The browser app asks for `#{::Grant::ADMINISTRATIVE.join('`, `')}` only when an
+        administrator steps up. A connector or the phone app asks for every scope at sign-in, and masks
+        grants the administrator one only to a person who holds it.
       TEXT
     end
 

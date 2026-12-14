@@ -52,8 +52,11 @@ for it, so the owner of the masks tenant becomes the first administrator.
 | `401`, `handshake_required` | xixo is not connected to masks |
 | `401`, `login_required` | nobody is signed in |
 
-Signing in asks for every `xixo:` scope except `xixo:settings:admin`. `/auth?privilege=admin` asks for
-it too, and masks grants it only when the person's scopes in masks cover it. See
+Signing in to the browser app asks for every `xixo:` scope except `xixo:settings:admin`.
+`/auth?privilege=admin` asks for it too. A connector or the phone app has no step-up, so the
+protected resource metadata offers every scope, `xixo:settings:admin` included, and the person
+approves it on masks' consent screen. Either way, masks grants it only when the person's scopes in
+masks cover it. See
 [who changes a resource](/concepts/resources/#who-changes-a-resource) and the
 [scopes reference](/reference/scopes/).
 
