@@ -60,18 +60,6 @@ struct CatalogView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { store.section = .ask } label: {
-                        Label("Ask", systemImage: "sparkles")
-                    }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        grid.toggle()
-                    } label: {
-                        Label(grid ? "Show as a list" : "Show as a grid", systemImage: grid ? "list.bullet" : "square.grid.3x3")
-                    }
-                }
-                ToolbarItem(placement: .primaryAction) {
                     AddMenu(connection: connection) { landed in
                         await load()
                         if let landed { opened = landed }
@@ -151,6 +139,15 @@ struct CatalogView: View {
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                Button { grid.toggle() } label: {
+                    Image(systemName: grid ? "list.bullet" : "square.grid.3x3")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(.quaternary, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(grid ? "Show as a list" : "Show as a grid")
                 chip("All", selected: unnarrowed) { shownType = nil; families = [] }
                 ForEach(familyCounts.prefix(8), id: \.key) { counted in
                     chip("\(Family.named(counted.key)) \(Counts.short(counted.count))", selected: families.contains(counted.key)) {
