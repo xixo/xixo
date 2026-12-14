@@ -4,6 +4,7 @@ import Masks
 public struct SignIn: Sendable {
     public static let scheme = "xixo"
     public static let redirectURI = URL(string: "xixo://oauth/callback")!
+    public static let settingsScopes = ["xixo:settings:read", "xixo:settings:write"]
 
     public struct Pending: Sendable, Equatable {
         public let origin: URL
@@ -33,10 +34,15 @@ public struct SignIn: Sendable {
         }
 
         let pending = try await authorization.connect(issuer: resource.authorizationServers[0], clientName: clientName,
-                                                      redirectURI: Self.redirectURI, scopes: Discovery.scopes(for: resource),
+                                                      redirectURI: Self.redirectURI, scopes: Self.scopes(for: resource),
                                                       resource: resource.resource, loginHint: id.username)
 
         return Pending(origin: origin, resource: resource, authorization: pending)
+    }
+
+    static func scopes(for resource: ResourceMetadata) -> [String] {
+        let offered = Discovery.scopes(for: resource)
+        return offered + settingsScopes.filter { !offered.contains($0) }
     }
 
     public func finish(_ pending: Pending, callback: URL) async throws -> Connection {

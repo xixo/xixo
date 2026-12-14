@@ -24,7 +24,6 @@ struct CatalogView: View {
     @State private var asking: Row?
     @State private var searched = RecentSearches.load()
     @AppStorage("syncOffered") private var syncOffered = false
-    @State private var page: Pages?
     @State private var moreShown = false
     @State private var moreFailed = false
     @State private var loadedFor: String?
@@ -74,13 +73,7 @@ struct CatalogView: View {
                     }
                 }
                 ToolbarItem(placement: .leadingBar) {
-                    Menu {
-                        Button { showingSettings = true } label: {
-                            Label("Account", systemImage: "person.crop.circle")
-                        }
-                        Divider()
-                        PageLinks(opened: $page)
-                    } label: {
+                    Button { showingSettings = true } label: {
                         Label("Account", systemImage: "person.crop.circle")
                     }
                 }
@@ -131,7 +124,6 @@ struct CatalogView: View {
             .sheet(isPresented: $showingSettings) {
                 SettingsView(connection: connection)
             }
-            .webPages($page, connection: connection)
         }
     }
 

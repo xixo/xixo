@@ -17,7 +17,8 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
         case .unexpectedStatus(let status, let body):
             return "xixo answered \(status). \(body)".trimmingCharacters(in: .whitespaces)
         case .graphQL(let messages):
-            return messages.joined(separator: " ")
+            var seen: Set<String> = []
+            return messages.filter { seen.insert($0).inserted }.joined(separator: " ")
         case .decoding(let what):
             return "xixo's answer could not be read. \(what)"
         case .noData:

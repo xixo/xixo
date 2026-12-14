@@ -9,7 +9,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var account: Account?
     @State private var confirming = false
-    @State private var page: Pages?
 
     var body: some View {
         NavigationStack {
@@ -18,27 +17,30 @@ struct SettingsView: View {
                     Section("Signed in") {
                         if let person = account.person {
                             LabeledContent("Name", value: person.shown)
-                            if let email = person.email {
+                            if let nickname = person.nickname, nickname != person.shown {
+                                LabeledContent("Username", value: nickname)
+                            }
+                            if let email = person.email, email != person.shown {
                                 LabeledContent("Email", value: email)
                             }
                         }
                         LabeledContent("xixo", value: Address.display(connection.origin))
                         LabeledContent("Signs in through", value: Address.display(account.issuer.issuer))
-                    }
-
-                    Section("This app may") {
-                        ForEach(account.scopes.filter { $0.hasPrefix("xixo:") }, id: \.self) { scope in
-                            Text(scope).font(.callout.monospaced())
+                        NavigationLink {
+                            ScopesView(scopes: account.scopes.filter { $0.hasPrefix("xixo:") })
+                        } label: {
+                            LabeledContent("Scopes", value: "\(account.scopes.filter { $0.hasPrefix("xixo:") }.count)")
                         }
                     }
                 }
 
                 Section {
-                    PageLinks(opened: $page)
-                } header: {
-                    Text("In the browser")
-                } footer: {
-                    Text("Resources, organizers, and the rest of xixo's settings open in a browser view, signed in through masks.")
+                    NavigationLink { ResourcesView(connection: connection) } label: {
+                        Label("Resources", systemImage: "externaldrive.connected.to.line.below")
+                    }
+                    NavigationLink { ServerSettingsView(connection: connection) } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
                 }
 
                 PhoneSettings(connection: connection)
@@ -57,7 +59,6 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Account")
-            .webPages($page, connection: connection)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -80,5 +81,22 @@ struct SettingsView: View {
         let short = info?["CFBundleShortVersionString"] as? String ?? "0"
         let build = info?["CFBundleVersion"] as? String ?? "0"
         return "\(short) (\(build))"
+    }
+}
+
+struct ScopesView: View {
+    let scopes: [String]
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(scopes, id: \.self) { scope in
+                    Text(scope).font(.callout.monospaced())
+                }
+            } footer: {
+                Text("What this app may do on your xixo. masks granted these when you signed in.")
+            }
+        }
+        .navigationTitle("Scopes")
     }
 }

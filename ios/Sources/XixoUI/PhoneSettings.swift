@@ -91,7 +91,7 @@ struct PhoneSettings: View {
     private var photosToggle: some View {
         let sync = PhoneSync.shared
 
-        return Toggle("Sync photos and videos", isOn: Binding(
+        return Toggle("Sync phone", isOn: Binding(
             get: { sync.photos },
             set: { on in
                 Task {
@@ -110,17 +110,12 @@ struct PhoneSettings: View {
         let sync = PhoneSync.shared
 
         if sync.photos || sync.memos > 0 {
-            if let waiting = sync.waitingFor { LabeledContent("Network", value: waiting) }
-            if sync.inFlight > 0 { LabeledContent("Uploading", value: "\(sync.inFlight)") }
-            if sync.waiting > 0 { LabeledContent("Waiting", value: sync.waiting.formatted()) }
-            if sync.memos > 0 { LabeledContent("Voice memos waiting", value: "\(sync.memos)") }
-            if sync.photos { LabeledContent("Synced", value: sync.ledger.done.count.formatted()) }
-            if let last = sync.ledger.lastRunAt {
-                LabeledContent("Last checked", value: last.formatted(.relative(presentation: .named)))
-            }
-            if let told = sync.ledger.lastTold {
-                Text(told).font(.footnote).foregroundStyle(.red)
-            }
+            LabeledContent("Synced", value: sync.ledger.done.count.formatted())
+            LabeledContent("Left", value: (sync.waiting + sync.memos + sync.inFlight).formatted())
+            LabeledContent("Now", value: syncState(sync))
+            Text(sync.ledger.lastTold ?? lastChecked(sync))
+                .font(.footnote)
+                .foregroundStyle(sync.ledger.lastTold == nil ? Color.secondary : Color.red)
             Button("Sync now") { Task { await store.syncPhone(retrying: true) } }
                 .disabled(sync.running)
         } else if sync.authorized == .denied {
@@ -128,6 +123,19 @@ struct PhoneSettings: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private func syncState(_ sync: PhoneSync) -> String {
+        if let waiting = sync.waitingFor { return waiting }
+        if sync.inFlight > 0 { return sync.inFlight == 1 ? "Uploading 1 item" : "Uploading \(sync.inFlight) items" }
+        if sync.running { return "Looking for new items" }
+        if sync.waiting + sync.memos > 0 { return "Between batches" }
+        return "Up to date"
+    }
+
+    private func lastChecked(_ sync: PhoneSync) -> String {
+        guard let last = sync.ledger.lastRunAt else { return "Not checked yet." }
+        return "Last checked \(last.formatted(.relative(presentation: .named)))."
     }
     #endif
 

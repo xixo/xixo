@@ -4,7 +4,7 @@ import Testing
 @testable import XixoKit
 
 @Suite struct SignInTests {
-    @Test func beginningFindsMasksBehindTheAddressAndRegistersForEveryScope() async throws {
+    @Test func beginningFindsMasksBehindTheAddressAndRegistersForEveryScopeAndTheSettingsOnes() async throws {
         let fake = Fake()
         let signIn = SignIn(transport: fake, vaults: .memory())
 
@@ -12,7 +12,8 @@ import Testing
 
         #expect(pending.origin.absoluteString == "https://xixo.example.com")
         #expect(pending.resource.resource.absoluteString == "https://xixo.example.com/mcp")
-        #expect(pending.authorization.scopes == ["openid", "profile", "email", "offline_access", "xixo:catalog:read", "xixo:catalog:write"])
+        #expect(pending.authorization.scopes == ["openid", "profile", "email", "offline_access", "xixo:catalog:read", "xixo:catalog:write",
+                                                 "xixo:settings:read", "xixo:settings:write"])
 
         let registered = Fake.json(fake.requests(to: "/register")[0])
         #expect(registered["redirect_uris"] as? [String] == ["xixo://oauth/callback"])
@@ -21,7 +22,7 @@ import Testing
         let items = Dictionary(uniqueKeysWithValues: URLComponents(url: pending.url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value ?? "") })
         #expect(pending.url.absoluteString.hasPrefix("https://id.example.com/authorize?"))
         #expect(items["resource"] == "https://xixo.example.com/mcp")
-        #expect(items["scope"] == "openid profile email offline_access xixo:catalog:read xixo:catalog:write")
+        #expect(items["scope"] == "openid profile email offline_access xixo:catalog:read xixo:catalog:write xixo:settings:read xixo:settings:write")
     }
 
     @Test func anAddressThatIsNotAXixoSaysSo() async {

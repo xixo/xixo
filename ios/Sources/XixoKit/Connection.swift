@@ -57,7 +57,8 @@ public actor Connection {
     }
 
     public func account() async -> Account {
-        await session.account
+        _ = await session.introduce()
+        return await session.account
     }
 
     public func send(_ path: String, method: String = "GET", body: Data? = nil, contentType: String? = nil,
