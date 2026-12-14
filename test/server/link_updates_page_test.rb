@@ -4,7 +4,6 @@ require_relative "../support/machines"
 class LinkUpdatesPageTest < ActionDispatch::IntegrationTest
   include Machines
 
-  SHIPPED = Resource::Machine::Downloads.version
   OLD = Digest::SHA256.hexdigest("old binary")
   UPDATES = "{ linkUpdates { release protocol rollout { phase version firstMachines { os resource { key } } } machines { key machine { updateState protocol } } } }".freeze
   REQUEST = <<~GQL.freeze
@@ -19,9 +18,10 @@ class LinkUpdatesPageTest < ActionDispatch::IntegrationTest
     @binaries = Dir.mktmpdir
     File.binwrite(File.join(@binaries, "xixo-link-linux-arm64"), "linux binary")
     listed = [ { "name" => "xixo-link-linux-arm64", "sha256" => Digest::SHA256.hexdigest("linux binary") } ]
-    File.write(File.join(@binaries, "release.json"), { "version" => SHIPPED, "serial" => 1234, "protocol" => 1, "files" => listed }.to_json)
+    File.write(File.join(@binaries, "release.json"), { "version" => shipped, "serial" => 1234, "protocol" => 1, "files" => listed }.to_json)
     File.write(File.join(@binaries, "release.sigstore.json"), "{}")
     ENV["XIXO_LINK_DIR"] = @binaries
+    @shipped = Resource::Machine::Downloads.version
     @machine = machine_on(@tenant, key: "box")
     Tenant.switch(@tenant) do
       @machine.update!(details: @machine.details.merge("machine" => @machine.machine.merge(
@@ -39,7 +39,7 @@ class LinkUpdatesPageTest < ActionDispatch::IntegrationTest
   test "an administrator sees the rollout and where each machine stands, and a member sees nothing" do
     held = graphql(Grant::SCOPES, UPDATES).dig("data", "linkUpdates")
 
-    assert_equal [ SHIPPED, 1, "waiting_for_server", SHIPPED ], [ held["release"], held["protocol"], held.dig("rollout", "phase"), held.dig("rollout", "version") ]
+    assert_equal [ shipped, 1, "waiting_for_server", shipped ], [ held["release"], held["protocol"], held.dig("rollout", "phase"), held.dig("rollout", "version") ]
     assert_equal [ { "key" => "box", "machine" => { "updateState" => "waiting", "protocol" => 1 } } ], held["machines"]
 
     assert_nil graphql(Grant::SIGN_IN, UPDATES).dig("data", "linkUpdates")
@@ -49,7 +49,7 @@ class LinkUpdatesPageTest < ActionDispatch::IntegrationTest
     stream = LinkChannel.broadcasting_for(@machine)
 
     graphql(Grant::SCOPES, REQUEST, id: @machine.id, action: "update_now")
-    assert_equal [ SHIPPED ], heard(stream, "update").map { |held| held["version"] }
+    assert_equal [ shipped ], heard(stream, "update").map { |held| held["version"] }
 
     held = graphql(Grant::SCOPES, REQUEST, id: @machine.id, action: "first").dig("data", "requestMachineUpdate", "linkUpdates", "rollout")
     assert_equal [ "first", [ { "os" => "linux", "resource" => { "key" => "box" }, "picked" => true } ] ], held.values_at("phase", "firstMachines")
@@ -69,6 +69,8 @@ class LinkUpdatesPageTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+    def shipped = @shipped
 
     def heard(stream, kind)
       ActionCable.server.pubsub.broadcasts(stream).filter_map { |held| JSON.parse(held)[kind] }

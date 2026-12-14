@@ -6,7 +6,6 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
 
   tests LinkChannel
 
-  SHIPPED = Resource::Machine::Downloads.version
   OLD = Digest::SHA256.hexdigest("old binary")
 
   setup do
@@ -18,6 +17,7 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
     File.binwrite(File.join(@binaries, "xixo-link-darwin-arm64"), "mac binary")
     File.binwrite(File.join(@binaries, "mac", "xixo-mac-reader"), "mac reader")
     ENV["XIXO_LINK_DIR"] = @binaries
+    @shipped = Resource::Machine::Downloads.version
   end
 
   teardown do
@@ -26,11 +26,11 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
   end
 
   test "xixo tells an out-of-date link to update to the build it ships, with that build's SHA-256" do
-    assert_match(/\A\d+\.\d+\.\d+\z/, SHIPPED)
+    assert_match(/\A\d+\.\d+\.\d+\z/, shipped)
 
     told = greeted("version" => "0.0.1", "sha256" => OLD, "updates" => "systemd")
 
-    assert_equal [ { "version" => SHIPPED, "sha256" => Digest::SHA256.hexdigest("linux binary") } ],
+    assert_equal [ { "version" => shipped, "sha256" => Digest::SHA256.hexdigest("linux binary") } ],
                  told
     assert_equal OLD, fresh.machine["sha256"]
     assert_equal "systemd", fresh.machine["updates"]
@@ -38,11 +38,11 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
   end
 
   test "a Mac is told the mac reader's SHA-256 too, and is current only when both match" do
-    told = greeted("os" => "darwin", "version" => SHIPPED, "sha256" => Digest::SHA256.hexdigest("mac binary"), "updates" => "self")
+    told = greeted("os" => "darwin", "version" => shipped, "sha256" => Digest::SHA256.hexdigest("mac binary"), "updates" => "self")
 
     assert_equal [ Digest::SHA256.hexdigest("mac reader") ], told.map { |offer| offer["mac_reader"] }
 
-    told = greeted("os" => "darwin", "version" => SHIPPED, "sha256" => Digest::SHA256.hexdigest("mac binary"),
+    told = greeted("os" => "darwin", "version" => shipped, "sha256" => Digest::SHA256.hexdigest("mac binary"),
                    "mac_reader" => Digest::SHA256.hexdigest("mac reader"), "updates" => "self")
 
     assert_empty told
@@ -50,25 +50,25 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
   end
 
   test "an image built from main names its commit after the release" do
-    File.write(File.join(@binaries, "version"), "#{SHIPPED}+1a2b3c4\n")
+    File.write(File.join(@binaries, "version"), "#{shipped}+1a2b3c4\n")
 
-    assert_equal "#{SHIPPED}+1a2b3c4", Resource::Machine::Downloads.version
-    assert_equal "#{Resource::Machine::Downloads::RELEASES}/server-v#{SHIPPED}/xixo-mac-reader", Resource::Machine::Downloads.mac_reader
+    assert_equal "#{shipped}+1a2b3c4", Resource::Machine::Downloads.version
+    assert_equal "#{Resource::Machine::Downloads::RELEASES}/server-v#{shipped}/xixo-mac-reader", Resource::Machine::Downloads.mac_reader
 
-    told = greeted("version" => SHIPPED, "sha256" => OLD, "updates" => "systemd")
+    told = greeted("version" => shipped, "sha256" => OLD, "updates" => "systemd")
 
-    assert_equal [ { "version" => "#{SHIPPED}+1a2b3c4", "sha256" => Digest::SHA256.hexdigest("linux binary") } ],
+    assert_equal [ { "version" => "#{shipped}+1a2b3c4", "sha256" => Digest::SHA256.hexdigest("linux binary") } ],
                  told
   end
 
   test "a version file that names no release is ignored" do
     File.write(File.join(@binaries, "version"), "main\n")
 
-    assert_equal SHIPPED, Resource::Machine::Downloads.version
+    assert_equal shipped, Resource::Machine::Downloads.version
   end
 
   test "a link on the build xixo ships hears nothing" do
-    assert_empty greeted("version" => SHIPPED, "sha256" => Digest::SHA256.hexdigest("linux binary"), "updates" => "systemd")
+    assert_empty greeted("version" => shipped, "sha256" => Digest::SHA256.hexdigest("linux binary"), "updates" => "systemd")
     assert fresh.current?
   end
 
@@ -80,7 +80,7 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
 
   test "an image with a signed release names it in the offer, when the release lists the build offered" do
     listed = { "name" => "xixo-link-linux-arm64", "sha256" => Digest::SHA256.hexdigest("linux binary") }
-    release = { "version" => SHIPPED, "serial" => 1234, "files" => [ listed ] }.to_json
+    release = { "version" => shipped, "serial" => 1234, "files" => [ listed ] }.to_json
     File.write(File.join(@binaries, "release.json"), release)
     File.write(File.join(@binaries, "release.sigstore.json"), "{}")
     everyone!
@@ -89,7 +89,7 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
 
     assert_equal [ Digest::SHA256.hexdigest(release) ], told.map { |offer| offer["release"] }
 
-    File.write(File.join(@binaries, "release.json"), { "version" => SHIPPED, "serial" => 1, "files" => [ listed.merge("sha256" => OLD) ] }.to_json)
+    File.write(File.join(@binaries, "release.json"), { "version" => shipped, "serial" => 1, "files" => [ listed.merge("sha256" => OLD) ] }.to_json)
     everyone!
     told = greeted("version" => "0.0.1", "sha256" => OLD, "updates" => "systemd")
 
@@ -122,11 +122,11 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
     Tenant.switch(@tenant) { fresh.set_updates!(true) }
 
     told = ActionCable.server.pubsub.broadcasts(stream).map { |held| JSON.parse(held) }
-    assert_equal [ SHIPPED ], told.filter_map { |held| held.dig("update", "version") }
+    assert_equal [ shipped ], told.filter_map { |held| held.dig("update", "version") }
   end
 
   test "a link from before updates names no build, so xixo cannot say it is current even at the same version" do
-    assert_empty greeted("version" => SHIPPED)
+    assert_empty greeted("version" => shipped)
     assert_nil fresh.current?
     assert_not fresh.updates_itself?
   end
@@ -178,7 +178,7 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
   end
 
   test "a link reports what came of the last update, and xixo keeps the failure and counts the arrival" do
-    failed = { "version" => SHIPPED, "sha256" => Digest::SHA256.hexdigest("linux binary"), "ok" => false,
+    failed = { "version" => shipped, "sha256" => Digest::SHA256.hexdigest("linux binary"), "ok" => false,
                "error" => "it did not connect", "at" => "2026-10-31T12:00:00Z" }
 
     greeted("version" => "0.0.1", "sha256" => OLD, "updates" => "systemd", "update_result" => failed)
@@ -190,7 +190,7 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
     greeted("version" => "0.0.1", "sha256" => OLD, "updates" => "systemd", "update_result" => failed)
     Tenant.switch(@tenant) { assert_equal 1, AuditEvent.where(action: "link_update_failed").count }
 
-    greeted("version" => SHIPPED, "sha256" => Digest::SHA256.hexdigest("linux binary"), "updates" => "systemd")
+    greeted("version" => shipped, "sha256" => Digest::SHA256.hexdigest("linux binary"), "updates" => "systemd")
 
     assert_equal 1, fresh.updates_done
     assert_in_delta Time.current, fresh.last_updated_at, 5
@@ -201,15 +201,17 @@ class LinkUpdatesTest < ActionCable::Channel::TestCase
     assert_nil fresh.last_rollback
     assert_equal failed["at"], fresh.details.dig("rollback", "at")
 
-    greeted("version" => SHIPPED, "sha256" => Digest::SHA256.hexdigest("linux binary"), "updates" => "systemd", "update_result" => failed)
+    greeted("version" => shipped, "sha256" => Digest::SHA256.hexdigest("linux binary"), "updates" => "systemd", "update_result" => failed)
     Tenant.switch(@tenant) { assert_equal 1, AuditEvent.where(action: "link_update_failed").count }
   end
 
   private
 
+    def shipped = @shipped
+
     def release!
       listed = { "name" => "xixo-link-linux-arm64", "sha256" => Digest::SHA256.hexdigest("linux binary"), "os" => "linux", "arch" => "arm64", "role" => "binary", "size" => 12 }
-      File.write(File.join(@binaries, "release.json"), { "version" => SHIPPED, "serial" => 1234, "protocol" => 1, "files" => [ listed ] }.to_json)
+      File.write(File.join(@binaries, "release.json"), { "version" => shipped, "serial" => 1234, "protocol" => 1, "files" => [ listed ] }.to_json)
       File.write(File.join(@binaries, "release.sigstore.json"), "{}")
     end
 
