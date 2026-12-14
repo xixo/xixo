@@ -35,6 +35,25 @@ func TestLimitedStopsAProgramPastItsDeadline(t *testing.T) {
 	}
 }
 
+func TestLimitedDoesNotWaitOnAChildTheProgramLeftBehind(t *testing.T) {
+	defer func(held time.Duration) { waitDelay = held }(waitDelay)
+	waitDelay = 200 * time.Millisecond
+	started := time.Now()
+
+	out, err := Limited{}.Run(context.Background(), time.Minute, "sh", "-c", "echo done; sleep 30 & exit 0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if strings.TrimSpace(string(out)) != "done" {
+		t.Fatalf("got %q", out)
+	}
+
+	if time.Since(started) > 5*time.Second {
+		t.Fatal("the run waited for a child the program left behind")
+	}
+}
+
 func TestLimitedCapsMemory(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("only Linux honors a data limit")

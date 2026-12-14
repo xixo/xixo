@@ -49,6 +49,7 @@ type Hello struct {
 	Writable []string `json:"writable"`
 	Details  About    `json:"details"`
 	Lend     bool     `json:"lend"`
+	Starts   bool     `json:"starts"`
 	Warnings []string `json:"warnings"`
 }
 

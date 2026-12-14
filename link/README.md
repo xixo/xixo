@@ -398,13 +398,21 @@ xixo link keeps two queues, so a slow extraction never holds up a quick request:
 A request that finds its queue full is refused at once with an error that says
 xixo link is busy. xixo then asks again later.
 
+When an extraction leaves its queue and begins, xixo link sends
+`{"request": "<request>"}` as `started`. `hello` says `"starts": true`, and
+xixo waits one minute for that start before it parks the analysis and asks
+again later, so a request lost between two connections, or held behind long
+work, does not keep an analysis slot for the whole wait.
+
 xixo gives each request a deadline, as `within`, in seconds. xixo link stops a
 request when its deadline passes, whether the request is still waiting or
-already running. When xixo gives up on a request before then, it sends
-`{"cancel": "<request>"}`, and xixo link stops that request too. A stopped
-request ends its programs, removes its work folder, sends no reply, and frees
-its place in the queue. A cancel for a request xixo link does not hold changes
-nothing.
+already running, and refuses it with an error that says so. When xixo gives up
+on a request before then, it sends `{"cancel": "<request>"}`, and xixo link
+stops that request too, with no reply. A stopped request ends its programs,
+removes its work folder, and frees its place in the queue. Every request xixo
+link takes is answered once, with a reply or a refusal, even when the program
+it ran was stopped, a tool was missing, or the extractor failed inside xixo
+link. A cancel for a request xixo link does not hold changes nothing.
 
 ### Hashing
 

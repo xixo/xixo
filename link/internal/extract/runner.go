@@ -32,6 +32,7 @@ var ProgramMemory = map[string]uint64{
 var (
 	ErrStopped = errors.New("the program ran past its deadline and was stopped")
 	ErrBudget  = errors.New("the extraction wrote more than its work folder holds, so the program was stopped")
+	waitDelay  = 5 * time.Second
 )
 
 const limitScript = `want=$1; files=$2; strict=$3; shift 3; ` +
@@ -201,9 +202,12 @@ func (l Limited) RunTo(ctx context.Context, limit time.Duration, stdout io.Write
 		command.ExtraFiles = inherited
 	}
 
+	command.WaitDelay = waitDelay
+
 	if err := command.Start(); err != nil {
 		return err
 	}
+	defer func() { _ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL) }()
 
 	done := make(chan error, 1)
 	go func() { done <- command.Wait() }()
@@ -214,25 +218,30 @@ func (l Limited) RunTo(ctx context.Context, limit time.Duration, stdout io.Write
 	for {
 		select {
 		case err := <-done:
-			if err != nil {
+			if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 				return fmt.Errorf("%s failed: %w: %s", program, err, bytes.TrimSpace(stderr.Bytes()))
 			}
 
 			return nil
 		case <-ticker.C:
 			if l.over() {
-				_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-				<-done
-
-				return fmt.Errorf("%s: %w", program, ErrBudget)
+				return stopped(command, done, fmt.Errorf("%s: %w", program, ErrBudget))
 			}
 		case <-ctx.Done():
-			_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-			<-done
-
-			return fmt.Errorf("%s: %w", program, ErrStopped)
+			return stopped(command, done, fmt.Errorf("%s: %w", program, ErrStopped))
 		}
 	}
+}
+
+func stopped(command *exec.Cmd, done <-chan error, why error) error {
+	_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
+
+	select {
+	case <-done:
+	case <-time.After(2 * waitDelay):
+	}
+
+	return why
 }
 
 func inheriting(file *os.File) ([]*os.File, error) {

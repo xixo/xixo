@@ -3,6 +3,8 @@ package link
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -146,9 +148,17 @@ func TestAQueuedRequestPastItsDeadlineNeverRuns(t *testing.T) {
 		time.Sleep(400 * time.Millisecond)
 		close(release)
 
-		got := gather(socket, 1)
+		got := gather(socket, 2)
 		if _, ok := got.done["first"]; !ok {
 			t.Errorf("the first request was not answered: %v", got.done)
+		}
+
+		if late := got.done["late"]; late["ok"] != false || !strings.Contains(fmt.Sprint(late["error"]), "deadline") {
+			t.Errorf("the late request was not refused for its deadline: %v", late)
+		}
+
+		if got.started["late"] {
+			t.Error("a request that never ran said it started")
 		}
 
 		socket.Close()
@@ -202,6 +212,15 @@ func TestARunningRequestStopsAtItsDeadline(t *testing.T) {
 			t.Error("the work went on past its deadline")
 		}
 
+		got := gather(socket, 1)
+		if slow := got.done["slow"]; slow["ok"] != false || !strings.Contains(fmt.Sprint(slow["error"]), "deadline") {
+			t.Errorf("the stopped extraction was not refused for its deadline: %v", slow)
+		}
+
+		if !got.started["slow"] {
+			t.Error("the extraction did not say it started")
+		}
+
 		socket.Close()
 	})
 
@@ -224,6 +243,58 @@ func TestARunningRequestStopsAtItsDeadline(t *testing.T) {
 
 	if cause := ran.cause("slow"); !errors.Is(cause, ErrLate) {
 		t.Fatalf("the work ended with %v", cause)
+	}
+}
+
+func TestAnExtractorThatFailsInsideStillAnswers(t *testing.T) {
+	folder, _ := shared(t)
+	finished := make(chan struct{})
+
+	cable := fake.NewCable(t, "link-token", "", func(socket *fake.Socket) {
+		defer close(finished)
+
+		socket.Subscribe(identifier)
+		socket.Next()
+		socket.Next()
+
+		socket.Ask(identifier, extraction(folder, "broken", 0))
+
+		got := gather(socket, 1)
+		if broken := got.done["broken"]; broken["ok"] != false || !strings.Contains(fmt.Sprint(broken["error"]), "failed while it ran extract") {
+			t.Errorf("the failed extraction was not refused: %v", broken)
+		}
+
+		socket.Ask(identifier, extraction(folder, "after", 0))
+
+		if after := gather(socket, 1).done["after"]; after["ok"] != true {
+			t.Errorf("the request after the failure was not answered: %v", after)
+		}
+
+		socket.Close()
+	})
+
+	ran := &started{}
+	held, dpop := linkFor(t, cable.URL, folder, time.Now().Add(time.Hour))
+	cable.Thumbprint = dpop.Thumbprint()
+	held.Heavy = 1
+	held.Work = t.TempDir()
+	held.Extract = func(ctx context.Context, in extract.Input) (*extract.Output, error) {
+		ran.add(in.Name)
+		if len(ran.seen()) == 1 {
+			panic("a reader lost its footing")
+		}
+
+		return &extract.Output{Extractor: "text"}, nil
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	held.Session(ctx)
+	<-finished
+
+	if len(held.requests.held) != 0 {
+		t.Fatalf("finished requests are still held: %v", held.requests.held)
 	}
 }
 

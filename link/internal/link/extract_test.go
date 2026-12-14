@@ -53,6 +53,10 @@ func TestAnUploadIsExtractedAndItsFilesComeBackFirst(t *testing.T) {
 			t.Errorf("hello names no readers: %v", hello)
 		}
 
+		if hello["starts"] != true {
+			t.Errorf("hello does not say that xixo link tells when work starts: %v", hello)
+		}
+
 		socket.Next()
 
 		cable.Stage(uploadID, body)
@@ -74,6 +78,10 @@ func TestAnUploadIsExtractedAndItsFilesComeBackFirst(t *testing.T) {
 		}})
 
 		got.done[fileID] = gather(socket, 1).done[fileID]
+
+		if !got.started[extractID] || !got.started[folderID] {
+			t.Errorf("the extractions did not say they started: %v", got.started)
+		}
 
 		steps := got.done[extractID]["result"].(map[string]any)["steps"].(map[string]any)
 		if text := steps["text"].(map[string]any)["result"]; text != string(body) {

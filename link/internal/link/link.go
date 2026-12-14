@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	masks "github.com/masksrb/masks/go"
@@ -105,6 +106,10 @@ type Reply struct {
 	OK      bool   `json:"ok"`
 	Result  any    `json:"result,omitempty"`
 	Error   string `json:"error,omitempty"`
+}
+
+type Begun struct {
+	Request string `json:"request"`
 }
 
 type Chunk struct {
@@ -421,6 +426,7 @@ func (s *session) greet(ctx context.Context) error {
 	hello.Warnings = s.warnings()
 	hello.Writable = s.Folders.Writable()
 	hello.Lend = s.Lend
+	hello.Starts = true
 
 	if err := s.conn.Perform(ctx, "hello", s.greeting(hello)); err != nil {
 		return err
@@ -568,6 +574,7 @@ func (a *Link) take(ctx context.Context, asked *Request) {
 		defer a.work.Done()
 		defer func() { <-held.pending }()
 		defer done()
+		defer a.left(ctx, work, asked)
 
 		select {
 		case held.slots <- struct{}{}:
@@ -584,12 +591,55 @@ func (a *Link) take(ctx context.Context, asked *Request) {
 			return
 		}
 
+		if slow[asked.Verb] {
+			a.started(ctx, asked)
+		}
+
 		a.answer(work, asked)
 
 		if work.Err() != nil {
 			a.gaveUp(ctx, work, asked, "while it ran")
 		}
 	}()
+}
+
+const told = 5 * time.Second
+
+func (a *Link) started(ctx context.Context, asked *Request) {
+	soon, cancel := context.WithTimeout(ctx, told)
+	defer cancel()
+
+	if err := a.wire.perform(soon, "started", Begun{Request: asked.Request}); err != nil {
+		a.Log.Warn("a start did not reach xixo", "request", asked.Request, "error", err)
+	}
+}
+
+func (a *Link) left(ctx, work context.Context, asked *Request) {
+	failed := recover()
+	if failed != nil {
+		a.Log.Error("a request failed inside xixo link", "request", asked.Request, "verb", asked.Verb, "panic", failed)
+	}
+
+	cause := context.Cause(work)
+	if ctx.Err() != nil || errors.Is(cause, ErrDropped) || a.requests.replied(asked.Request) {
+		return
+	}
+
+	var why error
+
+	switch {
+	case failed != nil:
+		why = fmt.Errorf("xixo link failed while it ran %s: %v", asked.Verb, failed)
+	case cause != nil:
+		why = fmt.Errorf("xixo link stopped %s: %w", asked.Verb, cause)
+	default:
+		why = fmt.Errorf("xixo link ran %s and said nothing", asked.Verb)
+	}
+
+	soon, cancel := context.WithTimeout(ctx, told)
+	defer cancel()
+
+	a.refuse(soon, asked.Request, why)
 }
 
 func (a *Link) laneFor(verb string) lane {
@@ -614,7 +664,34 @@ func (a *Link) gaveUp(ctx context.Context, work context.Context, asked *Request,
 
 type requests struct {
 	lock sync.Mutex
-	held map[string]context.CancelCauseFunc
+	held map[string]*tracked
+}
+
+type tracked struct {
+	cancel   context.CancelCauseFunc
+	answered atomic.Bool
+}
+
+func (o *requests) answered(request string) bool {
+	held := o.tracking(request)
+	if held == nil {
+		return true
+	}
+
+	return !held.answered.Swap(true)
+}
+
+func (o *requests) replied(request string) bool {
+	held := o.tracking(request)
+
+	return held != nil && held.answered.Load()
+}
+
+func (o *requests) tracking(request string) *tracked {
+	o.lock.Lock()
+	defer o.lock.Unlock()
+
+	return o.held[request]
 }
 
 func (o *requests) start(ctx context.Context, asked *Request) (context.Context, func()) {
@@ -633,9 +710,9 @@ func (o *requests) start(ctx context.Context, asked *Request) (context.Context, 
 
 	o.lock.Lock()
 	if o.held == nil {
-		o.held = map[string]context.CancelCauseFunc{}
+		o.held = map[string]*tracked{}
 	}
-	o.held[asked.Request] = cancel
+	o.held[asked.Request] = &tracked{cancel: cancel}
 	o.lock.Unlock()
 
 	return work, func() {
@@ -648,12 +725,8 @@ func (o *requests) start(ctx context.Context, asked *Request) (context.Context, 
 }
 
 func (o *requests) drop(request string) {
-	o.lock.Lock()
-	cancel := o.held[request]
-	o.lock.Unlock()
-
-	if cancel != nil {
-		cancel(ErrDropped)
+	if held := o.tracking(request); held != nil {
+		held.cancel(ErrDropped)
 	}
 }
 
@@ -853,7 +926,7 @@ func (a *Link) read(ctx context.Context, request string, wanted Read) {
 }
 
 func (a *Link) reply(ctx context.Context, request string, result any) {
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || !a.requests.answered(request) {
 		return
 	}
 
@@ -863,7 +936,7 @@ func (a *Link) reply(ctx context.Context, request string, result any) {
 }
 
 func (a *Link) refuse(ctx context.Context, request string, err error) {
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || !a.requests.answered(request) {
 		return
 	}
 

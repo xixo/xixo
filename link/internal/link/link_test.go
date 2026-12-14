@@ -70,13 +70,14 @@ func linkFor(t *testing.T, xixo, folder string, expiry time.Time) (*Link, *masks
 }
 
 type replies struct {
-	chunks map[string][]byte
-	seqs   map[string]int
-	done   map[string]map[string]any
+	chunks  map[string][]byte
+	seqs    map[string]int
+	done    map[string]map[string]any
+	started map[string]bool
 }
 
 func gather(socket *fake.Socket, want int) *replies {
-	held := &replies{chunks: map[string][]byte{}, seqs: map[string]int{}, done: map[string]map[string]any{}}
+	held := &replies{chunks: map[string][]byte{}, seqs: map[string]int{}, done: map[string]map[string]any{}, started: map[string]bool{}}
 
 	for len(held.done) < want {
 		command, data := socket.Next()
@@ -107,6 +108,8 @@ func gather(socket *fake.Socket, want int) *replies {
 			held.chunks[request] = append(held.chunks[request], decoded...)
 		case "reply":
 			held.done[request] = data
+		case "started":
+			held.started[request] = true
 		case "health":
 		default:
 			socket.Fail("unexpected action %v", data["action"])
@@ -457,8 +460,7 @@ func TestAFullQueueAnswersBusy(t *testing.T) {
 			}})
 		}
 
-		command, data := socket.Next()
-		if command.Command != "message" || data["request"] != "three" || data["ok"] != false || !strings.Contains(data["error"].(string), "busy") {
+		if data := gather(socket, 1).done["three"]; data == nil || data["ok"] != false || !strings.Contains(data["error"].(string), "busy") {
 			t.Errorf("the request past the queue was answered %v", data)
 		}
 
