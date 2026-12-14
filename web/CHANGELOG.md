@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/xixo/xixo/compare/client-v0.11.0...client-v0.12.0) (2026-12-14)
+
+
+### Features
+
+* **server:** big files land on the machine chosen for them, and reach it without passing through the database ([7f0716d](https://github.com/xixo/xixo/commit/7f0716df50f47fb8e1b2265f49ecd96f060497e5))
+
 ## [0.11.0](https://github.com/xixo/xixo/compare/client-v0.10.0...client-v0.11.0) (2026-12-07)
 
 
