@@ -1,7 +1,7 @@
 import { Button, Loader, Tooltip } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import type { Account } from '@masks/client'
-import { IconLink, IconSearch } from '@tabler/icons-react'
+import { IconChecklist, IconLink, IconSearch } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Link,
@@ -30,6 +30,7 @@ import { Resources } from './Resources'
 import { SayProvider } from './Say'
 import { Settings, SignedIn } from './Settings'
 import { Shared } from './Shared'
+import { Todos } from './Todos'
 import { UploadsProvider } from './Uploads'
 
 const BEAT = 2100
@@ -180,6 +181,16 @@ function Shell({
         <Hunt />
 
         <div className="head-end">
+          <Tooltip label="To do" openDelay={400}>
+            <Link
+              to="/todos"
+              className="head-icon"
+              aria-label="To do"
+              aria-current={location.pathname === '/todos' ? 'page' : undefined}
+            >
+              <IconChecklist size={20} stroke={1.7} />
+            </Link>
+          </Tooltip>
           <Tooltip label={who} openDelay={400}>
             <Link
               to="/settings"
@@ -203,6 +214,7 @@ function Shell({
           <Routes>
             <Route path="/" element={<Catalog />} />
             <Route path="/items/:id" element={<ItemDetail />} />
+            <Route path="/todos" element={<Todos />} />
             <Route path="/settings" element={<Settings />}>
               <Route index element={<Navigate to="account" replace />} />
               <Route

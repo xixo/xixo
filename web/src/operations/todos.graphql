@@ -1,0 +1,75 @@
+fragment TodoFields on Todo {
+  id
+  text
+  dueOn
+  done
+  madeBy
+  listId
+  source {
+    id
+    key
+    title
+  }
+}
+
+query TodoLists {
+  todoLists {
+    id
+    title
+    inbox
+    openCount
+    todos {
+      ...TodoFields
+    }
+  }
+}
+
+mutation AddTodo($text: String!, $listId: ID, $dueOn: ISO8601Date) {
+  addTodo(input: { text: $text, listId: $listId, dueOn: $dueOn }) {
+    todo {
+      ...TodoFields
+    }
+  }
+}
+
+mutation CheckTodo($id: ID!, $done: Boolean!) {
+  changeTodo(input: { id: $id, done: $done }) {
+    todo {
+      ...TodoFields
+    }
+  }
+}
+
+mutation ChangeTodo(
+  $id: ID!
+  $text: String!
+  $dueOn: ISO8601Date
+  $listId: ID
+) {
+  changeTodo(input: { id: $id, text: $text, dueOn: $dueOn, listId: $listId }) {
+    todo {
+      ...TodoFields
+    }
+  }
+}
+
+mutation RemoveTodo($id: ID!) {
+  removeTodo(input: { id: $id }) {
+    id
+  }
+}
+
+mutation SaveTodoList($id: ID, $title: String!) {
+  saveTodoList(input: { id: $id, title: $title }) {
+    list {
+      id
+      title
+    }
+  }
+}
+
+mutation RemoveTodoList($id: ID!) {
+  removeTodoList(input: { id: $id }) {
+    id
+  }
+}

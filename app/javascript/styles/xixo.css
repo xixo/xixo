@@ -4628,3 +4628,246 @@ a.tag:hover {
   background: var(--lifted);
   box-shadow: 0 0 0 1.5px var(--line);
 }
+
+.todos {
+  display: grid;
+  gap: var(--s6);
+  max-width: 62ch;
+}
+
+.todos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+.todos-note {
+  margin: var(--s2) 0 0;
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.todo-list {
+  display: grid;
+  gap: var(--s2);
+}
+
+.todo-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.todo-list-head[data-hidden="true"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.todo-list-title {
+  margin: 0;
+  color: var(--bright);
+  font-size: var(--t-lead);
+  font-weight: 650;
+}
+
+.todo-list-menu {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.todo-list-menu:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.todo-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.todo-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.todo-check {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--void);
+}
+
+.todo-check input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border: 1.5px solid var(--edge);
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+
+.todo-check input:hover {
+  border-color: var(--accent);
+}
+
+.todo-check input:checked {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+.todo-check-mark {
+  position: relative;
+  pointer-events: none;
+}
+
+.todo-copy {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  flex: 1;
+}
+
+.todo-text {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.todo-row[data-done="true"] .todo-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.todo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.todo-due,
+.todo-source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.todo-due[data-late="true"] {
+  color: var(--bad);
+}
+
+.todo-source {
+  color: var(--muted);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-source:hover {
+  color: var(--accent);
+}
+
+.todo-add {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  color: var(--accent);
+}
+
+.todo-add input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s1) 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.todo-add input::placeholder {
+  color: var(--muted);
+}
+
+.todo-add input:focus {
+  outline: none;
+}
+
+.todo-edit {
+  display: grid;
+  gap: var(--s3);
+  flex: 1;
+}
+
+.todo-edit-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+
+.todo-edit-actions,
+.todo-naming {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+}
+
+.todo-naming .mantine-TextInput-root {
+  flex: 1;
+}
+
+.todo-done-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.todo-done-toggle:hover {
+  color: var(--text);
+}
+
+.todo-done .todo-rows {
+  margin-top: var(--s2);
+}
+
+@media (max-width: 560px) {
+  .todo-edit-line {
+    grid-template-columns: 1fr;
+  }
+}
