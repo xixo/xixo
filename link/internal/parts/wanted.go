@@ -59,8 +59,8 @@ func ReadWanted(path string) (*Wanted, error) {
 		return nil, err
 	}
 
-	if held.Settings.Port <= 0 || held.Settings.Port > 65535 {
-		held.Settings.Port = DefaultPort
+	if held.Settings.Port < 0 || held.Settings.Port > 65535 {
+		held.Settings.Port = 0
 	}
 
 	return held, nil

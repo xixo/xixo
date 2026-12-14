@@ -199,6 +199,7 @@ func TestLinuxInstallKeepsTheReleaseRendersItsUnitsAndInstallsItsPackages(t *tes
 		"systemctl enable --quiet xixo-link",
 		"systemctl enable --now --quiet xixo-link-update.path xixo-link-update.timer",
 		"systemctl enable --now --quiet xixo-link-part@models.path",
+		"systemctl enable --now --quiet xixo-link-part@transcription.path",
 		"env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -q update",
 		"env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -q install -y --no-install-recommends -- poppler-utils ffmpeg",
 	}

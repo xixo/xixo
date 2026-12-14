@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/xixo/xixo/link/internal/machine"
@@ -18,26 +19,30 @@ import (
 
 const (
 	MostRelayed       = 20 << 20
+	MostRelayedUpload = 64 << 20
 	MostRelayReply    = 3<<20 + 512<<10
 	RelayedWithin     = 120 * time.Second
 	MostRelayedWithin = 900 * time.Second
+	relayedForm       = "multipart/form-data"
 )
 
 var (
-	ErrRelayPort = errors.New("xixo link passes on only to the port of a model server it knows")
-	ErrRelayPath = errors.New("xixo link passes on only what xixo asks a model server: its models, chat, completions, and embeddings")
-	ErrRelaySize = fmt.Errorf("a request passed on to a model server holds at most %d bytes", MostRelayed)
+	ErrRelayPort   = errors.New("xixo link passes on only to the port of a model server it knows")
+	ErrRelayPath   = errors.New("xixo link passes on only what xixo asks a model server: its models, chat, completions, embeddings, and transcriptions")
+	ErrRelaySize   = fmt.Errorf("a request passed on to a model server holds at most %d bytes", MostRelayed)
+	ErrRelayUpload = fmt.Errorf("a request passed on from an upload is a form of at most %d bytes, and carries no body of its own", MostRelayedUpload)
 )
 
 var relayedPaths = map[string]string{
-	"/v1/models":           http.MethodGet,
-	"/v1/chat/completions": http.MethodPost,
-	"/v1/completions":      http.MethodPost,
-	"/v1/embeddings":       http.MethodPost,
-	"/api/ps":              http.MethodGet,
-	"/api/tags":            http.MethodGet,
-	"/api/version":         http.MethodGet,
-	"/api/show":            http.MethodPost,
+	"/v1/models":               http.MethodGet,
+	"/v1/chat/completions":     http.MethodPost,
+	"/v1/completions":          http.MethodPost,
+	"/v1/embeddings":           http.MethodPost,
+	"/v1/audio/transcriptions": http.MethodPost,
+	"/api/ps":                  http.MethodGet,
+	"/api/tags":                http.MethodGet,
+	"/api/version":             http.MethodGet,
+	"/api/show":                http.MethodPost,
 }
 
 type Relayed struct {
@@ -45,6 +50,9 @@ type Relayed struct {
 	Method        string `json:"method"`
 	Path          string `json:"path"`
 	Body          string `json:"body,omitempty"`
+	Upload        string `json:"upload,omitempty"`
+	Size          int64  `json:"size,omitempty"`
+	ContentType   string `json:"content_type,omitempty"`
 	Authorization string `json:"authorization,omitempty"`
 	Within        int    `json:"within,omitempty"`
 }
@@ -107,6 +115,11 @@ func (a *Link) relay(ctx context.Context, raw json.RawMessage) (any, error) {
 		return nil, ErrRelaySize
 	}
 
+	if wanted.Upload != "" && (wanted.Body != "" || wanted.Method != http.MethodPost || wanted.Size < 1 ||
+		wanted.Size > MostRelayedUpload || !strings.HasPrefix(wanted.ContentType, relayedForm)) {
+		return nil, ErrRelayUpload
+	}
+
 	within := RelayedWithin
 	if wanted.Within > 0 {
 		within = min(time.Duration(wanted.Within)*time.Second, MostRelayedWithin)
@@ -120,13 +133,28 @@ func (a *Link) relay(ctx context.Context, raw json.RawMessage) (any, error) {
 		sent = bytes.NewReader([]byte(wanted.Body))
 	}
 
+	if wanted.Upload != "" {
+		fetched, err := a.upload(ctx, wanted.Upload, wanted.Size)
+		if err != nil {
+			return nil, err
+		}
+		defer fetched.Body.Close()
+
+		sent = io.LimitReader(fetched.Body, wanted.Size)
+	}
+
 	request, err := http.NewRequestWithContext(ctx, wanted.Method, "http://127.0.0.1:"+strconv.Itoa(wanted.Port)+wanted.Path, sent)
 	if err != nil {
 		return nil, err
 	}
 
 	request.Header.Set("User-Agent", "xixo-link")
-	if wanted.Method == http.MethodPost {
+
+	switch {
+	case wanted.Upload != "":
+		request.ContentLength = wanted.Size
+		request.Header.Set("Content-Type", wanted.ContentType)
+	case wanted.Method == http.MethodPost:
 		request.Header.Set("Content-Type", "application/json")
 	}
 

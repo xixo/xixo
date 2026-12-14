@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -36,7 +37,12 @@ func TestMain(m *testing.M) {
 }
 
 func fakePart() {
-	listener, err := net.Listen("tcp", strings.TrimPrefix(os.Getenv("OLLAMA_HOST"), "http://"))
+	address := os.Getenv("XIXO_FAKE_LISTEN")
+	if address == "" {
+		address = strings.TrimPrefix(os.Getenv("OLLAMA_HOST"), "http://")
+	}
+
+	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		os.Exit(2)
 	}
@@ -48,6 +54,7 @@ func fakePart() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/version", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"version":"fake"}`) })
+	mux.HandleFunc("/v1/health", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"status":"ok"}`) })
 	mux.HandleFunc("/api/pull", func(w http.ResponseWriter, r *http.Request) {
 		asked := map[string]any{}
 		json.NewDecoder(r.Body).Decode(&asked)
@@ -98,7 +105,7 @@ func archived(t *testing.T, kind string, files map[string]string) ([]byte, strin
 		}
 
 		mode := int64(0o644)
-		if strings.HasSuffix(name, "/ollama") || name == "ollama" {
+		if strings.HasSuffix(name, "/ollama") || name == "ollama" || name == "whisper-server" {
 			mode = 0o755
 		}
 
@@ -219,7 +226,8 @@ func fakeRunner(t *testing.T, mode string) (*Runner, Build, string) {
 	server := serving(t, body, true)
 	root := t.TempDir()
 	build := Build{URL: server.URL, SHA256: sum, Archive: ArchiveGzip, Command: "ollama"}
-	recipe := Recipe{Name: "models", Version: "1.0.0", Health: "/api/version", Args: []string{"serve"}, Builds: map[string]Build{}}
+	recipe := Recipe{Name: "models", Version: "1.0.0", Health: "/api/version", Port: DefaultPort, Args: []string{"serve"},
+		Env: []string{"OLLAMA_HOST=127.0.0.1:{port}"}, Builds: map[string]Build{}}
 
 	for _, system := range []string{"linux-amd64", "linux-arm64", "darwin-arm64", "darwin-amd64"} {
 		recipe.Builds[system] = build
@@ -396,5 +404,150 @@ func TestAPartStartedByAnOlderLinkStartsAgain(t *testing.T) {
 
 	if err := held.Run(context.Background()); err != nil || statusOf(t, held).State != StateStopped {
 		t.Fatalf("an unwanted part: %v %+v", err, statusOf(t, held))
+	}
+}
+
+func TestAPartThatLoadsAModelFetchesItFirstAndNamesItOnTheCommandLine(t *testing.T) {
+	body, sum := archived(t, ArchiveGzip, map[string]string{"whisper-server": "not run"})
+	builds := serving(t, body, true)
+	model := bytes.Repeat([]byte("ggml"), 5000)
+	modelSum := sha256.Sum256(model)
+	models := serving(t, model, true)
+	root := t.TempDir()
+	build := Build{URL: builds.URL, SHA256: sum, Archive: ArchiveGzip, Command: "whisper-server"}
+	recipe := Recipe{
+		Name: Transcription, Kind: "whisper", Version: "1.0.0", Health: "/v1/health", Port: TranscriptionPort,
+		Args:   []string{"--port", "{port}", "--model", "{model}", "--threads", "{threads}"},
+		Builds: map[string]Build{},
+		Models: map[string]Model{"ggml-tiny.bin": {URL: models.URL, SHA256: hex.EncodeToString(modelSum[:]), Size: int64(len(model))}},
+	}
+
+	for _, system := range []string{"linux-amd64", "linux-arm64", "darwin-arm64", "darwin-amd64"} {
+		recipe.Builds[system] = build
+	}
+
+	ran := filepath.Join(root, "ran.json")
+	held := &Runner{
+		Recipe:   recipe,
+		Releases: filepath.Join(root, "releases"),
+		Wanted:   filepath.Join(root, "wanted.json"),
+		State:    filepath.Join(root, "state"),
+		Status:   filepath.Join(root, "status.json"),
+		Client:   builds.Client(),
+		Fetcher:  models.Client(),
+		Watching: 50 * time.Millisecond,
+		Command: func(ctx context.Context, program string, args, env []string) *exec.Cmd {
+			raw, _ := json.Marshal(map[string]any{"program": program, "args": args})
+			os.WriteFile(ran, raw, 0o644)
+
+			port := ""
+			for index, arg := range args {
+				if arg == "--port" && index+1 < len(args) {
+					port = args[index+1]
+				}
+			}
+
+			command := exec.CommandContext(ctx, os.Args[0], "-test.run=TestMain")
+			command.Env = append(env, "XIXO_FAKE_PART=ok", "XIXO_FAKE_LISTEN=127.0.0.1:"+port)
+			command.Cancel = func() error { return command.Process.Signal(os.Interrupt) }
+			command.WaitDelay = Stopping
+
+			return command
+		},
+	}
+
+	port := freePort(t)
+	WriteWanted(held.Wanted, Wanted{Version: "1.0.0", Settings: Settings{Port: port, Models: []string{"ggml-tiny.bin"}}})
+
+	finished := make(chan error, 1)
+	go func() { finished <- held.Run(context.Background()) }()
+
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		status, _ := ReadStatus(held.Status)
+		if status.State == StateRunning {
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("status %+v", status)
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	status := statusOf(t, held)
+	want := []Pull{{Model: "ggml-tiny.bin", Done: int64(len(model)), Total: int64(len(model)), Ready: true}}
+	if status.Port != port || len(status.Pulls) != 1 || status.Pulls[0] != want[0] {
+		t.Fatalf("status %+v", status)
+	}
+
+	kept := filepath.Join(held.State, ModelsDir, "ggml-tiny.bin")
+	if got, err := os.ReadFile(kept); err != nil || !bytes.Equal(got, model) {
+		t.Fatalf("model %d bytes, %v", len(got), err)
+	}
+
+	told := struct {
+		Program string   `json:"program"`
+		Args    []string `json:"args"`
+	}{}
+	raw, _ := os.ReadFile(ran)
+	json.Unmarshal(raw, &told)
+
+	if told.Program != filepath.Join(held.Releases, "1.0.0", "whisper-server") {
+		t.Fatalf("ran %q", told.Program)
+	}
+
+	if strings.Join(told.Args, " ") != "--port "+strconv.Itoa(port)+" --model "+kept+" --threads "+strconv.Itoa(min(runtime.NumCPU(), MostThreads)) {
+		t.Fatalf("args %q", told.Args)
+	}
+
+	Unwant(held.Wanted)
+
+	select {
+	case err := <-finished:
+		if err != nil {
+			t.Fatalf("run ended with %v", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the part did not stop once unwanted")
+	}
+
+	WriteWanted(held.Wanted, Wanted{Version: "1.0.0", Settings: Settings{Port: port, Models: []string{"ggml-unknown.bin"}}})
+	if err := held.Run(context.Background()); !errors.Is(err, ErrNoModel) {
+		t.Fatalf("a model the recipe lacks: %v", err)
+	}
+
+	if status := statusOf(t, held); status.State != StateFailed || !strings.Contains(status.Warning, "ggml-unknown.bin") {
+		t.Fatalf("status %+v", status)
+	}
+}
+
+func TestEveryRecipeFillsItsCommandFromTheSettings(t *testing.T) {
+	args := Recipes[Transcription].arguments(Settings{Port: 4242}, "/state", "/state/models/ggml-small-q8_0.bin")
+	if strings.Join(args, " ") != "--host 127.0.0.1 --port 4242 --model /state/models/ggml-small-q8_0.bin --threads "+strconv.Itoa(min(runtime.NumCPU(), MostThreads))+" --request-path /v1 --inference-path /audio/transcriptions" {
+		t.Fatalf("whisper args %q", args)
+	}
+
+	env := Recipes[Models].environment(Settings{Port: 11440}, "/state", "")
+	if strings.Join(env, " ") != "OLLAMA_HOST=127.0.0.1:11440 OLLAMA_MODELS=/state/models OLLAMA_ORIGINS=http://127.0.0.1,http://localhost" {
+		t.Fatalf("ollama env %q", env)
+	}
+
+	name, model, err := Recipes[Transcription].ModelFor(Settings{Models: []string{"ggml-small-q8_0.bin"}})
+	if err != nil || name != "ggml-small-q8_0.bin" || model.Size == 0 || len(model.SHA256) != 64 {
+		t.Fatalf("model %q %+v %v", name, model, err)
+	}
+
+	if _, _, err := Recipes[Models].ModelFor(Settings{Models: []string{"qwen3:8b"}}); !errors.Is(err, ErrNoModel) {
+		t.Fatalf("ollama loads nothing before it starts: %v", err)
+	}
+
+	if Recipes[Models].Loads() || !Recipes[Transcription].Loads() {
+		t.Fatal("only the transcription part loads a model before it starts")
+	}
+
+	if strings.Join(Known(), " ") != "models transcription" {
+		t.Fatalf("known %v", Known())
 	}
 }

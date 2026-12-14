@@ -222,6 +222,7 @@ func TestTheUpdaterInstallsAStagedReleaseThatConnects(t *testing.T) {
 		"systemctl daemon-reload", "systemctl restart xixo-link",
 		"systemctl enable --now --quiet xixo-link-update.path xixo-link-update.timer",
 		"systemctl enable --now --quiet xixo-link-part@models.path",
+		"systemctl enable --now --quiet xixo-link-part@transcription.path",
 		"systemctl start --no-block xixo-link-packages.service",
 	} {
 		if !held.ranLine(want) {

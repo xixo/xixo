@@ -18,9 +18,12 @@ import (
 
 const Scope = "xixo:link"
 
-const PartModels = "models"
+const (
+	PartModels        = "models"
+	PartTranscription = "transcription"
+)
 
-var Parts = []string{PartModels}
+var Parts = []string{PartModels, PartTranscription}
 
 type Config struct {
 	Xixo     string           `json:"xixo"`

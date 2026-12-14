@@ -81,7 +81,7 @@ xixo cannot cross:
 | Key | Allows | Left out |
 | --- | --- | --- |
 | `lend` | xixo reading the bytes of a shared file, for a download, a preview, or an extraction on another machine | allowed |
-| `parts` | the parts named, out of `models` | all of them |
+| `parts` | the parts named, out of `models` and `transcription` | all of them |
 | `writable_from_xixo` | an operator asking from xixo that a shared folder be shared writable, or read-only again | allowed |
 
 ```json
@@ -104,25 +104,37 @@ from starting.
 
 A part is a program xixo link installs, runs, and checks for xixo, from a
 recipe compiled into xixo link: the build's address and SHA-256 for each
-system and processor, the command, and the health check. The first part is
-`models`, which runs Ollama 0.40.6.
+system and processor, the command, the health check, and any model file the
+program loads.
+
+| Part | Runs | Listens on | Health | Models |
+| --- | --- | --- | --- | --- |
+| `models` | Ollama 0.40.6 | 11440 | `GET /api/version` | pulled through Ollama after it starts |
+| `transcription` | whisper.cpp's `whisper-server` 1.9.6, built by the `whisper-server` workflow | 11441 | `GET /v1/health` | `ggml-small-q8_0.bin`, 264 MB, fetched before it starts |
 
 xixo sends a `parts` message with the parts it wants and their settings, on
 every hello and whenever a machine's plan changes:
 
 ```json
-{"parts": {"models": {"port": 11440, "models": ["qwen3:8b", "nomic-embed-text"], "context": 32768, "keep_alive": "30m"}}}
+{"parts": {"models": {"port": 11440, "models": ["qwen3:8b", "nomic-embed-text"], "context": 32768, "keep_alive": "30m"},
+           "transcription": {"port": 11441, "models": ["ggml-small-q8_0.bin"]}}}
 ```
 
 A part missing from the message is stopped. The message can name no build,
 command, or path. `xixo-link part NAME` runs one part: it downloads the build,
 checks it, unpacks it into `releases/<version>`, points `current` at it,
-starts the program with `OLLAMA_HOST`, `OLLAMA_MODELS`,
-`OLLAMA_CONTEXT_LENGTH`, and `OLLAMA_KEEP_ALIVE` from the settings, waits for
-`GET /api/version`, pulls each model named, and writes its state to a status
-file that xixo link reports in `health`. A version that fails its health check
+fetches the model file named when the recipe loads one and checks its SHA-256,
+starts the program with the port and the model from the settings, waits for
+the health check, pulls each model named through Ollama when the recipe pulls,
+and writes its state to a status file that xixo link reports in `health`.
+Ollama gets `OLLAMA_HOST`, `OLLAMA_MODELS`, `OLLAMA_CONTEXT_LENGTH`, and
+`OLLAMA_KEEP_ALIVE`. `whisper-server` gets `--port`, `--model`, `--threads`
+(the processors, at most 8), `--request-path /v1`, and
+`--inference-path /audio/transcriptions`, so it answers at
+`/v1/audio/transcriptions` like OpenAI. A version that fails its health check
 within two minutes is rolled back to the `good` one. A download that stopped is
-resumed.
+resumed. A model file xixo link has no recipe for fails the part with the name
+in its warning.
 
 On Linux, `xixo-link-part@.path` starts `xixo-link-part@NAME.service` when
 xixo link writes `/run/xixo-link/parts/NAME`, and the service exits on its own
@@ -346,7 +358,7 @@ each naming a verb:
 | `extract`, `derive` | Read a shared file or an upload into steps and files. See [extraction](internal/extract/README.md). |
 | `write`, `remove` | Place a file in a writable folder, and remove one whose size and SHA-256 xixo names. |
 | `browse`, `find`, `peek`, `place`, `examine`, `model` | Answer MCP clients. |
-| `relay` | Pass xixo's own requests on to a model server on the machine. |
+| `relay` | Pass xixo's own requests on to a model server on the machine. A transcription's form is fetched from xixo as an upload of at most 64 MB. |
 | `git` | Serve a repository xixo keeps on the machine to git's smart HTTP, run a git command its catalog needs, or delete it. |
 
 A `git` request names the repository by its number and runs git in

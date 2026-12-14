@@ -26,6 +26,10 @@ var (
 )
 
 func Fetch(ctx context.Context, client *http.Client, build Build, dir string) (string, error) {
+	return fetched(ctx, client, build, dir, nil)
+}
+
+func fetched(ctx context.Context, client *http.Client, build Build, dir string, progress func(done int64)) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, Fetching)
 	defer cancel()
 
@@ -89,7 +93,12 @@ func Fetch(ctx context.Context, client *http.Client, build Build, dir string) (s
 		return "", err
 	}
 
-	copied, err := io.Copy(io.MultiWriter(opened, hashed), io.LimitReader(response.Body, MostBuild-have+1))
+	var into io.Writer = io.MultiWriter(opened, hashed)
+	if progress != nil {
+		into = io.MultiWriter(into, &counting{done: have, told: progress})
+	}
+
+	copied, err := io.Copy(into, io.LimitReader(response.Body, MostBuild-have+1))
 	if closed := opened.Close(); err == nil {
 		err = closed
 	}
@@ -111,4 +120,21 @@ func Fetch(ctx context.Context, client *http.Client, build Build, dir string) (s
 	}
 
 	return path, nil
+}
+
+type counting struct {
+	done int64
+	told func(done int64)
+	at   time.Time
+}
+
+func (c *counting) Write(raw []byte) (int, error) {
+	c.done += int64(len(raw))
+
+	if time.Since(c.at) > time.Second {
+		c.told(c.done)
+		c.at = time.Now()
+	}
+
+	return len(raw), nil
 }

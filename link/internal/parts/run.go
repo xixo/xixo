@@ -36,6 +36,7 @@ var (
 	ErrUnhealthy = errors.New("the part did not answer its health check")
 	ErrExited    = errors.New("the part stopped on its own")
 	errUnwanted  = errors.New("the part is no longer wanted")
+	errRewanted  = errors.New("the part is wanted with another model")
 )
 
 type Runner struct {
@@ -103,13 +104,26 @@ func (r *Runner) Run(ctx context.Context) error {
 	version := r.Recipe.Version
 
 	for {
-		err := r.serve(ctx, wanted, build, version)
+		r.ported(wanted)
+
+		model, err := r.loaded(ctx, wanted.Settings)
+		if err != nil {
+			return r.failed(err)
+		}
+
+		err = r.serve(ctx, wanted, build, version, model)
 
 		switch {
 		case errors.Is(err, errUnwanted):
 			return r.stopped()
 		case errors.Is(err, context.Canceled):
 			return r.stopped()
+		case errors.Is(err, errRewanted):
+			if wanted, err = ReadWanted(r.Wanted); err != nil {
+				return r.failed(err)
+			}
+
+			continue
 		case errors.Is(err, ErrUnhealthy) && version == r.Recipe.Version && r.rolledBack():
 			version = pointed(r.Releases, Current)
 			r.Log.Warn("the part failed its health check, so the version before it runs", "part", r.Recipe.Name, "version", version)
@@ -119,6 +133,60 @@ func (r *Runner) Run(ctx context.Context) error {
 			return r.failed(err)
 		}
 	}
+}
+
+func (r *Runner) ported(wanted *Wanted) {
+	if wanted.Settings.Port > 0 {
+		return
+	}
+
+	wanted.Settings.Port = r.Recipe.Port
+	if wanted.Settings.Port == 0 {
+		wanted.Settings.Port = DefaultPort
+	}
+}
+
+func (r *Runner) loaded(ctx context.Context, settings Settings) (string, error) {
+	if !r.Recipe.Loads() {
+		return "", nil
+	}
+
+	name, model, err := r.Recipe.ModelFor(settings)
+	if err != nil {
+		return "", err
+	}
+
+	dir := filepath.Join(r.State, ModelsDir)
+	path := filepath.Join(dir, name)
+	r.status.Pulls = []Pull{{Model: name, Total: model.Size}}
+
+	if info, err := os.Stat(path); err == nil && info.Size() == model.Size {
+		r.status.Pulls[0].Done = model.Size
+		r.status.Pulls[0].Ready = true
+
+		return path, nil
+	}
+
+	r.note(StateFetching, "")
+
+	archive, err := fetched(ctx, r.Fetcher, Build{URL: model.URL, SHA256: model.SHA256}, dir, func(done int64) {
+		r.status.Pulls[0].Done = done
+		r.note(StateFetching, "")
+	})
+	if err != nil {
+		r.status.Pulls[0].Error = err.Error()
+
+		return "", err
+	}
+
+	if err := os.Rename(archive, path); err != nil {
+		return "", err
+	}
+
+	r.status.Pulls[0].Done = model.Size
+	r.status.Pulls[0].Ready = true
+
+	return path, nil
 }
 
 func (r *Runner) installed(ctx context.Context, build Build) error {
@@ -152,7 +220,7 @@ func (r *Runner) installed(ctx context.Context, build Build) error {
 	return nil
 }
 
-func (r *Runner) serve(ctx context.Context, wanted *Wanted, build Build, version string) error {
+func (r *Runner) serve(ctx context.Context, wanted *Wanted, build Build, version string, model string) error {
 	if pointed(r.Releases, Current) != version {
 		if err := point(r.Releases, Current, version); err != nil {
 			return err
@@ -167,7 +235,7 @@ func (r *Runner) serve(ctx context.Context, wanted *Wanted, build Build, version
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	command := r.command(ctx, program, wanted.Settings)
+	command := r.command(ctx, program, wanted.Settings, model)
 	if err := command.Start(); err != nil {
 		return fmt.Errorf("%w (%s)", err, described(program))
 	}
@@ -194,17 +262,13 @@ func (r *Runner) serve(ctx context.Context, wanted *Wanted, build Build, version
 	r.status.Port = wanted.Settings.Port
 	r.note(StateRunning, "")
 
-	return r.watch(ctx, wanted, exited, command)
+	return r.watch(ctx, wanted, model, exited, command)
 }
 
-func (r *Runner) command(ctx context.Context, program string, settings Settings) *exec.Cmd {
+func (r *Runner) command(ctx context.Context, program string, settings Settings, model string) *exec.Cmd {
 	env := append([]string{}, r.Env...)
-	env = append(env,
-		"HOME="+r.State,
-		"OLLAMA_HOST=127.0.0.1:"+strconv.Itoa(settings.Port),
-		"OLLAMA_MODELS="+filepath.Join(r.State, "models"),
-		"OLLAMA_ORIGINS=http://127.0.0.1,http://localhost",
-	)
+	env = append(env, "HOME="+r.State)
+	env = append(env, r.Recipe.environment(settings, r.State, model)...)
 
 	if settings.Context > 0 {
 		env = append(env, "OLLAMA_CONTEXT_LENGTH="+strconv.Itoa(settings.Context))
@@ -220,11 +284,13 @@ func (r *Runner) command(ctx context.Context, program string, settings Settings)
 		env = append(env, "PATH="+os.Getenv("PATH"))
 	}
 
+	args := r.Recipe.arguments(settings, r.State, model)
+
 	if r.Command != nil {
-		return r.Command(ctx, program, r.Recipe.Args, env)
+		return r.Command(ctx, program, args, env)
 	}
 
-	command := exec.CommandContext(ctx, program, r.Recipe.Args...)
+	command := exec.CommandContext(ctx, program, args...)
 	command.Env = env
 	command.Dir = r.State
 	command.Stdout = r.out()
@@ -285,21 +351,21 @@ func (r *Runner) answers(ctx context.Context, address string) bool {
 	return response.StatusCode == http.StatusOK
 }
 
-func (r *Runner) watch(ctx context.Context, wanted *Wanted, exited <-chan error, command *exec.Cmd) error {
+func (r *Runner) watch(ctx context.Context, wanted *Wanted, model string, exited <-chan error, command *exec.Cmd) error {
 	pulled := map[string]bool{}
 	ticker := time.NewTicker(r.Watching)
 	defer ticker.Stop()
 
 	for {
-		for _, model := range wanted.Settings.Models {
-			if pulled[model] {
+		for _, name := range wanted.Settings.Models {
+			if pulled[name] || r.Recipe.Loads() {
 				continue
 			}
 
-			pulled[model] = true
+			pulled[name] = true
 
-			if err := r.pull(ctx, wanted.Settings.Port, model); err != nil {
-				r.Log.Warn("a model could not be pulled", "model", model, "error", err)
+			if err := r.pull(ctx, wanted.Settings.Port, name); err != nil {
+				r.Log.Warn("a model could not be pulled", "model", name, "error", err)
 			}
 		}
 
@@ -321,7 +387,16 @@ func (r *Runner) watch(ctx context.Context, wanted *Wanted, exited <-chan error,
 		}
 
 		if err == nil {
-			wanted = again
+			r.ported(again)
+			*wanted = *again
+		}
+
+		if r.Recipe.Loads() {
+			if name, _, err := r.Recipe.ModelFor(wanted.Settings); err == nil && filepath.Base(model) != name {
+				stop(command, exited)
+
+				return errRewanted
+			}
 		}
 	}
 }

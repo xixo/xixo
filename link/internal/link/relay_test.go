@@ -62,6 +62,10 @@ func TestARelayRefusesWhatXixoNeverAsks(t *testing.T) {
 		{map[string]any{"port": port, "method": "POST", "path": "/api/pull", "body": "{}"}, ErrRelayPath},
 		{map[string]any{"port": port, "method": "POST", "path": "/v1/models"}, ErrRelayPath},
 		{map[string]any{"port": port, "method": "GET", "path": "/elsewhere"}, ErrRelayPath},
+		{map[string]any{"port": port, "method": "POST", "path": "/v1/audio/transcriptions", "upload": uploadID, "size": 10, "content_type": "application/json"}, ErrRelayUpload},
+		{map[string]any{"port": port, "method": "POST", "path": "/v1/audio/transcriptions", "upload": uploadID, "size": 10, "content_type": "multipart/form-data; boundary=x", "body": "{}"}, ErrRelayUpload},
+		{map[string]any{"port": port, "method": "POST", "path": "/v1/audio/transcriptions", "upload": uploadID, "size": 0, "content_type": "multipart/form-data; boundary=x"}, ErrRelayUpload},
+		{map[string]any{"port": port, "method": "POST", "path": "/v1/audio/transcriptions", "upload": uploadID, "size": MostRelayedUpload + 1, "content_type": "multipart/form-data; boundary=x"}, ErrRelayUpload},
 	}
 
 	for _, asked := range cases {
