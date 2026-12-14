@@ -196,12 +196,12 @@ class Resource
             done_line "$dir/state/registration.json"
             "$work/xixo-link" status || true
 
-            if grep -Eq "$HOME/(Desktop|Documents|Downloads|Library/Mobile Documents)|\\"/Volumes/" "$dir/config.json" 2> /dev/null; then
+            if grep -Eq "$HOME/(Desktop|Documents|Downloads|Library/Mobile Documents|Library/Group Containers)|\\"/Volumes/" "$dir/config.json" 2> /dev/null; then
               say ""
               if [ -n "$supervises" ]; then
                 say "Full Disk Access stays as it was, since this update leaves $shown/bin/xixo-link in place."
               else
-                say "${bold}One more step:${plain} macOS asks for your permission before xixo link reads Desktop, Documents, Downloads, iCloud Drive, or another disk."
+                say "${bold}One more step:${plain} macOS asks for your permission before xixo link reads Desktop, Documents, Downloads, iCloud Drive, Voice Memos, or another disk."
                 say "  1. In System Settings, open Privacy & Security, then Full Disk Access. This script opened it for you."
                 [ -z "$replaced" ] || say "     Select any xixo-link already in the list, and remove it with the minus button."
                 say "  2. Drag xixo-link from the Finder window into the list. Or click the plus button, press Command-Shift-G, and enter:"

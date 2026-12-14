@@ -619,8 +619,8 @@ and its last exit status.
 
 ### Disk access
 
-macOS guards `~/Documents`, `~/Desktop`, `~/Downloads`, iCloud Drive, and
-removable and network volumes. A launch agent does not share the access granted
+macOS guards `~/Documents`, `~/Desktop`, `~/Downloads`, iCloud Drive, the Voice
+Memos app's recordings, and removable and network volumes. A launch agent does not share the access granted
 to Terminal, so until you grant it, xixo shows xixo link's warning that macOS
 has not let it read the folder. When a shared folder needs it, the install
 command lists these steps with the exact path, and opens the Finder and

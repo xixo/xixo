@@ -61,6 +61,7 @@ export default defineConfig({
             { label: "Organize a folder", slug: "guides/organize-a-folder" },
             { label: "Back up and restore", slug: "guides/back-up-and-restore" },
             { label: "Install on a phone", slug: "guides/install-on-a-phone" },
+            { label: "Keep your recordings", slug: "guides/keep-your-recordings" },
           ],
         },
         {

@@ -22,9 +22,11 @@ import {
   detected,
   FOLDERS,
   folderList,
+  keepsVoiceMemos,
   SYSTEMS,
   sharing,
   systemOf,
+  withVoiceMemos,
 } from '../linkup'
 import { LinkMark } from './Mark'
 
@@ -201,6 +203,19 @@ export function LinkUpDialog({
               </button>
             </p>
           ))}
+
+        {system === 'darwin' && (
+          <Switch
+            size="xs"
+            className="linkup-memos"
+            label="Keep my Voice Memos"
+            description="Shares the Voice Memos app's recordings on this Mac, iPhone memos included when iCloud syncs them. macOS asks for Full Disk Access."
+            checked={keepsVoiceMemos(shared)}
+            onChange={(event) =>
+              setFolders(withVoiceMemos(shared, event.currentTarget.checked))
+            }
+          />
+        )}
 
         <Requests requests={requests} onChanged={onChanged} />
       </div>

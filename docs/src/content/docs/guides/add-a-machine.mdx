@@ -46,15 +46,16 @@ xixo link dials out to xixo, so the machine opens no port. See
 | `/srv/inbox:rw` | read and write |
 | none | the folders it shared before |
 
-The dialog's default is `~/Documents ~/Desktop` on macOS and no folders on Linux. A folder must exist,
+The dialog's default is `~/Documents ~/Desktop` on macOS and no folders on Linux. On macOS, **Keep my
+Voice Memos** adds the Voice Memos app's recordings. See [keep your recordings](/guides/keep-your-recordings/). A folder must exist,
 be a full path, and hold no quote, backslash, colon, or control character. On Debian or Ubuntu the
 command also installs git and the programs that read files. See
 [installing](https://github.com/xixo/xixo/tree/main/link#installing).
 
 ### Folders a Mac guards
 
-For `~/Documents`, `~/Desktop`, `~/Downloads`, iCloud Drive, and other volumes, the command opens the
-Finder and the settings, and lists these steps:
+For `~/Documents`, `~/Desktop`, `~/Downloads`, iCloud Drive, the Voice Memos app's recordings, and
+other volumes, the command opens the Finder and the settings, and lists these steps:
 
 1. Open **System Settings**, then **Privacy & Security**, then **Full Disk Access**.
 2. Drag `xixo-link` from the Finder window into the list.

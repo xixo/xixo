@@ -4,8 +4,11 @@ import {
   command,
   detected,
   folderList,
+  keepsVoiceMemos,
   quoted,
   sharing,
+  VOICE_MEMOS,
+  withVoiceMemos,
 } from '../../app/javascript/linkup'
 
 describe('linking up a machine', () => {
@@ -34,6 +37,22 @@ describe('linking up a machine', () => {
       '/data/My Photos',
       '/srv/a b',
     ])
+  })
+
+  test('the Voice Memos folder is one switch, and the command quotes its spaces', () => {
+    const kept = withVoiceMemos(['~/Documents'], true)
+
+    expect(kept).toEqual(['~/Documents', VOICE_MEMOS])
+    expect(keepsVoiceMemos(kept)).toBe(true)
+    expect(keepsVoiceMemos(['~/Documents'])).toBe(false)
+    expect(withVoiceMemos(kept, false)).toEqual(['~/Documents'])
+    expect(withVoiceMemos([`${VOICE_MEMOS}:rw`, '~/Desktop'], true)).toEqual([
+      '~/Desktop',
+      VOICE_MEMOS,
+    ])
+    expect(command('https://xixo.example.com', kept)).toBe(
+      "curl -fsSL https://xixo.example.com/link.sh | sh -s -- ~/Documents ~/'Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings'",
+    )
   })
 
   test('the folders a machine may write into say so', () => {

@@ -46,6 +46,21 @@ export function command(xixo: string, folders: readonly string[]) {
 
 export const WRITABLE = ':rw'
 
+export const VOICE_MEMOS =
+  '~/Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings'
+
+export function keepsVoiceMemos(folders: readonly string[]) {
+  return folders.some((folder) => folder.replace(WRITABLE, '') === VOICE_MEMOS)
+}
+
+export function withVoiceMemos(folders: readonly string[], kept: boolean) {
+  const others = folders.filter(
+    (folder) => folder.replace(WRITABLE, '') !== VOICE_MEMOS,
+  )
+
+  return kept ? [...others, VOICE_MEMOS] : others
+}
+
 export function listed(items: readonly string[]) {
   if (items.length <= 2) return items.join(' and ')
 

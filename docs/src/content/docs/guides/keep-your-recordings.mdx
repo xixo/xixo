@@ -1,0 +1,56 @@
+---
+title: Keep your recordings
+description: Record in the xixo app, share from the Voice Memos app, or let a Mac keep every Voice Memo. Each recording gets a transcript and a player.
+---
+
+Every audio file in the catalog is a recording. The xixo app on iPhone lists them under **Recordings**,
+with a player and a transcript you can tap to jump to a moment.
+
+## Record in the app
+
+1. Open the xixo app and choose **Recordings**, the waveform in the toolbar.
+2. Choose **Record**, speak, and choose **Stop and keep**.
+
+The recording uploads to `iPhone/Voice Memos/` in your default storage, and its transcript is ready
+once the analysis runs. **Voice memo** on the app icon's menu starts a recording at once.
+
+## Share from the Voice Memos app
+
+iOS gives no app a way to read the Voice Memos app's recordings. Share them instead:
+
+1. In the Voice Memos app, open a recording and choose **Share**.
+2. Choose **xixo**.
+
+A share carries up to 20 recordings at a time.
+
+## Keep every Voice Memo through a Mac
+
+A Mac that signs in to the same iCloud account holds every Voice Memo from every device. Link up that
+Mac and share the folder:
+
+1. On **Resources**, choose **Link up a machine**.
+2. Turn on **Keep my Voice Memos**, and run the command on the Mac.
+3. Grant **Full Disk Access** when the command asks. See
+   [folders a Mac guards](/guides/add-a-machine/#folders-a-mac-guards).
+
+The Mac shares `~/Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings`. For each
+recording, xixo link reads from the Voice Memos app's own database:
+
+| What | Shown as |
+| --- | --- |
+| The title you gave it | the recording's title |
+| Its folder in the Voice Memos app | **Voice Memos · Garden** under the title |
+| When it was recorded | the day it is listed under |
+| Recently Deleted | **In Recently Deleted**, for thirty days, until the app removes it |
+
+When the Voice Memos app has already transcribed a recording, xixo keeps that transcript and sends
+the sound to no transcription model. Otherwise the [transcription resource](/concepts/analysis/)
+hears it.
+
+## What xixo keeps
+
+- Every recording is tagged `voice memo` when it comes from the Voice Memos app or the app's own
+  recorder.
+- The transcript is searchable, and the summary names what was said.
+- Over GraphQL, `feed.recording` holds the length, the recorded time, the transcript, and the
+  Voice Memos folder. See the [GraphQL reference](/reference/graphql/).
