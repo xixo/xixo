@@ -7,6 +7,7 @@ class Resource
     QUIET_AFTER = 3.minutes
     CARRIED_KEPT = 30
     ANSWERED_WITHIN = 30.seconds
+    ASKED_AGAIN_AFTER = 10.seconds
     READ_STALLS_AFTER = 60.seconds
     POLLED_EVERY = 0.05
     MOST_POLLED_EVERY = 0.5
@@ -413,7 +414,7 @@ class Resource
 
     def exchanged(verb, args = {}, within: ANSWERED_WITHIN, started_within: nil)
       exchange = asked(verb, args, within: within)
-      result = awaited(exchange, verb, within, (started_within if announces_starts?))
+      result = awaited(exchange, verb, within, (started_within if announces_starts?)) { tell(exchange, verb, args, within) }
       settled = true
 
       yield Answer.new(self, exchange, result)
@@ -503,6 +504,10 @@ class Resource
 
     def announces_starts?
       machine["starts"] == true
+    end
+
+    def asked_again_after
+      ASKED_AGAIN_AFTER
     end
 
     def greeted!(said, session:)
@@ -701,10 +706,14 @@ class Resource
 
           LinkExchange.create!(resource_id: id, request: SecureRandom.uuid, verb: verb)
         end
+        tell(exchange, verb, args, within)
+        exchange
+      end
+
+      def tell(exchange, verb, args, within)
         message = { "request" => exchange.request, "verb" => verb, "args" => args.presence || {} }
         message["within"] = within.to_f if within
         LinkChannel.broadcast_to(self, message)
-        exchange
       end
 
       def held(io)
@@ -733,13 +742,14 @@ class Resource
         raise Resource::Failed, "#{key}: an upload is larger than #{LinkExchange::MOST_RECEIVED} bytes"
       end
 
-      def awaited(exchange, verb, within, started_within = nil)
-        LinkExchange.apart { waited(exchange, verb, within, started_within) }
+      def awaited(exchange, verb, within, started_within = nil, &again)
+        LinkExchange.apart { waited(exchange, verb, within, started_within, &again) }
       end
 
       def waited(exchange, verb, within, started_within)
         deadline = within.from_now
         starts_by = started_within&.from_now
+        ask_again_at = asked_again_after.from_now if starts_by
         @pause = POLLED_EVERY
 
         loop do
@@ -753,6 +763,9 @@ class Resource
           elsif starts_by && Time.current > starts_by
             held.refuse!("not started in #{started_within.inspect}")
             raise NotStarted, "#{key}: xixo link did not start #{verb} in #{started_within.inspect}"
+          elsif starts_by && Time.current > ask_again_at && block_given?
+            yield
+            ask_again_at = asked_again_after.from_now
           end
 
           if Time.current > deadline

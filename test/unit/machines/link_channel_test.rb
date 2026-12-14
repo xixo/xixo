@@ -235,6 +235,36 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     assert_equal 0, Tenant.switch(@tenant) { LinkExchange.count }
   end
 
+  test "a question the link has not begun is asked again, by the same id, before xixo lets it go" do
+    connected
+    perform :hello, HELLO.merge("starts" => true)
+    machine = fresh
+    machine.define_singleton_method(:asked_again_after) { 0.1.seconds }
+
+    assert_raises(Resource::Machine::NotStarted) do
+      Tenant.switch(@tenant) { machine.exchanged("extract", { "a" => 1 }, within: 5.seconds, started_within: 0.35.seconds, &:result) }
+    end
+
+    asked = told(machine).select { |message| message["verb"] == "extract" }
+    assert_operator asked.size, :>=, 2
+    assert_equal 1, asked.map { |message| message["request"] }.uniq.size
+    assert_equal [ { "a" => 1 } ], asked.map { |message| message["args"] }.uniq
+  end
+
+  test "a question the link has begun is not asked again" do
+    connected
+    perform :hello, HELLO.merge("starts" => true)
+    machine = fresh
+    machine.define_singleton_method(:asked_again_after) { 0.05.seconds }
+
+    begun = asking(machine) { |asked| perform :started, "request" => asked["request"] }
+    assert_raises(Resource::Unreachable) do
+      Tenant.switch(@tenant) { begun.exchanged("extract", {}, within: 0.3.seconds, started_within: 0.1.seconds, &:result) }
+    end
+
+    assert_equal 1, told(machine).count { |message| message["verb"] == "extract" }
+  end
+
   test "a question the link has begun gets its whole time from that start" do
     connected
     perform :hello, HELLO.merge("starts" => true)

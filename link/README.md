@@ -400,9 +400,11 @@ xixo link is busy. xixo then asks again later.
 
 When an extraction leaves its queue and begins, xixo link sends
 `{"request": "<request>"}` as `started`. `hello` says `"starts": true`, and
-xixo waits one minute for that start before it parks the analysis and asks
-again later, so a request lost between two connections, or held behind long
-work, does not keep an analysis slot for the whole wait.
+xixo asks again, with the same request id, after ten seconds without a start,
+and xixo link ignores a request it already holds by its id. xixo waits one
+minute for a start before it parks the analysis and asks again later, so a
+request lost on the way, or held behind long work, does not keep an analysis
+slot for the whole wait.
 
 xixo gives each request a deadline, as `within`, in seconds. xixo link stops a
 request when its deadline passes, whether the request is still waiting or
