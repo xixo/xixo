@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.18.0](https://github.com/xixo/xixo/compare/server-v0.17.0...server-v0.18.0) (2026-12-14)
+
+
+### Features
+
+* **link:** a transcription part runs whisper.cpp's server beside the models part, and a relay carries a transcription's audio as an upload ([91fd069](https://github.com/xixo/xixo/commit/91fd0691f8be48b27cdb645e6e721cc0a67fa591))
+* **link:** the transcription part fetches whisper.cpp 1.9.6 built for each system xixo link runs on ([ee22d5f](https://github.com/xixo/xixo/commit/ee22d5fdf0cfd3de54d642a62a32659c0b336744))
+* **server:** a machine's transcription part is attached as a Whisper model server, and audio for it is held as an upload for xixo link ([5abd91f](https://github.com/xixo/xixo/commit/5abd91f839da68f95d81686ab6254ab377a79ac0))
+
+
+### Fixes
+
+* **link:** a model pull whose stream breaks off is reported as failed instead of ready ([801c8d8](https://github.com/xixo/xixo/commit/801c8d856dfd7834530848790df43ce71bd2b074))
+* xixo asks a machine again for a request its link has not begun ([535cada](https://github.com/xixo/xixo/commit/535cadac49cab3618c330c44623f0570b3a4d471))
+
+
+### Documentation
+
+* running models on a machine also runs whisper.cpp, and a transcription's audio reaches it as an upload ([b206909](https://github.com/xixo/xixo/commit/b206909c748657862a98ddf67dae1213a6b67d3a))
+
 ## [0.17.0](https://github.com/xixo/xixo/compare/server-v0.16.0...server-v0.17.0) (2026-12-14)
 
 
