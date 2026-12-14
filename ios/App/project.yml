@@ -59,10 +59,10 @@ targets:
             UIApplicationShortcutItemTitle: Scan a document
             UIApplicationShortcutItemIconSymbolName: doc.viewfinder
           - UIApplicationShortcutItemType: xixo://memo
-            UIApplicationShortcutItemTitle: Voice memo
+            UIApplicationShortcutItemTitle: Record a voice memo
             UIApplicationShortcutItemIconSymbolName: mic
           - UIApplicationShortcutItemType: xixo://note
-            UIApplicationShortcutItemTitle: Note
+            UIApplicationShortcutItemTitle: Add a note
             UIApplicationShortcutItemIconSymbolName: note.text
         BGTaskSchedulerPermittedIdentifiers:
           - network.xixo.app.photos

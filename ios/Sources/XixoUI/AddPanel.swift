@@ -9,11 +9,11 @@ enum AddChoice: CaseIterable, Identifiable {
         switch self {
         case .camera: "Take a photo"
         case .memo: "Record a voice memo"
-        case .photos: "Photos"
+        case .photos: "Choose photos"
         case .scan: "Scan a document"
-        case .files: "Files"
-        case .note: "Note"
-        case .link: "Link"
+        case .files: "Choose files"
+        case .note: "Add a note"
+        case .link: "Keep a link"
         }
     }
 
