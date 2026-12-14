@@ -24,6 +24,8 @@ module ReferencePages
       RAILS_ENV
       WEB_CONCURRENCY
       HTTP_PORT
+      HTTP_READ_TIMEOUT
+      HTTP_WRITE_TIMEOUT
       TARGET_PORT
       TLS_DOMAIN
       VITE_RUBY_HOST

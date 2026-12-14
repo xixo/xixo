@@ -27,7 +27,9 @@ ENV RAILS_ENV="production" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development" \
-    LD_PRELOAD="/usr/local/lib/libjemalloc.so"
+    LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
+    HTTP_READ_TIMEOUT="0" \
+    HTTP_WRITE_TIMEOUT="0"
 
 # Node, for the Vite build.
 FROM docker.io/library/node:$NODE_VERSION-slim AS node
