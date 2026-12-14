@@ -244,6 +244,16 @@ mutation SetMachinePlan($id: ID!, $key: String!, $on: Boolean!) {
   }
 }
 
+mutation SetFolderWritable($id: ID!, $writable: Boolean!) {
+  setFolderWritable(input: { id: $id, writable: $writable }) {
+    resource {
+      id
+      movable
+      copyable
+    }
+  }
+}
+
 mutation SetFolderForEveryone($id: ID!, $everyone: Boolean!) {
   setFolderForEveryone(input: { id: $id, everyone: $everyone }) {
     resource {

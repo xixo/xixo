@@ -5,7 +5,7 @@ module Tool
 
     READ = %w[list types describe runs get parameters search forecast find reverse nearby ask discover
               health browse read extract chat].freeze
-    WRITE = %w[attach change default show check sync keep export cancel put snapshot watch unwatch write].freeze
+    WRITE = %w[attach change default show share check sync keep export cancel put snapshot watch unwatch write].freeze
     RUNS = %w[sync export].freeze
 
     OUTWARD = {
@@ -45,7 +45,10 @@ module Tool
       a storage place the one big files land in when the default storage is too small for them. A folder a machine
       shares starts out seen by the machine's operators alone, and nothing lands in it by default until
       everyone sees it: do=show with input {"to": "everyone"} shows it to everyone here, and {"to": "operators"}
-      keeps it for its operators again. Only an administrator who operates the machine does either. Credentials never travel
+      keeps it for its operators again. Only an administrator who operates the machine does either. The machine
+      shares a folder read-only unless it was named with :rw: do=share with input {"writable": true} asks the machine to
+      share it writable, so files land in it and move into it, and {"writable": false} asks for read-only again. xixo link
+      rewrites its configuration and restarts there, and the folder shows the change once the machine connects again. Credentials never travel
       through here: a type that needs a password, a token, or a key is attached or changed in the app,
       and one that connects through masks comes back with the address a person opens to connect it.
       A machine with xixo link answers do=health, and offers only the tools its own config names:
@@ -119,6 +122,7 @@ module Tool
       case verb
       when "default" then "made #{place} the default#{" for #{given['for']}" if given['for'].present?}"
       when "show" then given["to"] == "operators" ? "kept #{place} for its operators" : "showed #{place} to everyone"
+      when "share" then "asked the machine to share #{place} #{given['writable'] == false ? 'read-only' : 'writable'}"
       when "search" then machine?(place) ? "searched #{place} for #{given['query']}" : "searched the web for #{given['query']} through #{place}"
       when "read", "write", "extract" then "#{SAID[verb]} #{place}: #{given['path']}".delete_suffix(": ")
       when "get" then given["url"].present? ? "read #{given['url']} through #{place}" : "asked #{place} for something"
@@ -146,6 +150,7 @@ module Tool
       when "change" then changed(resource, given)
       when "default" then defaulted(resource, given)
       when "show" then shown(resource, given)
+      when "share" then shared(resource, given)
       when "sync" then started(resource)
       when "runs" then { runs: ::Run.where(resource: resource).newest_first.limit(20).map { |run| run_told(run) } }
       when "cancel" then cancelled(given)
@@ -284,6 +289,21 @@ module Tool
       machine.hold_for!(resource, everyone: to == "everyone", grant: Current.grant)
 
       { key: resource.key, shown_to: resource.reload.for_operators? ? "operators" : "everyone" }
+    end
+
+    def self.shared(resource, given)
+      machine = resource.via
+      unless resource.is_a?(::Resource::Filesystem) && machine.is_a?(::Resource::Machine)
+        raise ArgumentError, "#{resource.key} is not a folder a machine shares"
+      end
+
+      writable = given["writable"]
+      raise ArgumentError, 'share takes input {"writable": true} or {"writable": false}' unless [ true, false ].include?(writable)
+
+      machine.share!(resource, writable: writable, grant: Current.grant)
+
+      { key: resource.key, machine: machine.key, asked: writable ? "writable" : "read-only",
+        told: "#{machine.key} rewrites its configuration and restarts xixo link. #{resource.key} shows the change once the machine connects again." }
     end
 
     def self.listed

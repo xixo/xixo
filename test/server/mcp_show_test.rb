@@ -29,6 +29,22 @@ class McpShowTest < ActionDispatch::IntegrationTest
     Tenant.switch(@tenant) { assert @documents.reload.for_operators? }
   end
 
+  test "an administrator asks the machine to share a folder writable, and a member or a bad input is refused" do
+    shared = tool(@tenant, ADMIN, "resource", do: "share", key: "media-documents", input: { writable: true })
+
+    assert_equal [ "media-documents", "media", "writable" ], shared.values_at("key", "machine", "asked")
+    assert_match(/shows the change once the machine connects again/, shared["told"])
+
+    told = ActionCable.server.pubsub.broadcasts(LinkChannel.broadcasting_for(@machine)).filter_map { |raw| JSON.parse(raw)["share"] }
+    assert_equal [ { "folder" => "/srv/data/Documents", "writable" => true } ], told
+
+    refused = call(@tenant, COMMAND, "tools/call", name: "resource", arguments: { do: "share", key: "media-documents", input: { writable: true } })
+    vague = call(@tenant, ADMIN, "tools/call", name: "resource", arguments: { do: "share", key: "media-documents", input: { writable: "yes" } })
+
+    assert_match(/only an administrator who operates media/, refused.dig("result", "content", 0, "text"))
+    assert_match(/share takes input/, vague.dig("result", "content", 0, "text"))
+  end
+
   test "a member is refused, and so is a place that is not a folder a machine shares" do
     refused = call(@tenant, COMMAND, "tools/call", name: "resource", arguments: {
       do: "show", key: "media-documents", input: { to: "everyone" }

@@ -198,8 +198,24 @@ for its password. See [linking over ssh](https://github.com/xixo/xixo/tree/main/
 ## Change the folders
 
 Run the link-up command on the machine again with the new list. It prints "Already linked up as studio,
-so there is nothing to approve." xixo cannot widen a machine's folders. To edit them by hand, see
+so there is nothing to approve." xixo cannot add a folder to a machine. To edit the list by hand, see
 [configuration](https://github.com/xixo/xixo/tree/main/link#configuration).
+
+### Take files in a folder
+
+A folder shared without `:rw` is read-only. To change that from xixo, open the folder's menu on
+**Resources** and choose **Take files**, or **Share read only** to go back. xixo link rewrites its
+configuration and restarts on the machine, and the folder shows the change once the machine connects
+again, usually within a minute. Only an administrator who operates the machine asks.
+
+Through MCP, the `resource` tool does the same:
+
+```json
+{ "key": "media-documents", "do": "share", "input": { "writable": true } }
+```
+
+A machine whose configuration sets `"writable_from_xixo": false` refuses, and its folders change only
+on the machine.
 
 ## Give xixo link more memory
 

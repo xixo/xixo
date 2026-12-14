@@ -49,6 +49,21 @@ class Resource
         folder
       end
 
+      def share!(folder, writable:, grant:)
+        unless folder.is_a?(Filesystem) && folder.via_id == id && folder.details.to_h[SHARED] == true
+          raise Resource::Refused, "#{folder.key} is not a folder #{key} shares"
+        end
+
+        unless grant&.administers? && operators.include?(grant.speaks_for)
+          raise Resource::Refused, "only an administrator who operates #{key} chooses what it shares writable. #{Grant::ADMINISTERING}"
+        end
+
+        raise Resource::Refused, "#{key} is offline, so it cannot change what it shares until it connects again" unless connected?
+
+        LinkChannel.broadcast_to(self, { "share" => { "folder" => folder.folder, "writable" => writable == true } })
+        folder
+      end
+
       def put_away_shared!
         shared_through_it.find_each { |folder| unshared!(folder) }
         true

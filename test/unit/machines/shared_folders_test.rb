@@ -196,6 +196,31 @@ class SharedFoldersTest < ActiveSupport::TestCase
     end
   end
 
+  test "an administrator who operates the machine asks it to share a folder writable, and the link hears it" do
+    Tenant.switch(@tenant) do
+      greet([ "/srv/data/Documents" ])
+      documents = Resource::Filesystem.find_by!(via_id: @machine.id)
+      stream = LinkChannel.broadcasting_for(@machine)
+      told = -> { ActionCable.server.pubsub.broadcasts(stream).filter_map { |raw| JSON.parse(raw)["share"] } }
+
+      refused = assert_raises(Resource::Refused) { @machine.share!(documents, writable: true, grant: grant("bob")) }
+      assert_match(/only an administrator who operates media/, refused.message)
+
+      refused = assert_raises(Resource::Refused) { @machine.share!(documents, writable: true, grant: grant("dana", administrator: true)) }
+      assert_match(/only an administrator who operates media/, refused.message)
+
+      refused = assert_raises(Resource::Refused) { @machine.share!(@machine, writable: true, grant: grant("alice", administrator: true)) }
+      assert_match(/not a folder media shares/, refused.message)
+      assert_equal [], told.call
+
+      @machine.share!(documents, writable: true, grant: grant("alice", administrator: true))
+      @machine.share!(documents, writable: false, grant: grant("alice", administrator: true))
+
+      assert_equal [ { "folder" => "/srv/data/Documents", "writable" => true }, { "folder" => "/srv/data/Documents", "writable" => false } ], told.call
+      assert_not documents.reload.writable?, "the folder follows the machine's next hello, not the request"
+    end
+  end
+
   test "a change to who operates the machine changes who reads its folders' items" do
     documents, feed = Tenant.switch(@tenant) do
       greet([ "/srv/data/Documents" ])

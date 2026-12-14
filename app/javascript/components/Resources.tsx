@@ -54,6 +54,7 @@ import {
   SetDefaultLargeFilesDocument,
   SetDefaultStorageDocument,
   SetFolderForEveryoneDocument,
+  SetFolderWritableDocument,
   SetMachinePlanDocument,
   SetSyncIntervalDocument,
   SyncResourceDocument,
@@ -602,6 +603,10 @@ export function Resources() {
     SetFolderForEveryoneDocument,
     'Who sees that folder could not be changed.',
   )
+  const sharing = useAloud(
+    SetFolderWritableDocument,
+    'The machine could not be asked to change what it shares.',
+  )
 
   const [putting, setPutting] = useState<string | null>(null)
   const remove = useAloud(
@@ -808,6 +813,15 @@ export function Resources() {
       updating.refetch()
     },
     remove: (resource) => setDeleting(resource),
+    share: async (resource, writable) => {
+      const answered = await sharing.execute({ id: resource.id, writable })
+
+      if (!answered) return
+
+      say({
+        text: `${resource.via ?? 'The machine'} was asked to share ${resource.key} ${writable ? 'writable' : 'read only'}. It shows here once xixo link restarts there.`,
+      })
+    },
     showTo: async (resource, everyone) => {
       const answered = await audience.execute({ id: resource.id, everyone })
 
@@ -1174,6 +1188,7 @@ interface Acts {
   organize: (resource: Resource) => void
   putAway: (resource: Resource, archived: boolean) => void
   remove: (resource: Resource) => void
+  share: (resource: Resource, writable: boolean) => void
   showTo: (resource: Resource, everyone: boolean) => void
   steer: (resource: Resource | null, action: string) => void
 }
@@ -1961,6 +1976,16 @@ function More({
                   Change
                 </Menu.Item>
               )}
+              {administrator &&
+                resource.type === 'filesystem' &&
+                (resource.movable || resource.copyable) && (
+                  <Menu.Item
+                    leftSection={<IconPencil size={15} />}
+                    onClick={() => acts.share(resource, !resource.movable)}
+                  >
+                    {resource.movable ? 'Share read only' : 'Take files'}
+                  </Menu.Item>
+                )}
               {administrator &&
                 resource.type === 'filesystem' &&
                 !resource.personal && (
