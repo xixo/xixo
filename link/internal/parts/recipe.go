@@ -104,7 +104,32 @@ var whisper = Recipe{
 		"--request-path", "/v1",
 		"--inference-path", "/audio/transcriptions",
 	},
-	Builds: map[string]Build{},
+	Builds: map[string]Build{
+		"linux-amd64": {
+			URL:     "https://github.com/xixo/xixo/releases/download/whisper-server-v1.9.6/whisper-server-linux-amd64.tgz",
+			SHA256:  "e90a449bbc5da7eb0c668e193ec0aca5feffcaf510a3dc94576a484bb86e79cf",
+			Archive: ArchiveGzip,
+			Command: "whisper-server",
+		},
+		"linux-arm64": {
+			URL:     "https://github.com/xixo/xixo/releases/download/whisper-server-v1.9.6/whisper-server-linux-arm64.tgz",
+			SHA256:  "c7ed3e5cb776496d3e7c4c87a9f68ae90c546c44d4e74bf51d61f4e4cb6ced14",
+			Archive: ArchiveGzip,
+			Command: "whisper-server",
+		},
+		"darwin-arm64": {
+			URL:     "https://github.com/xixo/xixo/releases/download/whisper-server-v1.9.6/whisper-server-darwin-arm64.tgz",
+			SHA256:  "97b2e57295eeafaa09060e9f1ca27258559b56bde7d4c0baf417736f1ebac0dd",
+			Archive: ArchiveGzip,
+			Command: "whisper-server",
+		},
+		"darwin-amd64": {
+			URL:     "https://github.com/xixo/xixo/releases/download/whisper-server-v1.9.6/whisper-server-darwin-amd64.tgz",
+			SHA256:  "ec57f28b058592ce2748c484412ab71cb756251cb587acf63a8d009ed0ce5fb1",
+			Archive: ArchiveGzip,
+			Command: "whisper-server",
+		},
+	},
 	Models: map[string]Model{
 		"ggml-small-q8_0.bin": {
 			URL:    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin",
