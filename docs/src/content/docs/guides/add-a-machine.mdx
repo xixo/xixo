@@ -131,7 +131,16 @@ A change takes effect at once. xixo plans again each time the machine connects. 
 
 A folder starts out shown **only its operators**, the people under **Who operates it**. Other
 administrators do not see it. An administrator who operates the machine can choose **Show to
-everyone** in the folder's menu, and **Keep for its operators** to take it back.
+everyone** in the folder's menu, and **Keep for its operators** to take it back. Nothing lands in
+the folder by default, and nothing moves into it, until everyone sees it.
+
+Through MCP, the `resource` tool does the same:
+
+```json
+{ "key": "media-documents", "do": "show", "input": { "to": "everyone" } }
+```
+
+`{ "to": "operators" }` takes it back.
 
 ## Run models on a machine
 
