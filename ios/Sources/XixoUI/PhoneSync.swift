@@ -25,6 +25,7 @@ public final class PhoneSync: NSObject {
     static let stalled: Duration = .seconds(120)
 
     struct Ledger: Codable {
+        var origin: String?
         var since: Date?
         var done: Set<String> = []
         var failed: [String: Int] = [:]
@@ -179,7 +180,9 @@ public final class PhoneSync: NSObject {
     }
 
     func forget() {
-        ledger = Ledger()
+        ledger.since = nil
+        ledger.later = nil
+        ledger.lastTold = nil
         waiting = 0
         save()
         held?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
@@ -188,6 +191,18 @@ public final class PhoneSync: NSObject {
         try? FileManager.default.removeItem(at: Self.bodies)
         memos = 0
         connection = nil
+    }
+
+    private func remember(_ origin: URL) {
+        let shown = origin.absoluteString
+        guard ledger.origin != shown else { return }
+        if ledger.origin != nil {
+            ledger.done = []
+            ledger.failed = [:]
+            ledger.later = nil
+        }
+        ledger.origin = shown
+        save()
     }
 
     func keep(memo file: URL, named name: String) {
@@ -298,6 +313,7 @@ public final class PhoneSync: NSObject {
 
         guard let connection = connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain) else { return }
         self.connection = connection
+        remember(connection.origin)
 
         var queued = await session.allTasks
         if awake {

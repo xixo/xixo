@@ -76,7 +76,6 @@ public final class Store {
         CatalogCache.forget()
         RecentSearches.forget()
         await Images.shared.forget()
-        Destination.set(nil)
         #if os(iOS)
         Spotlight.forget()
         PhoneSync.shared.forget()
