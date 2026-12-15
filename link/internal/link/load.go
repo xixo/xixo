@@ -27,22 +27,22 @@ type loads struct {
 	held map[string]*load
 }
 
-func (l *loads) look(key string) *load {
+func (l *loads) look(key string) (*load, bool) {
 	l.lock.Lock()
 	defer l.lock.Unlock()
 
 	held := l.held[key]
 	if held == nil {
-		return nil
+		return nil, false
 	}
 
-	select {
-	case <-held.done:
-		delete(l.held, key)
-	default:
+	if !held.finished() {
+		return held, false
 	}
 
-	return held
+	delete(l.held, key)
+
+	return held, true
 }
 
 func (l *loads) start(key string, run func(context.Context) error) *load {
@@ -92,8 +92,8 @@ func (a *Link) ready(ctx context.Context, port int, kind, model string) (*Answer
 	origin := "http://127.0.0.1:" + strconv.Itoa(port)
 	key := origin + " " + model
 
-	if held := a.loads.look(key); held != nil {
-		if !held.finished() {
+	if held, finished := a.loads.look(key); held != nil {
+		if !finished {
 			told := held.told(kind, model)
 
 			return &told, nil
