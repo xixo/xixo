@@ -56,3 +56,14 @@ enum Clipboard {
         #endif
     }
 }
+
+extension View {
+    @ViewBuilder
+    func glass(in shape: some Shape) -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+        }
+    }
+}

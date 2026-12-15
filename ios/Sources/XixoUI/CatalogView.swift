@@ -50,13 +50,17 @@ struct CatalogView: View {
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
-            .searchable(text: $query, isPresented: $searchOpen, prompt: "Search or ask")
-            .onChange(of: filters) { closeSearch() }
-            .onSubmit(of: .search) {
-                if Prompt.reads(query) { askQuery() } else { searched = RecentSearches.add(query) }
+            .safeAreaInset(edge: .bottom) {
+                SearchBar(text: $query, open: $searchOpen) {
+                    if Prompt.reads(query) {
+                        askQuery()
+                        searchOpen = false
+                    } else {
+                        searched = RecentSearches.add(query)
+                        searchOpen = false
+                    }
+                }
             }
-            .submitLabel(Prompt.reads(query) ? .send : .search)
-            .plainTyping()
             .feedDestinations(connection: connection)
             .navigationDestination(item: $opened) { id in
                 FeedView(id: id, connection: connection)
@@ -195,12 +199,7 @@ struct CatalogView: View {
                 scope = ""
                 shownType = shownType == type ? nil : type
             }
-            closeSearch()
         }
-    }
-
-    private func closeSearch() {
-        if searchOpen && query.isEmpty { searchOpen = false }
     }
 
     private var active: Bool {
