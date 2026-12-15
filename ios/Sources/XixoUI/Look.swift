@@ -39,7 +39,7 @@ struct Look {
         }
     }
 
-    static let todo = Look(name: "To do", symbol: "checkmark.circle.fill", tint: .pink)
+    static let todo = Look(name: "To do", symbol: "list.bullet.clipboard", tint: .cyan)
 
     private init(name: String, symbol: String, tint: Color, badge: String? = nil) {
         self.name = name
