@@ -28,6 +28,7 @@ struct CatalogView: View {
     @State private var searchOpen = false
     @State private var filters: [Filter] = []
     @State private var oldest = false
+    @State private var showingFilters = false
     @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
     @State private var person: Person?
@@ -48,7 +49,10 @@ struct CatalogView: View {
             .navigationTitle("xixo")
             .inlineTitle()
             .searchable(text: $query, isPresented: $searchOpen, prompt: "Search or ask")
-            .modifier(FilterBeside(filters: filterMenu))
+            .modifier(FilterBeside(filters: FilterButton(count: filtersOn) { showingFilters = true }))
+            .sheet(isPresented: $showingFilters) {
+                FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick)
+            }
             .onSubmit(of: .search) {
                 if Prompt.reads(query) { askQuery() }
             }
@@ -144,7 +148,7 @@ struct CatalogView: View {
     }
 
     private var narrowed: String {
-        "\(query)|\(filters.map(\.id).joined(separator: ","))|\(oldest)"
+        "\(query)|\(filters.map(\.id).joined(separator: ","))|\(oldest)|\(kinds.isEmpty)"
     }
 
     private var shownType: String? {
@@ -191,7 +195,13 @@ struct CatalogView: View {
     }
 
     private var typesWanted: [String]? {
-        shownType.map { [$0] }
+        if let shownType { return [shownType] }
+        let everyday = kinds.map(\.type).filter { ![Kind.tag, Kind.mime].contains(Kind(type: $0)) }
+        return everyday.isEmpty ? nil : everyday
+    }
+
+    private var filtersOn: Int {
+        filters.count + (oldest ? 1 : 0)
     }
 
     private var sliceWanted: Operations.SliceVariables? {
@@ -201,12 +211,6 @@ struct CatalogView: View {
 
     private var categories: [CategoryCards.Card] {
         CategoryCards.cards(todos: todos, families: familyCounts, kinds: kinds)
-    }
-
-    private var filterMenu: some View {
-        FilterMenu(cards: categories, folders: folders, filters: filters, oldest: $oldest, pick: pick,
-                   drop: { group in filters.removeAll { $0.group == group } },
-                   clear: { filters = []; oldest = false })
     }
 
     private func pick(_ filter: Filter) {

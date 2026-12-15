@@ -57,102 +57,156 @@ enum Filter: Identifiable, Hashable {
     }
 }
 
-struct FilterMenu: View {
+struct FilterSheet: View {
     let cards: [CategoryCards.Card]
     let folders: [Place]
-    let filters: [Filter]
+    @Binding var filters: [Filter]
     @Binding var oldest: Bool
     let pick: (Filter) -> Void
-    let drop: (Int) -> Void
-    let clear: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
 
     private var active: Bool {
         !filters.isEmpty || oldest
     }
 
-    private func chosen(_ group: Int) -> Binding<String> {
+    private func has(_ group: Int) -> Bool {
+        filters.contains { $0.group == group }
+    }
+
+    private func drop(_ group: Int) {
+        filters.removeAll { $0.group == group }
+    }
+
+    private func chosen(_ group: Int, among options: [Filter]) -> Binding<String> {
         Binding {
             filters.first { $0.group == group }?.id ?? ""
         } set: { id in
-            if id.isEmpty { drop(group) } else if let filter = options(group).first(where: { $0.id == id }) { pick(filter) }
-        }
-    }
-
-    private func options(_ group: Int) -> [Filter] {
-        switch group {
-        case 0: cards.map(\.filter)
-        case 1: Filter.spans.map { .within($0.key) }
-        case 2: folders.map { .folder($0) }
-        default: Filter.states.map { .analysis($0.key) }
+            if let filter = options.first(where: { $0.id == id }) { pick(filter) } else { drop(group) }
         }
     }
 
     var body: some View {
-        Menu {
-            Picker("Show", selection: chosen(0)) {
-                Label("Everything", systemImage: "square.grid.2x2").tag("")
-                ForEach(cards.filter(\.main)) { card in
-                    Label(card.name, systemImage: card.symbol).tag(card.filter.id)
-                }
-            }
-            .pickerStyle(.inline)
-
-            if cards.contains(where: { !$0.main }) {
-                Menu {
-                    Picker("More kinds", selection: chosen(0)) {
-                        ForEach(cards.filter { !$0.main }) { card in
-                            Label(card.name, systemImage: card.symbol).tag(card.filter.id)
+        NavigationStack {
+            Form {
+                Section("Show") {
+                    row("Everything", symbol: "square.grid.2x2", count: nil, on: !has(0)) { drop(0) }
+                    ForEach(cards.filter(\.main)) { card in
+                        row(card.name, symbol: card.symbol, count: card.count, on: filters.contains(card.filter)) {
+                            pick(card.filter)
                         }
                     }
-                    .pickerStyle(.inline)
-                } label: {
-                    Label("More kinds", systemImage: "ellipsis.circle")
                 }
-            }
 
-            Section {
-                Menu {
-                    Picker("Sort", selection: $oldest) {
+                if cards.contains(where: { !$0.main }) {
+                    Section("More kinds") {
+                        ForEach(cards.filter { !$0.main }) { card in
+                            row(card.name, symbol: card.symbol, count: card.count, on: filters.contains(card.filter)) {
+                                pick(card.filter)
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    Picker(selection: $oldest) {
                         Text("Newest first").tag(false)
                         Text("Oldest first").tag(true)
+                    } label: {
+                        Label("Sort", systemImage: "arrow.up.arrow.down")
                     }
-                    .pickerStyle(.inline)
-                } label: {
-                    Label("Sort", systemImage: "arrow.up.arrow.down")
-                }
 
-                submenu("Added", symbol: "calendar", group: 1, none: "Any time")
-                if !folders.isEmpty {
-                    submenu("Folder", symbol: "folder", group: 2, none: "Every folder")
-                }
-                submenu("Analysis", symbol: "sparkles", group: 3, none: "Any analysis")
-            }
+                    Picker(selection: chosen(1, among: Filter.spans.map { .within($0.key) })) {
+                        Text("Any time").tag("")
+                        ForEach(Filter.spans, id: \.key) { Text($0.name).tag(Filter.within($0.key).id) }
+                    } label: {
+                        Label("Added", systemImage: "calendar")
+                    }
 
-            if active {
-                Section {
-                    Button("Clear filters", systemImage: "xmark", action: clear)
+                    if !folders.isEmpty {
+                        Picker(selection: chosen(2, among: folders.map { .folder($0) })) {
+                            Text("Every folder").tag("")
+                            ForEach(folders) { Text($0.shown).tag(Filter.folder($0).id) }
+                        } label: {
+                            Label("Folder", systemImage: "folder")
+                        }
+                    }
+
+                    Picker(selection: chosen(3, among: Filter.states.map { .analysis($0.key) })) {
+                        Text("Any analysis").tag("")
+                        ForEach(Filter.states, id: \.key) { Text($0.name).tag(Filter.analysis($0.key).id) }
+                    } label: {
+                        Label("Analysis", systemImage: "sparkles")
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            .navigationTitle("Filters")
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Reset") {
+                        filters = []
+                        oldest = false
+                    }
+                    .disabled(!active)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .bold()
                 }
             }
-        } label: {
-            Image(systemName: active ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
-        .menuOrder(.fixed)
         .tint(.primary)
-        .accessibilityLabel(active ? "Filters, on" : "Filters")
     }
 
-    private func submenu(_ title: String, symbol: String, group: Int, none: String) -> some View {
-        Menu {
-            Picker(title, selection: chosen(group)) {
-                Text(none).tag("")
-                ForEach(options(group)) { filter in
-                    Text(filter.name).tag(filter.id)
+    private func row(_ name: String, symbol: String, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Label(name, systemImage: symbol)
+                Spacer()
+                if let count {
+                    Text(Counts.short(count))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                Image(systemName: "checkmark")
+                    .fontWeight(.semibold)
+                    .opacity(on ? 1 : 0)
+                    .accessibilityHidden(!on)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+struct FilterButton: View {
+    let count: Int
+    let open: () -> Void
+
+    var body: some View {
+        if count > 0, #available(iOS 26, macOS 26, *) {
+            button.buttonStyle(.glassProminent)
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
+        Button(action: open) {
+            HStack(spacing: 4) {
+                Image(systemName: "line.3.horizontal.decrease")
+                if count > 0 {
+                    Text("\(count)")
+                        .monospacedDigit()
+                        .fontWeight(.semibold)
                 }
             }
-            .pickerStyle(.inline)
-        } label: {
-            Label(title, systemImage: symbol)
         }
+        .tint(.primary)
+        .accessibilityLabel(count > 0 ? "Filters, \(count) on" : "Filters")
     }
 }
 
