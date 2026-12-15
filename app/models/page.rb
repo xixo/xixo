@@ -4,11 +4,14 @@ class Page
 
   attr_reader :nodes, :has_more
 
-  def self.of(scope, after: nil, limit: nil)
+  ORDERS = %w[newest oldest].freeze
+
+  def self.of(scope, after: nil, limit: nil, order: nil)
     size = (limit || DEFAULT).to_i.clamp(1, MAX)
     counted = scope.except(:includes, :preload, :eager_load, :order)
-    scope = scope.reorder(id: :desc)
-    scope = scope.where(id: ...after.to_i) if after.present?
+    oldest = order.to_s == "oldest"
+    scope = scope.reorder(id: oldest ? :asc : :desc)
+    scope = scope.where(id: oldest ? (after.to_i + 1).. : ...after.to_i) if after.present?
 
     rows = scope.limit(size + 1).to_a
 

@@ -69,6 +69,24 @@ class CatalogShapeTest < ActionDispatch::IntegrationTest
     assert_equal everything, body.dig("data", "feeds", "total")
   end
 
+  test "the catalog lists the earliest added first when asked, and pages on from there" do
+    query = "query($after: ID) { feeds(order: \"oldest\", topLevel: true, limit: 2, after: $after) " \
+            "{ hasMore nextCursor nodes { title } } }"
+
+    first = execute(query).dig("data", "feeds")
+    rest = execute(query, variables: { after: first["nextCursor"] }).dig("data", "feeds")
+
+    assert_equal [ "march.eml", "Shopping" ], first["nodes"].map { |node| node["title"] }
+    assert first["hasMore"]
+    assert_equal [ "receipts" ], rest["nodes"].map { |node| node["title"] }
+  end
+
+  test "an order the catalog does not know is refused" do
+    body = execute("{ feeds(order: \"name\") { nodes { title } } }")
+
+    assert_equal "order is one of newest, oldest, not name", body.dig("errors", 0, "message")
+  end
+
   test "a row names the file it was extracted from" do
     body = execute(<<~GQL, variables: { types: [ Feed::FILE ] })
       query($types: [String!]) { feeds(types: $types) { nodes { title parent { title } } } }

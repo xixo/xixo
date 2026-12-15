@@ -22,7 +22,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `auditEvents`<br />`status: String`<br />`actor: String`<br />`feed: ID`<br />`after: ID`<br />`limit: Int` | [`AuditEventPage!`](#auditeventpage) | `xixo:catalog:read` |  |
 | `discovered`<br />`via: String!` | [`[DiscoveredNode!]!`](#discoverednode) | `xixo:resources:read` | What a transport reaches, offered as resources to attach: the folders a machine running xixo link shares. |
 | `feed`<br />`id: ID`<br />`key: String` | [`Feed`](#feed) | `xixo:catalog:read` |  |
-| `feeds`<br />`type: String`<br />`types: [String!]`<br />`mime: String`<br />`resourceId: ID`<br />`tag: String`<br />`connectedTo: ID`<br />`topLevel: Boolean`<br />`slice: SliceInput`<br />`after: ID`<br />`limit: Int` | [`FeedPage!`](#feedpage) | `xixo:catalog:read` |  |
+| `feeds`<br />`type: String`<br />`types: [String!]`<br />`mime: String`<br />`resourceId: ID`<br />`tag: String`<br />`connectedTo: ID`<br />`topLevel: Boolean`<br />`slice: SliceInput`<br />`order: String`<br />`after: ID`<br />`limit: Int` | [`FeedPage!`](#feedpage) | `xixo:catalog:read` |  |
 | `linkRequest`<br />`code: String!` | [`LinkRequest`](#linkrequest) | `xixo:resources:read` | The machine asking to link up with the code it shows. Empty for anyone but an administrator. |
 | `linkRequests` | [`[LinkRequest!]!`](#linkrequest) | `xixo:resources:read` | The machines asking to link up, and those approved in the last ten minutes. Empty for anyone but an administrator. |
 | `linkUp` | [`LinkUp`](#linkup) | `xixo:resources:read` | What the command that links up a machine needs. Empty for anyone but an administrator, who alone approves machines. |
