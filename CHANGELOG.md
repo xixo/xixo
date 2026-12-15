@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.20.0](https://github.com/xixo/xixo/compare/server-v0.19.1...server-v0.20.0) (2026-12-15)
+
+
+### Features
+
+* **ios:** a filter button beside the search bar holds the types and filters, and applies them to home ([5603bd1](https://github.com/xixo/xixo/commit/5603bd18087d683d6f14cd7debfca0ef213fcc60))
+* **ios:** a one-row filter bar sits under the home cards, and To do opens in place ([a32d8fd](https://github.com/xixo/xixo/commit/a32d8fd303916ba87904ad88065ee0db70d4ee28))
+* **ios:** filters open in a full sheet, the button shows how many are on, and home leaves tags out ([9c551f4](https://github.com/xixo/xixo/commit/9c551f4a4642002668e15b9e92a979ea12bbd1d4))
+* **ios:** holding a home card stars it and moves it to the front, and the cards lose their color ([22de239](https://github.com/xixo/xixo/commit/22de239749b746ac77e8824364505a0f49e07457))
+* **ios:** home search works the standard iOS way, with cards and filters as tokens in the search field ([e8aa60a](https://github.com/xixo/xixo/commit/e8aa60aa9cc83a5b6d8b9c85165909ce73b45fba))
+* **ios:** open search has a glass magnifier button that shows the results, in place of the system x ([d31c03a](https://github.com/xixo/xixo/commit/d31c03a31695476b10beef154873e03a24ad9fd1))
+* **ios:** search no longer remembers what was searched ([a8e3553](https://github.com/xixo/xixo/commit/a8e355308e42854af11f460ae03aed93ea83f268))
+* **ios:** the home cards and filters live behind the search box, and an active search shows as a bar to change or clear ([0c1ed52](https://github.com/xixo/xixo/commit/0c1ed52da8ee285fc3e8d85c57f4cfb266267f9f))
+* **ios:** the home screen drops its filter bar for a To do card, type scopes inside search, and a list or grid setting ([b68cb06](https://github.com/xixo/xixo/commit/b68cb06ba2847c53e44f2868670e020d6bcfe9f6))
+* **ios:** the home screen opens with a row of small cards, one for To do and one for each kind of thing kept, each with its count ([3494d84](https://github.com/xixo/xixo/commit/3494d84060078b049052756a8c6b7bd367fa3fc3))
+* **ios:** the home screen shows a card for each todo list with its open count ([bda4549](https://github.com/xixo/xixo/commit/bda454926b1ef809fbaac5151f92c7cc23366b88))
+* **ios:** To do has a look of its own, a pink check circle, and the home button shows only the icon ([54632cc](https://github.com/xixo/xixo/commit/54632ccb55f99baf01f1ad80ae2472e700176962))
+* **server:** the catalog lists the earliest added first when a client asks for order oldest ([8b1b9d9](https://github.com/xixo/xixo/commit/8b1b9d96857128ee9a1dcb6b60f19ed0cf29cd77))
+
+
+### Fixes
+
+* **ios:** choosing a card or filter in search goes straight to the filtered results ([0d9f428](https://github.com/xixo/xixo/commit/0d9f42877ddf2c645c47fc05581f24b87eeef3ec))
+* **ios:** day titles on home scroll with the items instead of pinning over them ([f1a4102](https://github.com/xixo/xixo/commit/f1a41023bc1d948ccf96444b1113f591682187f9))
+* **ios:** the filter menu has one line per item, with an icon for each type ([e6ecd9d](https://github.com/xixo/xixo/commit/e6ecd9d8fe4cc52ca039c641800dad840905089a))
+* **ios:** the filter menu lists everyday kinds and keeps the rest under More kinds ([2537ca7](https://github.com/xixo/xixo/commit/2537ca7d82a69b0f94b1e3e15ee4552f1764451d))
+* **ios:** To do is a cyan clipboard, since pink read as red and the check circle as a stray mark ([8a8d63f](https://github.com/xixo/xixo/commit/8a8d63f1bfd09b28837e722ee02428515db929f1))
+* **link:** a model that fails to load reports the failure once, then the next ask loads it again ([c2412cb](https://github.com/xixo/xixo/commit/c2412cbe5d2dd691f0687bb28eeb19827fb6fe7f))
+* **server:** a todo an agent adds keeps its source only when the run read or found that item ([878cbc0](https://github.com/xixo/xixo/commit/878cbc08e9898973b652e636fea617ec023719d5))
+
 ## [0.19.1](https://github.com/xixo/xixo/compare/server-v0.19.0...server-v0.19.1) (2026-12-15)
 
 
