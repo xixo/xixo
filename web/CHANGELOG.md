@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/xixo/xixo/compare/client-v0.13.0...client-v0.14.0) (2026-12-15)
+
+
+### Features
+
+* **web:** a To do page shows every todo list, and todos are added, checked off, dated, and moved there ([81886e7](https://github.com/xixo/xixo/commit/81886e7d9cf9128a8ed4ee031b54cd84c5a04e60))
+
 ## [0.13.0](https://github.com/xixo/xixo/compare/client-v0.12.0...client-v0.13.0) (2026-12-14)
 
 

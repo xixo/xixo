@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.19.0](https://github.com/xixo/xixo/compare/server-v0.18.0...server-v0.19.0) (2026-12-15)
+
+
+### Features
+
+* **ios:** a note is written on a full page with a large title, the date, a word count, and the keyboard already up ([c3d41f6](https://github.com/xixo/xixo/commit/c3d41f69054771a3eaa6c5c898e8f5b212f5037b))
+* **ios:** a note's page shows what it says, and a note is labeled Note in yellow ([445420b](https://github.com/xixo/xixo/commit/445420b1b969fb6293139e3bb4f9a0f29225e392))
+* **ios:** a To do screen shows every todo list, and todos are added, checked off, dated, and moved there ([b14ba18](https://github.com/xixo/xixo/commit/b14ba18de10b3db80cf52f6af9a9cfe8e1453fe4))
+* **ios:** Ask opens with starter questions and a rounded composer, and the app says xixo where it said catalog ([f7a2c6f](https://github.com/xixo/xixo/commit/f7a2c6f86172b33220ec157e426377cc327f5b8e))
+* **ios:** the account button shows your masks photo, or your initials when there is no photo ([caca329](https://github.com/xixo/xixo/commit/caca329d38cf5392dbbce25fbe7c313bcb708016))
+* **ios:** the catalog's top bar shows the xixo mark in place of the server's name ([5b38d69](https://github.com/xixo/xixo/commit/5b38d69585c4a0da4f399f1796e3b694a2cc47ba))
+* **ios:** the home field searches and asks, and Return sends a question or request straight to Ask ([0979360](https://github.com/xixo/xixo/commit/09793609a91c5cdd7c892834da4c70e8b2c23b4f))
+* **ios:** the plus button opens a full-screen panel of large tiles for adding photos, voice memos, scans, files, notes, and links ([e9d0765](https://github.com/xixo/xixo/commit/e9d07656930dfe7b7f13d28989f5d7a0cb753c7b))
+* **ios:** the plus panel opens Ask too, and the top bar no longer has its own Recordings button ([bc7f24c](https://github.com/xixo/xixo/commit/bc7f24ceabda35945606db0ab40868fd26a2851b))
+* **ios:** the top bar holds only the plus button, and the list and grid toggle leads the filter row ([3ce1d77](https://github.com/xixo/xixo/commit/3ce1d77f36e016346593c05e9ece8f6515906a9b))
+* **server:** xixo keeps todo lists, fills them from notes and voice memos, and Ask and agents change them with the todos tool ([955e9ca](https://github.com/xixo/xixo/commit/955e9ca197ad3f2611846b7b12ad146f4e3b57f0))
+* **web:** a To do page shows every todo list, and todos are added, checked off, dated, and moved there ([81886e7](https://github.com/xixo/xixo/commit/81886e7d9cf9128a8ed4ee031b54cd84c5a04e60))
+
+
+### Fixes
+
+* **ios:** a machine that is away says when it was last seen, and check errors read in plain words ([256a6ad](https://github.com/xixo/xixo/commit/256a6ad5bf3ebc7aa3dca2d20a857236b0d6978b))
+* **ios:** a server error reads in plain words instead of printing the page the server sent ([172a905](https://github.com/xixo/xixo/commit/172a9053dbd0e13b4ae4bed14d6c8fab2d54c00f))
+* **ios:** choosing files opens a file picker that can be closed, on top of the add panel ([f0f0467](https://github.com/xixo/xixo/commit/f0f04678bdec7693c07adafc43ec61cf2e89a0aa))
+* **ios:** every way to add something is named with a verb, the same in the add panel and the quick actions on the app icon ([744d3f5](https://github.com/xixo/xixo/commit/744d3f590047832737576e0c32051fda4ae44332))
+
 ## [0.18.0](https://github.com/xixo/xixo/compare/server-v0.17.0...server-v0.18.0) (2026-12-14)
 
 
