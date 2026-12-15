@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.22.0](https://github.com/xixo/xixo/compare/server-v0.21.0...server-v0.22.0) (2026-12-15)
+
+
+### Features
+
+* **ios:** home leaves out Ask conversations and items lose what repeats ([51b4da1](https://github.com/xixo/xixo/commit/51b4da1e253c2e13b0fc2c22a1c52ba901df8923))
+* **server:** a listing can leave out Ask conversations, a file without a copy keeps its content type, and summaries describe what is in an item ([362bbc4](https://github.com/xixo/xixo/commit/362bbc414e49ae2ff2574da21e8af03b9febde60))
+
+
+### Fixes
+
+* **ios:** audio plays with the ring switch on silent and after a voice memo, and audio with no picture has a Play button ([38cdaf1](https://github.com/xixo/xixo/commit/38cdaf1bfffbf3a0cda528e4240405072bab4b48))
+
 ## [0.21.0](https://github.com/xixo/xixo/compare/server-v0.20.0...server-v0.21.0) (2026-12-15)
 
 
