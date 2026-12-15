@@ -26,7 +26,7 @@ struct CatalogView: View {
     @State private var loadedFor: String?
     @State private var showingRecordings = false
     @State private var searchOpen = false
-    @State private var tokens: [SearchToken] = []
+    @State private var filters: [Filter] = []
     @State private var oldest = false
     @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
@@ -47,20 +47,13 @@ struct CatalogView: View {
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
-            .searchable(text: $query, tokens: $tokens, isPresented: $searchOpen, prompt: "Search or ask") { token in
-                Label(token.name, systemImage: token.symbol)
-            }
+            .searchable(text: $query, isPresented: $searchOpen, prompt: "Search or ask")
+            .modifier(FilterBeside(filters: filterMenu))
             .onSubmit(of: .search) {
                 if Prompt.reads(query) { askQuery() }
             }
             .submitLabel(Prompt.reads(query) ? .send : .search)
             .plainTyping()
-            .onChange(of: searchOpen) { _, open in
-                if !open {
-                    tokens = []
-                    oldest = false
-                }
-            }
             .feedDestinations(connection: connection)
             .navigationDestination(item: $opened) { id in
                 FeedView(id: id, connection: connection)
@@ -73,8 +66,8 @@ struct CatalogView: View {
                 if route == .recordings, store.take(.recordings) { showingRecordings = true }
                 if route == .todos, store.take(.todos) {
                     query = ""
-                    tokens = [.todos]
-                    searchOpen = true
+                    searchOpen = false
+                    filters = [.todos]
                 }
             }
             .toolbar {
@@ -151,46 +144,46 @@ struct CatalogView: View {
     }
 
     private var narrowed: String {
-        "\(query)|\(tokens.map(\.id).joined(separator: ","))|\(oldest)"
+        "\(query)|\(filters.map(\.id).joined(separator: ","))|\(oldest)"
     }
 
     private var shownType: String? {
-        tokens.lazy.compactMap { token -> String? in
+        filters.lazy.compactMap { token -> String? in
             if case .kind(let type, _) = token { return type }
             return nil
         }.first
     }
 
     private var scope: String {
-        tokens.lazy.compactMap { token -> String? in
+        filters.lazy.compactMap { token -> String? in
             if case .family(let key, _) = token { return key }
             return nil
         }.first ?? ""
     }
 
     private var within: String? {
-        tokens.lazy.compactMap { token -> String? in
+        filters.lazy.compactMap { token -> String? in
             if case .within(let key) = token { return key }
             return nil
         }.first
     }
 
     private var analysis: String? {
-        tokens.lazy.compactMap { token -> String? in
+        filters.lazy.compactMap { token -> String? in
             if case .analysis(let key) = token { return key }
             return nil
         }.first
     }
 
     private var folder: Place? {
-        tokens.lazy.compactMap { token -> Place? in
+        filters.lazy.compactMap { token -> Place? in
             if case .folder(let place) = token { return place }
             return nil
         }.first
     }
 
     private var showsTodos: Bool {
-        tokens.contains(.todos) && query.isEmpty
+        filters.contains(.todos) && query.isEmpty
     }
 
     private var order: String? {
@@ -210,44 +203,24 @@ struct CatalogView: View {
         CategoryCards.cards(todos: todos, families: familyCounts, kinds: kinds)
     }
 
-    private var cards: some View {
-        CategoryCards(cards: categories, selected: nil) { opens in
-            guard let card = categories.first(where: { $0.opens == opens }) else { return }
-            switch opens {
-            case .todos: pick(.todos)
-            case .family(let key): pick(.family(key: key, name: card.name))
-            case .kind(let type): pick(.kind(type: type, name: card.name))
-            }
-        }
+    private var filterMenu: some View {
+        FilterMenu(cards: categories, folders: folders, filters: filters, oldest: $oldest, pick: pick,
+                   drop: { group in filters.removeAll { $0.group == group } },
+                   clear: { filters = []; oldest = false })
     }
 
-    private func pick(_ token: SearchToken) {
-        if token == .todos {
+    private func pick(_ filter: Filter) {
+        if filter == .todos {
             query = ""
-            tokens = [.todos]
+            filters = [.todos]
             return
         }
-        tokens.removeAll { $0.group == token.group || $0 == .todos }
-        tokens.append(token)
-    }
-
-    private var browsing: Bool {
-        tokens.isEmpty && query.isEmpty
-    }
-
-    private var headerShown: Bool {
-        searchOpen && !showsTodos
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if browsing && !categories.isEmpty { cards }
-            FilterBar(tokens: tokens, folders: folders, oldest: $oldest, sorting: query.isEmpty, pick: pick)
-        }
+        filters.removeAll { $0.group == filter.group || $0 == .todos }
+        filters.append(filter)
     }
 
     private var unnarrowed: Bool {
-        tokens.isEmpty && !oldest
+        filters.isEmpty && !oldest
     }
 
     @ViewBuilder
@@ -316,11 +289,6 @@ struct CatalogView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
-            if headerShown {
-                header
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            }
             #if os(iOS)
             if query.isEmpty && !searchOpen { phoneSync }
             #endif
@@ -358,7 +326,6 @@ struct CatalogView: View {
                 if !query.isEmpty {
                     askInstead.padding(.horizontal)
                 }
-                if headerShown { header }
                 #if os(iOS)
                 if query.isEmpty && !searchOpen {
                     phoneSync.padding(.horizontal)
