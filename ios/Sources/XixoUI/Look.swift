@@ -99,10 +99,11 @@ struct DayHeader: View {
     var body: some View {
         Text(title)
             .font(.headline)
+            .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(.bar)
+            .padding(.top, 18)
+            .padding(.bottom, 6)
     }
 }
 

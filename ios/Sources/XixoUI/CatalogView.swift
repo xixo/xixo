@@ -295,18 +295,18 @@ struct CatalogView: View {
 
             ForEach(days) { day in
                 Section {
+                    if let title = day.title {
+                        Text(title)
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 2, trailing: 16))
+                    }
                     ForEach(day.rows) { row in
                         NavigationLink(value: row.id) {
                             RowCell(row: row, connection: connection)
                         }
                         .contextMenu { actions(for: row) }
-                    }
-                } header: {
-                    if let title = day.title {
-                        Text(title)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                            .textCase(nil)
                     }
                 }
             }
@@ -334,8 +334,7 @@ struct CatalogView: View {
             }
             .padding(.vertical, 4)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2,
-                      pinnedViews: [.sectionHeaders]) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
                 ForEach(days) { day in
                     Section {
                         ForEach(day.rows) { row in
