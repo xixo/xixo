@@ -63,6 +63,14 @@ class Agent
   def call(prompt)
     raise Refused, "no inference resource serves the #{@role} role" if @inference.nil?
 
+    held = Current.seen
+    Current.seen = Concurrent::Set.new
+    talk(prompt)
+  ensure
+    Current.seen = held
+  end
+
+  def talk(prompt)
     transcript = Transcript.new(system: [ @system, Today.said, @clock.told ].compact.join("\n"), prompt: prompt)
 
     @turns.times do |index|

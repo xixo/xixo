@@ -115,7 +115,13 @@ module Tool
         raise ArgumentError, "this run can only change what it made itself, and #{feeds.map(&:id).join(' and ')} it did not make"
       end
 
+      def seen!(feeds)
+        feeds.each { |feed| Current.seen&.add(feed.id) }
+        Current.grant.read_privately!(feeds)
+      end
+
       def read!(feed)
+        Current.seen&.add(feed.id)
         return if made_here?(feed)
 
         Current.grant.reaches!(:catalog)

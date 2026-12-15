@@ -33,7 +33,22 @@ class TodosToolTest < ActiveSupport::TestCase
 
       assert_equal "Rice", added["text"]
       assert_nil added["from"]
-      assert_match "no catalog item has the id user_query", added["ignored"]
+      assert_match "no catalog item this run found has the id user_query", added["ignored"]
+    end
+  end
+
+  test "inside a run, a todo's source is kept only when the run has read or found that item" do
+    as("ada") do
+      Current.seen = Concurrent::Set.new
+
+      unseen = told(called(do: "add", text: "Bread", from: @note.id.to_s))
+      assert_nil unseen["from"]
+      assert_match "no catalog item this run found", unseen["ignored"]
+
+      Current.seen.add(@note.id)
+      seen = told(called(do: "add", text: "Butter", from: @note.id.to_s))
+      assert_equal @note.id.to_s, seen["from"]
+      assert_nil seen["ignored"]
     end
   end
 

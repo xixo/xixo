@@ -92,13 +92,14 @@ module Tool
     def self.added(named, text, due, from)
       list = named.present? ? chosen(named) : TodoList.inbox!(**TodoList.for(Current.grant))
       feed = readable.find_by(id: from.to_s[/\A\d+\z/]) if from.present?
+      feed = nil if feed && !seen?(feed)
       read!(feed) if feed
 
       todo = list.add!(text, due: Todo.due(due), feed: feed, made_by: maker)
       added = told(todo).merge(list: listed(list).merge(open: list.todos.open.limit(SHOWN).pluck(:text)))
       return added if from.blank? || feed
 
-      added.merge(ignored: "no catalog item has the id #{from.to_s.truncate(40)}, so the todo was added without one")
+      added.merge(ignored: "no catalog item this run found has the id #{from.to_s.truncate(40)}, so the todo was added without one")
     end
 
     def self.changed(todo, text:, due:, list:, asked:)
@@ -127,6 +128,10 @@ module Tool
 
     def self.todo!(id)
       Todo.visible_to(Current.grant).find_by(id: id) || raise(ArgumentError, "no todo with id #{id}")
+    end
+
+    def self.seen?(feed)
+      Current.seen.nil? || Current.seen.include?(feed.id) || feed.id == Current.acting_for
     end
 
     def self.maker
