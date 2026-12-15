@@ -3,7 +3,7 @@ import XixoKit
 
 struct TodosView: View {
     let connection: Connection
-    var top: AnyView?
+    var embedded: Bool
     var counted: ((Int) -> Void)?
 
     @Environment(Store.self) private var store
@@ -19,14 +19,14 @@ struct TodosView: View {
     @State private var checked = 0
     @FocusState private var adding: String?
 
-    init(connection: Connection, top: AnyView? = nil, counted: ((Int) -> Void)? = nil) {
+    init(connection: Connection, embedded: Bool = false, counted: ((Int) -> Void)? = nil) {
         self.connection = connection
-        self.top = top
+        self.embedded = embedded
         self.counted = counted
     }
 
     var body: some View {
-        if top == nil {
+        if !embedded {
             content
                 .navigationTitle("To do")
                 .toolbar {
@@ -48,12 +48,6 @@ struct TodosView: View {
 
     private var content: some View {
         List {
-            if let top {
-                top
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            }
-
             if lists.isEmpty && loaded {
                 Section {
                     addRow(to: nil)
@@ -98,7 +92,7 @@ struct TodosView: View {
                 Text(failure).foregroundStyle(.red).font(.footnote)
             }
 
-            if top != nil && loaded {
+            if embedded && loaded {
                 Button { title = ""; makingList = true } label: {
                     Label("Make a list", systemImage: "plus.rectangle.on.rectangle")
                 }

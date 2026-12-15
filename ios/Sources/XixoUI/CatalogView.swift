@@ -18,8 +18,6 @@ struct CatalogView: View {
     @State private var opened: String?
     @State private var kinds: [Operations.TypesResult.Count] = []
     @State private var familyCounts: [Operations.SliceCount] = []
-    @State private var shownType: String?
-    @State private var scope = ""
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
     @State private var searched = RecentSearches.load()
@@ -28,9 +26,9 @@ struct CatalogView: View {
     @State private var moreFailed = false
     @State private var loadedFor: String?
     @State private var showingRecordings = false
-    @State private var todosShown = false
     @State private var searchOpen = false
-    @State private var filters = Filters()
+    @State private var tokens: [SearchToken] = []
+    @State private var oldest = false
     @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
     @State private var person: Person?
@@ -39,7 +37,7 @@ struct CatalogView: View {
         NavigationStack {
             Group {
                 if showsTodos {
-                    TodosView(connection: connection, top: AnyView(header)) { todos = .init(open: $0) }
+                    TodosView(connection: connection, embedded: true) { todos = .init(open: $0) }
                 } else if grid {
                     tiles
                 } else {
@@ -50,15 +48,18 @@ struct CatalogView: View {
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
-            .safeAreaInset(edge: .bottom) {
-                SearchBar(text: $query, open: $searchOpen) {
-                    if Prompt.reads(query) {
-                        askQuery()
-                        searchOpen = false
-                    } else {
-                        searched = RecentSearches.add(query)
-                        searchOpen = false
-                    }
+            .searchable(text: $query, tokens: $tokens, isPresented: $searchOpen, prompt: "Search or ask") { token in
+                Label(token.name, systemImage: token.symbol)
+            }
+            .onSubmit(of: .search) {
+                if Prompt.reads(query) { askQuery() } else { searched = RecentSearches.add(query) }
+            }
+            .submitLabel(Prompt.reads(query) ? .send : .search)
+            .plainTyping()
+            .onChange(of: searchOpen) { _, open in
+                if !open {
+                    tokens = []
+                    oldest = false
                 }
             }
             .feedDestinations(connection: connection)
@@ -73,9 +74,8 @@ struct CatalogView: View {
                 if route == .recordings, store.take(.recordings) { showingRecordings = true }
                 if route == .todos, store.take(.todos) {
                     query = ""
-                    shownType = nil
-                    scope = ""
-                    todosShown = true
+                    tokens = [.todos]
+                    searchOpen = true
                 }
             }
             .toolbar {
@@ -152,15 +152,50 @@ struct CatalogView: View {
     }
 
     private var narrowed: String {
-        "\(query)|\(shownType ?? "")|\(scope)|\(filters.key)"
+        "\(query)|\(tokens.map(\.id).joined(separator: ","))|\(oldest)"
+    }
+
+    private var shownType: String? {
+        tokens.lazy.compactMap { token -> String? in
+            if case .kind(let type, _) = token { return type }
+            return nil
+        }.first
+    }
+
+    private var scope: String {
+        tokens.lazy.compactMap { token -> String? in
+            if case .family(let key, _) = token { return key }
+            return nil
+        }.first ?? ""
+    }
+
+    private var within: String? {
+        tokens.lazy.compactMap { token -> String? in
+            if case .within(let key) = token { return key }
+            return nil
+        }.first
+    }
+
+    private var analysis: String? {
+        tokens.lazy.compactMap { token -> String? in
+            if case .analysis(let key) = token { return key }
+            return nil
+        }.first
+    }
+
+    private var folder: Place? {
+        tokens.lazy.compactMap { token -> Place? in
+            if case .folder(let place) = token { return place }
+            return nil
+        }.first
     }
 
     private var showsTodos: Bool {
-        todosShown && query.isEmpty
+        tokens.contains(.todos) && query.isEmpty
     }
 
     private var order: String? {
-        filters.oldest ? "oldest" : nil
+        oldest ? "oldest" : nil
     }
 
     private var typesWanted: [String]? {
@@ -168,60 +203,48 @@ struct CatalogView: View {
     }
 
     private var sliceWanted: Operations.SliceVariables? {
-        Operations.SliceVariables(kinds: scope.isEmpty ? [] : [scope], within: filters.within,
-                                  analysis: filters.analysis, resourceId: filters.folder?.id)
+        Operations.SliceVariables(kinds: scope.isEmpty ? [] : [scope], within: within,
+                                  analysis: analysis, resourceId: folder?.id)
     }
 
     private var categories: [CategoryCards.Card] {
         CategoryCards.cards(todos: todos, families: familyCounts, kinds: kinds)
     }
 
-    private var chosen: CategoryCards.Card.Opens? {
-        if showsTodos { return .todos }
-        if let shownType { return .kind(shownType) }
-        return scope.isEmpty ? nil : .family(scope)
-    }
-
     private var cards: some View {
-        CategoryCards(cards: categories, selected: chosen) { opens in
+        CategoryCards(cards: categories, selected: nil) { opens in
+            guard let card = categories.first(where: { $0.opens == opens }) else { return }
             switch opens {
-            case .todos:
-                shownType = nil
-                scope = ""
-                query = ""
-                todosShown.toggle()
-            case .family(let key):
-                todosShown = false
-                shownType = nil
-                scope = scope == key ? "" : key
-            case .kind(let type):
-                todosShown = false
-                scope = ""
-                shownType = shownType == type ? nil : type
+            case .todos: pick(.todos)
+            case .family(let key): pick(.family(key: key, name: card.name))
+            case .kind(let type): pick(.kind(type: type, name: card.name))
             }
         }
     }
 
-    private var active: Bool {
-        !query.isEmpty || todosShown || !unnarrowed
+    private func pick(_ token: SearchToken) {
+        if token == .todos {
+            query = ""
+            tokens = [.todos]
+            return
+        }
+        tokens.removeAll { $0.group == token.group || $0 == .todos }
+        tokens.append(token)
+    }
+
+    private var browsing: Bool {
+        tokens.isEmpty && query.isEmpty
     }
 
     private var headerShown: Bool {
-        searchOpen || active
+        searchOpen && !showsTodos
     }
 
-    @ViewBuilder
     private var header: some View {
-        if searchOpen {
-            VStack(alignment: .leading, spacing: 10) {
-                if !categories.isEmpty { cards }
-                if !showsTodos {
-                    FilterBar(filters: $filters, folders: folders, sorting: query.isEmpty)
-                }
-                if query.isEmpty && !searched.isEmpty { recents }
-            }
-        } else if active {
-            ActiveSearch(summary: summary) { searchOpen = true } clear: { clearSearch() }
+        VStack(alignment: .leading, spacing: 10) {
+            if browsing && !categories.isEmpty { cards }
+            FilterBar(tokens: tokens, folders: folders, oldest: $oldest, sorting: query.isEmpty, pick: pick)
+            if browsing && !searched.isEmpty { recents }
         }
     }
 
@@ -241,27 +264,8 @@ struct CatalogView: View {
         .padding(.horizontal, 16)
     }
 
-    private var summary: String {
-        var parts: [String] = []
-        if !query.isEmpty { parts.append("\u{201C}\(query)\u{201D}") }
-        if let chosen, let card = categories.first(where: { $0.opens == chosen }) { parts.append(card.name) }
-        if filters.oldest { parts.append("Oldest first") }
-        if let within = Filters.spans.first(where: { $0.key == filters.within }) { parts.append(within.name) }
-        if let folder = filters.folder { parts.append(folder.shown) }
-        if let state = Filters.states.first(where: { $0.key == filters.analysis }) { parts.append(state.name) }
-        return parts.joined(separator: " \u{00B7} ")
-    }
-
-    private func clearSearch() {
-        query = ""
-        todosShown = false
-        shownType = nil
-        scope = ""
-        filters = Filters()
-    }
-
     private var unnarrowed: Bool {
-        shownType == nil && scope.isEmpty && !filters.narrowing && !filters.oldest
+        tokens.isEmpty && !oldest
     }
 
     @ViewBuilder
@@ -531,7 +535,7 @@ struct CatalogView: View {
         defer { Trace.log("catalog load end after \(Date.now.timeIntervalSince(began))s rows=\(rows.count) failure=\(failure ?? "")") }
         do {
             if query.isEmpty {
-                let result = try await connection.run(filters.oldest ? Operations.catalogOrdered : Operations.catalog,
+                let result = try await connection.run(oldest ? Operations.catalogOrdered : Operations.catalog,
                                                       .init(types: typesWanted, slice: sliceWanted, order: order))
                 Trace.log("catalog answered \(result.feeds.nodes.count) of \(result.feeds.total)")
                 tenant = result.tenant ?? tenant
@@ -561,7 +565,7 @@ struct CatalogView: View {
 
         do {
             if query.isEmpty {
-                show(try await connection.run(filters.oldest ? Operations.catalogOrdered : Operations.catalog,
+                show(try await connection.run(oldest ? Operations.catalogOrdered : Operations.catalog,
                                               .init(types: typesWanted, slice: sliceWanted, order: order, after: after)).feeds,
                      appending: true)
             } else {
