@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/xixo/xixo/compare/server-v0.22.0...server-v0.23.0) (2026-12-15)
+
+
+### Features
+
+* **ios:** home has one bar at the bottom with the account, filters, search, and add ([63c4391](https://github.com/xixo/xixo/commit/63c4391848ecfeb903fa1afc6895991b95f1e370))
+
 ## [0.22.0](https://github.com/xixo/xixo/compare/server-v0.21.0...server-v0.22.0) (2026-12-15)
 
 
