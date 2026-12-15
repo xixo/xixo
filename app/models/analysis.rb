@@ -8,6 +8,7 @@ class Analysis < ApplicationRecord
   SOURCE = %w[text ocr transcript conversation place].freeze
   DESCRIBED = %w[caption scenes].freeze
   BULK = %w[sync].freeze
+  WAITED_ON = %w[ask manual].freeze
   ASKED_PRIORITY = 0
   EXPIRED = "deadline passed".freeze
 
@@ -71,6 +72,7 @@ class Analysis < ApplicationRecord
 
   def settled? = SETTLED.include?(status)
   def bulk? = BULK.include?(cause)
+  def waited_on? = WAITED_ON.include?(cause)
 
   def running!
     started = started_at || Time.current

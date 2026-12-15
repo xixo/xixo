@@ -57,6 +57,26 @@ class AnalyzeFeedJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "a run someone waits on has a queue and a concurrency slot of its own, apart from bulk analysis" do
+    Tenant.switch(@tenant) do
+      @feed.analyze!(cause: "manual")
+      @feed.analyze!(cause: "sync")
+    end
+
+    waited, bulk = enqueued_jobs.select { |job| job["job_class"] == "AnalyzeFeedJob" }
+    assert_equal AnalyzeFeedJob::ASKED, waited["queue_name"]
+    assert_equal "analysis", bulk["queue_name"]
+
+    keys = [ waited, bulk ].map { |job| AnalyzeFeedJob.new(*job["arguments"]).concurrency_key }
+    assert_equal [ "asked/#{@tenant.id}", "analysis/#{@tenant.id}" ], keys.map { |key| key.split("/").last(2).join("/") }
+
+    clear_enqueued_jobs
+    Tenant.switch(@tenant) { @feed.analyze!(cause: "manual") }
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) { assert_equal "done", @feed.reload.analysis.status }
+  end
+
   test "a model the agent shares with reading keeps one lane, and it is the last" do
     Tenant.switch(@tenant) do
       Resource::OpenaiCompatible.create!(
@@ -176,7 +196,7 @@ class AnalyzeFeedJobTest < ActiveSupport::TestCase
 
     enqueued = enqueued_jobs.find { |job| job["job_class"] == "AnalyzeFeedJob" }
 
-    assert_equal [ @tenant.id, @feed.id, analysis.id ], enqueued["arguments"]
+    assert_equal [ @tenant.id, @feed.id, analysis.id, AnalyzeFeedJob::ASKED ], enqueued["arguments"]
   end
 
   test "a feed its analysis has read can still be destroyed" do

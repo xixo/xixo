@@ -14,6 +14,11 @@ default: &default
       processes: <%= ENV.fetch("ANALYSIS_CONCURRENCY", 1) %>
       polling_interval: 2
 
+    - queues: asked
+      threads: 2
+      processes: 1
+      polling_interval: 0.5
+
     - queues: [mailers, logout, streams, maintenance]
       threads: 2
       processes: <%= EmbeddedIssuer.processes %>

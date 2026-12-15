@@ -549,7 +549,7 @@ class Feed < ApplicationRecord
     raise ArgumentError, "#{title || key} is still being answered" if analyses.open.exists?(cause: "ask")
 
     Analysis.create!(feed: self, cause: "ask", question: question.to_s.squish, about: about, steps: {}).tap do |held|
-      AnalyzeFeedJob.set(priority: Analysis::ASKED_PRIORITY).perform_later(tenant_id, id, held.id)
+      AnalyzeFeedJob.asked(self, held)
     end
   end
 

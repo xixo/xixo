@@ -153,12 +153,12 @@ database, the storage, and every resource credential.
 | `BULK_CONCURRENCY` | `1` | Processes for `sync`, `export`, `default`, and `move`, 5 threads each. |
 | `ANALYSIS_CONCURRENCY` | `1` | Processes for `analysis`. |
 | `ANALYSIS_THREADS` | `4` | Threads per `analysis` process. |
-| `ANALYSIS_PER_TENANT` | `2` | Analyses one tenant may run at once, across all processes. |
+| `ANALYSIS_PER_TENANT` | `2` | Analyses one tenant may run at once, across all processes. Questions and analyses someone starts by hand have a limit of their own of the same size. |
 | `SOLID_QUEUE_IN_PUMA` | `false` | Runs the jobs inside the web server, for a host with no worker container. |
 | `XIXO_WORKER_QUIET_SECONDS` | `300` | Seconds without a worker heartbeat before `/up` and `bin/jobs-healthy` fail. |
 | `XIXO_ITERATORS_DISABLED` | `false` | Stops every sync, analysis, export, and reindex in every tenant. See [budgets and gates](/concepts/agents/#budgets-and-gates). |
 
-A third pool runs the built-in masks' queues when `MASKS_ISSUER_TEMPLATE` is unset.
+The `asked` pool runs questions and analyses someone starts by hand, in 2 threads of their own, so a long run of analysis never holds them up. A further pool runs the built-in masks' queues when `MASKS_ISSUER_TEMPLATE` is unset.
 
 ## Updates
 

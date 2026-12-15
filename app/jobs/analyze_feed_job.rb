@@ -2,7 +2,7 @@ class AnalyzeFeedJob < ApplicationJob
   queue_as :analysis
 
   limits_concurrency to: ENV.fetch("ANALYSIS_PER_TENANT", 2).to_i,
-                     key: ->(tenant_id, *) { "analysis/#{tenant_id}" },
+                     key: ->(tenant_id, _feed_id, _analysis_id = nil, phase = WHOLE) { "#{phase == ASKED ? 'asked' : 'analysis'}/#{tenant_id}" },
                      duration: Feed::MAX_TIMEOUT
 
   rescue_from(StandardError) do |error|
@@ -31,13 +31,17 @@ class AnalyzeFeedJob < ApplicationJob
   WHOLE = "whole"
   READING = "reading"
   FILING = "filing"
+  ASKED = "asked"
 
   def self.enqueue(feed, analysis)
-    unless analysis.bulk?
-      return set(priority: Analysis::ASKED_PRIORITY).perform_later(feed.tenant_id, feed.id, analysis.id)
-    end
+    return asked(feed, analysis) if analysis.waited_on?
+    return set(priority: Analysis::ASKED_PRIORITY).perform_later(feed.tenant_id, feed.id, analysis.id) unless analysis.bulk?
 
     set(priority: Lane.priority(reading_role(feed))).perform_later(feed.tenant_id, feed.id, analysis.id, READING)
+  end
+
+  def self.asked(feed, analysis)
+    set(queue: ASKED, priority: Analysis::ASKED_PRIORITY).perform_later(feed.tenant_id, feed.id, analysis.id, ASKED)
   end
 
   def self.reading_role(feed)
