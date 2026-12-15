@@ -29,6 +29,7 @@ struct CatalogView: View {
     @State private var loadedFor: String?
     @State private var showingRecordings = false
     @State private var todosShown = false
+    @State private var searchOpen = false
     @State private var filters = Filters()
     @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
@@ -49,14 +50,7 @@ struct CatalogView: View {
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
-            .searchable(text: $query, prompt: "Search or ask")
-            .searchSuggestions {
-                if query.isEmpty {
-                    ForEach(searched, id: \.self) { recent in
-                        Label(recent, systemImage: "clock.arrow.circlepath").searchCompletion(recent)
-                    }
-                }
-            }
+            .searchable(text: $query, isPresented: $searchOpen, prompt: "Search or ask")
             .onSubmit(of: .search) {
                 if Prompt.reads(query) { askQuery() } else { searched = RecentSearches.add(query) }
             }
@@ -203,13 +197,62 @@ struct CatalogView: View {
         }
     }
 
+    private var active: Bool {
+        !query.isEmpty || todosShown || !unnarrowed
+    }
+
+    private var headerShown: Bool {
+        searchOpen || active
+    }
+
+    @ViewBuilder
     private var header: some View {
-        VStack(spacing: 10) {
-            if !categories.isEmpty { cards }
-            if !showsTodos {
-                FilterBar(filters: $filters, folders: folders, sorting: query.isEmpty)
+        if searchOpen {
+            VStack(alignment: .leading, spacing: 10) {
+                if !categories.isEmpty { cards }
+                if !showsTodos {
+                    FilterBar(filters: $filters, folders: folders, sorting: query.isEmpty)
+                }
+                if query.isEmpty && !searched.isEmpty { recents }
+            }
+        } else if active {
+            ActiveSearch(summary: summary) { searchOpen = true } clear: { clearSearch() }
+        }
+    }
+
+    private var recents: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(searched.prefix(5), id: \.self) { recent in
+                Button { query = recent } label: {
+                    Label(recent, systemImage: "clock.arrow.circlepath")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
             }
         }
+        .padding(.horizontal, 16)
+    }
+
+    private var summary: String {
+        var parts: [String] = []
+        if !query.isEmpty { parts.append("\u{201C}\(query)\u{201D}") }
+        if let chosen, let card = categories.first(where: { $0.opens == chosen }) { parts.append(card.name) }
+        if filters.oldest { parts.append("Oldest first") }
+        if let within = Filters.spans.first(where: { $0.key == filters.within }) { parts.append(within.name) }
+        if let folder = filters.folder { parts.append(folder.shown) }
+        if let state = Filters.states.first(where: { $0.key == filters.analysis }) { parts.append(state.name) }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    private func clearSearch() {
+        query = ""
+        todosShown = false
+        shownType = nil
+        scope = ""
+        filters = Filters()
     }
 
     private var unnarrowed: Bool {
@@ -282,11 +325,13 @@ struct CatalogView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
-            header
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            if headerShown {
+                header
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            }
             #if os(iOS)
-            if query.isEmpty { phoneSync }
+            if query.isEmpty && !searchOpen { phoneSync }
             #endif
 
             ForEach(days) { day in
@@ -322,9 +367,9 @@ struct CatalogView: View {
                 if !query.isEmpty {
                     askInstead.padding(.horizontal)
                 }
-                header
+                if headerShown { header }
                 #if os(iOS)
-                if query.isEmpty {
+                if query.isEmpty && !searchOpen {
                     phoneSync.padding(.horizontal)
                 }
                 #endif
