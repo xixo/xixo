@@ -11,10 +11,17 @@ public enum Operations {
     public struct SliceVariables: Encodable, Sendable, Hashable {
         public var kind: String?
         public var kinds: [String]?
+        public var within: String?
+        public var analysis: String?
+        public var resourceId: String?
 
-        public init?(kinds: some Collection<String>) {
-            guard !kinds.isEmpty else { return nil }
-            if kinds.count == 1 { kind = kinds.first } else { self.kinds = kinds.sorted() }
+        public init?(kinds: some Collection<String>, within: String? = nil, analysis: String? = nil,
+                     resourceId: String? = nil) {
+            guard !kinds.isEmpty || within != nil || analysis != nil || resourceId != nil else { return nil }
+            if kinds.count == 1 { kind = kinds.first } else if !kinds.isEmpty { self.kinds = kinds.sorted() }
+            self.within = within
+            self.analysis = analysis
+            self.resourceId = resourceId
         }
     }
 
@@ -22,14 +29,16 @@ public enum Operations {
         public var types: [String]?
         public var slice: SliceVariables?
         public var topLevel: Bool?
+        public var order: String?
         public var after: String?
         public var limit: Int?
 
-        public init(types: [String]? = nil, slice: SliceVariables? = nil, topLevel: Bool? = true, after: String? = nil,
-                    limit: Int? = 50) {
+        public init(types: [String]? = nil, slice: SliceVariables? = nil, topLevel: Bool? = true, order: String? = nil,
+                    after: String? = nil, limit: Int? = 50) {
             self.types = types
             self.slice = slice
             self.topLevel = topLevel
+            self.order = order
             self.after = after
             self.limit = limit
         }
@@ -44,6 +53,17 @@ public enum Operations {
     query Catalog($types: [String!], $slice: SliceInput, $topLevel: Boolean, $after: ID, $limit: Int) {
       tenant { id name subdomain }
       feeds(types: $types, slice: $slice, topLevel: $topLevel, after: $after, limit: $limit) {
+        hasMore nextCursor total
+        nodes { ...Row }
+      }
+    }
+    \(row)
+    """)
+
+    public static let catalogOrdered = Operation<ListVariables, CatalogResult>(name: "CatalogOrdered", document: """
+    query CatalogOrdered($types: [String!], $slice: SliceInput, $topLevel: Boolean, $order: String, $after: ID, $limit: Int) {
+      tenant { id name subdomain }
+      feeds(types: $types, slice: $slice, topLevel: $topLevel, order: $order, after: $after, limit: $limit) {
         hasMore nextCursor total
         nodes { ...Row }
       }

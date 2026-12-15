@@ -3,6 +3,8 @@ import XixoKit
 
 struct TodosView: View {
     let connection: Connection
+    var top: AnyView?
+    var counted: ((Int) -> Void)?
 
     @Environment(Store.self) private var store
     @State private var lists: [TodoList] = []
@@ -17,13 +19,47 @@ struct TodosView: View {
     @State private var checked = 0
     @FocusState private var adding: String?
 
+    init(connection: Connection, top: AnyView? = nil, counted: ((Int) -> Void)? = nil) {
+        self.connection = connection
+        self.top = top
+        self.counted = counted
+    }
+
     var body: some View {
+        if top == nil {
+            content
+                .navigationTitle("To do")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { title = ""; makingList = true } label: {
+                            Label("Make a list", systemImage: "plus.rectangle.on.rectangle")
+                        }
+                    }
+                }
+                .feedDestinations(connection: connection)
+        } else {
+            content.listStyle(.plain)
+        }
+    }
+
+    private var openCount: Int {
+        lists.reduce(0) { $0 + $1.open.count }
+    }
+
+    private var content: some View {
         List {
+            if let top {
+                top
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            }
+
             if lists.isEmpty && loaded {
                 Section {
                     addRow(to: nil)
                 } footer: {
                     Text("xixo also adds the tasks it finds in your notes and voice memos here.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
 
@@ -42,6 +78,7 @@ struct TodosView: View {
                 } footer: {
                     if list.inbox && list.open.isEmpty {
                         Text("xixo adds the tasks it finds in your notes and voice memos here.")
+                        .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -60,13 +97,12 @@ struct TodosView: View {
             if let failure {
                 Text(failure).foregroundStyle(.red).font(.footnote)
             }
-        }
-        .navigationTitle("To do")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+
+            if top != nil && loaded {
                 Button { title = ""; makingList = true } label: {
                     Label("Make a list", systemImage: "plus.rectangle.on.rectangle")
                 }
+                .listRowSeparator(.hidden)
             }
         }
         .alert("Make a list", isPresented: $makingList) {
@@ -94,7 +130,8 @@ struct TodosView: View {
         .refreshable { await load() }
         .task { await load() }
         .sensoryFeedback(.success, trigger: checked)
-        .feedDestinations(connection: connection)
+        .onChange(of: openCount) { _, count in if loaded { counted?(count) } }
+        .onChange(of: loaded) { _, done in if done { counted?(openCount) } }
     }
 
     @ViewBuilder

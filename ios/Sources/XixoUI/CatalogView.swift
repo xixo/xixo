@@ -28,14 +28,22 @@ struct CatalogView: View {
     @State private var moreFailed = false
     @State private var loadedFor: String?
     @State private var showingRecordings = false
-    @State private var showingTodos = false
+    @State private var todosShown = false
+    @State private var filters = Filters()
+    @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
     @State private var person: Person?
 
     var body: some View {
         NavigationStack {
             Group {
-                if grid { tiles } else { list }
+                if showsTodos {
+                    TodosView(connection: connection, top: AnyView(header)) { todos = .init(open: $0) }
+                } else if grid {
+                    tiles
+                } else {
+                    list
+                }
             }
             .opacity(loading && !query.isEmpty ? 0.4 : 1)
             .animation(.easeInOut(duration: 0.15), value: loading)
@@ -61,13 +69,15 @@ struct CatalogView: View {
             .navigationDestination(isPresented: $showingRecordings) {
                 RecordingsView(connection: connection)
             }
-            .navigationDestination(isPresented: $showingTodos) {
-                TodosView(connection: connection)
-            }
             .onChange(of: store.pending, initial: true) { _, route in
                 if case .item(let id) = route, store.take(route!) { opened = id }
                 if route == .recordings, store.take(.recordings) { showingRecordings = true }
-                if route == .todos, store.take(.todos) { showingTodos = true }
+                if route == .todos, store.take(.todos) {
+                    query = ""
+                    shownType = nil
+                    scope = ""
+                    todosShown = true
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -87,11 +97,10 @@ struct CatalogView: View {
                 }
             }
             .task { person = await connection.account().person }
-            .task(id: showingTodos) {
-                guard !showingTodos, let counted = await CategoryCards.todos(connection) else { return }
-                todos = counted
+            .task {
+                if let counted = await CategoryCards.todos(connection) { todos = counted }
             }
-            .overlay { empty }
+            .overlay { if !showsTodos { empty } }
             .refreshable { await load() }
             .task(id: narrowed) {
                 let wanted = narrowed
@@ -107,6 +116,9 @@ struct CatalogView: View {
                     kinds = try await connection.run(Operations.types, Empty()).types.sorted { $0.count > $1.count }
                     familyCounts = try await connection.run(Operations.kindCounts, Empty()).sliceCounts.kind
                         .filter { $0.count > 0 }.sorted { $0.count > $1.count }
+                    folders = try await connection.run(Operations.places, Empty()).resources
+                        .filter { $0.type == "filesystem" }
+                        .sorted { $0.shown.localizedStandardCompare($1.shown) == .orderedAscending }
                     Trace.log("kinds \(kinds.count) families \(familyCounts.map { "\($0.key)=\($0.count)" }.joined(separator: " "))")
                 } catch {
                     Trace.log("types error \(error)")
@@ -141,7 +153,15 @@ struct CatalogView: View {
     }
 
     private var narrowed: String {
-        "\(query)|\(shownType ?? "")|\(scope)"
+        "\(query)|\(shownType ?? "")|\(scope)|\(filters.key)"
+    }
+
+    private var showsTodos: Bool {
+        todosShown && query.isEmpty
+    }
+
+    private var order: String? {
+        filters.oldest ? "oldest" : nil
     }
 
     private var typesWanted: [String]? {
@@ -149,7 +169,8 @@ struct CatalogView: View {
     }
 
     private var sliceWanted: Operations.SliceVariables? {
-        Operations.SliceVariables(kinds: scope.isEmpty ? [] : [scope])
+        Operations.SliceVariables(kinds: scope.isEmpty ? [] : [scope], within: filters.within,
+                                  analysis: filters.analysis, resourceId: filters.folder?.id)
     }
 
     private var categories: [CategoryCards.Card] {
@@ -157,6 +178,7 @@ struct CatalogView: View {
     }
 
     private var chosen: CategoryCards.Card.Opens? {
+        if showsTodos { return .todos }
         if let shownType { return .kind(shownType) }
         return scope.isEmpty ? nil : .family(scope)
     }
@@ -165,19 +187,33 @@ struct CatalogView: View {
         CategoryCards(cards: categories, selected: chosen) { opens in
             switch opens {
             case .todos:
-                showingTodos = true
+                shownType = nil
+                scope = ""
+                query = ""
+                todosShown.toggle()
             case .family(let key):
+                todosShown = false
                 shownType = nil
                 scope = scope == key ? "" : key
             case .kind(let type):
+                todosShown = false
                 scope = ""
                 shownType = shownType == type ? nil : type
             }
         }
     }
 
+    private var header: some View {
+        VStack(spacing: 10) {
+            if !categories.isEmpty { cards }
+            if !showsTodos {
+                FilterBar(filters: $filters, folders: folders, sorting: query.isEmpty)
+            }
+        }
+    }
+
     private var unnarrowed: Bool {
-        shownType == nil && scope.isEmpty
+        shownType == nil && scope.isEmpty && !filters.narrowing && !filters.oldest
     }
 
     @ViewBuilder
@@ -202,9 +238,13 @@ struct CatalogView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
         } else if rows.isEmpty {
-            if query.isEmpty {
+            if query.isEmpty && unnarrowed {
                 ContentUnavailableView("Nothing in xixo yet", systemImage: "tray",
                                        description: Text("Tap the plus button to add a note, a photo, or a file."))
+            } else if query.isEmpty {
+                ContentUnavailableView("Nothing matches", systemImage: "line.3.horizontal.decrease",
+                                       description: Text("Change or clear the filters."))
+                    .allowsHitTesting(false)
             } else {
                 ContentUnavailableView.search(text: query)
                     .allowsHitTesting(false)
@@ -242,11 +282,9 @@ struct CatalogView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
-            if !categories.isEmpty {
-                cards
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            }
+            header
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             #if os(iOS)
             if query.isEmpty { phoneSync }
             #endif
@@ -284,7 +322,7 @@ struct CatalogView: View {
                 if !query.isEmpty {
                     askInstead.padding(.horizontal)
                 }
-                if !categories.isEmpty { cards }
+                header
                 #if os(iOS)
                 if query.isEmpty {
                     phoneSync.padding(.horizontal)
@@ -443,7 +481,8 @@ struct CatalogView: View {
         defer { Trace.log("catalog load end after \(Date.now.timeIntervalSince(began))s rows=\(rows.count) failure=\(failure ?? "")") }
         do {
             if query.isEmpty {
-                let result = try await connection.run(Operations.catalog, .init(types: typesWanted, slice: sliceWanted))
+                let result = try await connection.run(filters.oldest ? Operations.catalogOrdered : Operations.catalog,
+                                                      .init(types: typesWanted, slice: sliceWanted, order: order))
                 Trace.log("catalog answered \(result.feeds.nodes.count) of \(result.feeds.total)")
                 tenant = result.tenant ?? tenant
                 show(result.feeds, appending: false)
@@ -472,7 +511,9 @@ struct CatalogView: View {
 
         do {
             if query.isEmpty {
-                show(try await connection.run(Operations.catalog, .init(types: typesWanted, slice: sliceWanted, after: after)).feeds, appending: true)
+                show(try await connection.run(filters.oldest ? Operations.catalogOrdered : Operations.catalog,
+                                              .init(types: typesWanted, slice: sliceWanted, order: order, after: after)).feeds,
+                     appending: true)
             } else {
                 show(try await connection.run(Operations.search, .init(query: query, types: typesWanted, slice: sliceWanted, after: after)).search, appending: true)
             }
