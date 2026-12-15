@@ -29,7 +29,7 @@ struct CatalogView: View {
     @State private var loadedFor: String?
     @State private var showingRecordings = false
     @State private var showingTodos = false
-    @State private var todoSummary = TodoCard.Summary()
+    @State private var todos: CategoryCards.Todos?
     @State private var person: Person?
 
     var body: some View {
@@ -42,12 +42,6 @@ struct CatalogView: View {
             .navigationTitle("xixo")
             .inlineTitle()
             .searchable(text: $query, prompt: "Search or ask")
-            .searchScopes($scope, activation: .onSearchPresentation) {
-                Text("All").tag("")
-                ForEach(familyCounts.prefix(4), id: \.key) { counted in
-                    Text(Family.named(counted.key)).tag(counted.key)
-                }
-            }
             .searchSuggestions {
                 if query.isEmpty {
                     ForEach(searched, id: \.self) { recent in
@@ -94,8 +88,8 @@ struct CatalogView: View {
             }
             .task { person = await connection.account().person }
             .task(id: showingTodos) {
-                guard !showingTodos, let summary = await TodoCard.load(connection) else { return }
-                todoSummary = summary
+                guard !showingTodos, let counted = await CategoryCards.todos(connection) else { return }
+                todos = counted
             }
             .overlay { empty }
             .refreshable { await load() }
@@ -156,6 +150,30 @@ struct CatalogView: View {
 
     private var sliceWanted: Operations.SliceVariables? {
         Operations.SliceVariables(kinds: scope.isEmpty ? [] : [scope])
+    }
+
+    private var categories: [CategoryCards.Card] {
+        CategoryCards.cards(todos: todos, families: familyCounts, kinds: kinds)
+    }
+
+    private var chosen: CategoryCards.Card.Opens? {
+        if let shownType { return .kind(shownType) }
+        return scope.isEmpty ? nil : .family(scope)
+    }
+
+    private var cards: some View {
+        CategoryCards(cards: categories, selected: chosen) { opens in
+            switch opens {
+            case .todos:
+                showingTodos = true
+            case .family(let key):
+                shownType = nil
+                scope = scope == key ? "" : key
+            case .kind(let type):
+                scope = ""
+                shownType = shownType == type ? nil : type
+            }
+        }
     }
 
     private var unnarrowed: Bool {
@@ -224,10 +242,10 @@ struct CatalogView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
-            if query.isEmpty && unnarrowed && todoSummary.shown {
-                TodoCard(summary: todoSummary) { showingTodos = true }
+            if !categories.isEmpty {
+                cards
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             }
             #if os(iOS)
             if query.isEmpty { phoneSync }
@@ -266,9 +284,7 @@ struct CatalogView: View {
                 if !query.isEmpty {
                     askInstead.padding(.horizontal)
                 }
-                if query.isEmpty && unnarrowed && todoSummary.shown {
-                    TodoCard(summary: todoSummary) { showingTodos = true }
-                }
+                if !categories.isEmpty { cards }
                 #if os(iOS)
                 if query.isEmpty {
                     phoneSync.padding(.horizontal)
