@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0](https://github.com/xixo/xixo/compare/server-v0.20.0...server-v0.21.0) (2026-12-15)
+
+
+### Features
+
+* **ios:** tags can be added and removed on an item, and a tag opens to everything that has it ([1eb9bc2](https://github.com/xixo/xixo/commit/1eb9bc215c871e3ca0cdb4614411f40e82ad9530))
+* **server:** analysis reuses the tags already in use and files each item under five at most ([ae525f2](https://github.com/xixo/xixo/commit/ae525f2c70eb55cd4849c5c8bdd328bd7ebcca33))
+
 ## [0.20.0](https://github.com/xixo/xixo/compare/server-v0.19.1...server-v0.20.0) (2026-12-15)
 
 
