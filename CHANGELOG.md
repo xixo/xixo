@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.19.1](https://github.com/xixo/xixo/compare/server-v0.19.0...server-v0.19.1) (2026-12-15)
+
+
+### Fixes
+
+* **ios:** an Ask that runs out of time says so and offers Ask again instead of a bare "Cancelled." ([cf564aa](https://github.com/xixo/xixo/commit/cf564aa66fd0df520b5f97e577687446ff514408))
+* **server:** an agent answering a question thinks only as hard as the effort on questions, and a turn spent thinking is asked again without it ([65f735f](https://github.com/xixo/xixo/commit/65f735f42cc877b280ccedab10b234ba19ff8093))
+* **server:** page snapshots run on Ferrum 1.0 ([c14d371](https://github.com/xixo/xixo/commit/c14d371228edd390dc33fd657af20c4bc64d2e1d))
+
+
+### Performance
+
+* **server:** questions and analyses someone starts by hand run in a pool of their own, so bulk analysis never queues them ([c34d664](https://github.com/xixo/xixo/commit/c34d664105e779ceaaf07d1e043d9aa03478f82d))
+
 ## [0.19.0](https://github.com/xixo/xixo/compare/server-v0.18.0...server-v0.19.0) (2026-12-15)
 
 
