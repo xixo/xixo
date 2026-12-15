@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var account: Account?
     @State private var confirming = false
+    @AppStorage("catalogGrid") private var grid = false
 
     var body: some View {
         NavigationStack {
@@ -40,6 +41,13 @@ struct SettingsView: View {
                     }
                     NavigationLink { ServerSettingsView(connection: connection) } label: {
                         Label("Settings", systemImage: "gearshape")
+                    }
+                }
+
+                Section {
+                    Picker("Show items as", selection: $grid) {
+                        Text("A list").tag(false)
+                        Text("A grid").tag(true)
                     }
                 }
 

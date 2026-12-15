@@ -19,7 +19,7 @@ struct CatalogView: View {
     @State private var kinds: [Operations.TypesResult.Count] = []
     @State private var familyCounts: [Operations.SliceCount] = []
     @State private var shownType: String?
-    @State private var families: Set<String> = []
+    @State private var scope = ""
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
     @State private var searched = RecentSearches.load()
@@ -29,6 +29,7 @@ struct CatalogView: View {
     @State private var loadedFor: String?
     @State private var showingRecordings = false
     @State private var showingTodos = false
+    @State private var todoSummary = TodoCard.Summary()
     @State private var person: Person?
 
     var body: some View {
@@ -41,6 +42,12 @@ struct CatalogView: View {
             .navigationTitle("xixo")
             .inlineTitle()
             .searchable(text: $query, prompt: "Search or ask")
+            .searchScopes($scope, activation: .onSearchPresentation) {
+                Text("All").tag("")
+                ForEach(familyCounts.prefix(4), id: \.key) { counted in
+                    Text(Family.named(counted.key)).tag(counted.key)
+                }
+            }
             .searchSuggestions {
                 if query.isEmpty {
                     ForEach(searched, id: \.self) { recent in
@@ -86,6 +93,10 @@ struct CatalogView: View {
                 }
             }
             .task { person = await connection.account().person }
+            .task(id: showingTodos) {
+                guard !showingTodos, let summary = await TodoCard.load(connection) else { return }
+                todoSummary = summary
+            }
             .overlay { empty }
             .refreshable { await load() }
             .task(id: narrowed) {
@@ -136,7 +147,7 @@ struct CatalogView: View {
     }
 
     private var narrowed: String {
-        "\(query)|\(shownType ?? "")|\(families.sorted().joined(separator: ","))"
+        "\(query)|\(shownType ?? "")|\(scope)"
     }
 
     private var typesWanted: [String]? {
@@ -144,62 +155,11 @@ struct CatalogView: View {
     }
 
     private var sliceWanted: Operations.SliceVariables? {
-        Operations.SliceVariables(kinds: families)
+        Operations.SliceVariables(kinds: scope.isEmpty ? [] : [scope])
     }
 
     private var unnarrowed: Bool {
-        shownType == nil && families.isEmpty
-    }
-
-    private var filters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button { grid.toggle() } label: {
-                    Image(systemName: grid ? "list.bullet" : "square.grid.3x3")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.quaternary, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(grid ? "Show as a list" : "Show as a grid")
-                Button { showingTodos = true } label: {
-                    Image(systemName: Look.todo.symbol)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Look.todo.tint)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Look.todo.tint.opacity(0.15), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Look.todo.name)
-                chip("All", selected: unnarrowed) { shownType = nil; families = [] }
-                ForEach(familyCounts.prefix(8), id: \.key) { counted in
-                    chip("\(Family.named(counted.key)) \(Counts.short(counted.count))", selected: families.contains(counted.key)) {
-                        shownType = nil
-                        if families.contains(counted.key) { families.remove(counted.key) } else { families.insert(counted.key) }
-                    }
-                }
-                ForEach(kinds.filter { Kind(type: $0.type) != .file }, id: \.type) { counted in
-                    chip("\(Kind.named(counted.type)) \(Counts.short(counted.count))", selected: shownType == counted.type) {
-                        families = []
-                        shownType = shownType == counted.type ? nil : counted.type
-                    }
-                }
-            }
-            .padding(.horizontal)
-        }
-    }
-
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(selected ? .semibold : .regular))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(selected ? AnyShapeStyle(Color.accentColor.opacity(0.25)) : AnyShapeStyle(.quaternary), in: Capsule())
-        }
-        .buttonStyle(.plain)
+        shownType == nil && scope.isEmpty
     }
 
     @ViewBuilder
@@ -253,12 +213,6 @@ struct CatalogView: View {
 
     private var list: some View {
         List {
-            if kinds.count > 1 || !familyCounts.isEmpty {
-                filters
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    .listRowSeparator(.hidden)
-            }
-
             if let failure, !rows.isEmpty {
                 failed(failure)
                     .listRowSeparator(.hidden)
@@ -267,6 +221,11 @@ struct CatalogView: View {
 
             if !query.isEmpty {
                 askInstead
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            }
+            if query.isEmpty && unnarrowed && todoSummary.count > 0 {
+                TodoCard(summary: todoSummary) { showingTodos = true }
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
@@ -300,14 +259,16 @@ struct CatalogView: View {
     private var tiles: some View {
         ScrollView {
             VStack(spacing: 10) {
-                if kinds.count > 1 || !familyCounts.isEmpty { filters }
-
                 if let failure, !rows.isEmpty {
                     failed(failure).padding(.horizontal)
                 }
 
                 if !query.isEmpty {
                     askInstead.padding(.horizontal)
+                }
+                if query.isEmpty && unnarrowed && todoSummary.count > 0 {
+                    TodoCard(summary: todoSummary) { showingTodos = true }
+                        .padding(.horizontal)
                 }
                 #if os(iOS)
                 if query.isEmpty {
