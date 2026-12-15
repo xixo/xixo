@@ -51,6 +51,7 @@ struct CatalogView: View {
             .navigationTitle("xixo")
             .inlineTitle()
             .searchable(text: $query, isPresented: $searchOpen, prompt: "Search or ask")
+            .onChange(of: filters) { closeSearch() }
             .onSubmit(of: .search) {
                 if Prompt.reads(query) { askQuery() } else { searched = RecentSearches.add(query) }
             }
@@ -194,7 +195,12 @@ struct CatalogView: View {
                 scope = ""
                 shownType = shownType == type ? nil : type
             }
+            closeSearch()
         }
+    }
+
+    private func closeSearch() {
+        if searchOpen && query.isEmpty { searchOpen = false }
     }
 
     private var active: Bool {
