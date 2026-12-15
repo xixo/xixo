@@ -40,7 +40,7 @@ struct CatalogView: View {
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
-            .searchable(text: $query, prompt: "Search xixo")
+            .searchable(text: $query, prompt: "Search or ask")
             .searchSuggestions {
                 if query.isEmpty {
                     ForEach(searched, id: \.self) { recent in
@@ -48,7 +48,10 @@ struct CatalogView: View {
                     }
                 }
             }
-            .onSubmit(of: .search) { searched = RecentSearches.add(query) }
+            .onSubmit(of: .search) {
+                if Prompt.reads(query) { askQuery() } else { searched = RecentSearches.add(query) }
+            }
+            .submitLabel(Prompt.reads(query) ? .send : .search)
             .plainTyping()
             .feedDestinations(connection: connection)
             .navigationDestination(item: $opened) { id in
@@ -200,7 +203,7 @@ struct CatalogView: View {
 
     @ViewBuilder
     private var empty: some View {
-        if let failure {
+        if let failure, rows.isEmpty {
             ContentUnavailableView {
                 Label("Nothing loaded", systemImage: "exclamationmark.triangle")
             } description: {
@@ -225,6 +228,7 @@ struct CatalogView: View {
                                        description: Text("Tap the plus button to add a note, a photo, or a file."))
             } else {
                 ContentUnavailableView.search(text: query)
+                    .allowsHitTesting(false)
             }
         }
     }
@@ -254,7 +258,17 @@ struct CatalogView: View {
                     .listRowSeparator(.hidden)
             }
 
-            if !query.isEmpty { askInstead }
+            if let failure, !rows.isEmpty {
+                failed(failure)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            }
+
+            if !query.isEmpty {
+                askInstead
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+            }
             #if os(iOS)
             if query.isEmpty { phoneSync }
             #endif
@@ -286,6 +300,10 @@ struct CatalogView: View {
         ScrollView {
             VStack(spacing: 10) {
                 if kinds.count > 1 || !familyCounts.isEmpty { filters }
+
+                if let failure, !rows.isEmpty {
+                    failed(failure).padding(.horizontal)
+                }
 
                 if !query.isEmpty {
                     askInstead.padding(.horizontal)
@@ -353,18 +371,51 @@ struct CatalogView: View {
     #endif
 
     private var askInstead: some View {
-        Button {
-            searched = RecentSearches.add(query)
-            store.ask(query)
-        } label: {
-            Label {
-                Text("Ask xixo: \u{201C}\(query)\u{201D}").lineLimit(2)
-            } icon: {
+        Button(action: askQuery) {
+            HStack(spacing: 12) {
                 Image(systemName: "sparkles")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(Color.purple.gradient, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ask xixo").font(.subheadline.weight(.semibold))
+                    Text(query).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(.purple)
             }
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.purple.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .foregroundStyle(.tint)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ask xixo: \(query)")
+    }
+
+    private func failed(_ failure: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text(failure).font(.footnote).lineLimit(3)
+            Spacer(minLength: 0)
+            Button("Try again") { Task { await load() } }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.borderless)
+        }
+        .padding(12)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func askQuery() {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+
+        searched = RecentSearches.add(text)
+        store.ask(text)
+        query = ""
     }
 
     @ViewBuilder
