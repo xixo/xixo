@@ -39,6 +39,8 @@ struct Look {
         }
     }
 
+    static let todo = Look(name: "To do", symbol: "checkmark.circle.fill", tint: .pink)
+
     private init(name: String, symbol: String, tint: Color, badge: String? = nil) {
         self.name = name
         self.symbol = symbol

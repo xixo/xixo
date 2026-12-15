@@ -164,14 +164,15 @@ struct CatalogView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(grid ? "Show as a list" : "Show as a grid")
                 Button { showingTodos = true } label: {
-                    Label("To do", systemImage: "checklist")
+                    Image(systemName: Look.todo.symbol)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Look.todo.tint)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(Color.green.opacity(0.15), in: Capsule())
+                        .background(Look.todo.tint.opacity(0.15), in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Look.todo.name)
                 chip("All", selected: unnarrowed) { shownType = nil; families = [] }
                 ForEach(familyCounts.prefix(8), id: \.key) { counted in
                     chip("\(Family.named(counted.key)) \(Counts.short(counted.count))", selected: families.contains(counted.key)) {

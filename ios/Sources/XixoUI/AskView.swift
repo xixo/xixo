@@ -131,7 +131,7 @@ struct AskView: View {
             ]
         }
         return [
-            Starter(text: "What do I still have to do?", symbol: "checklist", tint: .green),
+            Starter(text: "What do I still have to do?", symbol: Look.todo.symbol, tint: Look.todo.tint),
             Starter(text: "Add milk to my groceries list", symbol: "cart", tint: .orange, sends: false),
             Starter(text: "What did I save this week?", symbol: "clock", tint: .indigo),
             Starter(text: "Find my most recent receipt", symbol: "doc.text.magnifyingglass", tint: .teal)

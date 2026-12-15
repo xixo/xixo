@@ -22,7 +22,7 @@ enum AddChoice: CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .ask: "sparkles"
-        case .todo: "checklist"
+        case .todo: Look.todo.symbol
         case .camera: "camera.fill"
         case .memo: "mic.fill"
         case .photos: "photo.on.rectangle"
@@ -36,7 +36,7 @@ enum AddChoice: CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .ask: .purple
-        case .todo: .green
+        case .todo: Look.todo.tint
         case .camera, .photos: .teal
         case .memo: .orange
         case .scan: .red
