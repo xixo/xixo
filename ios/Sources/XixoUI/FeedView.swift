@@ -19,6 +19,8 @@ struct FeedView: View {
     @State private var asking = false
     @State private var editingNote = false
     @State private var renaming = false
+    @State private var tagging = false
+    @State private var openedTag: String?
     @State private var draft = ""
     @State private var reading: AttributedString?
 
@@ -26,6 +28,8 @@ struct FeedView: View {
         Group {
             if let feed, feed.asked {
                 AskView(connection: connection, thread: feed.id)
+            } else if let feed, feed.kind == .tag {
+                TagView(tag: feed, connection: connection)
             } else if let feed {
                 loaded(feed)
             } else if let failure {
@@ -95,11 +99,20 @@ struct FeedView: View {
                 Task { await change { try await connection.run(Operations.note, .init(id: id, note: draft)) } }
             } cancel: { editingNote = false }
         }
+        .sheet(isPresented: $tagging) {
+            TagPicker(connection: connection, already: feed?.tags.map(\.shown) ?? []) { name in
+                Task { await change { try await connection.run(Operations.tag, .init(ids: [id], tag: name)) } }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $renaming) {
             Editor(title: "Rename", text: $draft, multiline: false) {
                 renaming = false
                 Task { await change { try await connection.run(Operations.rename, .init(id: id, title: draft)) } }
             } cancel: { renaming = false }
+        }
+        .navigationDestination(item: $openedTag) { tag in
+            FeedView(id: tag, connection: connection)
         }
         .task(id: id) { await load() }
         .quickLookPreview($previewing)
@@ -140,23 +153,16 @@ struct FeedView: View {
                 }
             }
 
-            if !feed.tags.isEmpty {
+            if ![Kind.tag, .mime, .address].contains(feed.kind) {
                 Section("Tags") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(feed.tags) { tag in
-                                NavigationLink(value: tag.id) {
-                                    Text(tag.shown)
-                                        .font(.subheadline)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(.quaternary, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                    TagChips(tags: feed.tags) { tag in
+                        openedTag = tag.id
+                    } add: {
+                        tagging = true
+                    } remove: { tag in
+                        Task { await change { try await connection.run(Operations.tag, .init(ids: [id], tag: tag.key, tagged: false)) } }
                     }
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 }
             }
 

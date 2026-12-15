@@ -94,9 +94,10 @@ enum CategoryCards {
             documentCount > 0 ? Card(opens: .family(documents), name: "Documents", count: documentCount, main: true) : nil,
             kind(.note, "Notes", main: true),
             kind(.address, "Links", main: true),
+            kind(.tag, "Tags", main: true),
         ]
         let shown = Set(["image", "video", "audio"] + documents)
-        let rest = families.filter { !shown.contains($0.key) }.compactMap { family($0.key) } + [kind(.tag, "Tags")].compactMap { $0 }
+        let rest = families.filter { !shown.contains($0.key) }.compactMap { family($0.key) } 
 
         return main.compactMap { $0 } + rest.sorted { $0.count > $1.count }
     }

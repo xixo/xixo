@@ -397,4 +397,80 @@ extension Operations {
     }
     \(row)
     """)
+
+    public struct TagVariables: Encodable, Sendable {
+        public var ids: [String]
+        public var tag: String
+        public var tagged: Bool
+
+        public init(ids: [String], tag: String, tagged: Bool = true) {
+            self.ids = ids
+            self.tag = tag
+            self.tagged = tagged
+        }
+    }
+
+    public struct TagResult: Decodable, Sendable {
+        public struct Tagged: Decodable, Sendable {
+            public struct Held: Decodable, Sendable {
+                public let id: String
+            }
+
+            public let feeds: [Held]
+        }
+
+        public let tagFeeds: Tagged
+    }
+
+    public static let tag = Operation<TagVariables, TagResult>(name: "TagFeeds", document: """
+    mutation TagFeeds($ids: [ID!]!, $tag: String!, $tagged: Boolean) {
+      tagFeeds(input: { ids: $ids, tag: $tag, tagged: $tagged }) { feeds { id } }
+    }
+    """)
+
+    public struct TagCount: Decodable, Sendable, Identifiable, Hashable {
+        public let id: String
+        public let key: String
+        public let title: String?
+        public let connectedCount: Int
+
+        public init(id: String, key: String, title: String? = nil, connectedCount: Int) {
+            self.id = id
+            self.key = key
+            self.title = title
+            self.connectedCount = connectedCount
+        }
+
+        public var shown: String {
+            title?.isEmpty == false ? title! : key
+        }
+    }
+
+    public struct TagsResult: Decodable, Sendable {
+        public struct Nodes: Decodable, Sendable {
+            public let nodes: [TagCount]
+        }
+
+        public let feeds: Nodes
+
+        public var all: [TagCount] {
+            feeds.nodes.sorted {
+                $0.connectedCount == $1.connectedCount
+                    ? $0.shown.localizedStandardCompare($1.shown) == .orderedAscending
+                    : $0.connectedCount > $1.connectedCount
+            }
+        }
+
+        public var used: [TagCount] {
+            all.filter { $0.connectedCount > 0 }
+        }
+    }
+
+    public static let tags = Operation<Empty, TagsResult>(name: "Tags", document: """
+    query Tags {
+      feeds(types: ["xixo:tag"], limit: 200) {
+        nodes { id key title connectedCount }
+      }
+    }
+    """)
 }

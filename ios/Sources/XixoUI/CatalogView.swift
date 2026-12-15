@@ -38,6 +38,9 @@ struct CatalogView: View {
             Group {
                 if showsTodos {
                     TodosView(connection: connection, embedded: true) { todos = .init(open: $0) }
+                } else if showsTags {
+                    List { TagsList(connection: connection) }
+                        .listStyle(.plain)
                 } else if grid {
                     tiles
                 } else {
@@ -95,7 +98,7 @@ struct CatalogView: View {
             .task {
                 if let counted = await CategoryCards.todos(connection) { todos = counted }
             }
-            .overlay { if !showsTodos { empty } }
+            .overlay { if !showsTodos && !showsTags { empty } }
             .refreshable { await load() }
             .task(id: narrowed) {
                 let wanted = narrowed
@@ -184,6 +187,10 @@ struct CatalogView: View {
             if case .folder(let place) = token { return place }
             return nil
         }.first
+    }
+
+    private var showsTags: Bool {
+        query.isEmpty && shownType.map { Kind(type: $0) == .tag } == true
     }
 
     private var showsTodos: Bool {
