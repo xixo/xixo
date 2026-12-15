@@ -254,6 +254,25 @@ struct FeedView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open \(feed.shown)")
+            } else if let media = feed.media, media.plays {
+                Button { Task { await open(media) } } label: {
+                    ZStack {
+                        look.tint.opacity(0.18)
+                        if opening == media.id {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "play.fill")
+                                .font(.largeTitle)
+                                .foregroundStyle(look.tint)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 160)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(media.gone)
+                .accessibilityLabel("Play \(feed.shown)")
             }
 
             VStack(alignment: .leading, spacing: 6) {

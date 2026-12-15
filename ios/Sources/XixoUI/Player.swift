@@ -59,12 +59,22 @@ struct Player: View {
         }
         .preferredColorScheme(.dark)
         .task { await start() }
-        .onDisappear { player?.pause() }
+        .onDisappear {
+            player?.pause()
+            #if os(iOS)
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            #endif
+        }
     }
 
     private func start() async {
         do {
             let token = try await connection.bearer()
+            #if os(iOS)
+            let audio = AVAudioSession.sharedInstance()
+            try? audio.setCategory(.playback, mode: media.contentType.hasPrefix("video/") ? .moviePlayback : .default)
+            try? audio.setActive(true)
+            #endif
             let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
                                    options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
             let item = AVPlayerItem(asset: asset)
