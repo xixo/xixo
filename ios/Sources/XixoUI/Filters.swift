@@ -210,25 +210,34 @@ struct FilterButton: View {
     }
 }
 
-struct FilterBeside<Filters: View>: ViewModifier {
+struct HomeBar<Account: View, Filters: View, Add: View>: ViewModifier {
+    let account: Account
     let filters: Filters
+    let add: Add
 
     func body(content: Content) -> some View {
         #if os(iOS)
         if #available(iOS 26, *) {
-            content.toolbar {
-                ToolbarItem(placement: .bottomBar) { filters }
-                ToolbarSpacer(.fixed, placement: .bottomBar)
-                DefaultToolbarItem(kind: .search, placement: .bottomBar)
-            }
+            content
+                .toolbar(.hidden, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .bottomBar) { account }
+                    ToolbarItem(placement: .bottomBar) { filters }
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) { add }
+                }
         } else {
             content.toolbar {
-                ToolbarItem(placement: .topBarTrailing) { filters }
+                ToolbarItem(placement: .topBarLeading) { account }
+                ToolbarItem(placement: .primaryAction) { filters }
+                ToolbarItem(placement: .primaryAction) { add }
             }
         }
         #else
         content.toolbar {
+            ToolbarItem(placement: .navigation) { account }
             ToolbarItem(placement: .automatic) { filters }
+            ToolbarItem(placement: .primaryAction) { add }
         }
         #endif
     }

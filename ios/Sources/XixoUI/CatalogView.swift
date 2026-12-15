@@ -52,7 +52,14 @@ struct CatalogView: View {
             .navigationTitle("xixo")
             .inlineTitle()
             .searchable(text: $query, isPresented: $searchOpen, prompt: "Search or ask")
-            .modifier(FilterBeside(filters: FilterButton(count: filtersOn) { showingFilters = true }))
+            .modifier(HomeBar(
+                account: Button { showingSettings = true } label: { AccountBadge(person: person) }.buttonStyle(.plain),
+                filters: FilterButton(count: filtersOn) { showingFilters = true },
+                add: AddMenu(connection: connection) { landed in
+                    await load()
+                    if let landed { opened = landed }
+                }
+            ))
             .sheet(isPresented: $showingFilters) {
                 FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick)
             }
@@ -75,23 +82,6 @@ struct CatalogView: View {
                     query = ""
                     searchOpen = false
                     filters = [.todos]
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    XixoMark()
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    AddMenu(connection: connection) { landed in
-                        await load()
-                        if let landed { opened = landed }
-                    }
-                }
-                ToolbarItem(placement: .leadingBar) {
-                    Button { showingSettings = true } label: {
-                        AccountBadge(person: person)
-                    }
-                    .buttonStyle(.plain)
                 }
             }
             .task { person = await connection.account().person }
