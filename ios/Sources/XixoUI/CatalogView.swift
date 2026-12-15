@@ -224,10 +224,10 @@ struct CatalogView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
-            if query.isEmpty && unnarrowed && todoSummary.count > 0 {
+            if query.isEmpty && unnarrowed && todoSummary.shown {
                 TodoCard(summary: todoSummary) { showingTodos = true }
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             }
             #if os(iOS)
             if query.isEmpty { phoneSync }
@@ -266,9 +266,8 @@ struct CatalogView: View {
                 if !query.isEmpty {
                     askInstead.padding(.horizontal)
                 }
-                if query.isEmpty && unnarrowed && todoSummary.count > 0 {
+                if query.isEmpty && unnarrowed && todoSummary.shown {
                     TodoCard(summary: todoSummary) { showingTodos = true }
-                        .padding(.horizontal)
                 }
                 #if os(iOS)
                 if query.isEmpty {
