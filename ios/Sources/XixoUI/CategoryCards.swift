@@ -21,6 +21,35 @@ enum CategoryCards {
             }
         }
 
+        var symbol: String {
+            switch opens {
+            case .todos: "checklist"
+            case .kind(let type):
+                switch Kind(type: type) {
+                case .note: "note.text"
+                case .address: "link"
+                default: "tag"
+                }
+            case .family(let key):
+                switch key {
+                case "image": "photo"
+                case "video": "video"
+                case "audio": "waveform"
+                case "pdf": "doc.richtext"
+                case "doc": "doc.text"
+                case "xlsx": "tablecells"
+                case "email": "envelope"
+                case "calendar": "calendar"
+                case "contact": "person.crop.circle"
+                case "pkpass": "wallet.pass"
+                case "page": "globe"
+                case "data": "curlybraces"
+                case "text": "doc.plaintext"
+                default: "doc"
+                }
+            }
+        }
+
         var filter: Filter {
             switch opens {
             case .todos: .todos

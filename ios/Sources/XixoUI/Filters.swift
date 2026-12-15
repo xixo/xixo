@@ -70,24 +70,32 @@ struct FilterMenu: View {
         !filters.isEmpty || oldest
     }
 
-    private func has(_ group: Int) -> Bool {
-        filters.contains { $0.group == group }
+    private func chosen(_ group: Int) -> Binding<String> {
+        Binding {
+            filters.first { $0.group == group }?.id ?? ""
+        } set: { id in
+            if id.isEmpty { drop(group) } else if let filter = options(group).first(where: { $0.id == id }) { pick(filter) }
+        }
     }
 
-    private func current(_ group: Int) -> String? {
-        filters.first { $0.group == group }?.name
+    private func options(_ group: Int) -> [Filter] {
+        switch group {
+        case 0: cards.map(\.filter)
+        case 1: Filter.spans.map { .within($0.key) }
+        case 2: folders.map { .folder($0) }
+        default: Filter.states.map { .analysis($0.key) }
+        }
     }
 
     var body: some View {
         Menu {
-            Section("Show") {
-                choice("Everything", on: !has(0)) { drop(0) }
+            Picker("Show", selection: chosen(0)) {
+                Label("Everything", systemImage: "square.grid.2x2").tag("")
                 ForEach(cards) { card in
-                    choice(card.name, detail: Counts.short(card.count), on: filters.contains(card.filter)) {
-                        pick(card.filter)
-                    }
+                    Label(card.name, systemImage: card.symbol).tag(card.filter.id)
                 }
             }
+            .pickerStyle(.inline)
 
             Section {
                 Menu {
@@ -95,42 +103,16 @@ struct FilterMenu: View {
                         Text("Newest first").tag(false)
                         Text("Oldest first").tag(true)
                     }
+                    .pickerStyle(.inline)
                 } label: {
-                    Text("Sort")
-                    Text(oldest ? "Oldest first" : "Newest first")
+                    Label("Sort", systemImage: "arrow.up.arrow.down")
                 }
 
-                Menu {
-                    choice("Any time", on: !has(1)) { drop(1) }
-                    ForEach(Filter.spans, id: \.key) { span in
-                        choice(span.name, on: filters.contains(.within(span.key))) { pick(.within(span.key)) }
-                    }
-                } label: {
-                    Text("Added")
-                    Text(current(1) ?? "Any time")
-                }
-
+                submenu("Added", symbol: "calendar", group: 1, none: "Any time")
                 if !folders.isEmpty {
-                    Menu {
-                        choice("Every folder", on: !has(2)) { drop(2) }
-                        ForEach(folders) { folder in
-                            choice(folder.shown, on: filters.contains(.folder(folder))) { pick(.folder(folder)) }
-                        }
-                    } label: {
-                        Text("Folder")
-                        Text(current(2) ?? "Every folder")
-                    }
+                    submenu("Folder", symbol: "folder", group: 2, none: "Every folder")
                 }
-
-                Menu {
-                    choice("Any analysis", on: !has(3)) { drop(3) }
-                    ForEach(Filter.states, id: \.key) { state in
-                        choice(state.name, on: filters.contains(.analysis(state.key))) { pick(.analysis(state.key)) }
-                    }
-                } label: {
-                    Text("Analysis")
-                    Text(current(3) ?? "Any analysis")
-                }
+                submenu("Analysis", symbol: "sparkles", group: 3, none: "Any analysis")
             }
 
             if active {
@@ -146,10 +128,17 @@ struct FilterMenu: View {
         .accessibilityLabel(active ? "Filters, on" : "Filters")
     }
 
-    private func choice(_ name: String, detail: String? = nil, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            if on { Label(name, systemImage: "checkmark") } else { Text(name) }
-            if let detail { Text(detail) }
+    private func submenu(_ title: String, symbol: String, group: Int, none: String) -> some View {
+        Menu {
+            Picker(title, selection: chosen(group)) {
+                Text(none).tag("")
+                ForEach(options(group)) { filter in
+                    Text(filter.name).tag(filter.id)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(title, systemImage: symbol)
         }
     }
 }
