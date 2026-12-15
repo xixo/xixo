@@ -293,8 +293,10 @@ class Analysis < ApplicationRecord
 
   def tags
     summary_terms("tags")
+      .reject { |word| Analyzer::Base.stopword?(word) || feed.kind_word?(word) }
       .select { |word| Feed.fit_tag?(word, feed) }
-      .uniq(&:downcase)
+      .uniq { |word| Feed.tag_name(word).downcase.singularize }
+      .first(Analyzer::Base::SUMMARY_TAGS)
   end
 
   def summary_terms(key)

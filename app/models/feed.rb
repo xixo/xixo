@@ -146,7 +146,50 @@ class Feed < ApplicationRecord
 
   def self.tag_name(key) = key.to_s.tr("_", " ").squish
 
-  def self.tag_named(key) = tags.find_by("lower(key) = ?", tag_name(key).downcase)
+  def self.tag_named(key)
+    forms = tag_forms(key)
+    tags.where("lower(key) IN (?)", forms).order(:id).first
+  end
+
+  def self.tag_forms(key)
+    held = tag_name(key).downcase
+    [ held, held.singularize, held.pluralize ].uniq
+  end
+
+  TAGS_IN_USE = 40
+
+  def self.tags_in_use(readers: nil, limit: TAGS_IN_USE)
+    seen = where(readers: nil)
+    seen = seen.or(where("feeds.readers = ARRAY[?]::varchar[]", readers)) if readers.present?
+    items = seen.where.not(type: FACETS).select(:id)
+    counts = Hash.new(0)
+
+    Edge.where(a_id: tags.select(:id), b_id: items).group(:a_id).count.each { |id, many| counts[id] += many }
+    Edge.where(b_id: tags.select(:id), a_id: items).group(:b_id).count.each { |id, many| counts[id] += many }
+
+    named = tags.where(id: counts.keys).pluck(:id, :key).to_h
+    counts.select { |_, many| many > 1 }
+          .sort_by { |id, many| [ -many, named[id].to_s.downcase ] }
+          .first(limit)
+          .filter_map { |id, _| named[id] }
+  end
+
+  KIND_WORDS = {
+    "image" => %w[image picture photo photograph],
+    "video" => %w[video clip movie],
+    "audio" => %w[audio recording sound],
+    "pdf" => %w[pdf],
+    "email" => %w[email],
+    "calendar" => %w[calendar],
+    "contact" => %w[contact],
+    "page" => %w[webpage],
+    NOTE => %w[note]
+  }.freeze
+
+  def kind_word?(name)
+    @kind_words ||= KIND_WORDS[type] || KIND_WORDS[MimeType.family(mime)] || []
+    Feed.tag_forms(name).intersect?(@kind_words)
+  end
 
   def self.tag!(key) = tag_named(key) || singleton!(TAG, tag_name(key))
 
@@ -388,6 +431,22 @@ class Feed < ApplicationRecord
     end
   end
 
+  def self.retag_all!
+    where.not(type: FACETS).where(id: Analysis.where(status: "done").select(:feed_id)).find_in_batches(batch_size: 200) do |batch|
+      changed = batch.select(&:retag!)
+      reindex!(changed) if changed.any?
+    end
+  end
+
+  def retag!
+    held = analysis
+    return false unless held&.status == "done"
+
+    before = tags.pluck(:id).sort
+    tag_with!(held.tags)
+    tags.pluck(:id).sort != before
+  end
+
   def tag_with!(names)
     return if singleton?
 
@@ -507,6 +566,7 @@ class Feed < ApplicationRecord
   def reload(*)
     @family = nil
     @outline = nil
+    @kind_words = nil
     super
   end
 

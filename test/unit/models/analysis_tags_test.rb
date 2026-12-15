@@ -159,6 +159,62 @@ class AnalysisTagsTest < ActiveSupport::TestCase
     end
   end
 
+  test "generic words, the item's own kind, and a second form of a word are not tags, and five at most are kept" do
+    Tenant.switch(@tenant) do
+      feed = Feed.create!(type: Feed::FILE, key: "take3.m4a")
+      feed.define_singleton_method(:mime) { "audio/mp4" }
+      analysis = Analysis.open!(feed: feed, cause: "manual")
+      analysis.write_step!("summary", {
+        "result" => {
+          "tags" => [ "Audio", "Recording", "band", "Bands", "Objects", "places", "rehearsal", "Music", "guitar", "drums", "jazz" ]
+        }
+      })
+
+      assert_equal %w[band rehearsal Music guitar drums], analysis.tags
+    end
+  end
+
+  test "a tag is found again in its singular or plural form" do
+    Tenant.switch(@tenant) do
+      receipts = Feed.tag!("receipts")
+
+      Feed.singleton!(Feed::TAG, "Receipt")
+
+      assert_equal receipts, Feed.tag!("Receipt")
+      assert_equal receipts, Feed.tag!("RECEIPTS")
+    end
+  end
+
+  test "tags in use counts only items the same readers see and leaves out tags used once" do
+    Tenant.switch(@tenant) do
+      travel = Feed.tag!("travel")
+      once = Feed.tag!("glacier")
+      hidden = Feed.tag!("lawyer")
+
+      2.times { |n| Feed.create!(type: Feed::FILE, key: "trip#{n}.jpg").connect!(travel) }
+      Feed.create!(type: Feed::FILE, key: "ice.jpg").connect!(once)
+      2.times { |n| Feed.create!(type: Feed::FILE, key: "case#{n}.pdf", readers: [ "someone-else" ]).connect!(hidden) }
+
+      assert_equal [ "travel" ], Feed.tags_in_use
+      assert_equal [ "travel" ], Feed.tags_in_use(readers: [ "me" ])
+      assert_equal %w[lawyer travel], Feed.tags_in_use(readers: [ "someone-else" ])
+    end
+  end
+
+  test "retagging applies the current rules to an item's last analysis and keeps the tags a person chose" do
+    Tenant.switch(@tenant) do
+      feed = Feed.create!(type: Feed::FILE, key: "take3.m4a")
+      feed.define_singleton_method(:mime) { "audio/mp4" }
+      analysis = summarized(feed, tags: %w[band rehearsal])
+      feed.connect!(Feed.tag!("favorite"))
+      analysis.write_step!("summary", { "result" => { "summary" => "A scan.", "tags" => %w[Audio band objects] } })
+
+      assert feed.retag!
+      assert_equal %w[band favorite], feed.tags.order(:key).pluck(:key)
+      assert_not feed.retag!
+    end
+  end
+
   def summarized(feed, tags: [], entities: [])
     analysis = Analysis.open!(feed: feed, cause: "manual")
     analysis.write_step!("summary", { "result" => { "summary" => "A scan.", "tags" => tags, "entities" => entities } })

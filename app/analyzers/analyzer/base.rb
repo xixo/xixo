@@ -88,7 +88,7 @@ module Analyzer
     end
 
     SUMMARY_TEXT = 10_000
-    SUMMARY_TAGS = 8
+    SUMMARY_TAGS = 5
     ENTITIES = 30
 
     def self.summary_role
@@ -135,9 +135,10 @@ module Analyzer
           important first and #{ENTITIES} at most. Fill this first. An empty array
           if there are none.
         - summary: #{says}
-        - tags: 3 to #{SUMMARY_TAGS} tags to file it under and find it by, the way a person
+        - tags: 2 to #{SUMMARY_TAGS} tags to file it under and find it by, the way a person
           would label a folder. Each is a topic, the kind of thing this is, or the name of a
-          person, company, product or place. Never an amount, a date, an address, or an
+          person, company, product or place. Choose tags that other files could share.
+          Never the kind of file itself, such as audio, photo or PDF. Never an amount, a date, an address, or an
           account or reference number. Four words at most.
           No word that would match anything: not #{STOPWORDS.first(8).join(', ')}.
       SHAPE
@@ -161,7 +162,23 @@ module Analyzer
       document file label page information data text image
       content item record report form message attachment
       untitled unknown misc general various
+      object thing stuff people person place company organization
+      product description caption detail overview note list
     ].freeze
+
+    def self.stopword?(word)
+      Feed.tag_forms(word).intersect?(STOPWORDS)
+    end
+
+    def tags_in_use_said
+      held = Feed.tags_in_use(readers: feed.readers)
+      return if held.empty?
+
+      <<~SAID
+        Tags already in use, most used first: #{held.join(', ')}.
+        Use one of these when it fits. Make a new tag only for what none of them covers.
+      SAID
+    end
 
     UNREAD = <<~UNREAD.freeze
       No text could be read out of this file. Say what it appears to be from its
@@ -479,8 +496,9 @@ module Analyzer
              after: [ self.class.summary_after, inference.updated_at ].max,
              digest: Digest::SHA256.hexdigest([ inference.key, model, prompt ].to_json),
              about: { "resource" => inference.key, "model" => model, "role" => role.to_s }) do
+          asked = [ prompt, tags_in_use_said ].compact.join("\n")
           answer = Analyzer.inferring(inference) do
-            inference.summarize(prompt, role: role, analysis: analysis, images: summary_images, schema: summary_schema,
+            inference.summarize(asked, role: role, analysis: analysis, images: summary_images, schema: summary_schema,
                                 partial: true)
           end
           shaped(answer)
@@ -520,7 +538,7 @@ module Analyzer
       TAG_WORDS = 4
 
       def tags(given)
-        terms(given).reject { |word| STOPWORDS.include?(word.downcase) }
+        terms(given).reject { |word| Analyzer::Base.stopword?(word) }
                     .reject { |word| word.split.length > TAG_WORDS }
                     .first(SUMMARY_TAGS)
       end
