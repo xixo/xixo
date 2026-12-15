@@ -15,7 +15,14 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
         case .notXixo(let origin):
             return "No xixo answers at \(origin.absoluteString). Check the address."
         case .unexpectedStatus(let status, let body):
-            return "xixo answered \(status). \(body)".trimmingCharacters(in: .whitespaces)
+            if status >= 500 {
+                return "xixo had a problem and could not answer (error \(status)). Try again in a moment."
+            }
+            let said = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !said.isEmpty, !said.hasPrefix("<"), said.count <= 200 else {
+                return "xixo could not answer (error \(status))."
+            }
+            return "xixo could not answer (error \(status)). \(said)"
         case .graphQL(let messages):
             var seen: Set<String> = []
             return messages.filter { seen.insert($0).inserted }.joined(separator: " ")
