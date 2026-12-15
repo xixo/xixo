@@ -27,12 +27,23 @@ class TodosToolTest < ActiveSupport::TestCase
     end
   end
 
+  test "a todo whose source is no catalog item is added without one, and says so" do
+    as("ada") do
+      added = told(called(do: "add", list: "Groceries", text: "Rice", from: "user_query"))
+
+      assert_equal "Rice", added["text"]
+      assert_nil added["from"]
+      assert_match "no catalog item has the id user_query", added["ignored"]
+    end
+  end
+
   test "a list named by title is made once and found again by any case" do
     as("ada") do
       first = told(called(do: "add", list: "Groceries", text: "Milk"))
       second = told(called(do: "add", list: "groceries", text: "Eggs"))
 
       assert_equal first.dig("list", "id"), second.dig("list", "id")
+      assert_equal %w[Milk Eggs], second.dig("list", "open"), "an add says what the list now holds"
 
       shown = told(called(do: "show", id: first.dig("list", "id")))
       assert_equal %w[Milk Eggs], shown["open"].map { |todo| todo["text"] }

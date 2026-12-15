@@ -447,10 +447,18 @@ class Resource
       started = Time.current
 
       begin
-        message = chatted({
+        payload = {
           model: model, stream: true, max_tokens: agent_max_tokens, temperature: temperature,
           messages: messages, tools: tools, reasoning_effort: effort
-        }.compact_blank, timeout: read_timeout)
+        }.compact_blank
+        message = chatted(payload, timeout: read_timeout)
+
+        if unspoken?(message) && thought?(message) && effort != "none"
+          noted(analysis, role: role, model: model, number: turn, request: request,
+                started_at: started, content: recorded(message), calls: [])
+          started = Time.current
+          message = chatted(payload.merge(reasoning_effort: "none"), timeout: read_timeout)
+        end
       rescue StandardError => e
         noted(analysis, role: role, model: model, number: turn, request: request,
               started_at: started, error: { "class" => e.class.name, "message" => e.message.truncate(500) })
@@ -461,7 +469,7 @@ class Resource
             started_at: started, content: recorded(message),
             calls: Array(message["tool_calls"]).filter_map { |call| call.dig("function", "name") })
 
-      if message["content"].blank? && message["tool_calls"].blank?
+      if unspoken?(message)
         raise Resource::Unusable,
               "#{key}: #{model} answered with neither content nor a tool call — it likely spent " \
               "the #{agent_max_tokens} token budget reasoning"
@@ -471,6 +479,12 @@ class Resource
     end
 
     def agent_max_tokens = details.fetch("agent_max_tokens", AGENT_MAX_TOKENS).to_i
+
+    def unspoken?(message) = message["content"].blank? && message["tool_calls"].blank?
+
+    def thought?(message)
+      (message["reasoning"] || message["reasoning_content"]).present? || message["content"].to_s.include?("<think>")
+    end
 
     # Thinking models put their reasoning somewhere other than content, and it is the most
     # useful thing in the row when a turn goes wrong.

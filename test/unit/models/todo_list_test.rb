@@ -15,7 +15,9 @@ class TodoListTest < ActiveSupport::TestCase
         "Check the milk off",
         "What is on the shopping list?",
         "remove eggs from our list",
-        "Which tasks are due this week?"
+        "Which tasks are due this week?",
+        "Add rice and tea to y groceries list",
+        "put bread on a shopping list"
       ].each { |asked| assert TodoList.meant?(asked, grant: nil), asked }
     end
   end
@@ -27,7 +29,8 @@ class TodoListTest < ActiveSupport::TestCase
         "Find my most recent receipt",
         "list my receipts from October",
         "What is this?",
-        "How much did I spend on groceries?"
+        "How much did I spend on groceries?",
+        "add the song to a playlist"
       ].each { |asked| assert_not TodoList.meant?(asked, grant: nil), asked }
     end
   end
@@ -37,6 +40,7 @@ class TodoListTest < ActiveSupport::TestCase
       TodoList.create!(title: "Hardware store")
 
       assert TodoList.meant?("put wood glue on hardware store", grant: nil)
+      assert TodoList.meant?("add tea to y hardware store", grant: nil)
       assert_not TodoList.meant?("when does the hardware store open?", grant: nil)
     end
   end

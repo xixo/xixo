@@ -107,8 +107,13 @@ class Agent
         role: @role,
         analysis: @analysis,
         turn: @turns_taken,
-        effort: (@inference.routine_effort if @routine && @inference.respond_to?(:routine_effort))
+        effort: effort
       )
+    end
+
+    def effort
+      held = @routine ? :routine_effort : :ask_effort
+      @inference.public_send(held) if @inference.respond_to?(held)
     end
 
     def declared

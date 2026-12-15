@@ -430,6 +430,52 @@ class AskingTest < ActionDispatch::IntegrationTest
     assert(@server.prompts.none? { |prompt| prompt.include?(%("todo": false)) }, "todo wording skips the answering model")
   end
 
+  test "an agent answering a question thinks only as hard as the backend's effort on questions" do
+    @server.answer_tool_call("todos", do: "add", list: "Groceries", text: "Milk")
+    @server.answer("I added Milk to Groceries.")
+
+    ask("Add milk to my groceries list")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    assert_equal [ "none" ], @server.efforts.uniq
+  end
+
+  test "an agent turn spent only thinking is asked again without thinking" do
+    Tenant.switch(@tenant) do
+      held = Resource::OpenaiCompatible.find_by!(key: "ollama")
+      held.update!(details: held.details.merge("ask_effort" => "high"))
+    end
+    @server.answer_tool_call("todos", do: "add", list: "Groceries", text: "Milk")
+    @server.answer_thinking("The user wants milk added. I should confirm, but first let me think about")
+    @server.answer("I added Milk to Groceries.")
+
+    asked = ask("Add milk to my groceries list")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal "I added Milk to Groceries.", Analysis.find(asked.dig("analysis", "id")).step_result("text")
+    end
+    assert_equal [ "high", "high", "none" ], @server.efforts.first(3)
+  end
+
+  test "an agent that stops without an answer fails the question with the reason" do
+    @server.answer_tool_call("todos", do: "show", id: "999")
+    @server.answer_tool_call("todos", do: "show", id: "998")
+    @server.answer_tool_call("todos", do: "show", id: "997")
+    @server.answer_tool_call("todos", do: "show", id: "996")
+
+    asked = ask("What is on my groceries list?")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      analysis = Analysis.find(asked.dig("analysis", "id"))
+
+      assert_equal "failed", analysis.status
+      assert_equal "The model's tool calls kept failing, so it stopped without an answer.", analysis.error
+      assert_nil analysis.step_result("text")
+    end
+  end
+
   test "the answering model routes a todo question the wording misses" do
     @server.answer_json(answer: "", world: false, todo: true, wanted: nil)
     @server.answer_tool_call("todos", do: "add", text: "Buy a birthday card for Sam")

@@ -15,7 +15,9 @@ module Tool
       ones done most recently, each with its id, text, due date, and the id of the item it came from.
       do=add with text adds a todo, to the list named by list, its id or its title, which is made
       when no list has that title, or to "To do" when list is empty. due is a date written
-      YYYY-MM-DD, and from is the id of the catalog item it came from. do=check and do=uncheck with
+      YYYY-MM-DD. from is the id of the catalog item it came from, and is left out when it came
+      from no item. It answers with the todo and
+      the text of every open todo on its list. do=check and do=uncheck with
       id mark a todo done or not done. do=change with id changes its text, its due date, or, with
       list, the list it is on. An empty due clears the date. do=remove with id deletes a todo.
       do=make_list with title makes a list, do=rename_list with id and title renames one, and
@@ -89,10 +91,14 @@ module Tool
 
     def self.added(named, text, due, from)
       list = named.present? ? chosen(named) : TodoList.inbox!(**TodoList.for(Current.grant))
-      feed = feed!(from) if from.present?
+      feed = readable.find_by(id: from.to_s[/\A\d+\z/]) if from.present?
       read!(feed) if feed
 
-      told(list.add!(text, due: Todo.due(due), feed: feed, made_by: maker)).merge(list: listed(list))
+      todo = list.add!(text, due: Todo.due(due), feed: feed, made_by: maker)
+      added = told(todo).merge(list: listed(list).merge(open: list.todos.open.limit(SHOWN).pluck(:text)))
+      return added if from.blank? || feed
+
+      added.merge(ignored: "no catalog item has the id #{from.to_s.truncate(40)}, so the todo was added without one")
     end
 
     def self.changed(todo, text:, due:, list:, asked:)

@@ -21,6 +21,12 @@ class AnalyzeFeedJob < ApplicationJob
 
   MOST_UNANSWERED = 12
   UNANSWERED = "no answer".freeze
+  UNSAID = {
+    flailed: "The model's tool calls kept failing, so it stopped without an answer.",
+    ran_out: "The model used all of its steps without an answer.",
+    halted: "The question was stopped before an answer came back.",
+    other: "The model stopped without an answer."
+  }.freeze
 
   WHOLE = "whole"
   READING = "reading"
@@ -179,6 +185,8 @@ class AnalyzeFeedJob < ApplicationJob
 
       grant.keep_to_reader!(feed)
       said = asking.tidied(answered.said)
+      raise Agent::Refused, UNSAID.fetch(answered.reason, UNSAID[:other]) if said.blank?
+
       noted(answered.with(said: said))
       spoken(said)
       drew(feed, Feed.where(id: answered.drew_on).where.not(id: feed.id))

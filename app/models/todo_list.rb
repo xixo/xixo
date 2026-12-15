@@ -11,7 +11,8 @@ class TodoList < ApplicationRecord
     /\bremind me\b/i,
     /\b(?:check|cross|tick) (?:[\w'-]+ ){0,3}off\b/i,
     /\bmy (?:[\w'-]+ ){0,3}lists?\b/i,
-    /\b(?:to|on|onto|from|off|in) (?:my|the|our) (?:[\w'-]+ ){0,3}lists?\b/i
+    /\b(?:to|on|onto|from|off|in) (?:my|the|our) (?:[\w'-]+ ){0,3}lists?\b/i,
+    /\b(?:to|on|onto|from|off) (?:[\w'-]+ ){0,3}lists?\b/i
   ].freeze
 
   has_many :todos, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :todo_list
@@ -53,7 +54,7 @@ class TodoList < ApplicationRecord
     return true if MEANT.any? { |pattern| pattern.match?(asked) }
 
     visible_to(grant).where(inbox: false).pluck(:title).any? do |title|
-      /\b(?:to|on|onto|from|off|in) (?:my |the |our )?#{Regexp.escape(title)}\b/i.match?(asked)
+      /\b(?:to|on|onto|from|off|in) (?:[\w'-]+ )?#{Regexp.escape(title)}\b/i.match?(asked)
     end
   end
 
