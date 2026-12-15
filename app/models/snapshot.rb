@@ -154,8 +154,6 @@ class Snapshot
     # redirects and lets the page ask for anything it likes, so the guard has to
     # sit on every request rather than on the one we opened with.
     def guard(browser)
-      browser.network.intercept
-
       browser.on(:request) do |request|
         permits?(request.url) ? request.continue : request.abort
       rescue Ferrum::Error
@@ -165,7 +163,7 @@ class Snapshot
 
     def visit(page, target)
       page.go_to(target.to_s)
-      page.network.wait_for_idle(timeout: SETTLE)
+      page.network.wait_idle(timeout: SETTLE)
     rescue Ferrum::StatusError, Ferrum::TimeoutError
       nil
     end
