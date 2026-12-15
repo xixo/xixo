@@ -154,11 +154,11 @@ struct CatalogView: View {
         }.first
     }
 
-    private var scope: String {
-        filters.lazy.compactMap { token -> String? in
-            if case .family(let key, _) = token { return key }
+    private var scope: [String] {
+        filters.lazy.compactMap { filter -> [String]? in
+            if case .family(let keys, _) = filter { return keys }
             return nil
-        }.first ?? ""
+        }.first ?? []
     }
 
     private var within: String? {
@@ -195,7 +195,7 @@ struct CatalogView: View {
     }
 
     private var sliceWanted: Operations.SliceVariables? {
-        Operations.SliceVariables(kinds: scope.isEmpty ? [] : [scope], within: within,
+        Operations.SliceVariables(kinds: scope, within: within,
                                   analysis: analysis, resourceId: folder?.id)
     }
 

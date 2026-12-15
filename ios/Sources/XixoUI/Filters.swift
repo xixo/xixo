@@ -4,7 +4,7 @@ import XixoKit
 enum Filter: Identifiable, Hashable {
     case todos
     case kind(type: String, name: String)
-    case family(key: String, name: String)
+    case family(keys: [String], name: String)
     case within(String)
     case analysis(String)
     case folder(Place)
@@ -20,7 +20,7 @@ enum Filter: Identifiable, Hashable {
         switch self {
         case .todos: "todos"
         case .kind(let type, _): "kind:\(type)"
-        case .family(let key, _): "family:\(key)"
+        case .family(let keys, _): "family:\(keys.joined(separator: ","))"
         case .within(let key): "within:\(key)"
         case .analysis(let key): "analysis:\(key)"
         case .folder(let place): "folder:\(place.id)"
@@ -91,11 +91,24 @@ struct FilterMenu: View {
         Menu {
             Picker("Show", selection: chosen(0)) {
                 Label("Everything", systemImage: "square.grid.2x2").tag("")
-                ForEach(cards) { card in
+                ForEach(cards.filter(\.main)) { card in
                     Label(card.name, systemImage: card.symbol).tag(card.filter.id)
                 }
             }
             .pickerStyle(.inline)
+
+            if cards.contains(where: { !$0.main }) {
+                Menu {
+                    Picker("More kinds", selection: chosen(0)) {
+                        ForEach(cards.filter { !$0.main }) { card in
+                            Label(card.name, systemImage: card.symbol).tag(card.filter.id)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label("More kinds", systemImage: "ellipsis.circle")
+                }
+            }
 
             Section {
                 Menu {
