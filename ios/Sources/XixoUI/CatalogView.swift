@@ -20,7 +20,6 @@ struct CatalogView: View {
     @State private var familyCounts: [Operations.SliceCount] = []
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
-    @State private var searched = RecentSearches.load()
     @AppStorage("syncOffered") private var syncOffered = false
     @State private var moreShown = false
     @State private var moreFailed = false
@@ -52,7 +51,7 @@ struct CatalogView: View {
                 Label(token.name, systemImage: token.symbol)
             }
             .onSubmit(of: .search) {
-                if Prompt.reads(query) { askQuery() } else { searched = RecentSearches.add(query) }
+                if Prompt.reads(query) { askQuery() }
             }
             .submitLabel(Prompt.reads(query) ? .send : .search)
             .plainTyping()
@@ -244,24 +243,7 @@ struct CatalogView: View {
         VStack(alignment: .leading, spacing: 10) {
             if browsing && !categories.isEmpty { cards }
             FilterBar(tokens: tokens, folders: folders, oldest: $oldest, sorting: query.isEmpty, pick: pick)
-            if browsing && !searched.isEmpty { recents }
         }
-    }
-
-    private var recents: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(searched.prefix(5), id: \.self) { recent in
-                Button { query = recent } label: {
-                    Label(recent, systemImage: "clock.arrow.circlepath")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.horizontal, 16)
     }
 
     private var unnarrowed: Bool {
@@ -482,7 +464,6 @@ struct CatalogView: View {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
 
-        searched = RecentSearches.add(text)
         store.ask(text)
         query = ""
     }

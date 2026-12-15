@@ -26,6 +26,7 @@ public final class Store {
     let vaults: Vaults
 
     public init(transport: Transport = URLSessionTransport(), vaults: Vaults = .keychain) {
+        UserDefaults.standard.removeObject(forKey: "searched")
         self.transport = transport
         self.vaults = vaults
     }
@@ -74,7 +75,6 @@ public final class Store {
         if case .signedIn(let connection) = stage { await connection.signOut() }
         AskHistory.save([])
         CatalogCache.forget()
-        RecentSearches.forget()
         await Images.shared.forget()
         #if os(iOS)
         Spotlight.forget()
