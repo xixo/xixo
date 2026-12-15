@@ -194,9 +194,10 @@ struct AskView: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
-                    Button("Forget", role: .destructive) {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
                         history.removeAll { $0.id == asked.id }
                         AskHistory.save(history)
+                        Task { _ = try? await connection.run(Operations.forget, .init(id: asked.id)) }
                     }
                 }
             }

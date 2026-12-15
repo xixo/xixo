@@ -87,6 +87,11 @@ struct Thumbnail: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            if image != nil {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.quaternary, lineWidth: 0.5)
+            }
+        }
         .task(id: row.thumbnailUrl) { image = await Remote.image(row.thumbnailUrl, connection) }
     }
 }

@@ -120,7 +120,7 @@ import Testing
         """
         let feed = try GraphQLJSON.decoder.decode(Feed.self, from: Data(json.utf8))
 
-        #expect(feed.shown == "a.jpg")
+        #expect(feed.shown == "a")
         #expect(feed.groupedDetails.map(\.group) == ["Photo", "File"])
         #expect(feed.groupedDetails[0].details.map(\.label) == ["Camera", "Lens"])
         #expect(feed.original?.bytes == 2_097_152)

@@ -38,7 +38,8 @@ public struct Row: Codable, Identifiable, Hashable, Sendable {
 
     public var shown: String {
         if kind == .mime { return ContentTypeName.named(key) }
-        return title?.isEmpty == false ? title! : key
+        let named = title?.isEmpty == false ? title! : key
+        return kind == .file ? Title.withoutEnding(named) : named
     }
 
     public var kind: Kind {
@@ -177,7 +178,8 @@ public struct Feed: Decodable, Identifiable, Sendable {
 
     public var shown: String {
         if kind == .mime { return ContentTypeName.named(key) }
-        return title?.isEmpty == false ? title! : key
+        let named = title?.isEmpty == false ? title! : key
+        return kind == .file ? Title.withoutEnding(named) : named
     }
 
     public var kind: Kind {
@@ -441,5 +443,15 @@ public enum Transcript {
 
     public static func current(in lines: [Line], at time: Double) -> Line.ID? {
         lines.last { $0.at <= time + 0.25 }?.id
+    }
+}
+
+public enum Title {
+    public static func withoutEnding(_ name: String) -> String {
+        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return name }
+        let ending = name[name.index(after: dot)...]
+        guard (1...5).contains(ending.count), ending.allSatisfy({ $0.isLetter || $0.isNumber }) else { return name }
+        let kept = name[..<dot].trimmingCharacters(in: .whitespaces)
+        return kept.isEmpty ? name : kept
     }
 }

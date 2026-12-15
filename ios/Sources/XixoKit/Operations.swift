@@ -52,7 +52,7 @@ public enum Operations {
     public static let catalog = Operation<ListVariables, CatalogResult>(name: "Catalog", document: """
     query Catalog($types: [String!], $slice: SliceInput, $topLevel: Boolean, $after: ID, $limit: Int) {
       tenant { id name subdomain }
-      feeds(types: $types, slice: $slice, topLevel: $topLevel, after: $after, limit: $limit) {
+      feeds(types: $types, slice: $slice, topLevel: $topLevel, asked: false, after: $after, limit: $limit) {
         hasMore nextCursor total
         nodes { ...Row }
       }
@@ -63,7 +63,7 @@ public enum Operations {
     public static let catalogOrdered = Operation<ListVariables, CatalogResult>(name: "CatalogOrdered", document: """
     query CatalogOrdered($types: [String!], $slice: SliceInput, $topLevel: Boolean, $order: String, $after: ID, $limit: Int) {
       tenant { id name subdomain }
-      feeds(types: $types, slice: $slice, topLevel: $topLevel, order: $order, after: $after, limit: $limit) {
+      feeds(types: $types, slice: $slice, topLevel: $topLevel, asked: false, order: $order, after: $after, limit: $limit) {
         hasMore nextCursor total
         nodes { ...Row }
       }
@@ -192,7 +192,7 @@ public enum Operations {
 
     public static let connected = Operation<ConnectedVariables, FeedsResult>(name: "Connected", document: """
     query Connected($connectedTo: ID!, $after: ID, $limit: Int) {
-      feeds(connectedTo: $connectedTo, after: $after, limit: $limit) {
+      feeds(connectedTo: $connectedTo, types: ["xixo:file", "xixo:note", "xixo:address"], after: $after, limit: $limit) {
         hasMore nextCursor total
         nodes { ...Row }
       }
@@ -390,6 +390,14 @@ extension Operations {
     public struct RenameResult: Decodable, Sendable {
         public let renameFeed: Changed.Payload
     }
+
+    public struct ForgetResult: Decodable, Sendable {}
+
+    public static let forget = Operation<IdVariables, ForgetResult>(name: "ForgetFeed", document: """
+    mutation ForgetFeed($id: ID!) {
+      forgetFeed(input: { id: $id }) { forgotten }
+    }
+    """)
 
     public static let rename = Operation<RenameVariables, RenameResult>(name: "RenameFeed", document: """
     mutation RenameFeed($id: ID!, $title: String!) {

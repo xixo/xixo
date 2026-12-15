@@ -47,7 +47,7 @@ struct FeedView: View {
         .navigationTitle("")
         .inlineTitle()
         .toolbar {
-            if let feed {
+            if let feed, !feed.asked {
                 ToolbarItem(placement: .primaryAction) {
                     Button { asking = true } label: {
                         Label("Ask", systemImage: "sparkles")
