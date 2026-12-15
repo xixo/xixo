@@ -11,7 +11,7 @@ class CatalogShapeTest < ActionDispatch::IntegrationTest
 
   FEED = <<~GQL.freeze
     query($id: ID) {
-      feed(id: $id) { staged children { title } parent { title } analyses { cause } }
+      feed(id: $id) { staged mime children { title } parent { title } analyses { cause } }
     }
   GQL
 
@@ -109,6 +109,26 @@ class CatalogShapeTest < ActionDispatch::IntegrationTest
     GQL
 
     assert_equal %w[march.eml], body.dig("data", "feeds", "nodes").map { |node| node["title"] }
+  end
+
+  test "asked lists or leaves out the questions asked of the catalog" do
+    Tenant.switch(@tenant) { Analysis.open!(feed: @note, cause: "ask") }
+    titles = ->(asked) {
+      execute(<<~GQL, variables: { asked: asked }).dig("data", "feeds", "nodes").map { |node| node["title"] }
+        query($asked: Boolean) { feeds(types: ["#{Feed::NOTE}"], asked: $asked) { nodes { title } } }
+      GQL
+    }
+
+    assert_equal %w[Shopping], titles.call(true)
+    assert_empty titles.call(false)
+  end
+
+  test "a file with no copy of its own reads its content type from what it is filed under" do
+    Tenant.switch(@tenant) { Edge.between!(@message, Feed.create!(type: Feed::MIME, key: "message/rfc822", title: "Email")) }
+
+    mime = execute(FEED, variables: { id: @message.id }).dig("data", "feed", "mime")
+
+    assert_equal "message/rfc822", mime
   end
 
   test "a feed's analyses come newest first" do

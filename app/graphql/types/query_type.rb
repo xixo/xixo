@@ -106,6 +106,8 @@ module Types
       argument :connected_to, ID, required: false
       argument :top_level, Boolean, required: false,
                description: "Only what was not extracted from something else."
+      argument :asked, Boolean, required: false,
+               description: "true lists only the questions asked of the catalog. false leaves them out."
       argument :slice, Types::SliceInput, required: false,
                description: "Where it lives, its analysis state, its kind, and when it was added."
       argument :order, String, required: false,
@@ -115,13 +117,14 @@ module Types
     end
 
     def feeds(type: nil, types: nil, mime: nil, resource_id: nil, tag: nil, connected_to: nil,
-              top_level: false, slice: nil, order: nil, after: nil, limit: nil)
+              top_level: false, asked: nil, slice: nil, order: nil, after: nil, limit: nil)
       if order.present? && !Page::ORDERS.include?(order)
         raise GraphQL::ExecutionError, "order is one of #{Page::ORDERS.join(', ')}, not #{order}"
       end
 
       scope = sliced(listed(types.presence || type, mime: mime, resource_id: resource_id, tag: tag,
                             connected_to: connected_to, top_level: top_level), slice)
+      scope = asked ? scope.asked : scope.unasked unless asked.nil?
 
       Page.of(scope.for_rows, after: after, limit: limit, order: order)
     end

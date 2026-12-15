@@ -69,6 +69,8 @@ class Feed < ApplicationRecord
                    "OR feed_edges.b_id = feeds.id) DESC"), :key)
   }
   scope :mimes, -> { where(type: MIME) }
+  scope :asked, -> { where(id: Analysis.where(cause: "ask").select(:feed_id)) }
+  scope :unasked, -> { where.not(id: Analysis.where(cause: "ask").select(:feed_id)) }
   scope :synced, -> { where(origin: "resource") }
   scope :minted, -> { where(origin: "feed") }
   scope :unembedded, -> { where(embedded_at: nil).order(:id) }
@@ -524,7 +526,7 @@ class Feed < ApplicationRecord
   end
 
   def mime
-    reference&.mime || staged&.mime
+    reference&.mime || staged&.mime || (mimes.pick(:key) if file?)
   end
 
   def staged

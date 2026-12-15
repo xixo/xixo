@@ -134,7 +134,8 @@ module Analyzer
           reference numbers and dates above, written exactly as they appear, the most
           important first and #{ENTITIES} at most. Fill this first. An empty array
           if there are none.
-        - summary: #{says}
+        - summary: #{says} Write about what is in it. Never open with "The file", "The image",
+          "The recording", "This document", or "The user".
         - tags: 2 to #{SUMMARY_TAGS} tags to file it under and find it by, the way a person
           would label a folder. Each is a topic, the kind of thing this is, or the name of a
           person, company, product or place. Choose tags that other files could share.
