@@ -217,15 +217,25 @@ struct AskView: View {
             if let said = turn.said, !said.isEmpty {
                 Text(markdown(said))
                     .textSelection(.enabled)
-            } else if turn.status == "failed" {
+            } else if turn.unanswered {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("xixo could not answer this.", systemImage: "exclamationmark.triangle")
+                    Label(turn.ranOutOfTime ? "xixo ran out of time on this question." : "xixo could not answer this.", systemImage: "exclamationmark.triangle")
                         .font(.subheadline.weight(.medium))
-                    if let error = turn.error, !error.isEmpty {
+                    if !turn.ranOutOfTime, let error = turn.error, !error.isEmpty {
                         Text(error)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .lineLimit(4)
+                    }
+                    if let asked = turn.question, turn.id == turns.last?.id {
+                        Button("Ask again") {
+                            question = asked
+                            Task { await ask() }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .buttonStyle(.borderless)
+                        .disabled(asking)
+                        .padding(.top, 4)
                     }
                 }
                 .padding(12)

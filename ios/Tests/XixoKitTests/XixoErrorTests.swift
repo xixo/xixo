@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import XixoKit
 
@@ -12,5 +13,23 @@ struct StatusWordingTests {
             == "xixo could not answer (error 403). Your token has expired.")
         #expect(XixoError.unexpectedStatus(404, "<html>missing</html>").errorDescription
             == "xixo could not answer (error 404).")
+    }
+}
+
+struct AnalysisOutcomeTests {
+    func analysis(_ status: String, error: String? = nil) -> Analysis {
+        let json = #"{"id":"1","status":"\#(status)","error":\#(error.map { "\"\($0)\"" } ?? "null"),"drewOn":[]}"#
+        return try! JSONDecoder().decode(Analysis.self, from: Data(json.utf8))
+    }
+
+    @Test func aPassedDeadlineIsAnUnansweredQuestion() {
+        #expect(analysis("cancelled", error: "deadline passed").ranOutOfTime)
+        #expect(analysis("cancelled", error: "deadline passed").unanswered)
+        #expect(analysis("failed", error: "model down").unanswered)
+    }
+
+    @Test func aPlainCancelIsNotAFailure() {
+        #expect(!analysis("cancelled").unanswered)
+        #expect(!analysis("done").unanswered)
     }
 }

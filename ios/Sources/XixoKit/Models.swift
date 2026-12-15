@@ -240,6 +240,14 @@ public struct Analysis: Decodable, Identifiable, Sendable, Equatable {
     public var isWaiting: Bool {
         status == "parked" || status == "gated"
     }
+
+    public var ranOutOfTime: Bool {
+        status == "cancelled" && error == "deadline passed"
+    }
+
+    public var unanswered: Bool {
+        status == "failed" || ranOutOfTime
+    }
 }
 
 public struct Place: Decodable, Identifiable, Hashable, Sendable {
