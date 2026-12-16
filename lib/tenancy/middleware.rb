@@ -16,7 +16,30 @@ module Tenancy
 
       return unserved if tenant.nil?
 
-      Tenant.switch(tenant) { @app.call(env) }
+      status, headers, body = Tenant.switch(tenant) { @app.call(env) }
+
+      [ status, headers, Within.around(body, tenant) ]
+    end
+
+    class Within
+      def self.around(body, tenant)
+        return body if body.respond_to?(:to_ary) || body.respond_to?(:to_path) || !body.respond_to?(:each)
+
+        new(body, tenant)
+      end
+
+      def initialize(body, tenant)
+        @body = body
+        @tenant = tenant
+      end
+
+      def each(&)
+        Tenant.switch(@tenant) { @body.each(&) }
+      end
+
+      def close
+        Tenant.switch(@tenant) { @body.close } if @body.respond_to?(:close)
+      end
     end
 
     private
