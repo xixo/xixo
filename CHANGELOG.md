@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/xixo/xixo/compare/server-v0.23.0...server-v0.23.1) (2026-12-16)
+
+
+### Fixes
+
+* **server:** a file streamed from a machine reaches the player ([9fa5a44](https://github.com/xixo/xixo/commit/9fa5a447da16e92b3a816b70988194e8ba4428b8))
+
 ## [0.23.0](https://github.com/xixo/xixo/compare/server-v0.22.0...server-v0.23.0) (2026-12-15)
 
 
