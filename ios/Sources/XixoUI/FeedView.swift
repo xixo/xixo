@@ -384,9 +384,25 @@ struct FeedView: View {
 
     private static let readable = 200_000
 
+    private func listen(to media: Media) async {
+        let song = try? await connection.run(Operations.songOf, .init(id: id)).feed?.track
+        if let key = song?.albumKey,
+           let songs = try? await connection.run(Operations.album, .init(key: key)).album?.tracks {
+            let tracks = songs.compactMap(Music.Track.init)
+            if let place = tracks.firstIndex(where: { $0.media.id == media.id }) {
+                await Music.shared.play(tracks, at: place, connection: connection)
+                return
+            }
+        }
+
+        let single = Music.Track(media: media, title: song?.title ?? feed?.shown ?? media.filename, artist: song?.artist,
+                                 album: song?.album, thumbnail: feed?.thumbnailUrl)
+        await Music.shared.play([single], at: 0, connection: connection)
+    }
+
     private func open(_ media: Media) async {
         if media.contentType.hasPrefix("audio/") {
-            await Music.shared.play(media, title: feed?.shown ?? media.filename, thumbnail: feed?.thumbnailUrl, connection: connection)
+            await listen(to: media)
             return
         }
 
@@ -459,6 +475,9 @@ extension View {
     func feedDestinations(connection: Connection) -> some View {
         navigationDestination(for: String.self) { id in
             FeedView(id: id, connection: connection)
+        }
+        .navigationDestination(for: Album.self) { album in
+            AlbumView(album: album, connection: connection)
         }
         .navigationDestination(for: ConnectedRoute.self) { route in
             ConnectedView(route: route, connection: connection)

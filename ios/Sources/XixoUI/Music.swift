@@ -12,13 +12,32 @@ import UIKit
 final class Music {
     static let shared = Music()
 
-    struct Track: Equatable {
+    struct Track: Equatable, Identifiable {
         let media: Media
         let title: String
+        var artist: String?
+        var album: String?
         let thumbnail: String?
+
+        var id: String { media.id }
+
+        init(media: Media, title: String, artist: String? = nil, album: String? = nil, thumbnail: String?) {
+            self.media = media
+            self.title = title
+            self.artist = artist
+            self.album = album
+            self.thumbnail = thumbnail
+        }
+
+        init?(_ song: Song) {
+            guard let media = song.media, !media.gone else { return nil }
+            self.init(media: media, title: song.title, artist: song.artist, album: song.album, thumbnail: song.feed.thumbnailUrl)
+        }
     }
 
     private(set) var track: Track?
+    private(set) var queue: [Track] = []
+    private(set) var index = 0
     private(set) var time = 0.0
     private(set) var duration = 0.0
     private(set) var playing = false
@@ -31,19 +50,55 @@ final class Music {
     private var statusObserver: NSKeyValueObservation?
     private var ended: Task<Void, Never>?
     private var commandsReady = false
+    private var connection: Connection?
+
+    var hasNext: Bool { index + 1 < queue.count }
+    var hasPrevious: Bool { index > 0 }
 
     func play(_ media: Media, title: String, thumbnail: String?, connection: Connection) async {
-        if track?.media.id == media.id, player != nil {
+        await play([Track(media: media, title: title, thumbnail: thumbnail)], at: 0, connection: connection)
+    }
+
+    func play(_ tracks: [Track], at place: Int, connection: Connection) async {
+        guard tracks.indices.contains(place) else { return }
+        if queue == tracks, index == place, player != nil {
             resume()
             return
         }
         stop()
-        track = Track(media: media, title: title, thumbnail: thumbnail)
+        queue = tracks
+        self.connection = connection
+        await start(place)
+    }
+
+    func next() {
+        guard hasNext else { return }
+        Task { await start(index + 1) }
+    }
+
+    func previous() {
+        if time > 3 || !hasPrevious {
+            seek(to: 0)
+            return
+        }
+        Task { await start(index - 1) }
+    }
+
+    private func start(_ place: Int) async {
+        guard queue.indices.contains(place), let connection else { return }
+        unload()
+        index = place
+        let chosen = queue[place]
+        let media = chosen.media
+        let thumbnail = chosen.thumbnail
+        track = chosen
         loading = true
         prepareCommands()
+        publish()
 
         do {
             let token = try await connection.bearer()
+            guard index == place, track == chosen, player == nil else { return }
             #if os(iOS)
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
             try? AVAudioSession.sharedInstance().setActive(true)
@@ -56,7 +111,10 @@ final class Music {
             watch(made, item: item)
             made.play()
 
-            if let thumbnail { artwork = try? await Images.shared.data(at: thumbnail, from: connection) }
+            if let thumbnail {
+                let found = try? await Images.shared.data(at: thumbnail, from: connection)
+                if player === made { artwork = found }
+            }
 
             while item.status == .unknown {
                 try? await Task.sleep(for: .milliseconds(150))
@@ -103,7 +161,7 @@ final class Music {
         }
     }
 
-    func stop() {
+    private func unload() {
         player?.pause()
         if let timeObserver { player?.removeTimeObserver(timeObserver) }
         timeObserver = nil
@@ -111,13 +169,20 @@ final class Music {
         ended?.cancel()
         ended = nil
         player = nil
-        track = nil
         time = 0
         duration = 0
         playing = false
         loading = false
         failure = nil
         artwork = nil
+    }
+
+    func stop() {
+        unload()
+        track = nil
+        queue = []
+        index = 0
+        connection = nil
         #if os(iOS)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -147,6 +212,10 @@ final class Music {
     }
 
     private func finished() {
+        if hasNext {
+            next()
+            return
+        }
         playing = false
         player?.seek(to: .zero)
         time = 0
@@ -162,11 +231,24 @@ final class Music {
             MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
+        if let artist = track.artist { info[MPMediaItemPropertyArtist] = artist }
+        if let album = track.album { info[MPMediaItemPropertyAlbumTitle] = album }
+        if queue.count > 1 {
+            info[MPNowPlayingInfoPropertyPlaybackQueueIndex] = index
+            info[MPNowPlayingInfoPropertyPlaybackQueueCount] = queue.count
+        }
         if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
         if let artwork, let image = UIImage(data: artwork) {
             info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+
+        let center = MPRemoteCommandCenter.shared()
+        let listed = queue.count > 1
+        center.nextTrackCommand.isEnabled = listed && hasNext
+        center.previousTrackCommand.isEnabled = listed
+        center.skipBackwardCommand.isEnabled = !listed
+        center.skipForwardCommand.isEnabled = !listed
         #endif
     }
 
@@ -197,6 +279,14 @@ final class Music {
             MainActor.assumeIsolated { self?.skip(30) }
             return .success
         }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.next() }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.previous() }
+            return .success
+        }
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             MainActor.assumeIsolated { self?.seek(to: event.positionTime) }
@@ -220,6 +310,9 @@ struct MiniPlayer: View {
                             Text(track.title)
                                 .font(.subheadline.weight(.medium))
                                 .lineLimit(1)
+                            if let artist = track.artist, music.failure == nil {
+                                Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
                             if let failure = music.failure {
                                 Text(failure).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             } else if music.duration > 0 {
@@ -285,6 +378,15 @@ struct NowPlaying: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .padding(.horizontal, 24)
+                if let by = [track.artist, track.album].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
+                    Text(by)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.horizontal, 24)
+                        .padding(.top, -20)
+                }
             }
 
             if let failure = music.failure {
@@ -313,20 +415,36 @@ struct NowPlaying: View {
             .disabled(music.duration == 0)
 
             HStack(spacing: 48) {
-                Button { music.skip(-15) } label: {
-                    Image(systemName: "gobackward.15").font(.title)
+                if music.queue.count > 1 {
+                    Button { music.previous() } label: {
+                        Image(systemName: "backward.fill").font(.title)
+                    }
+                    .accessibilityLabel("Previous track")
+                } else {
+                    Button { music.skip(-15) } label: {
+                        Image(systemName: "gobackward.15").font(.title)
+                    }
+                    .accessibilityLabel("Back 15 seconds")
                 }
-                .accessibilityLabel("Back 15 seconds")
                 Button { music.toggle() } label: {
                     Image(systemName: music.playing ? "pause.fill" : "play.fill")
                         .font(.system(size: 44))
                         .frame(width: 64, height: 64)
                 }
                 .accessibilityLabel(music.playing ? "Pause" : "Play")
-                Button { music.skip(30) } label: {
-                    Image(systemName: "goforward.30").font(.title)
+                if music.queue.count > 1 {
+                    Button { music.next() } label: {
+                        Image(systemName: "forward.fill").font(.title)
+                    }
+                    .disabled(!music.hasNext)
+                    .opacity(music.hasNext ? 1 : 0.3)
+                    .accessibilityLabel("Next track")
+                } else {
+                    Button { music.skip(30) } label: {
+                        Image(systemName: "goforward.30").font(.title)
+                    }
+                    .accessibilityLabel("Forward 30 seconds")
                 }
-                .accessibilityLabel("Forward 30 seconds")
             }
             .buttonStyle(.plain)
 
@@ -347,7 +465,7 @@ struct NowPlaying: View {
     }
 }
 
-private struct Cover: View {
+struct Cover: View {
     let data: Data?
     let size: CGFloat
 
@@ -382,3 +500,7 @@ private struct RouteButton: UIViewRepresentable {
     func updateUIView(_ view: AVRoutePickerView, context: Context) {}
 }
 #endif
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

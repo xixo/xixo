@@ -31,6 +31,7 @@ struct CatalogView: View {
     @State private var showingFilters = false
     @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
+    @State private var albums: [Album] = []
     @State private var person: Person?
 
     var body: some View {
@@ -38,6 +39,8 @@ struct CatalogView: View {
             Group {
                 if showsTodos {
                     TodosView(connection: connection, embedded: true) { todos = .init(open: $0) }
+                } else if showsMusic {
+                    AlbumsView(albums: albums, connection: connection)
                 } else if showsTags {
                     List { TagsList(connection: connection) }
                         .listStyle(.plain)
@@ -88,7 +91,8 @@ struct CatalogView: View {
             .task {
                 if let counted = await CategoryCards.todos(connection) { todos = counted }
             }
-            .overlay { if !showsTodos && !showsTags { empty } }
+            .task { await loadAlbums() }
+            .overlay { if !showsTodos && !showsTags && !showsMusic { empty } }
             .refreshable { await load() }
             .task(id: narrowed) {
                 let wanted = narrowed
@@ -187,6 +191,14 @@ struct CatalogView: View {
         filters.contains(.todos) && query.isEmpty
     }
 
+    private var showsMusic: Bool {
+        filters.contains(.music) && query.isEmpty
+    }
+
+    private func loadAlbums() async {
+        if let found = try? await connection.run(Operations.albums, Empty()).albums { albums = found }
+    }
+
     private var order: String? {
         oldest ? "oldest" : nil
     }
@@ -207,16 +219,16 @@ struct CatalogView: View {
     }
 
     private var categories: [CategoryCards.Card] {
-        CategoryCards.cards(todos: todos, families: familyCounts, kinds: kinds)
+        CategoryCards.cards(todos: todos, albums: albums.count, families: familyCounts, kinds: kinds)
     }
 
     private func pick(_ filter: Filter) {
-        if filter == .todos {
+        if filter == .todos || filter == .music {
             query = ""
-            filters = [.todos]
+            filters = [filter]
             return
         }
-        filters.removeAll { $0.group == filter.group || $0 == .todos }
+        filters.removeAll { $0.group == filter.group || $0 == .todos || $0 == .music }
         filters.append(filter)
     }
 

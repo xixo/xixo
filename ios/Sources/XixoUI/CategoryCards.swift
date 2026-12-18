@@ -5,6 +5,7 @@ enum CategoryCards {
     struct Card: Identifiable, Equatable {
         enum Opens: Equatable {
             case todos
+            case music
             case family([String])
             case kind(String)
         }
@@ -17,6 +18,7 @@ enum CategoryCards {
         var id: String {
             switch opens {
             case .todos: "todos"
+            case .music: "music"
             case .family(let keys): "family:\(keys.joined(separator: ","))"
             case .kind(let type): "kind:\(type)"
             }
@@ -25,6 +27,7 @@ enum CategoryCards {
         var symbol: String {
             switch opens {
             case .todos: return "checklist"
+            case .music: return "music.note"
             case .kind(let type):
                 switch Kind(type: type) {
                 case .note: return "note.text"
@@ -55,6 +58,7 @@ enum CategoryCards {
         var filter: Filter {
             switch opens {
             case .todos: .todos
+            case .music: .music
             case .family(let keys): .family(keys: keys, name: name)
             case .kind(let type): .kind(type: type, name: name)
             }
@@ -73,7 +77,7 @@ enum CategoryCards {
         return Todos(open: lists.reduce(0) { $0 + $1.openCount })
     }
 
-    static func cards(todos: Todos?, families: [Operations.SliceCount], kinds: [Operations.TypesResult.Count]) -> [Card] {
+    static func cards(todos: Todos?, albums: Int = 0, families: [Operations.SliceCount], kinds: [Operations.TypesResult.Count]) -> [Card] {
         let counted = Dictionary(families.map { ($0.key, $0.count) }, uniquingKeysWith: +)
         let typed = Dictionary(kinds.map { (Kind(type: $0.type), $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -91,6 +95,7 @@ enum CategoryCards {
             family("image", main: true),
             family("video", main: true),
             family("audio", main: true),
+            albums > 0 ? Card(opens: .music, name: "Music", count: albums, main: true) : nil,
             documentCount > 0 ? Card(opens: .family(documents), name: "Documents", count: documentCount, main: true) : nil,
             kind(.note, "Notes", main: true),
             kind(.address, "Links", main: true),
