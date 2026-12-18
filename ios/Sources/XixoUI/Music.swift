@@ -49,6 +49,9 @@ final class Music {
     private var player: AVPlayer?
     private var timeObserver: Any?
     private var statusObserver: NSKeyValueObservation?
+    private var itemObserver: NSKeyValueObservation?
+    private var art: Task<Void, Never>?
+    private var recovered = Date.distantPast
     private var ended: Task<Void, Never>?
     private var commandsReady = false
     private var connection: Connection?
@@ -85,7 +88,7 @@ final class Music {
         Task { await start(index - 1) }
     }
 
-    private func start(_ place: Int) async {
+    private func start(_ place: Int, from resumed: Double = 0) async {
         guard queue.indices.contains(place), let connection else { return }
         unload()
         index = place
@@ -100,10 +103,7 @@ final class Music {
         do {
             let token = try await connection.bearer()
             guard index == place, track == chosen, player == nil else { return }
-            #if os(iOS)
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
-            try? AVAudioSession.sharedInstance().setActive(true)
-            #endif
+            listening()
             let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
                                    options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
             let item = AVPlayerItem(asset: asset)
@@ -113,8 +113,12 @@ final class Music {
             made.play()
 
             if let thumbnail {
-                let found = try? await Images.shared.data(at: thumbnail, from: connection)
-                if player === made { artwork = found }
+                art = Task { [weak self] in
+                    let found = try? await Images.shared.data(at: thumbnail, from: connection)
+                    guard let self, self.player === made else { return }
+                    self.artwork = found
+                    self.publish()
+                }
             }
 
             while item.status == .unknown {
@@ -129,6 +133,7 @@ final class Music {
             }
             let known = (try? await item.asset.load(.duration).seconds) ?? 0
             if known.isFinite, known > 0 { duration = known }
+            if resumed > 0 { seek(to: resumed) }
             publish()
         } catch {
             loading = false
@@ -147,7 +152,23 @@ final class Music {
     func resume() {
         guard let player else { return }
         if duration > 0, time >= duration - 0.5 { player.seek(to: .zero) }
+        listening()
         player.play()
+    }
+
+    private func listening() {
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+    }
+
+    private func recover(_ item: AVPlayerItem) {
+        guard player?.currentItem === item, duration > 0, Date().timeIntervalSince(recovered) > 30 else { return }
+        recovered = Date()
+        let place = index
+        let reached = time
+        Task { await start(place, from: reached) }
     }
 
     func skip(_ seconds: Double) {
@@ -167,6 +188,9 @@ final class Music {
         if let timeObserver { player?.removeTimeObserver(timeObserver) }
         timeObserver = nil
         statusObserver = nil
+        itemObserver = nil
+        art?.cancel()
+        art = nil
         ended?.cancel()
         ended = nil
         player = nil
@@ -204,6 +228,10 @@ final class Music {
                 self.playing = now
                 self.publish()
             }
+        }
+        itemObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            guard item.status == .failed else { return }
+            Task { @MainActor in self?.recover(item) }
         }
         ended = Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: AVPlayerItem.didPlayToEndTimeNotification, object: item) {

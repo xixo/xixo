@@ -72,6 +72,7 @@ public final class Store {
         busy = true
         defer { busy = false }
 
+        Music.shared.stop()
         if case .signedIn(let connection) = stage { await connection.signOut() }
         AskHistory.save([])
         CatalogCache.forget()

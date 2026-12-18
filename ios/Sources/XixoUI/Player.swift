@@ -56,7 +56,9 @@ struct Player: View {
         .onDisappear {
             player?.pause()
             #if os(iOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            if Music.shared.track == nil {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }
             #endif
         }
     }
