@@ -14,6 +14,7 @@ module Types
     field :year, Integer
     field :track_count, Integer, null: false
     field :seconds, Float, description: "How long the whole album plays."
+    field :art_url, String, description: "Its front cover, when a music details resource found one."
     field :cover, Types::FeedType, description: "A track whose thumbnail stands for the album."
     field :tracks, [ Types::TrackType ], null: false, description: "Its tracks by disc, then by number."
 

@@ -46,7 +46,7 @@ class Resource < ApplicationRecord
 
   TYPES = %w[
     s3 filesystem webdav caldav carddav imap rss web openai-compatible oauth-google database
-    search curl mcp github notion slack microsoft-graph git repository weather places feedback machine
+    search curl mcp github notion slack microsoft-graph git repository weather places musicbrainz feedback machine
   ].freeze
 
   validates :key, presence: true,

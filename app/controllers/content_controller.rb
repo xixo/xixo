@@ -50,6 +50,15 @@ class ContentController < ApplicationController
     end
   end
 
+  def cover
+    held = Album.cover(params[:key].to_s, grant) or return head :not_found
+
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = SANDBOX
+    send_data held.cover, type: held.cover_type, disposition: "inline"
+  end
+
   private
 
     def serve(type, filename, size)

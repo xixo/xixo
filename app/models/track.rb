@@ -18,7 +18,8 @@ class Track < ApplicationRecord
     return where(feed_id: feed.id).delete_all && nil if found.nil?
 
     track = find_or_initialize_by(feed_id: feed.id)
-    track.update!(found)
+    kept = track.album_key == found[:album_key] ? track.slice(:number, :disc, :year).compact.symbolize_keys : {}
+    track.update!(kept.merge(found.compact).reverse_merge(found))
     track
   end
 
@@ -60,6 +61,10 @@ class Track < ApplicationRecord
       genre: said(probe["genre"]),
       seconds: probe["duration"].is_a?(Numeric) ? probe["duration"].to_f : nil
     }
+  end
+
+  def self.plain(value)
+    value.to_s.unicode_normalize(:nfkc).downcase.gsub(/[^[:alnum:]]+/, " ").squish
   end
 
   def self.said(value)

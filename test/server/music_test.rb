@@ -36,6 +36,28 @@ class MusicTest < ActionDispatch::IntegrationTest
     assert_equal "So What", album["tracks"].first.dig("feed", "track", "title")
   end
 
+  test "a found cover is served to a signed-in reader and to nobody else" do
+    key = Tenant.switch(@tenant) do
+      held = Album.heard_by(nil).first.key
+      AlbumDetail.create!(album_key: held, source: "musicbrainz", source_id: "x", looked_at: Time.current,
+                          cover: "JPEG", cover_type: "image/jpeg")
+      held
+    end
+
+    art = execute("{ albums { artUrl } }").dig("data", "albums", 0, "artUrl")
+    assert_match %r{\A/albums/#{key}/cover}, art
+
+    get art, headers: { "HOST" => "#{@tenant.subdomain}.xixo.test" }.merge(bearer)
+    assert_response :success
+    assert_equal [ "JPEG", "image/jpeg", "nosniff" ], [ response.body, response.media_type, response.headers["X-Content-Type-Options"] ]
+
+    get art, headers: { "HOST" => "#{@tenant.subdomain}.xixo.test" }
+    assert_response :unauthorized
+
+    get "/albums/missing/cover", headers: { "HOST" => "#{@tenant.subdomain}.xixo.test" }.merge(bearer)
+    assert_response :not_found
+  end
+
   test "an album key that matches nothing gives nothing" do
     assert_nil execute(ALBUM, variables: { key: "missing" }).dig("data", "album")
   end

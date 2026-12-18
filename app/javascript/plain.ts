@@ -35,6 +35,7 @@ const DOES: Record<string, string> = {
   curl: 'Fetches web pages for agents',
   weather: 'The weather, for agents',
   places: 'Places on a map, for agents',
+  musicbrainz: 'Album years, track numbers, and covers',
   mcp: 'Tools from another app',
   github: 'Your GitHub',
   notion: 'Your Notion',

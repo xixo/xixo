@@ -34,6 +34,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | [`repository`](#repository) | — | yes |
 | [`weather`](#weather) | `weather` |  |
 | [`places`](#places) | `places` |  |
+| [`musicbrainz`](#musicbrainz) | `music` |  |
 | [`feedback`](#feedback) | `feedback` |  |
 | [`machine`](#machine) | `transport` |  |
 
@@ -687,6 +688,34 @@ Places. Addresses, coordinates, and what is nearby, from OpenStreetMap. It answe
 | `find` | `query: string` `limit: integer?` |
 | `reverse` | `latitude: number` `longitude: number` |
 | `nearby` | `kind: string` `place: string?` `latitude: number?` `longitude: number?` `radius: integer?` |
+
+## musicbrainz
+
+Music details. Fills in what your albums are missing: the year, track numbers, and a cover. xixo sends each album's title and artist to MusicBrainz, and fetches the cover from the Cover Art Archive. It sends them for every album in the catalog, whoever the files belong to. Tags in your files are kept, and no file is changed.
+
+|  |  |
+| --- | --- |
+| Serves | `music` |
+| Accepts | — |
+| Up to | — |
+| Syncs | no |
+| Connected through masks | no |
+| Reached through a transport | no |
+| Attached from the app | yes |
+
+### Fields
+
+| Field | Label | Kind | Required | Held | Asked when | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `provider` | Provider | choice of `musicbrainz` |  |  |  |  |
+| `server_url` | Server | string |  |  |  | A MusicBrainz server. Left off, the public one, which allows one request a second. |
+| `covers` | Fetch album covers | boolean |  |  |  | Asks the Cover Art Archive for the front cover of each album it matches. |
+
+### Commands
+
+| Command | Arguments |
+| --- | --- |
+| `release` | `album: string` `artist: string` |
 
 ## feedback
 

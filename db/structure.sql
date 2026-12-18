@@ -123,6 +123,49 @@ ALTER SEQUENCE public.active_storage_variant_records_id_seq OWNED BY public.acti
 
 
 --
+-- Name: album_details; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.album_details (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    album_key character varying NOT NULL,
+    source character varying NOT NULL,
+    source_id character varying,
+    title character varying,
+    artist character varying,
+    year integer,
+    tracks jsonb DEFAULT '[]'::jsonb NOT NULL,
+    cover bytea,
+    cover_type character varying,
+    looked_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.album_details FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: album_details_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.album_details_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: album_details_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.album_details_id_seq OWNED BY public.album_details.id;
+
+
+--
 -- Name: analyses; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1211,6 +1254,13 @@ ALTER TABLE ONLY public.active_storage_variant_records ALTER COLUMN id SET DEFAU
 
 
 --
+-- Name: album_details id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.album_details ALTER COLUMN id SET DEFAULT nextval('public.album_details_id_seq'::regclass);
+
+
+--
 -- Name: analyses id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1400,6 +1450,14 @@ ALTER TABLE ONLY public.active_storage_blobs
 
 ALTER TABLE ONLY public.active_storage_variant_records
     ADD CONSTRAINT active_storage_variant_records_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: album_details album_details_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.album_details
+    ADD CONSTRAINT album_details_pkey PRIMARY KEY (id);
 
 
 --
@@ -1672,6 +1730,13 @@ CREATE INDEX index_active_storage_variant_records_on_tenant_id ON public.active_
 --
 
 CREATE UNIQUE INDEX index_active_storage_variant_records_uniqueness ON public.active_storage_variant_records USING btree (blob_id, variation_digest);
+
+
+--
+-- Name: index_album_details_on_tenant_id_and_album_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_album_details_on_tenant_id_and_album_key ON public.album_details USING btree (tenant_id, album_key);
 
 
 --
@@ -2924,6 +2989,14 @@ ALTER TABLE ONLY public.proposals
 
 
 --
+-- Name: album_details fk_rails_fc16da24d9; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.album_details
+    ADD CONSTRAINT fk_rails_fc16da24d9 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: audit_events fk_rails_fcd253d0d8; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2956,6 +3029,12 @@ ALTER TABLE public.active_storage_blobs ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.active_storage_variant_records ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: album_details; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.album_details ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: analyses; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3090,6 +3169,13 @@ CREATE POLICY tenant_isolation ON public.active_storage_blobs USING ((tenant_id 
 --
 
 CREATE POLICY tenant_isolation ON public.active_storage_variant_records USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
+-- Name: album_details tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.album_details USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
 
 
 --
@@ -3284,6 +3370,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261218030000'),
 ('20261218020000'),
 ('20261215040000'),
 ('20261214230000'),

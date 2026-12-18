@@ -1,0 +1,140 @@
+require "test_helper"
+
+class MusicbrainzResourceTest < ActiveSupport::TestCase
+  MBID = "a1b2c3d4-0000-4000-8000-000000000001".freeze
+  OTHER = "a1b2c3d4-0000-4000-8000-000000000002".freeze
+
+  FOUND = { releases: [
+    { id: OTHER, score: 100, title: "Kind of Blue (Legacy Edition)", "track-count" => 21, date: "2009",
+      "artist-credit" => [ { name: "Miles Davis" } ] },
+    { id: OTHER, score: 100, title: "Kind of Blue", "track-count" => 5, date: "1997",
+      "artist-credit" => [ { name: "Someone Else" } ] },
+    { id: MBID, score: 100, title: "Kind of Blue", "track-count" => 2, date: "1959-08-17", status: "Official",
+      "artist-credit" => [ { name: "Miles Davis" } ] },
+    { id: OTHER, score: 60, title: "Kind of Blue", "track-count" => 2, date: "1950", "artist-credit" => [ { name: "Miles Davis" } ] }
+  ] }.freeze
+
+  RELEASE = {
+    id: MBID, title: "Kind of Blue", date: "1987-03-01", "artist-credit" => [ { name: "Miles Davis" } ],
+    "release-group" => { "first-release-date" => "1959-08-17" },
+    media: [ { position: 1, tracks: [
+      { position: 1, title: "So What", length: 562_000 },
+      { position: 2, title: "Freddie Freeloader", length: 586_000 }
+    ] } ]
+  }.freeze
+
+  setup do
+    Resource::Musicbrainz.spacing = 0
+    @tenant = Tenant.create!(subdomain: "mb-#{SecureRandom.hex(4)}", name: "Music")
+
+    stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release\?}).to_return(json(FOUND))
+    stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release/#{MBID}\?}).to_return(json(RELEASE))
+    stub_request(:get, "https://coverartarchive.org/release/#{MBID}/front-500")
+      .to_return(status: 200, headers: { "Content-Type" => "image/jpeg" }, body: "JPEG")
+  end
+
+  teardown { Resource::Musicbrainz.spacing = nil }
+
+  test "the release with the same title, artist, and track count is chosen, with its tracks and cover" do
+    found = Tenant.switch(@tenant) { music.release(album: "kind of blue", artist: "MILES DAVIS", tracks: 2) }
+
+    assert_equal [ MBID, "Kind of Blue", "Miles Davis", 1959 ], found.values_at(:id, :title, :artist, :year)
+    assert_equal [ { "disc" => 1, "number" => 1, "title" => "So What", "seconds" => 562.0 },
+                   { "disc" => 1, "number" => 2, "title" => "Freddie Freeloader", "seconds" => 586.0 } ], found[:tracks]
+    assert_equal({ type: "image/jpeg", body: "JPEG" }, found[:cover])
+    assert_requested(:get, %r{musicbrainz\.org/ws/2/release\?}) do |request|
+      request.headers["User-Agent"].include?("xixo") && request.uri.query_values["query"] == %(release:"kind of blue" AND artist:"MILES DAVIS")
+    end
+  end
+
+  test "nothing is taken when no release is a sure match" do
+    found = Tenant.switch(@tenant) { music.release(album: "Kind of Blue", artist: "Nobody", tracks: 2) }
+
+    assert_nil found
+    assert_not_requested :get, %r{coverartarchive}
+  end
+
+  test "a cover that is not a picture is left out, and covers can be turned off" do
+    stub_request(:get, "https://coverartarchive.org/release/#{MBID}/front-500")
+      .to_return(status: 200, headers: { "Content-Type" => "text/html" }, body: "<html>")
+
+    Tenant.switch(@tenant) do
+      assert_nil music.release(album: "Kind of Blue", artist: "Miles Davis")[:cover]
+
+      WebMock.reset_executed_requests!
+      assert_nil music("covers" => "false").release(album: "Kind of Blue", artist: "Miles Davis")[:cover]
+      assert_not_requested :get, %r{coverartarchive}
+    end
+  end
+
+  test "a busy answer is asked again, and a server that stays busy fails" do
+    stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release\?})
+      .to_return({ status: 503, body: "busy" }, json(FOUND))
+
+    Tenant.switch(@tenant) do
+      assert_equal MBID, music.release(album: "Kind of Blue", artist: "Miles Davis", tracks: 2)[:id]
+
+      stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release\?}).to_return(status: 503, body: "busy")
+      assert_raises(Resource::Failed) { music.release(album: "Kind of Blue", artist: "Miles Davis") }
+    end
+  end
+
+  test "quotes in a title cannot change the search" do
+    Tenant.switch(@tenant) { music.release(album: %(Say "Hi" OR artist:x), artist: "Miles Davis") }
+
+    assert_requested(:get, %r{musicbrainz\.org/ws/2/release\?}) do |request|
+      request.uri.query_values["query"] == %(release:"Say \\"Hi\\" OR artist:x" AND artist:"Miles Davis")
+    end
+  end
+
+  test "found details fill the missing year and track numbers, keep what the files say, and serve the cover to a reader" do
+    Tenant.switch(@tenant) do
+      first = song("a.flac", "title" => "So What")
+      second = song("b.flac", "title" => "Freddie Freeloader", "track" => "9", "date" => "1960")
+
+      assert_equal 1, AlbumDetail.look_up!(music)
+      assert_equal [ 1, 1959 ], first.track.reload.values_at(:number, :year)
+      assert_equal [ 9, 1960 ], second.track.reload.values_at(:number, :year)
+
+      album = Album.heard_by(nil).first
+
+      assert_match %r{\A/albums/#{album.key}/cover\?v=\d+\z}, album.art_url
+      assert_equal "JPEG", Album.cover(album.key, nil).cover
+      assert_empty AlbumDetail.wanted
+
+      Track.file!(first.reload)
+      assert_equal 1, first.track.reload.number
+    end
+  end
+
+  test "an album that matched nothing is not asked about again for a month" do
+    Tenant.switch(@tenant) do
+      song("a.flac", "title" => "So What", "artist" => "Nobody")
+
+      assert_equal 0, AlbumDetail.look_up!(music)
+      assert_empty AlbumDetail.wanted
+      assert_nil Album.heard_by(nil).first.art_url
+
+      AlbumDetail.update_all(looked_at: 31.days.ago)
+      assert_equal 1, AlbumDetail.wanted.size
+    end
+  end
+
+  private
+    def music(**details)
+      Resource::Musicbrainz.create!(key: "music-#{SecureRandom.hex(3)}", name: "Music", details: details)
+    end
+
+    def json(body)
+      { status: 200, headers: { "Content-Type" => "application/json" }, body: body.to_json }
+    end
+
+    def song(key, tags)
+      feed = Feed.create!(type: Feed::FILE, key: key, title: key)
+      analysis = Analysis.open!(feed: feed, cause: "manual")
+      analysis.write_step!("probe", { "result" => { "streams" => [ { "type" => "audio" } ], "artist" => "Miles Davis",
+                                                    "album" => "Kind of Blue" }.merge(tags) })
+      analysis.finished!
+      feed
+    end
+end
