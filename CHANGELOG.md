@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.25.1](https://github.com/xixo/xixo/compare/server-v0.25.0...server-v0.25.1) (2026-12-18)
+
+
+### Fixes
+
+* **ios:** music stops on sign-out, resumes after a video, and reloads a track whose stream fails ([0f6753c](https://github.com/xixo/xixo/commit/0f6753c9fa4211e05c11770a1a2e707ef4834402))
+* **server:** music is grouped, matched, and caught up more carefully ([84a9fee](https://github.com/xixo/xixo/commit/84a9fee5f2f3bed7b8352b517887e95c683ad677))
+
 ## [0.25.0](https://github.com/xixo/xixo/compare/server-v0.24.0...server-v0.25.0) (2026-12-18)
 
 
