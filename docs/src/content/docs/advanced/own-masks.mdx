@@ -23,4 +23,3 @@ That connects xixo to masks. See [connecting to masks](/concepts/security/#conne
 | MCP clients | The masks tenant must [allow dynamic registration](/guides/connect-an-agent/#allow-dynamic-registration-in-masks). |
 | [Multiple tenants](/advanced/tenants/#signing-in) | `%{subdomain}` in the template stands for each tenant's name. |
 | Backups | xixo's [backup](/guides/back-up-and-restore/) leaves masks out. Back it up with masks. |
-| Updates | On the same host, add `masks` to `XIXO_UPDATES_KINDS` on `updater-gate` and label the masks container `network.xixo.updates: masks`. See [keep xixo up to date](/guides/self-hosting/#keep-xixo-up-to-date). |

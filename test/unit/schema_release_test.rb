@@ -34,21 +34,6 @@ class SchemaReleaseTest < ActiveSupport::TestCase
     assert_match(/from 9\.9\.0 that/, uncached { SchemaRelease.migration_note })
   end
 
-  test "before a rollback the note says what the build before keeps, once that build has run here" do
-    assert_nil uncached { SchemaRelease.rollback_note(revision: "abcdef0123456789", version: "main") }
-
-    record("0.1.0+abcdef0", latest: SchemaRelease.known.min)
-    added = SchemaRelease.known.size - 1
-    assert_equal "Rolling back to 0.1.0+abcdef0 keeps the #{added} migrations this build added. " \
-                 "0.1.0+abcdef0 runs on them, because a release only adds to the database.",
-                 uncached { SchemaRelease.rollback_note(revision: "abcdef0123456789", version: "main") }
-
-    record("0.2.0", latest: SchemaRelease.known.max)
-    assert_equal "Rolling back to 0.2.0 crosses no migration.",
-                 uncached { SchemaRelease.rollback_note(revision: "ffff", version: "0.2.0") }
-    assert_nil uncached { SchemaRelease.rollback_note(revision: "ffff", version: "0.3.0") }
-  end
-
   test "only the newest records are kept" do
     (SchemaRelease::MOST + 5).times { |n| record("0.0.#{n}", latest: n, at: (n + 10).days.ago) }
 

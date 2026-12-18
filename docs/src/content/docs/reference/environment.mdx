@@ -160,16 +160,6 @@ database, the storage, and every resource credential.
 
 The `asked` pool runs questions and analyses someone starts by hand, in 2 threads of their own, so a long run of analysis never holds them up. A further pool runs the built-in masks' queues when `MASKS_ISSUER_TEMPLATE` is unset.
 
-## Updates
-
-These connect the server to [xixo-updater](/guides/self-hosting/#keep-xixo-up-to-date).
-
-| Variable | Default | |
-| --- | --- | --- |
-| `XIXO_UPDATES_STATE` | `/var/lib/xixo-updates/state` | The updater's state folder, mounted read-only. |
-| `XIXO_UPDATES_REQUEST` | `/run/xixo-updates/requests/request.json` | The file xixo writes when an administrator asks for an update, pause, resume, rollback, or channel change. |
-| `XIXO_UPDATES_TENANT` | the `XIXO_TENANT` tenant | The tenant whose administrators control updates. |
-
 ## Web server
 
 The image runs [Thruster](https://github.com/basecamp/thruster) in front of Puma.

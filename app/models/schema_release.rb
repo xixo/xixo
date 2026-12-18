@@ -2,16 +2,7 @@ class SchemaRelease
   KEY = "xixo_release:".freeze
   MOST = 40
 
-  Held = Data.define(:version, :latest, :count, :at) do
-    def commit = version.to_s.split("+")[1]
-    def numbered = version.to_s.split("+").first
-
-    def built?(revision, named)
-      return revision.to_s.start_with?(commit) if commit.present? && revision.present?
-
-      named.present? && named == numbered
-    end
-  end
+  Held = Data.define(:version, :latest, :count, :at)
 
   class << self
     def version = Resource::Machine::Downloads.version
@@ -44,27 +35,12 @@ class SchemaRelease
       recorded.select { |held| held.latest > newest }.max_by(&:latest)&.version
     end
 
-    def previous(revision:, version:)
-      recorded.find { |held| held.built?(revision, version) }
-    end
-
     def migration_note
       behind = ahead
       return nil if behind.empty?
 
       "The database holds #{counted(behind.size)} from #{ahead_from || 'a newer build'} that this build does not have. " \
         "A release adds to the database and removes one release later, so this build runs on it."
-    end
-
-    def rollback_note(revision:, version:)
-      before = previous(revision: revision, version: version)
-      return nil unless before
-
-      added = known.count { |held| held > before.latest }
-      return "Rolling back to #{before.version} crosses no migration." if added.zero?
-
-      "Rolling back to #{before.version} keeps the #{counted(added)} this build added. " \
-        "#{before.version} runs on them, because a release only adds to the database."
     end
 
     private

@@ -23,14 +23,11 @@ module Types
       {}
     end
 
-    field :server_updates, Types::ServerUpdatesType, grants: "xixo:settings:read",
-          description: "How xixo-updater keeps this server up to date. Empty for anyone but an administrator of the " \
-                       "tenant that runs the server's updates, named by XIXO_UPDATES_TENANT or XIXO_TENANT."
+    field :server_build, Types::ServerBuildType, grants: "xixo:settings:read",
+          description: "The build this server runs, and what xixo checked once it had run for five minutes. Empty for anyone but an administrator."
 
-    def server_updates
-      return nil unless context[:grant].administers? && ServerUpdates.controlled_by?(context[:tenant])
-
-      { status: ServerUpdates.status, events: ServerUpdates.events }
+    def server_build
+      {} if context[:grant].administers?
     end
 
     field :link_updates, Types::LinkUpdatesType, grants: "xixo:settings:read",

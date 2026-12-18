@@ -243,7 +243,7 @@ The default is 2 GB. The setting survives a rerun of the link-up command.
 | Step | When |
 | --- | --- |
 | The server | first |
-| One machine per platform | after the server is healthy for 15 minutes |
+| One machine per platform | after the server has run the release for 15 minutes |
 | Every other machine | after that machine stays connected for 30 minutes |
 | Roll back | when a new release does not connect within 3 minutes. It tries again after 6 hours. |
 
@@ -253,7 +253,7 @@ updates** pauses all of them. A card's menu has **Update xixo link now**, **Upda
 machine linked up before releases installed as root takes the first one only from the link-up
 command. See
 [updates](https://github.com/xixo/xixo/tree/main/link#updates) and
-[self-hosting](/guides/self-hosting/#keep-xixo-up-to-date).
+[upgrading the server](/guides/self-hosting/#upgrade).
 
 ## Files a machine cannot read
 

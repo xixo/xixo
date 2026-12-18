@@ -105,7 +105,7 @@ import {
   type LinkUpdates,
   type Rollout,
   rollbackSaid,
-  ServerUpdates,
+  ServerBuild,
   steerable,
   updateFact,
 } from './Updating'
@@ -1392,7 +1392,7 @@ function MachineDialog({
 
           {open && resource && <Details resource={resource} acts={acts} />}
 
-          {place.local && administrator && <ServerUpdates />}
+          {place.local && administrator && <ServerBuild />}
 
           {resource && heard && (
             <Plan

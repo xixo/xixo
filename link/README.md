@@ -508,7 +508,7 @@ refuses anything older than what it was installed with.
 A failed update shows as a warning, and xixo link asks again six hours later.
 
 xixo rolls a release out in steps. The server runs it first, and once the
-server has been healthy for 15 minutes, one machine per platform updates. The
+server has run it for 15 minutes, one machine per platform updates. The
 rest are offered the release once that machine has stayed connected for 30
 minutes. When the first machine goes back to the release before, the rollout
 stops, and the line above the machine cards on **Resources** says why. A machine that was offline through
@@ -755,7 +755,7 @@ on Apple silicon without a separate signing step. The xixo image builds all
 four into `/opt/xixo-link`, with the systemd units, the plist, and a `version`
 file the server reads. A release build takes its version from
 `.release-please-manifest.json`. A build from main adds the commit after it,
-as `0.2.0+1a2b3c4`, through the `XIXO_COMMIT` build argument. The updater
+as `0.2.0+1a2b3c4`, through the `XIXO_COMMIT` build argument. xixo link
 orders versions by the three numbers and ignores what follows the `+`, so a
 machine on `0.2.0` takes `0.2.0+1a2b3c4`, and takes `0.2.1` after it.
 

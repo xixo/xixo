@@ -24,8 +24,8 @@ and `bin/rails xixo:resources` before the server starts. Any other command skips
 | `:<version>` and `:<major>.<minor>`, such as `:0.6.1` and `:0.6` | each server release, tagged `server-v<version>` |
 | `:main`, `:latest`, `:sha-<full commit sha>` | every push to main |
 
-`ghcr.io/xixo/xixo` is amd64. `ghcr.io/xixo/xixo-link` and `ghcr.io/xixo/xixo-updater` are amd64
-and arm64. Check an image's build attestation:
+`ghcr.io/xixo/xixo` is amd64. `ghcr.io/xixo/xixo-link` is amd64 and arm64. Check an image's build
+attestation:
 
 ```sh
 gh attestation verify oci://ghcr.io/xixo/xixo:main --repo xixo/xixo
@@ -385,7 +385,15 @@ docker compose up -d
 2. [Back up](/guides/back-up-and-restore/#back-up). Starting the old image does not undo a migration.
 3. Change the image tags, then pull and start.
 
-To go back, [restore](/guides/back-up-and-restore/#restore) the backup and start the old version.
+xixo does not update itself. Whoever runs the server chooses when it takes a new build.
+
+Five minutes after a new build starts, xixo checks the database, search, the queue, a test file read
+by Hub, the default storage, and the analysis model server. Hub's card on **Resources** shows the
+build and the result.
+
+To go back one release, change the image tags back, then pull and start. The release before runs on
+the database the newer one migrated, which CI rehearses for every build. To go back further,
+[restore](/guides/back-up-and-restore/#restore) the backup and start the old version.
 
 ### From 0.1
 
@@ -401,124 +409,6 @@ docker compose run --rm --user root --entrypoint chown link -R 1000:1000 /data/f
 
 A `filesystem` resource rooted elsewhere moves to that path. Mount it into `link` at the same path
 and list it in `XIXO_LINK_FOLDERS` or `XIXO_LINK_WRITABLE`, or the resource stays unusable.
-
-## Keep xixo up to date
-
-```yaml
-x-xixo: &xixo
-  image: xixo-updates/xixo:current
-  pull_policy: never
-
-services:
-  xixo:
-    labels:
-      network.xixo.updates: xixo
-      network.xixo.updates.order: "1"
-    depends_on:
-      updater-gate:
-        condition: service_healthy
-    volumes:
-      - storage:/rails/storage
-      - link-handoff:/handoff
-      - updater-state:/var/lib/xixo-updates/state:ro
-      - updater-requests:/run/xixo-updates/requests
-
-  worker:
-    labels:
-      network.xixo.updates: xixo
-      network.xixo.updates.order: "2"
-
-  link:
-    image: xixo-updates/xixo-link:current
-    pull_policy: never
-    labels:
-      network.xixo.updates: xixo-link
-
-  updater-gate:
-    image: ghcr.io/xixo/xixo-updater:0.6
-    command: ["gate"]
-    user: root
-    network_mode: none
-    restart: unless-stopped
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - updater-gate:/run/xixo-updates/gate
-      - updater-tuf:/run/xixo-updates/tuf:ro
-      - updater-gate-cache:/var/lib/xixo-updates/cache
-    healthcheck:
-      test: ["CMD", "/usr/local/bin/xixo-updater", "ready"]
-      interval: 30s
-      start_period: 30m
-      start_interval: 5s
-
-  updater:
-    image: ghcr.io/xixo/xixo-updater:0.6
-    command: ["watch"]
-    restart: unless-stopped
-    environment:
-      XIXO_UPDATES_CHANNEL: releases
-    volumes:
-      - updater-gate:/run/xixo-updates/gate
-      - updater-tuf:/run/xixo-updates/tuf
-      - updater-state:/var/lib/xixo-updates/state
-      - updater-cache:/var/lib/xixo-updates/cache
-      - updater-requests:/run/xixo-updates/requests:ro
-
-volumes:
-  updater-gate:
-  updater-tuf:
-  updater-gate-cache:
-  updater-state:
-  updater-cache:
-  updater-requests:
-```
-
-Merge this into the example compose file and run `docker compose up -d`. The `volumes` under `xixo`
-replace the ones from `x-xixo`, so it lists all four.
-
-| | |
-| --- | --- |
-| `updater` | Checks the registry every 15 minutes. Network access, no Docker socket. |
-| `updater-gate` | Pulls images and replaces containers. Docker socket, no network. |
-
-Both check each image's Sigstore build attestation, which names the repository, workflow, and commit
-that built it, and refuse an image without one. On first start, the other containers wait until the
-gate tags the newest signed build as `:current`.
-
-### What an update does
-
-1. The gate pulls each new image by digest.
-2. It replaces each labeled container, lowest `network.xixo.updates.order` first, and waits until
-   Docker reports it healthy. Only the image changes.
-3. The updater watches the containers for 5 minutes.
-
-If a container fails or turns unhealthy, every container goes back to the `:previous` build, and the
-failed build is never tried again. A rollback runs the older build on the database the newer build
-migrated, which CI rehearses for every build. Back up before you follow a channel.
-
-Five minutes after a new build starts, xixo checks the database, search, the queue, a test file read
-by Hub, the default storage, and the analysis model server. Hub's card on **Resources** shows the
-result.
-
-### Settings
-
-| Variable | Default | Set on | |
-| --- | --- | --- | --- |
-| `XIXO_UPDATES_CHANNEL` | `releases` | `updater` | `releases` follows the highest `x.y.z` tag, signed by `release.yml`. `main` follows `:main`, signed by `ci.yml` after the tests pass. |
-| `XIXO_UPDATES_KINDS` | `xixo,xixo-link` | `updater-gate` | Add `masks` to update [a masks server of your own](/advanced/own-masks/) on the same host, labeled `network.xixo.updates: masks`. |
-
-Administrators use Hub's card on **Resources** for **Update now**, **Pause updates**, **Roll back**,
-and the channel. Each request is in the audit log.
-
-```sh
-docker compose logs updater updater-gate
-```
-
-`status.json` and `events.jsonl` (the last 1,000 events) are in `/var/lib/xixo-updates/state` in
-`updater`.
-
-The updater does not update itself. Hub's card says when a newer signed `xixo-updater` exists.
-Change the tag of `updater` and `updater-gate`, then run `docker compose up -d updater updater-gate`.
 
 ## If it doesn't work
 

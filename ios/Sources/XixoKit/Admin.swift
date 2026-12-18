@@ -117,69 +117,26 @@ public struct Setting: Decodable, Identifiable, Hashable, Sendable {
     }
 }
 
-public struct ServerUpdates: Decodable, Sendable, Equatable {
-    public struct Updater: Decodable, Sendable, Equatable {
-        public let version: String?
-        public let newest: String?
-        public let newestRevision: String?
-        public let newestCreated: String?
-        public let behind: Bool?
+public struct ServerBuild: Decodable, Sendable, Equatable {
+    public struct Check: Decodable, Sendable, Equatable, Identifiable {
+        public let key: String
+        public let ok: Bool
+        public let says: String
+
+        public var id: String { key }
     }
 
-    public struct Container: Decodable, Sendable, Equatable {
-        public let name: String?
-        public let service: String?
-        public let state: String?
-        public let health: String?
-        public let stale: Bool?
+    public struct Checked: Decodable, Sendable, Equatable {
+        public let version: String
+        public let finishedAt: String?
+        public let checks: [Check]
+
+        public var failed: [Check] { checks.filter { !$0.ok } }
     }
 
-    public struct Image: Decodable, Sendable, Equatable, Identifiable {
-        public let name: String?
-        public let current: String?
-        public let previous: String?
-        public let created: String?
-        public let revision: String?
-        public let version: String?
-        public let target: String?
-        public let containers: [Container]?
-
-        public var id: String { name ?? "" }
-    }
-
-    public struct Event: Decodable, Sendable, Equatable, Identifiable {
-        public let at: String?
-        public let action: String?
-        public let kind: String?
-        public let digest: String?
-        public let error: String?
-        public let by: String?
-        public let channel: String?
-
-        public var id: String { "\(at ?? "")\(action ?? "")\(kind ?? "")" }
-    }
-
-    public let manual: Bool?
-    public let channel: String?
-    public let paused: Bool?
-    public let checkedAt: String?
+    public let version: String?
     public let migrationNote: String?
-    public let rollbackNote: String?
-    public let updater: Updater?
-    public let images: [Image]?
-    public let events: [Event]?
-
-    public var server: Image? {
-        images?.first { $0.name == "xixo" } ?? images?.first
-    }
-
-    public var running: String? {
-        server?.version ?? server?.revision.map { String($0.prefix(8)) }
-    }
-
-    public var newest: String? {
-        server?.target.flatMap { target in target == server?.current ? nil : target }
-    }
+    public let checkedAfterUpdate: Checked?
 }
 
 struct FirstPayload<Inner: Decodable & Sendable>: Decodable, Sendable {
@@ -283,24 +240,19 @@ extension Operations {
     """)
 
     static let settingFields = "key level value defaultValue allowed label note unit"
-    static let serverUpdatesFields = """
-    manual channel paused checkedAt migrationNote rollbackNote
-    updater { version newest newestRevision newestCreated behind }
-    images { name current previous created revision version target containers { name service state health stale } }
-    events { at action kind digest error by channel }
-    """
+    static let serverBuildFields = "version migrationNote checkedAfterUpdate { version finishedAt checks { key ok says } }"
 
     public struct SettingsResult: Decodable, Sendable {
         public let administrator: Bool
         public let settings: [Setting]
-        public let serverUpdates: ServerUpdates?
+        public let serverBuild: ServerBuild?
     }
 
     public static let settings = Operation<Empty, SettingsResult>(name: "SettingList", document: """
     query SettingList {
       administrator
       settings { \(settingFields) }
-      serverUpdates { \(serverUpdatesFields) }
+      serverBuild { \(serverBuildFields) }
     }
     """)
 
@@ -324,29 +276,5 @@ extension Operations {
 
     public static let setSetting = Operation<SetSettingVariables, SetSettingResult>(name: "SetSetting", document: """
     mutation SetSetting($key: String!, $value: String!) { setSetting(input: { key: $key, value: $value }) { setting { \(settingFields) } } }
-    """)
-
-    public struct ServerUpdateVariables: Encodable, Sendable {
-        public var action: String
-        public var channel: String?
-
-        public init(action: String, channel: String? = nil) {
-            self.action = action
-            self.channel = channel
-        }
-    }
-
-    public struct ServerUpdateResult: Decodable, Sendable {
-        public struct Payload: Decodable, Sendable {
-            public let serverUpdates: ServerUpdates
-        }
-
-        public let requestServerUpdate: Payload
-    }
-
-    public static let requestServerUpdate = Operation<ServerUpdateVariables, ServerUpdateResult>(name: "RequestServerUpdate", document: """
-    mutation RequestServerUpdate($action: String!, $channel: String) {
-      requestServerUpdate(input: { action: $action, channel: $channel }) { serverUpdates { \(serverUpdatesFields) } }
-    }
     """)
 }

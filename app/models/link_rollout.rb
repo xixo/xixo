@@ -126,14 +126,7 @@ class LinkRollout < ApplicationRecord
 
   private
 
-    def server_settled?
-      if ServerUpdates.rolled_back_since?(started_at)
-        hold!("the server rolled back")
-        return false
-      end
-
-      Time.current - started_at >= SERVER_HEALTHY_FOR && ServerUpdates.healthy?
-    end
+    def server_settled? = Time.current - started_at >= SERVER_HEALTHY_FOR
 
     def start_first!
       picked = candidates.group_by { |machine| machine.machine["os"] }.slice(*PLATFORMS).transform_values do |machines|

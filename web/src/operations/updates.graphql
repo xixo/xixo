@@ -1,11 +1,7 @@
-query ServerUpdates {
-  serverUpdates {
-    manual
-    channel
-    paused
-    checkedAt
+query ServerBuild {
+  serverBuild {
+    version
     migrationNote
-    rollbackNote
     checkedAfterUpdate {
       version
       startedAt
@@ -15,46 +11,6 @@ query ServerUpdates {
         ok
         says
       }
-    }
-    updater {
-      version
-      newest
-      newestRevision
-      newestCreated
-      behind
-    }
-    images {
-      name
-      current
-      previous
-      created
-      revision
-      version
-      target
-      containers {
-        name
-        service
-        state
-        health
-        stale
-      }
-    }
-    events {
-      at
-      action
-      kind
-      digest
-      error
-      by
-      channel
-    }
-  }
-}
-
-mutation RequestServerUpdate($action: String!, $channel: String) {
-  requestServerUpdate(input: { action: $action, channel: $channel }) {
-    serverUpdates {
-      manual
     }
   }
 }

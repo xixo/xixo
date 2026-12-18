@@ -7,7 +7,7 @@ import { fakeClient, show } from './support/screen'
 const QUIET = {
   LinkRequests: () => ({ linkRequests: [] }),
   LinkUpdates: () => ({ administrator: true, linkUpdates: null }),
-  ServerUpdates: () => ({ serverUpdates: null }),
+  ServerBuild: () => ({ serverBuild: null }),
   Organizers: () => ({ organizers: [] }),
 }
 

@@ -19,9 +19,6 @@ class LinkRolloutTest < ActiveSupport::TestCase
     File.write(File.join(@binaries, "release.json"), { "version" => SHIPPED, "serial" => 1234, "protocol" => 1, "files" => files }.to_json)
     File.write(File.join(@binaries, "release.sigstore.json"), "{}")
     ENV["XIXO_LINK_DIR"] = @binaries
-    @state = Dir.mktmpdir
-    @held = ENV.to_h.slice("XIXO_UPDATES_STATE")
-    ENV["XIXO_UPDATES_STATE"] = @state
 
     @seasoned = linked("seasoned", "linux", updated: 3)
     @fresh = linked("fresh", "linux")
@@ -32,9 +29,7 @@ class LinkRolloutTest < ActiveSupport::TestCase
 
   teardown do
     ENV.delete("XIXO_LINK_DIR")
-    ENV["XIXO_UPDATES_STATE"] = @held["XIXO_UPDATES_STATE"]
     FileUtils.rm_rf(@binaries)
-    FileUtils.rm_rf(@state)
   end
 
   test "no machine is offered the release before the server has been healthy for 15 minutes, then one per platform goes first" do
@@ -106,14 +101,8 @@ class LinkRolloutTest < ActiveSupport::TestCase
     assert_equal "first", tend!.phase
   end
 
-  test "a server that rolled back never starts the rollout, and a paused one waits" do
-    rollout = tend!
-    File.write(File.join(@state, "events.jsonl"), { at: 1.minute.from_now.utc.iso8601, action: "rollback", kind: "xixo" }.to_json + "\n")
-
-    travel 16.minutes
-    assert_equal [ "held", "the server rolled back" ], tend!.values_at(:phase, :held_reason)
-
-    switched { rollout.reload.update!(phase: "waiting_for_server", held_reason: nil, started_at: Time.current) }
+  test "a paused rollout waits" do
+    tend!
     switched { LinkRollout.request!("pause") }
     travel 16.minutes
     assert_equal "paused", tend!.phase

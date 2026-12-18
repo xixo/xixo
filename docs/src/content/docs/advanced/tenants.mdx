@@ -78,14 +78,13 @@ Each job runs in the tenant it was enqueued in. A job enqueued outside a tenant 
 declared `across_tenants!`. All tenants share one OpenSearch index, and each searches through its own
 filtered alias. See [search](/concepts/search/#tenants).
 
-## Limits and updates
+## Limits
 
 | | |
 | --- | --- |
 | `ANALYSIS_PER_TENANT` | Analyses one tenant may run at once, across every process. Default `2`. |
 | `XIXO_MCP_LIMIT`, `XIXO_RUN_BUDGET` | Counted within each tenant. See [budgets and gates](/concepts/agents/#budgets-and-gates). |
 | `XIXO_ITERATORS_DISABLED=true` | Stops every sync, analysis, export, and reindex in every tenant. |
-| `XIXO_UPDATES_TENANT` | The tenant whose administrators control [updates](/guides/self-hosting/#keep-xixo-up-to-date). Unset, no one controls them from xixo. |
 
 :::caution
 Mission Control at `/jobs` would list every tenant's jobs, because Solid Queue's tables have no

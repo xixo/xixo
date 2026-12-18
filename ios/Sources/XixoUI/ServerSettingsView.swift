@@ -6,13 +6,12 @@ struct ServerSettingsView: View {
 
     @Environment(Store.self) private var store
     @State private var settings: [Setting] = []
-    @State private var updates: ServerUpdates?
+    @State private var build: ServerBuild?
     @State private var administrator = false
     @State private var loaded = false
     @State private var failure: String?
     @State private var signedInBeforeSettings = false
     @State private var saving: Set<String> = []
-    @State private var requesting: String?
 
     private static let levels: [(key: String, title: String, footer: String)] = [
         ("personal", "Just you", "These follow you to every device you sign in on."),
@@ -43,8 +42,8 @@ struct ServerSettingsView: View {
                 }
             }
 
-            if let updates {
-                updatesSection(updates)
+            if let build {
+                buildSection(build)
             }
         }
         .overlay {
@@ -64,77 +63,30 @@ struct ServerSettingsView: View {
     }
 
     @ViewBuilder
-    private func updatesSection(_ updates: ServerUpdates) -> some View {
+    private func buildSection(_ build: ServerBuild) -> some View {
         Section {
-            if let running = updates.running {
-                LabeledContent("xixo", value: running)
+            if let version = build.version {
+                LabeledContent("xixo", value: version)
             }
-            if let channel = updates.channel {
-                LabeledContent("Follows", value: channel == "main" ? "Every push to main" : "Releases")
-            }
-            LabeledContent("Updates", value: updates.manual == true ? "By hand" : updates.paused == true ? "Paused" : "Automatic")
-            if let newest = updates.newest {
-                LabeledContent("Waiting to install", value: String(newest.prefix(19)))
-            }
-            if let note = updates.migrationNote {
+            if let note = build.migrationNote {
                 Text(note).font(.footnote).foregroundStyle(.orange)
             }
-            if updates.manual != true {
-                if updates.paused == true {
-                    request("Resume updates", action: "resume")
+            if let checked = build.checkedAfterUpdate {
+                if checked.finishedAt == nil {
+                    LabeledContent("Checks", value: "Running")
+                } else if checked.failed.isEmpty {
+                    LabeledContent("Checks", value: "All passed")
                 } else {
-                    request("Pause updates", action: "pause")
-                }
-                request("Check and update now", action: "update_now")
-            }
-        } header: {
-            Text("Server updates")
-        } footer: {
-            if let checked = updates.checkedAt {
-                Text("Last checked \(Self.when(checked)). A paused updater installs nothing until it is resumed.")
-            } else {
-                Text("A paused updater installs nothing until it is resumed.")
-            }
-        }
-
-        if let events = updates.events, !events.isEmpty {
-            Section("Recent updater activity") {
-                ForEach(events.prefix(6)) { event in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Self.describe(event))
-                            .font(.callout)
-                        if let at = event.at {
-                            Text(Self.when(at)).font(.footnote).foregroundStyle(.secondary)
-                        }
-                        if let error = event.error, !error.isEmpty {
-                            Text(error).font(.footnote).foregroundStyle(.orange)
-                        }
+                    ForEach(checked.failed) { check in
+                        Text(check.says).font(.footnote).foregroundStyle(.orange)
                     }
                 }
             }
+        } header: {
+            Text("This server's build")
+        } footer: {
+            Text("Whoever runs this server chooses when it takes a new build.")
         }
-    }
-
-    private func request(_ title: String, action: String) -> some View {
-        Button {
-            Task {
-                requesting = action
-                defer { requesting = nil }
-                do {
-                    updates = try await connection.run(Operations.requestServerUpdate, .init(action: action)).requestServerUpdate.serverUpdates
-                    failure = nil
-                } catch {
-                    failure = store.failed(error)
-                }
-            }
-        } label: {
-            HStack {
-                Text(title)
-                Spacer()
-                if requesting == action { ProgressView() }
-            }
-        }
-        .disabled(requesting != nil)
     }
 
     private func save(_ setting: Setting, _ value: String) async {
@@ -160,7 +112,7 @@ struct ServerSettingsView: View {
         do {
             let result = try await connection.run(Operations.settings)
             settings = result.settings
-            updates = result.serverUpdates
+            build = result.serverBuild
             administrator = result.administrator
             failure = nil
         } catch is CancellationError {
@@ -168,30 +120,6 @@ struct ServerSettingsView: View {
             failure = store.failed(error)
         }
         loaded = true
-    }
-
-    static func when(_ stamp: String) -> String {
-        let parser = ISO8601DateFormatter()
-        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let plain = ISO8601DateFormatter()
-        guard let date = parser.date(from: stamp) ?? plain.date(from: stamp) else { return stamp }
-        return date.formatted(.relative(presentation: .named))
-    }
-
-    static func describe(_ event: ServerUpdates.Event) -> String {
-        let kind = event.kind.map { $0 == "xixo-link" ? "xixo link" : $0 }
-        switch event.action {
-        case "pull": return "Downloaded a new \(kind ?? "build")"
-        case "swap": return event.error == nil ? "Updated \(kind ?? "xixo")" : "Could not update \(kind ?? "xixo")"
-        case "rollback": return "Rolled \(kind ?? "xixo") back"
-        case "pause": return "Paused" + (event.by.map { " by \($0)" } ?? "")
-        case "resume": return "Resumed" + (event.by.map { " by \($0)" } ?? "")
-        case "update_now": return "Asked to update now" + (event.by.map { " by \($0)" } ?? "")
-        case "channel": return "Now follows \(event.channel ?? "another channel")"
-        case "watch": return "An updated service failed while it was watched"
-        case let other?: return other.replacingOccurrences(of: "_", with: " ").capitalized
-        case nil: return "Updater activity"
-        }
     }
 }
 

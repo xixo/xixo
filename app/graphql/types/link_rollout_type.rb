@@ -12,14 +12,14 @@ module Types
     field :serial, GraphQL::Types::BigInt, description: "The release's serial, which only rises."
     field :phase, String, null: false,
           description: "waiting_for_server, first, everyone, done, held, or paused. A rollout waits until the server " \
-                       "has been healthy for 15 minutes, updates one machine per platform and watches it for 30 " \
+                       "has run the release for 15 minutes, updates one machine per platform and watches it for 30 " \
                        "minutes, then offers the release to every machine. It is held when a first machine rolls back."
     field :started_at, GraphQL::Types::ISO8601DateTime, null: false, description: "When xixo first shipped this release."
     field :phase_at, GraphQL::Types::ISO8601DateTime, null: false, description: "When the current phase began."
     field :held_reason, String, description: "Why the rollout stopped, when it is held."
     field :first_machines, [ Types::LinkFirstMachineType ], null: false,
           description: "The machine that updates first on each platform, and when it arrived on the release."
-    field :server_healthy_for, Integer, null: false, description: "How many seconds the server must be healthy before the first machine updates."
+    field :server_healthy_for, Integer, null: false, description: "How many seconds the server runs a release before the first machine updates."
     field :first_healthy_for, Integer, null: false, description: "How many seconds a first machine must stay connected before everyone follows."
 
     def first_machines = object.first_machine_entries

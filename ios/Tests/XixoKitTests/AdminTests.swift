@@ -63,21 +63,18 @@ import Masks
         #expect(words.shown("cards") == "Cards")
     }
 
-    @Test func serverUpdatesNameTheRunningBuildAndWhatWaits() throws {
+    @Test func theServerBuildNamesItsVersionAndTheChecksThatFailed() throws {
         let data = Data("""
-        {"manual":false,"channel":"releases","paused":true,"checkedAt":"2026-12-13T23:24:29Z","migrationNote":null,"rollbackNote":null,
-         "updater":{"version":"0.13.1+fe54550","newest":"0.13.1","newestRevision":"fe545505","newestCreated":null,"behind":false},
-         "images":[{"name":"xixo","current":"sha256:f23d","previous":null,"created":null,"revision":"918f3f9e1234","version":"0.10.0",
-                    "target":"sha256:b3f7","containers":[]}],
-         "events":[{"at":"2026-12-07T03:34:06Z","action":"pause","kind":null,"digest":null,"error":null,"by":"jon","channel":null}]}
+        {"version":"0.14.0+c589ffe","migrationNote":null,
+         "checkedAfterUpdate":{"version":"0.14.0+c589ffe","finishedAt":"2026-12-13T23:24:29Z",
+           "checks":[{"key":"database","ok":true,"says":"The database answered."},
+                     {"key":"storage","ok":false,"says":"No storage takes drops."}]}}
         """.utf8)
 
-        let read = try GraphQLJSON.decoder.decode(ServerUpdates.self, from: data)
+        let read = try GraphQLJSON.decoder.decode(ServerBuild.self, from: data)
 
-        #expect(read.running == "0.10.0")
-        #expect(read.newest == "sha256:b3f7")
-        #expect(read.paused == true)
-        #expect(read.events?.first?.by == "jon")
+        #expect(read.version == "0.14.0+c589ffe")
+        #expect(read.checkedAfterUpdate?.failed.map(\.key) == ["storage"])
     }
 
     @Test func signInAsksForTheSettingsScopesTheResourceLeavesOut() {

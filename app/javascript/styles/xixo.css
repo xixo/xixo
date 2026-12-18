@@ -1533,31 +1533,6 @@ pre,
   padding-bottom: 0;
 }
 
-.machine-updates-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: var(--s2) 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--t-small);
-  cursor: pointer;
-}
-
-.machine-updates-more:hover {
-  color: var(--text);
-}
-
-.machine-updates-more svg {
-  transition: transform 0.15s ease;
-}
-
-.machine-updates-more svg[data-open="true"] {
-  transform: rotate(180deg);
-}
-
 .update-checks {
   display: grid;
   gap: 2px;

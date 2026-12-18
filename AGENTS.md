@@ -32,9 +32,9 @@ generated from: GraphQL descriptions, MCP tool descriptions, and
 - Add first, remove later. A release may add tables, columns, indexes, enum
   values, jobs, and settings. It removes or renames one of them only in the
   release after the one that stopped reading it. The same holds for a key in a
-  message between xixo and xixo link, and in a file the updater or xixo link
-  reads. The updater rolls a server back to the build before, which then runs on
-  the database the newer build migrated.
+  message between xixo and xixo link, and in a file xixo link reads. An operator
+  can put a server back on the release before, which then runs on the database
+  the newer release migrated.
 - A migration that moves data runs in the release that adds the new place. The
   release after removes the old one.
 - CI checks the rule for the database with `script/rollback-rehearsal`. It

@@ -50,7 +50,7 @@ func TestAReplayAnswersFromTheMirrorAndTreatsAMissingFileAsNotFound(t *testing.T
 	}
 }
 
-func TestTheGateTrustsWhatTheUpdaterMirrored(t *testing.T) {
+func TestAnOfflineCheckTrustsWhatTheLiveOneMirrored(t *testing.T) {
 	if testing.Short() || os.Getenv("XIXO_ONLINE") == "" {
 		t.Skip("reaches sigstore's TUF repository; set XIXO_ONLINE=1")
 	}

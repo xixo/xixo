@@ -1,36 +1,12 @@
-import { Button, Group, Loader } from '@mantine/core'
-import { IconCheck, IconChevronDown, IconX } from '@tabler/icons-react'
-import { useState } from 'react'
+import { Button, Loader } from '@mantine/core'
+import { IconCheck, IconX } from '@tabler/icons-react'
 import {
   type LinkUpdatesQuery,
-  RequestServerUpdateDocument,
-  ServerUpdatesDocument,
-  type ServerUpdatesQuery,
+  ServerBuildDocument,
+  type ServerBuildQuery,
 } from 'xixo'
 import { useQuery } from 'xixo/react'
-import { ago, dated } from '../when'
-import { useAloud } from './Say'
-import { Sure } from './Sure'
-
-const CHANNELS = [
-  { value: 'releases', label: 'Releases' },
-  { value: 'main', label: 'main' },
-]
-
-const DONE: Record<string, string> = {
-  check: 'Checked for updates',
-  pull: 'Pulled',
-  swap: 'Updated',
-  watch: 'Watched the update',
-  rollback: 'Rolled back',
-  refuse: 'Refused',
-  request: 'Ignored a request',
-  update_now: 'Asked to update now',
-  pause: 'Paused updates',
-  resume: 'Resumed updates',
-  roll_back: 'Asked to roll back',
-  channel: 'Chose a channel',
-}
+import { ago } from '../when'
 
 const PLATFORMS: Record<string, string> = { linux: 'Linux', darwin: 'Mac' }
 
@@ -48,9 +24,6 @@ export interface Updatable {
   lastRollbackAt?: string | null
 }
 
-const short = (digest?: string | null) =>
-  digest ? digest.replace('sha256:', '').slice(0, 12) : ''
-
 const minutes = (seconds: number) => `${Math.round(seconds / 60)} minutes`
 
 const since = (at: string) => {
@@ -66,7 +39,7 @@ export function rolloutSaid(rollout: Rollout) {
 
   switch (rollout.phase) {
     case 'waiting_for_server':
-      return `The server has run ${version} for ${since(rollout.startedAt)}. The first machines update once it has been healthy for ${minutes(rollout.serverHealthyFor)}.`
+      return `The server has run ${version} for ${since(rollout.startedAt)}. The first machines update once it has run for ${minutes(rollout.serverHealthyFor)}.`
     case 'first':
       return rollout.firstMachines
         .map(({ os, resource, arrivedAt }) => {
@@ -209,7 +182,7 @@ export function Fleet({
 }
 
 type Checked = NonNullable<
-  NonNullable<ServerUpdatesQuery['serverUpdates']>['checkedAfterUpdate']
+  NonNullable<ServerBuildQuery['serverBuild']>['checkedAfterUpdate']
 >
 
 function CheckedAfterUpdate({ checked }: { checked?: Checked | null }) {
@@ -261,216 +234,30 @@ function CheckedAfterUpdate({ checked }: { checked?: Checked | null }) {
   )
 }
 
-export function ServerUpdates() {
-  const { data, loading, refetch } = useQuery(ServerUpdatesDocument)
-  const ask = useAloud(
-    RequestServerUpdateDocument,
-    'The updater did not take that.',
-  )
-  const [rolling, setRolling] = useState(false)
-  const [open, setOpen] = useState(false)
-  const updates = data?.serverUpdates
-
-  const request = async (action: string, channel?: string) => {
-    await ask.execute({ action, channel })
-    setTimeout(refetch, 6000)
-    refetch()
-  }
+export function ServerBuild() {
+  const { data, loading } = useQuery(ServerBuildDocument)
+  const build = data?.serverBuild
 
   if (loading && !data) return <Loader size="sm" color="var(--accent)" />
-  if (!updates) return null
-
-  if (updates.manual) {
-    return (
-      <div className="machine-updates">
-        <div className="setting">
-          <div>
-            <div className="setting-name">
-              Updates are manual on this server
-            </div>
-            <div className="setting-note">
-              No updater reports to it. The self-hosting guide sets one up.
-            </div>
-          </div>
-        </div>
-        <CheckedAfterUpdate checked={updates.checkedAfterUpdate} />
-      </div>
-    )
-  }
+  if (!build) return null
 
   return (
     <div className="machine-updates">
       <div className="setting">
         <div>
           <div className="setting-name">
-            {updates.paused
-              ? 'Updates are paused'
-              : `Following ${updates.channel === 'main' ? 'every push to main' : 'releases'}`}
+            {build.version ? `xixo ${build.version}` : 'xixo'}
           </div>
           <div className="setting-note">
-            {updates.checkedAt
-              ? `Checked ${ago(updates.checkedAt)}.`
-              : 'Not checked yet.'}
+            Whoever runs this server chooses when it takes a new build. The
+            self-hosting guide says how.
           </div>
-          {updates.migrationNote && (
-            <div className="setting-note">{updates.migrationNote}</div>
+          {build.migrationNote && (
+            <div className="setting-note">{build.migrationNote}</div>
           )}
         </div>
-
-        <Group gap="var(--s2)" wrap="wrap" justify="flex-end">
-          <div className="switcher" data-wide="true">
-            {CHANNELS.map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                data-on={updates.channel === value}
-                aria-pressed={updates.channel === value}
-                onClick={() => request('channel', value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <Button
-            size="xs"
-            radius="xl"
-            variant="default"
-            loading={ask.loading}
-            onClick={() => request(updates.paused ? 'resume' : 'pause')}
-          >
-            {updates.paused ? 'Resume updates' : 'Pause updates'}
-          </Button>
-          <Button
-            size="xs"
-            radius="xl"
-            color="brand"
-            loading={ask.loading}
-            disabled={updates.paused}
-            onClick={() => request('update_now')}
-          >
-            Update now
-          </Button>
-          <Button
-            size="xs"
-            radius="xl"
-            variant="default"
-            color="red"
-            disabled={!updates.images.some((image) => image.previous)}
-            onClick={() => setRolling(true)}
-          >
-            Roll back
-          </Button>
-        </Group>
       </div>
-
-      <CheckedAfterUpdate checked={updates.checkedAfterUpdate} />
-
-      <button
-        type="button"
-        className="machine-updates-more"
-        aria-expanded={open}
-        onClick={() => setOpen((held) => !held)}
-      >
-        What runs, and what the updater did
-        <IconChevronDown size={14} stroke={1.8} data-open={open} />
-      </button>
-
-      {open && (
-        <>
-          {updates.images.map((image) => {
-            const stale = image.containers.filter((held) => held.stale)
-
-            return (
-              <div className="setting" key={image.name}>
-                <div>
-                  <div className="setting-name">{image.name}</div>
-                  <div className="setting-note">
-                    {image.revision
-                      ? `Commit ${image.revision.slice(0, 8)}`
-                      : short(image.current) || 'No build yet'}
-                    {image.created && `, built ${dated(image.created)}`}
-                    {image.containers.length > 0 &&
-                      ` · ${image.containers
-                        .map(
-                          (held) =>
-                            `${held.service ?? held.name} ${held.health ?? held.state}`,
-                        )
-                        .join(', ')}`}
-                  </div>
-                </div>
-
-                <div className="setting-note">
-                  {image.target
-                    ? `Updating to ${short(image.target)}`
-                    : stale.length > 0
-                      ? `${stale.length} on an older build`
-                      : 'Up to date'}
-                </div>
-              </div>
-            )
-          })}
-
-          {updates.updater && (
-            <div className="setting">
-              <div>
-                <div className="setting-name">xixo-updater</div>
-                <div className="setting-note">
-                  {updates.updater.version}
-                  {updates.updater.behind &&
-                    updates.updater.newestCreated &&
-                    ` · ${updates.updater.newest} built ${dated(updates.updater.newestCreated)}`}
-                </div>
-                {updates.updater.behind && (
-                  <div className="setting-note">
-                    The updater does not update itself. Change its image tag in
-                    the compose file and run docker compose up -d updater
-                    updater-gate.
-                  </div>
-                )}
-              </div>
-
-              <div className="setting-note">
-                {updates.updater.behind
-                  ? `${updates.updater.newest} is newer`
-                  : 'Up to date'}
-              </div>
-            </div>
-          )}
-
-          {updates.events.map((event) => (
-            <div className="setting" key={`${event.at}-${event.action}`}>
-              <div>
-                <div className="setting-name">
-                  {DONE[event.action] ?? event.action}
-                  {event.kind && ` ${event.kind}`}
-                  {event.channel && ` ${event.channel}`}
-                  {event.by && `, by ${event.by}`}
-                </div>
-                {event.error && (
-                  <div className="setting-note">{event.error}</div>
-                )}
-              </div>
-              <div className="setting-note">{dated(event.at)}</div>
-            </div>
-          ))}
-        </>
-      )}
-
-      <Sure
-        opened={rolling}
-        onClose={() => setRolling(false)}
-        onSure={async () => {
-          setRolling(false)
-          await request('roll_back')
-        }}
-        title="Roll back this server?"
-        verb="Roll back"
-        loading={ask.loading}
-      >
-        Every image goes back to the build before it.{' '}
-        {updates.rollbackNote ??
-          'A rollback does not undo a migration, so the build before runs against the newer database.'}
-      </Sure>
+      <CheckedAfterUpdate checked={build.checkedAfterUpdate} />
     </div>
   )
 }
