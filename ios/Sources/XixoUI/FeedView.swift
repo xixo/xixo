@@ -387,8 +387,8 @@ struct FeedView: View {
     private func listen(to media: Media) async {
         let song = try? await connection.run(Operations.songOf, .init(id: id)).feed?.track
         if let key = song?.albumKey,
-           let songs = try? await connection.run(Operations.album, .init(key: key)).album?.tracks {
-            let tracks = songs.compactMap(Music.Track.init)
+           let album = try? await connection.run(Operations.album, .init(key: key)).album {
+            let tracks = album.tracks.compactMap { Music.Track($0, art: album.artUrl) }
             if let place = tracks.firstIndex(where: { $0.media.id == media.id }) {
                 await Music.shared.play(tracks, at: place, connection: connection)
                 return

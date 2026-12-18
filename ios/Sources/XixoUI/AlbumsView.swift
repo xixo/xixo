@@ -13,7 +13,7 @@ struct AlbumsView: View {
                 ForEach(albums) { album in
                     NavigationLink(value: album) {
                         VStack(alignment: .leading, spacing: 6) {
-                            AlbumCover(path: album.cover?.thumbnailUrl, connection: connection)
+                            AlbumCover(path: album.art, connection: connection)
                             Text(album.title)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.primary)
@@ -70,14 +70,14 @@ struct AlbumView: View {
     @State private var loaded = false
     private let music = Music.shared
 
-    private var tracks: [Music.Track] { songs.compactMap(Music.Track.init) }
+    private var tracks: [Music.Track] { songs.compactMap { Music.Track($0, art: album.artUrl) } }
     private var discs: Bool { Set(songs.map { $0.disc ?? 1 }).count > 1 }
 
     var body: some View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    AlbumCover(path: album.cover?.thumbnailUrl, connection: connection)
+                    AlbumCover(path: album.art, connection: connection)
                         .frame(maxWidth: 240)
                     Text(album.title)
                         .font(.title3.weight(.semibold))
@@ -124,7 +124,7 @@ struct AlbumView: View {
     }
 
     private func row(_ song: Song) -> some View {
-        let track = Music.Track(song)
+        let track = Music.Track(song, art: album.artUrl)
         let on = track != nil && music.track?.id == track?.id
 
         return Button {

@@ -29,9 +29,10 @@ final class Music {
             self.thumbnail = thumbnail
         }
 
-        init?(_ song: Song) {
+        init?(_ song: Song, art: String? = nil) {
             guard let media = song.media, !media.gone else { return nil }
-            self.init(media: media, title: song.title, artist: song.artist, album: song.album, thumbnail: song.feed.thumbnailUrl)
+            self.init(media: media, title: song.title, artist: song.artist, album: song.album,
+                      thumbnail: art ?? song.feed.thumbnailUrl)
         }
     }
 

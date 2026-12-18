@@ -11,9 +11,12 @@ public struct Album: Decodable, Identifiable, Hashable, Sendable {
     public let artist: String?
     public let year: Int?
     public let trackCount: Int
+    public let artUrl: String?
     public let cover: Cover?
 
     public var id: String { key }
+
+    public var art: String? { artUrl ?? cover?.thumbnailUrl }
 
     public var byline: String {
         [artist, year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
@@ -76,7 +79,7 @@ extension Operations {
     }
 
     public static let albums = Operation<Empty, AlbumsResult>(name: "Albums", document: """
-    query Albums { albums { key title artist year trackCount cover { id thumbnailUrl } } }
+    query Albums { albums { key title artist year trackCount artUrl cover { id thumbnailUrl } } }
     """)
 
     public struct KeyVariables: Encodable, Sendable {
@@ -89,6 +92,7 @@ extension Operations {
 
     public struct AlbumResult: Decodable, Sendable {
         public struct Held: Decodable, Sendable {
+            public let artUrl: String?
             public let tracks: [Song]
         }
 
@@ -96,7 +100,7 @@ extension Operations {
     }
 
     public static let album = Operation<KeyVariables, AlbumResult>(name: "AlbumTracks", document: """
-    query AlbumTracks($key: ID!) { album(key: $key) { tracks { ...SongFields } } }
+    query AlbumTracks($key: ID!) { album(key: $key) { artUrl tracks { ...SongFields } } }
     \(song)
     """)
 
