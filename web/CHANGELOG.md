@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/xixo/xixo/compare/client-v0.14.0...client-v0.15.0) (2026-12-18)
+
+
+### Features
+
+* **server:** xixo no longer updates itself, and whoever runs a server chooses when it takes a new build ([7a22300](https://github.com/xixo/xixo/commit/7a223005fd4639318658f8881424c399cfd7ff6f))
+
 ## [0.14.0](https://github.com/xixo/xixo/compare/client-v0.13.0...client-v0.14.0) (2026-12-15)
 
 
