@@ -3370,6 +3370,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261218040000'),
 ('20261218030000'),
 ('20261218020000'),
 ('20261215040000'),

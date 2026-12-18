@@ -66,7 +66,8 @@ class Resource
 
         fitting = Array(candidates).select do |held|
           held.is_a?(Hash) && held["score"].to_i >= SURE && Track.plain(held["title"]) == wanted &&
-            (credited(held).any? { |name| Track.plain(name) == by } || by == VARIOUS)
+            (credited(held).any? { |name| Track.plain(name) == by } ||
+              (by == VARIOUS && tracks.present? && held["track-count"].to_i == tracks))
         end
 
         fitting.min_by do |held|

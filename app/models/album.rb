@@ -1,17 +1,29 @@
 class Album
   MOST = 2000
+  TRACKS = 1000
   SINGLES = "singles".freeze
+  VARIOUS = "Various Artists".freeze
+  BY = <<~SQL.squish.freeze
+    CASE WHEN count(DISTINCT lower(coalesce(tracks.album_artist, tracks.artist, ''))) > 1 THEN '#{VARIOUS}'
+         ELSE min(coalesce(tracks.album_artist, tracks.artist)) END
+  SQL
 
   attr_reader :key, :title, :artist, :track_count, :seconds, :cover_id, :detail
+  attr_accessor :cover
 
   def self.heard_by(grant, limit: MOST)
     Track.heard_by(grant).where.not(album_key: nil).group(:album_key)
-         .order(Arel.sql("lower(min(coalesce(tracks.album_artist, tracks.artist, ''))), min(tracks.year) NULLS LAST, lower(min(tracks.album))"))
+         .order(Arel.sql("lower(coalesce(#{BY}, '')), min(tracks.year) NULLS LAST, lower(min(tracks.album))"))
          .limit(limit.to_i.clamp(1, MOST))
-         .pluck(:album_key, Arel.sql("min(tracks.album)"), Arel.sql("min(coalesce(tracks.album_artist, tracks.artist))"),
+         .pluck(:album_key, Arel.sql("min(tracks.album)"), Arel.sql(BY),
                 Arel.sql("min(tracks.year)"), Arel.sql("count(*)"), Arel.sql("sum(tracks.seconds)"), Arel.sql("min(tracks.feed_id)"))
          .map { |row| new(*row) }
-         .then { |albums| detailed(albums) + [ singles(grant) ].compact }
+         .then { |albums| covered(detailed(albums) + [ singles(grant) ].compact, grant) }
+  end
+
+  def self.covered(albums, grant)
+    feeds = Feed.readable_by(grant).where(id: albums.map(&:cover_id)).includes(:references).index_by(&:id)
+    albums.each { |album| album.cover = feeds[album.cover_id] }
   end
 
   def self.detailed(albums)
@@ -29,14 +41,14 @@ class Album
   end
 
   def self.find(key, grant)
-    return singles(grant) if key == SINGLES
+    return covered([ singles(grant) ].compact, grant).first if key == SINGLES
 
     heard = Track.heard_by(grant).on(key)
     first = heard.in_order.first
     return nil if first.nil?
 
-    detailed([ new(key, first.album, first.album_artist || first.artist, heard.minimum(:year), heard.count, heard.sum(:seconds),
-                   first.feed_id) ]).first
+    covered(detailed([ new(key, first.album, heard.pick(Arel.sql(BY)), heard.minimum(:year), heard.count, heard.sum(:seconds),
+                           first.feed_id) ]), grant).first
   end
 
   def self.cover(key, grant)
@@ -63,8 +75,8 @@ class Album
     "/albums/#{key}/cover?v=#{detail.updated_at.to_i}" if detail&.covered
   end
 
-  def tracks(grant)
-    heard = Track.heard_by(grant).includes(feed: :references)
+  def tracks(grant, limit: TRACKS)
+    heard = Track.heard_by(grant).includes(feed: :references).limit(limit.to_i.clamp(1, TRACKS))
     return heard.where(album_key: nil).order(Arel.sql("lower(tracks.artist) NULLS LAST, lower(tracks.title), tracks.id")) if key == SINGLES
 
     heard.on(key).in_order

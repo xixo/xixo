@@ -146,7 +146,7 @@ The tracks that share an album title and an album artist. xixo groups them from 
 | `seconds` | `Float` | How long the whole album plays. |
 | `title` | `String!` |  |
 | `trackCount` | `Int!` |  |
-| `tracks` | [`[Track!]!`](#track) | Its tracks by disc, then by number. |
+| `tracks`<br />`limit: Int` | [`[Track!]!`](#track) | Its tracks by disc, then by number. Singles are by artist, then by title. |
 | `year` | `Int` |  |
 
 ### Analysis

@@ -120,6 +120,40 @@ class MusicbrainzResourceTest < ActiveSupport::TestCase
     end
   end
 
+  test "a track filed after its album was matched gets the found number and year" do
+    Tenant.switch(@tenant) do
+      song("a.flac", "title" => "So What")
+      assert_equal 1, AlbumDetail.look_up!(music)
+
+      late = song("b.flac", "title" => "Freddie Freeloader")
+
+      assert_equal [ 2, 1959 ], late.track.values_at(:number, :year)
+    end
+  end
+
+  test "an album whose lookup fails is put off for a day, and the albums after it are still asked about" do
+    Tenant.switch(@tenant) do
+      song("a.flac", "title" => "Broken", "album" => "Broken", "artist" => "Miles Davis")
+      song("b.flac", "title" => "So What")
+      stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release\?.*Broken}).to_return(status: 500)
+
+      assert_equal 1, AlbumDetail.look_up!(music)
+      assert_empty AlbumDetail.wanted
+
+      AlbumDetail.where(source_id: nil).update_all(looked_at: 2.days.ago - AlbumDetail::RETRY_AFTER + AlbumDetail::RETRY_FAILED_AFTER)
+      assert_equal [ "Broken" ], AlbumDetail.wanted.map(&:second)
+    end
+  end
+
+  test "a various artists album is matched only when the track count is the same" do
+    listed = [ { "id" => MBID, "score" => 100, "title" => "Greatest Hits", "track-count" => 17,
+                 "artist-credit" => [ { "name" => "Queen" } ] } ]
+
+    assert_nil Resource::Musicbrainz.pick(listed, album: "Greatest Hits", artist: "Various Artists", tracks: 12)
+    assert_nil Resource::Musicbrainz.pick(listed, album: "Greatest Hits", artist: "Various Artists")
+    assert_equal MBID, Resource::Musicbrainz.pick(listed, album: "Greatest Hits", artist: "Various Artists", tracks: 17)["id"]
+  end
+
   private
     def music(**details)
       Resource::Musicbrainz.create!(key: "music-#{SecureRandom.hex(3)}", name: "Music", details: details)

@@ -16,10 +16,12 @@ module Types
     field :seconds, Float, description: "How long the whole album plays."
     field :art_url, String, description: "Its front cover, when a music details resource found one."
     field :cover, Types::FeedType, description: "A track whose thumbnail stands for the album."
-    field :tracks, [ Types::TrackType ], null: false, description: "Its tracks by disc, then by number."
+    field :tracks, [ Types::TrackType ], null: false,
+          description: "Its tracks by disc, then by number. Singles are by artist, then by title." do
+      argument :limit, Integer, required: false, default_value: Album::TRACKS,
+                                description: "How many tracks to give, #{Album::TRACKS} at most."
+    end
 
-    def cover = Feed.readable_by(context[:grant]).find_by(id: object.cover_id)
-
-    def tracks = object.tracks(context[:grant])
+    def tracks(limit:) = object.tracks(context[:grant], limit: limit)
   end
 end

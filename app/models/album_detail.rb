@@ -2,6 +2,7 @@ class AlbumDetail < ApplicationRecord
   include TenantScoped
 
   RETRY_AFTER = 30.days
+  RETRY_FAILED_AFTER = 1.day
   BATCH = 40
   GIVE_UP_AFTER = 3
 
@@ -12,23 +13,34 @@ class AlbumDetail < ApplicationRecord
          .where("coalesce(tracks.album_artist, tracks.artist) IS NOT NULL")
          .where.not(album_key: where("source_id IS NOT NULL OR looked_at >= ?", RETRY_AFTER.ago).select(:album_key))
          .group(:album_key).order(Arel.sql("min(tracks.id)")).limit(limit)
-         .pluck(:album_key, Arel.sql("min(tracks.album)"), Arel.sql("min(coalesce(tracks.album_artist, tracks.artist))"),
-                Arel.sql("count(*)"))
+         .pluck(:album_key, Arel.sql("min(tracks.album)"), Arel.sql(Album::BY), Arel.sql("count(*)"))
   end
 
   def self.look_up!(music, limit: BATCH)
     failed = 0
+    matched = 0
 
-    wanted(limit).count do |key, title, artist, count|
-      break 0 if failed >= GIVE_UP_AFTER
+    wanted(limit).each do |key, title, artist, count|
+      break if failed >= GIVE_UP_AFTER
 
       found = music.release(album: title, artist: artist, tracks: count)
       keep!(key, music, found)
-      found.present?
+      matched += 1 if found
     rescue Resource::Failed
       failed += 1
-      false
+      put_off!(key, music)
     end
+
+    matched
+  end
+
+  def self.put_off!(key, music)
+    find_or_initialize_by(album_key: key).update!(source: music.provider, looked_at: (RETRY_AFTER - RETRY_FAILED_AFTER).ago)
+  end
+
+  def self.fill_in!(track)
+    found.select(:id, :album_key, :year, :tracks).find_by(album_key: track.album_key)&.fill!
+    track.reload
   end
 
   def self.keep!(key, music, found)

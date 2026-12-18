@@ -24,7 +24,7 @@ class TrackTest < ActiveSupport::TestCase
 
       assert_equal [ "So What", "Miles Davis", "Kind of Blue", 1, 1, 1959, 562.4 ],
                    [ track.title, track.artist, track.album, track.number, track.disc, track.year, track.seconds ]
-      assert_equal Track.key("kind of blue", "MILES DAVIS"), track.album_key
+      assert_equal Track.key("kind of blue", "in:RIPS"), track.album_key
     end
   end
 
@@ -42,6 +42,44 @@ class TrackTest < ActiveSupport::TestCase
       assert_nil probed("Voice Memos/01 - Idea.m4a", "artist" => "Me").track
       assert_nil probed("films/01 - Feature.mkv", "artist" => "Someone",
                                                    "streams" => AUDIO + [ { "type" => "video", "codec" => "h264" } ]).track
+    end
+  end
+
+  test "an untagged file needs an artist folder and an album folder, and a name that starts with a date is not a track" do
+    Tenant.switch(@tenant) do
+      assert_nil probed("Downloads/01 scan.wav").track
+      assert_nil probed("jon/Lectures/12-25 voicemail.m4a").track
+      assert_equal 2, probed("Nena/99 Luftballons/02. 99 Luftballons.mp3").track.number
+    end
+  end
+
+  test "a compilation with no album artist is one album by various artists, and the same title in another folder is another album" do
+    Tenant.switch(@tenant) do
+      probed("Pulp Fiction/1.mp3", "title" => "Misirlou", "artist" => "Dick Dale", "album" => "Pulp Fiction", "track" => "1")
+      probed("Pulp Fiction/2.mp3", "title" => "Jungle Boogie", "artist" => "Kool & the Gang", "album" => "Pulp Fiction", "track" => "2")
+      probed("Other/1.mp3", "title" => "Theme", "artist" => "Someone", "album" => "Pulp Fiction")
+
+      albums = Album.heard_by(alice)
+
+      assert_equal [ [ "Pulp Fiction", "Someone", 1 ], [ "Pulp Fiction", "Various Artists", 2 ] ],
+                   albums.map { |album| [ album.title, album.artist, album.track_count ] }
+      assert_equal "Various Artists", Album.find(albums.last.key, alice).artist
+      assert_equal 1, albums.last.tracks(alice, limit: 1).size
+      assert_equal albums.last.cover_id, albums.last.cover.id
+    end
+  end
+
+  test "the catch-up passes over files it cannot file and reaches the music behind them" do
+    Tenant.switch(@tenant) do
+      probed("old/blank.flac", "album" => "")
+      memo = probed("Voice Memos/tagged.m4a", "artist" => "Me")
+      song = probed("old/song.flac", "artist" => "Miles Davis", "album" => "Kind of Blue")
+      Track.delete_all
+
+      assert_equal [ memo.analysis.id, song.analysis.id ], Track.waiting.map(&:id)
+
+      assert_equal 1, Track.catch_up!
+      assert_equal [ song.id ], Track.pluck(:feed_id)
     end
   end
 
@@ -97,6 +135,21 @@ class TrackTest < ActiveSupport::TestCase
       assert_equal 1, Track.catch_up!
       assert_equal [ song.id ], Track.pluck(:feed_id)
       assert_equal 0, Track.catch_up!
+    end
+  end
+
+  test "tracks filed under an old album key are filed again, and details of albums that are gone are removed" do
+    Tenant.switch(@tenant) do
+      probed("rips/a.flac", "artist" => "Miles Davis", "album" => "Kind of Blue")
+      Track.update_all(album_key: "old")
+      AlbumDetail.create!(album_key: "old", source: "musicbrainz", looked_at: Time.current)
+    end
+
+    RefileTracksJob.perform_now
+
+    Tenant.switch(@tenant) do
+      assert_equal [ Track.key("kind of blue", "in:rips") ], Track.pluck(:album_key)
+      assert_empty AlbumDetail.all
     end
   end
 

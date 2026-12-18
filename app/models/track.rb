@@ -2,8 +2,11 @@ class Track < ApplicationRecord
   include TenantScoped
 
   NUMBERED = /\A(?:(?<disc>\d)[-.])?(?<number>\d{1,3})(?:\s*[-._)]\s*|\s+)(?<title>\S.*)\z/
+  DATED = /\A\d{2,4}[-._]\d{1,2}(?:\D|\z)/
   MOST = 200
   CATCH_UP = 500
+  SCANS = 10
+  TAGS = %w[album artist album_artist].freeze
 
   belongs_to :feed
 
@@ -17,10 +20,26 @@ class Track < ApplicationRecord
     found = read(feed, analysis)
     return where(feed_id: feed.id).delete_all && nil if found.nil?
 
-    track = find_or_initialize_by(feed_id: feed.id)
-    kept = track.album_key == found[:album_key] ? track.slice(:number, :disc, :year).compact.symbolize_keys : {}
-    track.update!(kept.merge(found.compact).reverse_merge(found))
+    track = kept!(feed, found)
+    AlbumDetail.fill_in!(track) if track.album_key && (track.number.nil? || track.year.nil?)
     track
+  end
+
+  def self.kept!(feed, found)
+    tries = 0
+
+    begin
+      transaction(requires_new: true) do
+        track = find_or_initialize_by(feed_id: feed.id)
+        kept = track.album_key == found[:album_key] ? track.slice(:number, :disc, :year).compact.symbolize_keys : {}
+        track.update!(kept.merge(found.compact).reverse_merge(found))
+        track
+      end
+    rescue ActiveRecord::RecordNotUnique
+      raise if (tries += 1) > 1
+
+      retry
+    end
   end
 
   def self.read(feed, analysis)
@@ -32,29 +51,36 @@ class Track < ApplicationRecord
     return nil if streams.any? { |stream| stream["type"] == "video" && !Analyzer::Media::STILLS.include?(stream["codec"].to_s) }
     return nil if analysis.step_result("memo").is_a?(Hash)
 
-    path = feed.references.filter_map(&:locator_key).first.to_s
+    original = held(feed)
+    path = original&.locator_key.to_s
     return nil if Recording.memo_path?(path)
 
-    described(probe, path, feed)
+    described(probe, path, feed, shelved: original.present? && !original.resource.is_a?(Resource::Database))
   end
 
-  def self.described(probe, path, feed)
+  def self.held(feed)
+    originals = feed.references.select { |reference| reference.role == Reference::ORIGINAL && reference.locator_key.present? }
+    originals.find { |reference| reference.gone_at.nil? } || originals.first
+  end
+
+  def self.described(probe, path, feed, shelved: true)
     folders = path.split("/").reject(&:blank?)
     file = File.basename(folders.pop.to_s, ".*")
-    named = NUMBERED.match(file)
-    tagged = probe["album"].present? || probe["artist"].present? || probe["album_artist"].present?
-    return nil unless tagged || (named && folders.any?)
+    named = DATED.match?(file) ? nil : NUMBERED.match(file)
+    tagged = TAGS.any? { |tag| probe[tag].present? }
+    return nil unless tagged || (named && folders.size >= 2)
 
     album = said(probe["album"]) || (named && said(folders.last))
     by = said(probe["album_artist"]) || (probe["album"].blank? && named && said(folders[-2])) || nil
     artist = said(probe["artist"]) || by
+    shelf = shelved && folders.any? ? "in:#{folders.join('/')}" : nil
 
     {
       title: said(probe["title"]) || said(named ? named[:title] : file) || said(feed.title) || "Untitled",
       artist: artist,
       album: album,
       album_artist: by,
-      album_key: key(album, by || artist),
+      album_key: key(album, by || shelf || artist),
       number: counted(probe["track"]) || named&.[](:number)&.to_i,
       disc: counted(probe["disc"]) || named&.[](:disc)&.to_i,
       year: probe["date"].to_s[/\b(1[5-9]|20)\d\d\b/]&.to_i,
@@ -82,22 +108,37 @@ class Track < ApplicationRecord
     Digest::SHA256.hexdigest([ album, artist ].map { |part| part.to_s.unicode_normalize(:nfkc).downcase.squish }.join("\u0000"))[0, 24]
   end
 
-  def self.catch_up!
-    waiting = Analysis.where(status: "done")
-                      .where("analyses.steps #> '{probe,result}' ?| array['album', 'artist', 'album_artist']")
-                      .where("NOT (analyses.steps ? 'memo')")
-                      .where(<<~SQL.squish, Analyzer::Media::STILLS)
-                        NOT EXISTS (
-                          SELECT 1 FROM jsonb_array_elements(
-                            CASE WHEN jsonb_typeof(analyses.steps #> '{probe,result,streams}') = 'array'
-                                 THEN analyses.steps #> '{probe,result,streams}' ELSE '[]'::jsonb END
-                          ) AS stream
-                          WHERE stream->>'type' = 'video' AND coalesce(stream->>'codec', '') NOT IN (?)
-                        )
-                      SQL
-                      .where.not(feed_id: select(:feed_id))
-                      .order(:id).limit(CATCH_UP).includes(feed: :references)
+  def self.catch_up!(scans: SCANS)
+    filed = 0
+    after = 0
 
-    waiting.count { |analysis| analysis.feed && file!(analysis.feed, analysis) }
+    scans.times do
+      batch = waiting.where("analyses.id > ?", after).to_a
+      break if batch.empty?
+
+      after = batch.last.id
+      filed += batch.count { |analysis| analysis.feed && file!(analysis.feed, analysis) }
+      break if filed >= CATCH_UP
+    end
+
+    filed
+  end
+
+  def self.waiting
+    streams = <<~SQL.squish
+      jsonb_array_elements(
+        CASE WHEN jsonb_typeof(analyses.steps #> '{probe,result,streams}') = 'array'
+             THEN analyses.steps #> '{probe,result,streams}' ELSE '[]'::jsonb END
+      ) AS stream
+    SQL
+
+    Analysis.where(status: "done")
+            .where(TAGS.map { |tag| "coalesce(analyses.steps #>> '{probe,result,#{tag}}', '') <> ''" }.join(" OR "))
+            .where("NOT (analyses.steps ? 'memo')")
+            .where("EXISTS (SELECT 1 FROM #{streams} WHERE stream->>'type' = 'audio')")
+            .where("NOT EXISTS (SELECT 1 FROM #{streams} WHERE stream->>'type' = 'video' AND coalesce(stream->>'codec', '') NOT IN (?))",
+                   Analyzer::Media::STILLS)
+            .where.not(feed_id: select(:feed_id))
+            .order(:id).limit(CATCH_UP).includes(feed: { references: :resource })
   end
 end
