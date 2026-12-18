@@ -240,6 +240,7 @@ final class Playback {
 
     func load(_ media: Media, connection: Connection, length: Double?) async {
         stop()
+        Music.shared.pause()
         duration = length ?? 0
 
         do {

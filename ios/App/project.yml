@@ -49,6 +49,7 @@ targets:
             CFBundleURLSchemes:
               - xixo
         UIBackgroundModes:
+          - audio
           - fetch
           - processing
         UIApplicationShortcutItems:

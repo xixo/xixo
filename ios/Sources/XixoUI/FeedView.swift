@@ -385,7 +385,13 @@ struct FeedView: View {
     private static let readable = 200_000
 
     private func open(_ media: Media) async {
+        if media.contentType.hasPrefix("audio/") {
+            await Music.shared.play(media, title: feed?.shown ?? media.filename, thumbnail: feed?.thumbnailUrl, connection: connection)
+            return
+        }
+
         if media.plays {
+            Music.shared.pause()
             playing = media
             return
         }

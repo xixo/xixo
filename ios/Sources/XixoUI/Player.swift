@@ -16,14 +16,8 @@ struct Player: View {
                 Color.black.ignoresSafeArea()
 
                 if let player {
-                    VideoPlayer(player: player) {
-                        if media.contentType.hasPrefix("audio/") {
-                            Image(systemName: "waveform")
-                                .font(.system(size: 96, weight: .light))
-                                .foregroundStyle(.white.opacity(0.7))
-                        }
-                    }
-                    .ignoresSafeArea()
+                    VideoPlayer(player: player)
+                        .ignoresSafeArea()
                 } else if let failure {
                     ContentUnavailableView {
                         Label("Could not play this", systemImage: "exclamationmark.triangle")
@@ -72,7 +66,7 @@ struct Player: View {
             let token = try await connection.bearer()
             #if os(iOS)
             let audio = AVAudioSession.sharedInstance()
-            try? audio.setCategory(.playback, mode: media.contentType.hasPrefix("video/") ? .moviePlayback : .default)
+            try? audio.setCategory(.playback, mode: .moviePlayback)
             try? audio.setActive(true)
             #endif
             let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
