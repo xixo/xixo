@@ -5,7 +5,8 @@ module Types
     grants "xixo:catalog:read"
 
     description "The tracks that share an album title and an album artist. xixo groups them from the tags in " \
-                "each file and from the folder a numbered file sits in."
+                "each file and from the folder a numbered file sits in. The last album, with the key \"singles\", holds the " \
+                "tracks that name an artist and no album."
 
     field :key, ID, null: false
     field :title, String, null: false

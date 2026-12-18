@@ -74,6 +74,20 @@ class TrackTest < ActiveSupport::TestCase
     end
   end
 
+  test "tracks with an artist and no album are kept together as singles, after the albums" do
+    Tenant.switch(@tenant) do
+      probed("kob/1.flac", "title" => "So What", "artist" => "Miles Davis", "album" => "Kind of Blue")
+      probed("loose/b.mp3", "title" => "Zebra", "artist" => "Abba")
+      probed("loose/a.mp3", "title" => "Apple", "artist" => "Abba")
+
+      albums = Album.heard_by(alice)
+
+      assert_equal [ "Kind of Blue", "Singles" ], albums.map(&:title)
+      assert_equal %w[Apple Zebra], Album.find(Album::SINGLES, alice).tracks(alice).map(&:title)
+      assert_nil Album.find(Album::SINGLES, nil)
+    end
+  end
+
   test "tracks analyzed before albums existed are filed by the catch-up, and videos are passed over" do
     Tenant.switch(@tenant) do
       song = probed("old/song.flac", "artist" => "Miles Davis", "album" => "Kind of Blue")
