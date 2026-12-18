@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.24.0](https://github.com/xixo/xixo/compare/server-v0.23.1...server-v0.24.0) (2026-12-18)
+
+
+### Features
+
+* **ios:** audio keeps playing with the screen off, with lock screen controls and a mini player ([55b017e](https://github.com/xixo/xixo/commit/55b017efb50095616ddc01dc3db025d1aaef48ae))
+* **ios:** the player has a queue, and Music lists albums to play ([e9a5f5a](https://github.com/xixo/xixo/commit/e9a5f5a0eb5c386e4569843517555a27435a8bd3))
+* **server:** music is filed into albums from each file's tags and folders ([940abc8](https://github.com/xixo/xixo/commit/940abc898ccd9b79cbe39e9207966f77893c457d))
+* **server:** tracks with an artist and no album are listed together as Singles ([31c5b2e](https://github.com/xixo/xixo/commit/31c5b2ebf087e8b35316a77f9b3dfec677a30f65))
+
 ## [0.23.1](https://github.com/xixo/xixo/compare/server-v0.23.0...server-v0.23.1) (2026-12-16)
 
 
