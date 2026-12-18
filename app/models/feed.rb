@@ -36,6 +36,7 @@ class Feed < ApplicationRecord
 
   include TenantScoped
 
+  has_one :track, dependent: :delete
   has_many :references, -> { oldest_first }, class_name: "Reference", dependent: :destroy,
                                              inverse_of: :feed
   has_many :resources, through: :references

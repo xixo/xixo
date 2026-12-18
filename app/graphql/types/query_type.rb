@@ -177,6 +177,24 @@ module Types
       TodoList.visible_to(context[:grant]).in_order
     end
 
+    field :albums, [ Types::AlbumType ], null: false, grants: "xixo:catalog:read",
+          description: "The albums the person signed in can play, by artist, then by year." do
+      argument :limit, Integer, required: false, default_value: Album::MOST
+    end
+
+    def albums(limit:)
+      Album.heard_by(context[:grant], limit: limit)
+    end
+
+    field :album, Types::AlbumType, grants: "xixo:catalog:read",
+          description: "One album and its tracks, by the key a track or the albums list gives." do
+      argument :key, ID, required: true
+    end
+
+    def album(key:)
+      Album.find(key, context[:grant])
+    end
+
     field :types, [ Types::TypeCountType ], null: false, grants: "xixo:catalog:read"
 
     def types

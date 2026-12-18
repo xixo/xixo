@@ -35,6 +35,10 @@ shared: &shared
     class: ExpireOverdueJob
     queue: sync
     schedule: every 10 minutes
+  file_tracks:
+    class: FileTracksJob
+    queue: sync
+    schedule: every 10 minutes
 
   forget_expired:
     class: ForgetExpiredJob

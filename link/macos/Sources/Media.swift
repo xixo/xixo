@@ -21,7 +21,7 @@ let containers: [String: String] = [
     "caf": "caf", "flac": "flac", "aac": "aac", "adts": "aac", "amr": "amr", "ac3": "ac3",
 ]
 
-let mediaTags = ["title", "artist", "album_artist", "album", "date", "genre", "composer", "comment"]
+let mediaTags = ["title", "artist", "album_artist", "album", "date", "genre", "composer", "comment", "track", "disc"]
 
 let tagKeys: [String: String] = [
     "title": "title", "©nam": "title", "TIT2": "title", "TT2": "title",
@@ -31,6 +31,7 @@ let tagKeys: [String: String] = [
     "creationDate": "date", "©day": "date", "TDRC": "date", "TYER": "date", "TYE": "date",
     "©gen": "genre", "gnre": "genre", "TCON": "genre", "TCO": "genre", "type": "genre",
     "©wrt": "composer", "TCOM": "composer", "TCM": "composer",
+    "TRCK": "track", "TRK": "track", "TPOS": "disc", "TPA": "disc",
     "©cmt": "comment", "COMM": "comment", "COM": "comment",
 ]
 

@@ -30,7 +30,7 @@ const (
 	probeTime       = 2 * time.Minute
 )
 
-var mediaTags = []string{"title", "artist", "album_artist", "album", "date", "genre", "composer", "comment"}
+var mediaTags = []string{"title", "artist", "album_artist", "album", "date", "genre", "composer", "comment", "track", "disc"}
 
 var stills = []string{"mjpeg", "png", "gif", "bmp"}
 

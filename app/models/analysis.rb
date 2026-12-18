@@ -134,6 +134,7 @@ class Analysis < ApplicationRecord
 
   def refiled!(tagged: true)
     feed.tag_with!(tags) if tagged
+    Track.file!(feed, self) if step("probe").present?
     Feed.where(id: feed_id).where.not(embedded_at: nil).update_all(embedded_at: nil)
     SearchIndex.index(feed.reload)
     publish!

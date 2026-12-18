@@ -34,6 +34,7 @@ module Types
     field :recording, Types::RecordingType,
           description: "Its length, when it was recorded, and its transcript, for an audio or video file that was read."
     field :thumbnail_url, String
+    field :track, Types::TrackType, description: "Its title, artist, and album, when xixo filed it as music."
     field :created_at, GraphQL::Types::ISO8601DateTime, null: false
 
     field :connected_count, Integer, null: false

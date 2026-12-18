@@ -1,0 +1,69 @@
+require "test_helper"
+
+class MusicTest < ActionDispatch::IntegrationTest
+  ALBUMS = "{ albums { key title artist year trackCount cover { id } } }".freeze
+
+  ALBUM = <<~GQL.freeze
+    query($key: ID!) {
+      album(key: $key) { title tracks { title number albumKey feed { id track { title } } } }
+    }
+  GQL
+
+  setup do
+    SearchIndex.reset!
+
+    @tenant = Tenant.create!(subdomain: "albums-#{SecureRandom.hex(4)}", name: "Albums")
+
+    Tenant.switch(@tenant) do
+      @second = song("b.flac", "title" => "Freddie Freeloader", "track" => "2")
+      @first = song("a.flac", "title" => "So What", "track" => "1", "date" => "1959")
+    end
+
+    connect!(@tenant)
+  end
+
+  test "albums are listed, and an album gives its tracks in order" do
+    listed = execute(ALBUMS).dig("data", "albums")
+
+    assert_equal [ [ "Kind of Blue", "Miles Davis", 1959, 2 ] ],
+                 listed.map { |album| album.values_at("title", "artist", "year", "trackCount") }
+    assert_includes [ @first.id.to_s, @second.id.to_s ], listed.first.dig("cover", "id")
+
+    album = execute(ALBUM, variables: { key: listed.first["key"] }).dig("data", "album")
+
+    assert_equal [ [ "So What", 1 ], [ "Freddie Freeloader", 2 ] ], album["tracks"].map { |track| track.values_at("title", "number") }
+    assert_equal [ listed.first["key"] ], album["tracks"].map { |track| track["albumKey"] }.uniq
+    assert_equal "So What", album["tracks"].first.dig("feed", "track", "title")
+  end
+
+  test "an album key that matches nothing gives nothing" do
+    assert_nil execute(ALBUM, variables: { key: "missing" }).dig("data", "album")
+  end
+
+  private
+    def execute(query, variables: nil)
+      post "/graphql",
+           params: { query: query, variables: variables&.to_json }.compact,
+           headers: { "HOST" => "#{@tenant.subdomain}.xixo.test" }.merge(bearer)
+
+      response.parsed_body
+    end
+
+    def bearer
+      token = issuer.mint(
+        subdomain: @tenant.subdomain, scopes: Grant::SCOPES,
+        audience: "http://#{@tenant.subdomain}.xixo.test/mcp"
+      )
+
+      { "Authorization" => "Bearer #{token}" }
+    end
+
+    def song(key, tags)
+      feed = Feed.create!(type: Feed::FILE, key: key, title: key)
+      analysis = Analysis.open!(feed: feed, cause: "manual")
+      analysis.write_step!("probe", { "result" => { "streams" => [ { "type" => "audio" } ], "artist" => "Miles Davis",
+                                                    "album" => "Kind of Blue" }.merge(tags) })
+      analysis.finished!
+      feed
+    end
+end

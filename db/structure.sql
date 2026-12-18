@@ -1109,6 +1109,50 @@ ALTER SEQUENCE public.todos_id_seq OWNED BY public.todos.id;
 
 
 --
+-- Name: tracks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tracks (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    feed_id bigint NOT NULL,
+    title character varying NOT NULL,
+    artist character varying,
+    album character varying,
+    album_artist character varying,
+    album_key character varying,
+    number integer,
+    disc integer,
+    year integer,
+    genre character varying,
+    seconds double precision,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.tracks FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: tracks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tracks_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: tracks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tracks_id_seq OWNED BY public.tracks.id;
+
+
+--
 -- Name: update_checks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1318,6 +1362,13 @@ ALTER TABLE ONLY public.todo_lists ALTER COLUMN id SET DEFAULT nextval('public.t
 --
 
 ALTER TABLE ONLY public.todos ALTER COLUMN id SET DEFAULT nextval('public.todos_id_seq'::regclass);
+
+
+--
+-- Name: tracks id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tracks ALTER COLUMN id SET DEFAULT nextval('public.tracks_id_seq'::regclass);
 
 
 --
@@ -1549,6 +1600,14 @@ ALTER TABLE ONLY public.todo_lists
 
 ALTER TABLE ONLY public.todos
     ADD CONSTRAINT todos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tracks tracks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tracks
+    ADD CONSTRAINT tracks_pkey PRIMARY KEY (id);
 
 
 --
@@ -2372,6 +2431,20 @@ CREATE INDEX index_todos_on_todo_list_id_and_done_at_and_position ON public.todo
 
 
 --
+-- Name: index_tracks_on_feed_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_tracks_on_feed_id ON public.tracks USING btree (feed_id);
+
+
+--
+-- Name: index_tracks_on_tenant_id_and_album_key_and_disc_and_number; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_tracks_on_tenant_id_and_album_key_and_disc_and_number ON public.tracks USING btree (tenant_id, album_key, disc, number);
+
+
+--
 -- Name: index_update_checks_on_tenant_id_and_version; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2571,6 +2644,14 @@ ALTER TABLE ONLY public.moves
 
 
 --
+-- Name: tracks fk_rails_5a85dd4836; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tracks
+    ADD CONSTRAINT fk_rails_5a85dd4836 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: link_chunks fk_rails_5c2a9dea2f; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2712,6 +2793,14 @@ ALTER TABLE ONLY public.feed_edges
 
 ALTER TABLE ONLY public.link_exchanges
     ADD CONSTRAINT fk_rails_ad6467947f FOREIGN KEY (resource_id) REFERENCES public.resources(id) ON DELETE CASCADE;
+
+
+--
+-- Name: tracks fk_rails_b495fb8f80; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tracks
+    ADD CONSTRAINT fk_rails_b495fb8f80 FOREIGN KEY (feed_id) REFERENCES public.feeds(id) ON DELETE CASCADE;
 
 
 --
@@ -3151,6 +3240,13 @@ CREATE POLICY tenant_isolation ON public.todos USING ((tenant_id = (NULLIF(curre
 
 
 --
+-- Name: tracks tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.tracks USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: update_checks tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3170,6 +3266,12 @@ ALTER TABLE public.todo_lists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.todos ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: tracks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tracks ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: update_checks; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3182,6 +3284,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261218020000'),
 ('20261215040000'),
 ('20261214230000'),
 ('20261214160000'),

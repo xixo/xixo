@@ -1,0 +1,36 @@
+class Album
+  MOST = 2000
+
+  attr_reader :key, :title, :artist, :year, :track_count, :seconds, :cover_id
+
+  def self.heard_by(grant, limit: MOST)
+    Track.heard_by(grant).where.not(album_key: nil).group(:album_key)
+         .order(Arel.sql("lower(min(coalesce(tracks.album_artist, tracks.artist, ''))), min(tracks.year) NULLS LAST, lower(min(tracks.album))"))
+         .limit(limit.to_i.clamp(1, MOST))
+         .pluck(:album_key, Arel.sql("min(tracks.album)"), Arel.sql("min(coalesce(tracks.album_artist, tracks.artist))"),
+                Arel.sql("min(tracks.year)"), Arel.sql("count(*)"), Arel.sql("sum(tracks.seconds)"), Arel.sql("min(tracks.feed_id)"))
+         .map { |row| new(*row) }
+  end
+
+  def self.find(key, grant)
+    heard = Track.heard_by(grant).on(key)
+    first = heard.in_order.first
+    return nil if first.nil?
+
+    new(key, first.album, first.album_artist || first.artist, heard.minimum(:year), heard.count, heard.sum(:seconds), first.feed_id)
+  end
+
+  def initialize(key, title, artist, year, track_count, seconds, cover_id)
+    @key = key
+    @title = title
+    @artist = artist
+    @year = year
+    @track_count = track_count
+    @seconds = seconds
+    @cover_id = cover_id
+  end
+
+  def tracks(grant)
+    Track.heard_by(grant).on(key).in_order.includes(feed: :references)
+  end
+end
