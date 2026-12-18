@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.25.0](https://github.com/xixo/xixo/compare/server-v0.24.0...server-v0.25.0) (2026-12-18)
+
+
+### Features
+
+* **ios:** albums show the cover a music details resource found ([0bb85cd](https://github.com/xixo/xixo/commit/0bb85cdb857c34a1c36790b2c9715be7f8247589))
+* **server:** a Music details resource fills in album years, track numbers, and covers from MusicBrainz ([cbb8b96](https://github.com/xixo/xixo/commit/cbb8b962d761d8efd32a5deb4da167d560c87126))
+* **server:** xixo no longer updates itself, and whoever runs a server chooses when it takes a new build ([7a22300](https://github.com/xixo/xixo/commit/7a223005fd4639318658f8881424c399cfd7ff6f))
+
 ## [0.24.0](https://github.com/xixo/xixo/compare/server-v0.23.1...server-v0.24.0) (2026-12-18)
 
 
