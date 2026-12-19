@@ -30,7 +30,7 @@ import { Link } from 'react-router-dom'
 import { KeepPlaceDocument } from 'xixo'
 import { useXixo } from 'xixo/react'
 import { clock, type Playable } from '../music'
-import { nextSpeed, SPEEDS } from '../podcasts'
+import { type Kept, keptAt, nextSpeed, placeOf, SPEEDS } from '../podcasts'
 import {
   AFTER,
   currentOf,
@@ -88,7 +88,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [playing, setPlaying] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const held = useRef(queue)
-  const places = useRef(new Map<string, number>())
+  const places = useRef(new Map<string, Kept>())
   const begin = useRef<number | null>(null)
   const [speed, setSpeed] = useState(keptSpeed)
 
@@ -108,10 +108,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const episode = currentOf(held.current)?.episode
       if (!episode || begin.current !== null) return
 
-      const seconds = finished ? 0 : audio.currentTime
-      if (!finished && seconds === (places.current.get(episode.id) ?? 0)) return
+      if (!finished && audio.ended) return
 
-      places.current.set(episode.id, seconds)
+      const last = places.current.get(episode.id)
+      const seconds = finished ? 0 : audio.currentTime
+      if (!finished && seconds === (last?.seconds ?? 0)) return
+
+      places.current.set(episode.id, keptAt(episode, seconds, finished, last))
       client
         .mutation(KeepPlaceDocument, {
           episodeId: episode.id,
@@ -133,7 +136,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setFailure(null)
       const { episode } = track
       begin.current = episode
-        ? (places.current.get(episode.id) ?? episode.place)
+        ? placeOf(episode, places.current.get(episode.id))
         : null
       const rate = episode ? speed : 1
       audio.defaultPlaybackRate = rate
@@ -219,7 +222,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const episode = currentOf(held.current)?.episode
       if (!episode) return
 
-      const last = places.current.get(episode.id) ?? episode.place
+      const last = placeOf(episode, places.current.get(episode.id))
       if (Math.abs(audio.currentTime - last) >= KEEP_EVERY) remember()
     }
     const leaving = () => remember()

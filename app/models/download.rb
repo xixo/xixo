@@ -81,6 +81,7 @@ class Download
       uri = pinned.uri
 
       PublicAddress.start(pinned, open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|
+        http.ignore_eof = false
         http.request(get_for(uri)) do |response|
           case response
           when Net::HTTPRedirection then return follow(uri, response, redirects)
@@ -90,7 +91,7 @@ class Download
         end
       end
     rescue Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError,
-           OpenSSL::SSL::SSLError, Net::HTTPBadResponse => e
+           OpenSSL::SSL::SSLError, Net::HTTPBadResponse, IOError, Zlib::Error => e
       raise Failed, "#{e.class.name.demodulize} fetching #{uri}"
     end
 

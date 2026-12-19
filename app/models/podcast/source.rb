@@ -15,6 +15,7 @@ class Podcast
     APPLE = /\A(?:podcasts|itunes)\.apple\.com\z/
     APPLE_ID = %r{/id(\d{1,15})(?:\z|/)}
     LOOKUP = "https://itunes.apple.com/lookup?entity=podcast&id=".freeze
+    UNSAFE = /[^\x21-\x7E]|["<>\\^`{|}\[\]]|%(?!\h\h)/
     ADVERTISED = 'link[rel~="alternate"][type="application/rss+xml"][href]'.freeze
 
     Found = Data.define(:url, :title, :author, :description, :website, :art, :entries)
@@ -118,7 +119,7 @@ class Podcast
           return said if MimeType.audio?(said)
           return nil if MimeType.video?(said)
 
-          guessed = MimeType.for_filename(URI.parse(enclosure["url"].to_s.strip).path.to_s)
+          guessed = MimeType.for_filename(URI.parse(escaped(enclosure["url"])).path.to_s)
           guessed if MimeType.audio?(guessed)
         rescue URI::InvalidURIError
           nil
@@ -129,10 +130,14 @@ class Podcast
         end
 
         def web(value)
-          uri = URI.parse(value.to_s.strip)
+          uri = URI.parse(escaped(value))
           uri.to_s if uri.is_a?(URI::HTTP) && uri.host.present?
         rescue URI::InvalidURIError
           nil
+        end
+
+        def escaped(value)
+          value.to_s.strip.gsub(UNSAFE) { |found| found.bytes.map { |byte| format("%%%02X", byte) }.join }
         end
 
         def line(value)

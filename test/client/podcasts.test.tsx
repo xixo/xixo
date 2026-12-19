@@ -6,7 +6,13 @@ import {
   PlayerProvider,
 } from '../../app/javascript/components/Player'
 import { PodcastPage, Podcasts } from '../../app/javascript/components/Podcasts'
-import { listened, nextSpeed, spoken } from '../../app/javascript/podcasts'
+import {
+  keptAt,
+  listened,
+  nextSpeed,
+  placeOf,
+  spoken,
+} from '../../app/javascript/podcasts'
 import { fakeClient, show } from './support/screen'
 
 const card = {
@@ -177,6 +183,11 @@ describe('podcasts', () => {
       seconds: 0,
       finished: true,
     })
+
+    Object.defineProperty(audio, 'ended', { value: true })
+    audio.currentTime = 3600
+    fireEvent.click(screen.getByRole('button', { name: 'Close the player' }))
+    expect(kept().at(-1)?.finished).toBe(true)
     expect(screen.queryByRole('button', { name: 'Next song' })).toBeNull()
   })
 
@@ -210,6 +221,16 @@ describe('podcasts', () => {
       screen.getByRole('button', { name: 'Try again to save Episode 3' }),
     ).toBeTruthy()
   })
+})
+
+test('a place from another device wins over the one kept here', () => {
+  const held = { id: '1', podcastId: '7', place: 0, finished: false }
+  const kept = keptAt(held, 600, false)
+
+  expect(placeOf(held, kept)).toBe(600)
+  expect(placeOf({ ...held, place: 600 }, kept)).toBe(600)
+  expect(placeOf({ ...held, place: 3000 }, kept)).toBe(3000)
+  expect(placeOf({ ...held, finished: true }, kept)).toBe(0)
 })
 
 test('lengths and speeds read plainly', () => {

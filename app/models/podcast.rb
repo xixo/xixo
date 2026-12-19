@@ -105,7 +105,7 @@ class Podcast < ApplicationRecord
     def save_new!(guids)
       return unless following? && guids.any? && Resource.stores.exists?
 
-      episodes.where(guid_digest: guids, published_at: (followed_at - 1.day)..)
+      episodes.where(guid_digest: guids, published_at: [ nil, (followed_at - 1.day).. ])
               .newest_first.limit(SAVED_PER_CHECK).each(&:save_audio!)
     end
 

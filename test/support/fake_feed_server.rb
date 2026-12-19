@@ -33,6 +33,11 @@ class FakeFeedServer
     url_for(path)
   end
 
+  def serve_raw(path, response)
+    @lock.synchronize { @routes[path] = { raw: response } }
+    url_for(path)
+  end
+
   def serve_redirect(path, location)
     @lock.synchronize { @routes[path] = { status: "302 Found", location: location, body: "" } }
     url_for(path)
@@ -113,6 +118,8 @@ class FakeFeedServer
     end
 
     def rendered(route)
+      return route[:raw] if route[:raw]
+
       headers = [
         "HTTP/1.1 #{route[:status]}",
         "Content-Type: #{route[:type] || 'text/plain'}",

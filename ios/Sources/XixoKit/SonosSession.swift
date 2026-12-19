@@ -188,6 +188,8 @@ extension CastSong {
 public actor SonosSession: SpeakerSession {
     static let port: UInt16 = 1400
     static let batch = 16
+    public static let stopped = "STOPPED"
+    private static let nearEnd = 10.0
 
     public nonisolated let events: AsyncStream<CastEvent>
     private let tell: AsyncStream<CastEvent>.Continuation
@@ -200,7 +202,7 @@ public actor SonosSession: SpeakerSession {
     private var loads = 0
     private var loading = false
     private var ours: Set<String> = []
-    private var last: (url: String, duration: Double?)?
+    private var last: (url: String, duration: Double?, time: Double, at: Date)?
     private var wasPlaying = false
     private var over = false
 
@@ -257,7 +259,7 @@ public actor SonosSession: SpeakerSession {
         let mine = loads
         loading = true
         ours.formUnion(songs.map(\.url.absoluteString))
-        last = (first.url.absoluteString, nil)
+        last = (first.url.absoluteString, nil, time, Date())
 
         do {
             _ = try? await transport("Stop")
@@ -349,6 +351,15 @@ public actor SonosSession: SpeakerSession {
         tell.yield(.volume(level / 100))
     }
 
+    private var ended: String {
+        guard let last, let duration = last.duration, duration > 0 else { return "FINISHED" }
+        return Self.ended(at: last.time + Date().timeIntervalSince(last.at), of: duration)
+    }
+
+    static func ended(at time: Double, of duration: Double) -> String {
+        time >= duration - nearEnd ? "FINISHED" : stopped
+    }
+
     private func look() async -> Bool {
         guard !loading else { return true }
         let mine = loads
@@ -362,14 +373,14 @@ public actor SonosSession: SpeakerSession {
 
         switch state["CurrentTransportState"] {
         case "PLAYING", "TRANSITIONING", "PAUSED_PLAYBACK":
-            last = (url, duration)
+            last = (url, duration, time, Date())
             wasPlaying = true
             let now: CastStatus.State = state["CurrentTransportState"] == "PLAYING" ? .playing
                 : state["CurrentTransportState"] == "TRANSITIONING" ? .buffering : .paused
             tell.yield(.status(CastStatus(state: now, time: time, duration: duration, url: url)))
         case "STOPPED" where wasPlaying || status != "OK":
             wasPlaying = false
-            tell.yield(.status(CastStatus(state: .idle, idleReason: status == "OK" ? "FINISHED" : "ERROR", time: 0,
+            tell.yield(.status(CastStatus(state: .idle, idleReason: status == "OK" ? ended : "ERROR", time: 0,
                                           duration: last?.duration, url: last?.url)))
         default:
             break

@@ -1,6 +1,35 @@
 import type { EpisodeFieldsFragment, PodcastCardFragment } from 'xixo'
 import type { Playable } from './music'
 
+const FINISHED = -1
+
+type Listened = NonNullable<Playable['episode']>
+
+export interface Kept {
+  seconds: number
+  seen: Set<number>
+}
+
+function told(episode: Listened): number {
+  return episode.finished ? FINISHED : episode.place
+}
+
+export function placeOf(episode: Listened, kept?: Kept): number {
+  return kept?.seen.has(told(episode)) ? kept.seconds : episode.place
+}
+
+export function keptAt(
+  episode: Listened,
+  seconds: number,
+  finished: boolean,
+  kept?: Kept,
+): Kept {
+  const seen = new Set(kept?.seen)
+  seen.add(told(episode)).add(finished ? FINISHED : seconds)
+
+  return { seconds, seen }
+}
+
 export const SPEEDS = [1, 1.25, 1.5, 1.75, 2]
 
 export function nextSpeed(now: number): number {
@@ -25,6 +54,7 @@ export function playableEpisode(
       id: episode.id,
       podcastId: podcast.id,
       place: episode.place,
+      finished: episode.finished,
     },
   }
 }

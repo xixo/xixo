@@ -164,6 +164,29 @@ class PodcastsTest < ActionDispatch::IntegrationTest
     Tenant.switch(@tenant) { assert_equal "The address answered with something that is not audio.", Episode.sole.error }
   end
 
+  test "a download that is cut off is not kept as a whole episode" do
+    cut = "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\n%s\r\n\r\n%s"
+
+    { "Content-Length: 1000" => "half", "Transfer-Encoding: chunked" => "4\r\nhalf\r\n" }.each do |header, body|
+      id = follow!(publish(item("one")))
+      @web.serve_raw("/audio/one.mp3", format(cut, header, body))
+      perform_enqueued_jobs(only: SaveEpisodeJob) { execute(SAVE, variables: { id: episodes_of(id).sole["id"] }) }
+
+      assert_equal "failed", episodes_of(id).sole["state"]
+      Tenant.switch(@tenant) { assert_equal "The address did not answer.", Episode.sole.error }
+    end
+  end
+
+  test "an address with a space or an accent is still an episode, and a new one without a date is saved" do
+    id = follow!(publish(item("one")))
+    undated = item("two").sub(%r{<pubDate>.*</pubDate>}, "").sub("/audio/two.mp3", "/audio/My é.mp3")
+    @web.serve_body("/audio/My%20%C3%A9.mp3", "sound of two", content_type: "audio/mpeg")
+    publish(item("one"), undated)
+
+    perform_enqueued_jobs(only: SaveEpisodeJob) { Tenant.switch(@tenant) { Podcast.sole.check! } }
+    assert_equal [ "Episode two" ], episodes_of(id, saved: true).pluck("title")
+  end
+
   test "each person keeps their own place, and finishing starts it over" do
     id = follow!(publish(item("one")))
     episode = episodes_of(id).sole["id"]

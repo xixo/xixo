@@ -15,6 +15,7 @@ final class Music {
     struct Spot: Equatable {
         let episode: String
         let place: Double
+        let finished: Bool
     }
 
     static let speeds = [1.0, 1.25, 1.5, 1.75, 2.0]
@@ -54,7 +55,7 @@ final class Music {
         init?(_ episode: Episode, of show: Podcast) {
             guard let media = episode.media else { return nil }
             self.init(media: media, title: episode.title, artist: show.title, thumbnail: show.artUrl)
-            spot = Spot(episode: episode.id, place: episode.place)
+            spot = Spot(episode: episode.id, place: episode.place, finished: episode.finished)
         }
     }
 
@@ -69,7 +70,7 @@ final class Music {
     private(set) var tone: Tone?
 
     private(set) var speed = Music.speeds.first { $0 == UserDefaults.standard.double(forKey: "podcastSpeed") } ?? 1.0
-    private var places: [String: Double] = [:]
+    private var places = EpisodePlaces()
     private var player: AVPlayer?
     private var timeObserver: Any?
     private var statusObserver: NSKeyValueObservation?
@@ -168,16 +169,21 @@ final class Music {
     }
 
     private func remember(finished: Bool = false) {
-        guard let episode = track?.spot?.episode, let connection else { return }
+        guard let spot = track?.spot, let connection else { return }
+        let episode = spot.episode
         let reached = finished ? 0 : time
-        guard finished || (reached >= 1 && reached != places[episode]) else { return }
-        places[episode] = reached
+        guard finished || (reached >= 1 && reached != places.last(episode)) else { return }
+        places.keep(episode, at: reached, finished: finished, told: spot.place, done: spot.finished)
         Task { _ = try? await connection.run(Operations.keepPlace, .init(episodeId: episode, seconds: reached, finished: finished)) }
+    }
+
+    private func reached(_ spot: Spot) -> Double {
+        places.start(spot.episode, told: spot.place, done: spot.finished)
     }
 
     private func passed() {
         guard let spot = track?.spot, !loading else { return }
-        if abs(time - (places[spot.episode] ?? spot.place)) >= Self.keepEvery { remember() }
+        if abs(time - reached(spot)) >= Self.keepEvery { remember() }
     }
 
     private func start(_ place: Int, from asked: Double = 0) async {
@@ -186,7 +192,7 @@ final class Music {
         lined.move(to: place)
         let mine = turn
         let chosen = queue[place]
-        let resumed = asked > 0 ? asked : chosen.spot.map { places[$0.episode] ?? $0.place } ?? 0
+        let resumed = asked > 0 ? asked : chosen.spot.map(reached) ?? 0
         let media = chosen.media
         track = chosen
         loading = true
@@ -227,6 +233,7 @@ final class Music {
                 return
             }
             let known = (try? await item.asset.load(.duration).seconds) ?? 0
+            guard player === made else { return }
             if known.isFinite, known > 0 { duration = known }
             if resumed > 0 {
                 seek(to: resumed)
@@ -589,6 +596,10 @@ final class Music {
                 castDone = true
                 remember(finished: true)
                 time = 0
+            }
+            if status.idleReason == SonosSession.stopped {
+                castDone = true
+                remember()
             }
         } else {
             castDone = false
