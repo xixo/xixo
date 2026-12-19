@@ -1,5 +1,6 @@
 class DressPodcastJob < ApplicationJob
   queue_as :default
+  self.log_arguments = false
 
   discard_on ActiveRecord::RecordNotFound
 

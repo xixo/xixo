@@ -5,7 +5,7 @@ class Episode < ApplicationRecord
   WITHIN = 1.hour
   GIVEN_UP_AFTER = 3.hours
   SHOWN = 50
-  MOST_SHOWN = 1000
+  MOST_SHOWN = 10_000
   FOLDER = "Podcasts".freeze
   KEPT = %i[title description audio_url mime published_at].freeze
 

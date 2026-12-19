@@ -122,6 +122,21 @@ class PodcastsTest < ActionDispatch::IntegrationTest
     assert_equal "That address is not a public one.", refusal(publish(item("one")))
   end
 
+  test "the address of a show stays out of the logs" do
+    heard = StringIO.new
+    ear = ActiveSupport::Logger.new(heard)
+    Rails.logger.broadcast_to(ear)
+    address = @web.serve_redirect("/mine?key=only-mine", publish(item("one"), art: @web.url_for("/cover-of-mine.png")))
+
+    perform_enqueued_jobs(only: DressPodcastJob) { follow!(address) }
+
+    assert_match(/FILTERED/, heard.string)
+    assert_no_match(/only-mine/, heard.string)
+    assert_no_match(/Arguments.*cover-of-mine|with arguments.*cover-of-mine/i, heard.string)
+  ensure
+    Rails.logger.stop_broadcasting_to(ear)
+  end
+
   test "an Apple Podcasts link leads to the feed Apple names" do
     feed = publish(item("one"))
     asked = []
