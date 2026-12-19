@@ -4,6 +4,8 @@ class Track < ApplicationRecord
   NUMBERED = /\A(?:(?<disc>\d)[-.])?(?<number>\d{1,3})(?:\s*[-._)]\s*|\s+)(?<title>\S.*)\z/
   DATED = /\A\d{2,4}[-._]\d{1,2}(?:\D|\z)/
   MOST = 200
+  WORDS = 8
+  FOUND = 50
   CATCH_UP = 500
   SCANS = 10
   TAGS = %w[album artist album_artist].freeze
@@ -15,6 +17,17 @@ class Track < ApplicationRecord
   scope :heard_by, ->(grant) { joins(:feed).merge(Feed.readable_by(grant)) }
   scope :in_order, -> { order(Arel.sql("tracks.disc NULLS FIRST, tracks.number NULLS LAST, tracks.title, tracks.id")) }
   scope :on, ->(album_key) { where(album_key: album_key) }
+  scope :named_like, lambda { |said|
+    words = said.to_s.squish.first(MOST).split.first(WORDS)
+    next none if words.empty?
+
+    words.reduce(all) do |found, word|
+      like = "%#{sanitize_sql_like(word)}%"
+      found.where("tracks.title ILIKE :like OR tracks.artist ILIKE :like OR tracks.album ILIKE :like OR tracks.album_artist ILIKE :like",
+                  like: like)
+    end
+  }
+  scope :by_artist, -> { order(Arel.sql("lower(coalesce(tracks.album_artist, tracks.artist, '')), lower(coalesce(tracks.album, '')), tracks.disc NULLS FIRST, tracks.number NULLS LAST, lower(tracks.title), tracks.id")) }
 
   def self.file!(feed, analysis = feed.analysis)
     found = read(feed, analysis)

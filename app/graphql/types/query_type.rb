@@ -192,6 +192,17 @@ module Types
       Album.find(key, context[:grant])
     end
 
+    field :tracks, [ Types::TrackType ], null: false, grants: "xixo:catalog:read",
+          description: "The tracks whose title, artist, or album holds every word of the query, by artist, then by album." do
+      argument :query, String, required: true
+      argument :limit, Integer, required: false, default_value: Track::FOUND
+    end
+
+    def tracks(query:, limit:)
+      Track.heard_by(context[:grant]).named_like(query).by_artist
+           .includes(feed: :references).limit(limit.to_i.clamp(1, Track::FOUND))
+    end
+
     field :types, [ Types::TypeCountType ], null: false, grants: "xixo:catalog:read"
 
     def types

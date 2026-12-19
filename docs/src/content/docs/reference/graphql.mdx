@@ -42,6 +42,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `sliceCounts`<br />`query: String`<br />`types: [String!]`<br />`connectedTo: ID`<br />`topLevel: Boolean`<br />`slice: SliceInput` | [`SliceCounts!`](#slicecounts) | `xixo:catalog:read` | How many feeds each choice of a slice would list, for the same listing or search the slice narrows. A search counts among its best 200 matches. |
 | `tenant` | [`Tenant`](#tenant) | `xixo:catalog:read` |  |
 | `todoLists` | [`[TodoList!]!`](#todolist) | `xixo:catalog:read` | The todo lists of the person signed in, "To do" first, then by title. |
+| `tracks`<br />`query: String!`<br />`limit: Int` | [`[Track!]!`](#track) | `xixo:catalog:read` | The tracks whose title, artist, or album holds every word of the query, by artist, then by album. |
 | `types` | [`[TypeCount!]!`](#typecount) | `xixo:catalog:read` |  |
 | `usage`<br />`days: Int` | [`Usage!`](#usage) | `xixo:settings:read` | How the catalog has been used over the last 7 or 30 days. |
 | `waitingForMachines` | [`[WaitingFiles!]!`](#waitingfiles) | `xixo:resources:read` | Files from no machine in particular, or from one that lends them, whose reading waits for a connected machine that reads for others and has their program, by kind. |

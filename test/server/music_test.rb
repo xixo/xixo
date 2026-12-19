@@ -58,6 +58,17 @@ class MusicTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "tracks are found by words from their title, artist, or album, and a pattern character is only a character" do
+    found = ->(said) { execute("query($q: String!) { tracks(query: $q) { title } }", variables: { q: said }).dig("data", "tracks").pluck("title") }
+
+    assert_equal [ "So What" ], found.call("what")
+    assert_equal [ "So What", "Freddie Freeloader" ], found.call("miles blue")
+    assert_equal [ "Freddie Freeloader" ], found.call("davis freddie")
+    assert_empty found.call("%")
+    assert_empty found.call("   ")
+    assert_empty found.call("coltrane")
+  end
+
   test "an album key that matches nothing gives nothing" do
     assert_nil execute(ALBUM, variables: { key: "missing" }).dig("data", "album")
   end
