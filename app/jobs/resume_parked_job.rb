@@ -3,13 +3,14 @@ class ResumeParkedJob < ApplicationJob
 
   BATCH = 50
   AGAIN_IN = 1.minute
+  UPLOADS_FIRST = Arel.sql("CASE analyses.cause WHEN 'upload' THEN 0 ELSE 1 END")
 
   limits_concurrency to: 1, key: ->(*) { "resume-parked/#{Current.tenant&.id}" }, duration: 5.minutes
 
   def perform(machine_id = nil)
     room = [ BATCH - Analysis.where(status: "queued").count, 0 ].max
 
-    held = servable(machine_id).order(:id).limit(room + 1).to_a
+    held = servable(machine_id).order(UPLOADS_FIRST, :id).limit(room + 1).to_a
     held.first(room).each { |analysis| resume(analysis) }
 
     again(machine_id) if held.size > room

@@ -120,7 +120,10 @@ class LinkExchange < ApplicationRecord
   end
 
   def answer!(result)
-    settle!(LinkExchange.asked, status: "answered", result: result)
+    settle!(LinkExchange.asked, status: "answered", result: storable(result))
+  rescue ActiveRecord::StatementInvalid, JSON::GeneratorError => e
+    Rails.logger.error("xixo could not keep the answer to #{verb} #{request}: #{e.message.truncate(300)}")
+    refuse!("xixo could not keep the answer")
   end
 
   def refuse!(error)
@@ -192,6 +195,15 @@ class LinkExchange < ApplicationRecord
     end
 
   private
+
+    def storable(value)
+      case value
+      when String then value.scrub.delete("\0")
+      when Array then value.map { |held| storable(held) }
+      when Hash then value.to_h { |name, held| [ storable(name), storable(held) ] }
+      else value
+      end
+    end
 
     def let_go_of_the_file
       return if blob.nil? || ActiveStorage::Attachment.exists?(blob_id: blob_id)

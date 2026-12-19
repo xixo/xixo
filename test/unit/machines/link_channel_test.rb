@@ -143,6 +143,45 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     assert_equal 0, Tenant.switch(@tenant) { LinkExchange.count }
   end
 
+  test "an answer that holds zero bytes is kept without them" do
+    connected
+    perform :hello, HELLO
+
+    machine = asking(fresh) do |asked|
+      perform :reply, "request" => asked["request"], "ok" => true,
+                      "result" => { "steps" => { "text" => { "result" => "\u0000\u0005Mac OS X\u0000" } }, "na\u0000me" => [ "\u0000a", 741, nil, true ] }
+    end
+    answered = Tenant.switch(@tenant) { machine.ask("extract", {}, within: 2.seconds) }
+
+    assert_equal({ "steps" => { "text" => { "result" => "\u0005Mac OS X" } }, "name" => [ "a", 741, nil, true ] }, answered)
+  end
+
+  test "an answer xixo cannot keep ends the wait at once" do
+    connected
+    perform :hello, HELLO
+
+    machine = asking(fresh) do |asked|
+      LinkExchange.class_eval do
+        alias_method :settled_before, :settle!
+        define_method(:settle!) do |open, **columns|
+          raise ActiveRecord::StatementInvalid, "refused" if columns[:status] == "answered"
+
+          settled_before(open, **columns)
+        end
+      end
+      perform :reply, "request" => asked["request"], "ok" => true, "result" => { "a" => 1 }
+    end
+
+    error = assert_raises(Resource::Machine::Refusal) { Tenant.switch(@tenant) { machine.ask("extract", {}, within: 2.seconds) } }
+    assert_match(/could not keep the answer/, error.message)
+  ensure
+    LinkExchange.class_eval do
+      alias_method :settle!, :settled_before
+      remove_method :settled_before
+      private :settle!
+    end
+  end
+
   test "a refusal comes back as a failure" do
     connected
     perform :hello, HELLO

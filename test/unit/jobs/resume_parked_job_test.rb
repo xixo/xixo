@@ -47,4 +47,17 @@ class ResumeParkedJobTest < ActiveSupport::TestCase
       assert_equal %w[queued queued parked], parked.map { |analysis| analysis.reload.status }
     end
   end
+
+  test "an upload resumes before files a sync found earlier" do
+    Tenant.switch(@tenant) do
+      (ResumeParkedJob::BATCH - 1).times { Analysis.create!(feed: @feed, cause: "sync", status: "queued") }
+      synced, uploaded = %w[sync upload].map do |cause|
+        Analysis.create!(feed: @feed, cause: cause, status: Analysis::PARKED, waits_for: "text", waits_on: @machine)
+      end
+
+      ResumeParkedJob.perform_now
+
+      assert_equal %w[parked queued], [ synced, uploaded ].map { |analysis| analysis.reload.status }
+    end
+  end
 end
