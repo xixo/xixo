@@ -28,6 +28,7 @@ struct CatalogView: View {
     @State private var showingAsks = false
     @State private var searchOpen = false
     @State private var showingFront = false
+    @State private var settingsNext = false
     @State private var filters: [Filter] = []
     @State private var oldest = false
     @State private var showingFilters = false
@@ -72,16 +73,23 @@ struct CatalogView: View {
             .inlineTitle()
             .searchable(text: $query, isPresented: $searchOpen, prompt: prompt)
             .modifier(HomeBar(
-                account: Button { showingSettings = true } label: { AccountBadge(person: person) }.buttonStyle(.plain),
+                front: FrontButton { showingFront = true },
                 filters: FilterButton(count: filtersOn) { showingFilters = true },
-                star: FrontStar(on: filters.contains(where: isFeatured)) { showingFront = true },
                 add: AddMenu(connection: connection, see: see) { landed in
                     await load()
                     if let landed { opened = landed }
                 }
             ))
-            .sheet(isPresented: $showingFront) {
-                FrontSheet(cards: featured, chosen: filters, open: turn)
+            .sheet(isPresented: $showingFront, onDismiss: {
+                if settingsNext { showingSettings = true }
+                settingsNext = false
+            }) {
+                FrontSheet(cards: featured, chosen: filters, person: person, open: turn) {
+                    query = ""
+                    filters = []
+                } settings: {
+                    settingsNext = true
+                }
             }
             .sheet(isPresented: $showingFilters) {
                 FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick)
@@ -221,8 +229,8 @@ struct CatalogView: View {
     }
 
     private var prompt: String {
-        if showsPodcasts { return searchOpen ? "Find a show, or paste its link" : "Search" }
-        return searchOpen ? "Search or ask" : "Search"
+        guard showsPodcasts else { return "Search or ask" }
+        return searchOpen ? "Find a show, or paste its link" : "Find a show"
     }
 
     private var asks: Bool {
@@ -254,7 +262,7 @@ struct CatalogView: View {
     }
 
     private var filtersOn: Int {
-        filters.filter { !isFeatured($0) }.count + (oldest ? 1 : 0)
+        filters.count + (oldest ? 1 : 0)
     }
 
     private var sliceWanted: Operations.SliceVariables? {
@@ -267,8 +275,6 @@ struct CatalogView: View {
     }
 
     private var featured: [CategoryCards.Card] { categories.filter(\.featured) }
-
-    private func isFeatured(_ filter: Filter) -> Bool { featured.contains { $0.filter == filter } }
 
     private func go(_ filter: Filter) {
         query = ""

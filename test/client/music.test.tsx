@@ -1,3 +1,4 @@
+import type { Account } from '@masks/client'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
@@ -256,11 +257,17 @@ describe('the star button', () => {
       }),
     })
 
-    show(<Front />, client)
+    show(<Front account={{ subject: '1' } as Account} who="Ana" />, client)
     expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
 
-    expect(screen.getAllByRole('link')).toHaveLength(4)
+    expect(screen.getAllByRole('link')).toHaveLength(6)
+    expect(
+      screen.getByRole('link', { name: 'Ana — settings' }).getAttribute('href'),
+    ).toBe('/settings')
+    expect(
+      screen.getByRole('link', { name: 'Everything' }).getAttribute('href'),
+    ).toBe('/')
     const photos = await screen.findByRole('link', { name: 'Photos 12' })
     expect(photos.getAttribute('href')).toBe('/?kind=image')
     expect(
@@ -279,7 +286,11 @@ describe('the star button', () => {
       }),
     })
 
-    show(<Front />, client, '/music/kob')
+    show(
+      <Front account={{ subject: '1' } as Account} who="Ana" />,
+      client,
+      '/music/kob',
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
     const music = await screen.findByRole('link', { name: 'Music 1' })
     expect(music.getAttribute('aria-current')).toBe('page')

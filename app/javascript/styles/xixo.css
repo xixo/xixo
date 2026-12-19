@@ -351,16 +351,16 @@ pre,
 }
 
 .mark-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+  display: inline-grid;
+  place-items: center;
   flex: none;
-  height: 36px;
-  padding: 0 var(--s2) 0 var(--s1);
-  margin-left: calc(var(--s1) * -1);
-  border-radius: var(--radius-sm);
-  color: var(--bright);
-  text-decoration: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
   transition: background var(--quick);
 }
 
@@ -368,64 +368,9 @@ pre,
   background: var(--raised);
 }
 
-.mark-word {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.head-end {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin-left: auto;
-  flex: none;
-}
-
-.head-icon {
-  display: inline-grid;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  color: var(--muted);
-  text-decoration: none;
-  transition:
-    background var(--quick),
-    color var(--quick);
-}
-
-.head-icon:hover {
-  background: var(--raised);
-  color: var(--text);
-}
-
-.head-icon[aria-current="page"] {
-  background: var(--lifted);
-  color: var(--bright);
-}
-
-.head-icon[data-on="true"] {
-  color: var(--bright);
-}
-
-.head-face[aria-current="page"] {
-  background: none;
-}
-
 .when {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.head-face {
-  width: 40px;
-  height: 40px;
 }
 
 .face {
@@ -438,14 +383,6 @@ pre,
   border-radius: 999px;
   background: var(--raised);
   object-fit: cover;
-}
-
-.head-face[aria-current="page"] .face {
-  box-shadow: 0 0 0 2px var(--edge);
-}
-
-.head-face:hover .face {
-  box-shadow: 0 0 0 2px var(--edge);
 }
 
 .profile {
@@ -650,7 +587,6 @@ pre,
     gap: var(--s3);
   }
 
-  .mark-word,
   .hunt-key {
     display: none;
   }
@@ -4828,6 +4764,30 @@ a.player-title:hover {
 
 .front-tile svg {
   grid-row: span 2;
+}
+
+.front-row {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--s3);
+  padding: 10px 14px;
+  border-radius: 14px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--quick);
+}
+
+.front-row:is(:hover, [aria-current="page"]) {
+  background: var(--lifted);
+}
+
+.front-who {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .front-name {

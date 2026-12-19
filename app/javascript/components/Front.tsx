@@ -1,17 +1,20 @@
 import { Popover } from '@mantine/core'
+import type { Account } from '@masks/client'
 import {
+  IconLayoutGrid,
   IconListCheck,
   IconMicrophone,
   IconMusic,
   IconPhoto,
-  IconStar,
-  IconStarFilled,
+  IconSettings,
 } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { KEPT } from '../looks'
+import { Face } from './Face'
+import { Mark } from './Mark'
 
 type Place = 'todos' | 'music' | 'podcasts' | 'photos'
 
@@ -23,7 +26,7 @@ function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
   if (pathname === '/' && params.get('kind') === 'image') return 'photos'
 }
 
-export function Front() {
+export function Front({ account, who }: { account: Account; who: string }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const [open, setOpen] = useState(false)
@@ -67,7 +70,7 @@ export function Front() {
     <Popover
       opened={open}
       onChange={setOpen}
-      position="bottom-end"
+      position="bottom-start"
       offset={10}
       radius={18}
       width={320}
@@ -77,12 +80,11 @@ export function Front() {
       <Popover.Target>
         <button
           type="button"
-          className="head-icon"
+          className="mark-link"
           aria-label="Go to"
-          data-on={Boolean(on)}
           onClick={() => setOpen((was) => !was)}
         >
-          {on ? <IconStarFilled size={20} /> : <IconStar size={20} />}
+          <Mark size={28} />
         </button>
       </Popover.Target>
       <Popover.Dropdown p="var(--s3)">
@@ -103,6 +105,21 @@ export function Front() {
               </span>
             </Link>
           ))}
+          <Link to="/" className="front-row" onClick={() => setOpen(false)}>
+            <IconLayoutGrid size={24} />
+            <span>Everything</span>
+          </Link>
+          <Link
+            to="/settings"
+            className="front-row"
+            aria-label={`${who} — settings`}
+            aria-current={pathname.startsWith('/settings') ? 'page' : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <Face account={account} size={24} />
+            <span className="front-who">{who}</span>
+            <IconSettings size={18} />
+          </Link>
         </nav>
       </Popover.Dropdown>
     </Popover>

@@ -1,15 +1,20 @@
+import Masks
 import SwiftUI
 import XixoKit
 
-struct FrontStar: View {
-    let on: Bool
+struct FrontButton: View {
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
-            Image(systemName: on ? "star.fill" : "star")
+            Mark()
+                .stroke(.white, style: StrokeStyle(lineWidth: 46 * 20 / 288, lineCap: .round, lineJoin: .round))
+                .frame(width: 20, height: 20 * Mark.box.height / Mark.box.width)
+                .frame(width: 32, height: 32)
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .contentShape(Rectangle())
         }
-        .tint(.primary)
+        .buttonStyle(.plain)
         .accessibilityLabel("Go to")
     }
 }
@@ -17,22 +22,58 @@ struct FrontStar: View {
 struct FrontSheet: View {
     let cards: [CategoryCards.Card]
     let chosen: [Filter]
+    let person: Person?
     let open: (Filter) -> Void
+    let everything: () -> Void
+    let settings: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 176
+    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 264
 
     var body: some View {
-        FrontRow(cards: cards, chosen: chosen) { filter in
-            open(filter)
-            dismiss()
+        VStack(spacing: 4) {
+            FrontRow(cards: cards, chosen: chosen) { filter in
+                open(filter)
+                dismiss()
+            }
+            .padding(.bottom, 4)
+            Button {
+                everything()
+                dismiss()
+            } label: {
+                line("Everything") {
+                    Image(systemName: "square.grid.2x2").font(.title3)
+                }
+            }
+            Button {
+                settings()
+                dismiss()
+            } label: {
+                line(person?.shown ?? "Account", end: "gearshape") {
+                    AccountBadge(person: person, size: 28)
+                }
+            }
+            .accessibilityLabel("Account and settings")
         }
+        .buttonStyle(.plain)
         .frame(maxHeight: .infinity)
         #if os(macOS)
         .frame(width: 440, height: height)
         #endif
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
+    }
+
+    private func line(_ name: String, end: String? = nil, @ViewBuilder start: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            start().frame(width: 28)
+            Text(name).font(.body.weight(.semibold)).lineLimit(1)
+            Spacer(minLength: 0)
+            if let end { Image(systemName: end).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 26)
+        .frame(minHeight: 46)
+        .contentShape(Rectangle())
     }
 }
 

@@ -203,10 +203,9 @@ struct FilterButton: View {
     }
 }
 
-struct HomeBar<Account: View, Filters: View, Star: View, Add: View>: ViewModifier {
-    let account: Account
+struct HomeBar<Front: View, Filters: View, Add: View>: ViewModifier {
+    let front: Front
     let filters: Filters
-    let star: Star
     let add: Add
 
     func body(content: Content) -> some View {
@@ -215,25 +214,22 @@ struct HomeBar<Account: View, Filters: View, Star: View, Add: View>: ViewModifie
             content
                 .toolbar(.hidden, for: .navigationBar)
                 .toolbar {
-                    ToolbarItem(placement: .bottomBar) { account }
+                    ToolbarItem(placement: .bottomBar) { front }
                     ToolbarItem(placement: .bottomBar) { filters }
-                    ToolbarItem(placement: .bottomBar) { star }
                     DefaultToolbarItem(kind: .search, placement: .bottomBar)
                     ToolbarItem(placement: .bottomBar) { add }
                 }
         } else {
             content.toolbar {
-                ToolbarItem(placement: .topBarLeading) { account }
+                ToolbarItem(placement: .topBarLeading) { front }
                 ToolbarItem(placement: .primaryAction) { filters }
-                ToolbarItem(placement: .primaryAction) { star }
                 ToolbarItem(placement: .primaryAction) { add }
             }
         }
         #else
         content.toolbar {
-            ToolbarItem(placement: .navigation) { account }
+            ToolbarItem(placement: .navigation) { front }
             ToolbarItem(placement: .automatic) { filters }
-            ToolbarItem(placement: .automatic) { star }
             ToolbarItem(placement: .primaryAction) { add }
         }
         #endif

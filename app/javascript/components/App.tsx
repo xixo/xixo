@@ -1,10 +1,9 @@
-import { Button, Loader, Tooltip } from '@mantine/core'
+import { Button, Loader } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import type { Account } from '@masks/client'
 import { IconLink, IconSearch } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Link,
   Navigate,
   Route,
   Routes,
@@ -20,7 +19,6 @@ import { AddProvider, useAdd } from './Add'
 import { Audit } from './Audit'
 import { Catalog } from './Catalog'
 import { Connection } from './Connection'
-import { Face } from './Face'
 import { Fallen } from './Fallen'
 import { Front } from './Front'
 import { ItemDetail } from './ItemDetail'
@@ -177,30 +175,9 @@ function Shell({
   return (
     <div className="shell">
       <header className="shell-head">
-        <Link to="/" className="mark-link" aria-label="Catalog">
-          <Mark size={24} />
-          <span className="mark-word" aria-hidden="true">
-            xixo
-          </span>
-        </Link>
+        <Front account={account} who={who} />
 
         <Hunt />
-
-        <div className="head-end">
-          <Front />
-          <Tooltip label={who} openDelay={400}>
-            <Link
-              to="/settings"
-              className="head-icon head-face"
-              aria-label={`${who} — settings`}
-              aria-current={
-                location.pathname.startsWith('/settings') ? 'page' : undefined
-              }
-            >
-              <Face account={account} size={30} />
-            </Link>
-          </Tooltip>
-        </div>
       </header>
 
       <Connection />
