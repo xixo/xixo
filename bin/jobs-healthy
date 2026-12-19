@@ -5,6 +5,11 @@ require "pg"
 require "socket"
 require "yaml"
 
+module EmbeddedIssuer
+  def self.on? = false
+  def self.migrations = nil
+end
+
 QUIET = Integer(ENV.fetch("XIXO_WORKER_QUIET_SECONDS", "300"), 10)
 
 environment = ENV.fetch("RAILS_ENV", "development")
