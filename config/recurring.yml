@@ -119,8 +119,8 @@ shared: &shared
     schedule: every 10 minutes
 
   summarize_unsummarized:
-    class: SummarizeUnsummarizedJob
-    queue: analysis
+    class: SweepUnsummarizedJob
+    queue: sync
     schedule: every hour at minute 17
 
 development:

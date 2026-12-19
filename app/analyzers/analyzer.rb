@@ -28,6 +28,18 @@ module Analyzer
     raise Unanswered.new(e.message, kind: MODELS, machine: serving(resource))
   end
 
+  def self.answering?
+    inference = Resource.for_role(:smart)
+    return false if inference.nil? || inference.check_error.present?
+
+    on = serving(inference)
+    !on.is_a?(Resource::Machine) || on.connected?
+  end
+
+  def self.models_changed_at
+    all.map(&:summary_role).uniq.filter_map { |role| Resource.for_role(role)&.updated_at }.max
+  end
+
   def self.serving(resource)
     return nil if resource.nil?
 

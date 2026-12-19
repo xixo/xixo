@@ -112,6 +112,13 @@ class Reference < ApplicationRecord
 
   def analyzed!
     update!(analyzed_at: Time.current)
+    same_bytes.where(analyzed_at: nil).update_all(analyzed_at: analyzed_at, updated_at: analyzed_at)
+  end
+
+  def same_bytes
+    return Reference.none if digest.nil?
+
+    Reference.originals.where(feed_id: feed_id, digest: digest, prior_digest: nil).where.not(id: id)
   end
 
   def stale_against?(source)
