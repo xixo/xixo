@@ -22,6 +22,11 @@ shared: &shared
     queue: analysis
     schedule: every minute
 
+  place_staged:
+    class: PlaceStagedJob
+    queue: sync
+    schedule: every minute
+
   digest_references:
     class: DigestReferencesJob
     queue: sync

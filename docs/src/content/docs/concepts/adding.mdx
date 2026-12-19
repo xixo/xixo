@@ -77,18 +77,24 @@ A download keeps its final URL as its source. See
 
 ## Placement
 
-| Step | When | Goes to |
-| --- | --- | --- |
-| `return` | before the analyzer runs | the resource already holding this path, if it still accepts the file |
-| `upload` | before the analyzer runs | the resource the upload named, if it accepts the file |
-| `default` | before the analyzer runs | the place big files land, when the default storage is too small for the file |
-| `agent` | during the analysis | the resource the [agent](/concepts/agents/#the-agent) picks with `feed` and `do: "place"` |
-| `default` | after the agent | the default storage, then the place big files land, then the first candidate by key |
+xixo stores a staged file before it analyzes it. The first step that finds a place wins.
+
+| Step | Goes to |
+| --- | --- |
+| `return` | the resource already holding this path, if it still accepts the file |
+| `upload` | the resource the upload named, if it accepts the file |
+| `default` | the default storage, then the place big files land, then the first candidate by key |
+
+Every minute, xixo stores any file that is still staged, whatever the state of its analysis. A file
+whose storage is offline stays staged until the storage answers. Its analysis reads the staged copy.
+
+An agent with `xixo:catalog:write` can place a staged file itself with the `feed` tool and
+`do: "place"`. Its placement records the step `agent`.
 
 A candidate is an active storage resource that accepts the file's type and size, and that the person
 who added the file can see: one everyone shares, or a folder held for the operators of a machine the
 person operates. A folder a machine shares read-only is never chosen by default. With none, the
-analysis fails and the file stays staged.
+file stays staged and is still analyzed.
 
 The default storage caps the size it takes: the database holds files of up to 64 MB. An
 administrator names a storage resource as the place big files land with **Take big files** in its

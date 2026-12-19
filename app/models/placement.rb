@@ -18,6 +18,10 @@ class Placement
     @analysis = analysis || feed.analyses.open.last
   end
 
+  def now!
+    returned! || directed! || oversized! || settled!
+  end
+
   def returned!
     held = feed.references.originals.first
     return nil if held.nil? || !feed.staged?
@@ -63,15 +67,20 @@ class Placement
       raise Refused, "#{resource.key} does not accept a #{staged.mime} of #{staged.size} bytes"
     end
 
-    key = unclaimed(resource, staged.path)
-    locator = upload(resource, key, staged)
-    reference = recorded(resource, key, locator, staged)
+    alone do
+      staged = feed.reload.staged
+      next feed.references.originals.first if staged.nil?
 
-    noted(reference, reason: reason, by: by)
-    feed.upload.purge
-    feed.references.reset
+      key = unclaimed(resource, staged.path)
+      locator = upload(resource, key, staged)
+      reference = recorded(resource, key, locator, staged)
 
-    reference
+      noted(reference, reason: reason, by: by)
+      feed.upload.purge
+      feed.references.reset
+
+      reference
+    end
   end
 
   def candidates
@@ -79,6 +88,19 @@ class Placement
   end
 
   private
+
+    def alone
+      Feed.connection_pool.with_connection do |connection|
+        key = connection.quote("placement:#{feed.id}")
+        connection.select_value("SELECT pg_advisory_lock(hashtextextended(#{key}, 0))")
+
+        begin
+          yield
+        ensure
+          connection.select_value("SELECT pg_advisory_unlock(hashtextextended(#{key}, 0))")
+        end
+      end
+    end
 
     def settled_reason(chosen)
       return "default storage" if chosen.default_storage?

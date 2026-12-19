@@ -9,10 +9,10 @@ class QuickThumbnail
   end
 
   def self.render!(feed)
-    staged = feed.staged
-    return nil if staged.nil? || !wanted?(staged.mime, staged.size) || rendered?(feed)
+    held = feed.staged || feed.reference
+    return nil if held.nil? || !wanted?(held.mime, held.size) || rendered?(feed)
 
-    image = render(staged)
+    image = render(held)
     return nil if image.nil? || rendered?(feed)
 
     store = Resource.internal!(:derived)
@@ -27,12 +27,12 @@ class QuickThumbnail
     feed.references.in_role(Reference::THUMBNAIL).exists?
   end
 
-  def self.render(staged)
+  def self.render(held)
     require "vips"
     Vips.block_untrusted(true)
 
     edge = Setting.read("thumbnail_size", subject: nil).to_i
-    io = staged.download
+    io = held.download
     bytes = io.read(MOST_BYTES + 1)
     return nil if bytes.nil? || bytes.bytesize > MOST_BYTES
 

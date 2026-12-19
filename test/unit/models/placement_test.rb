@@ -71,6 +71,19 @@ class PlacementTest < ActiveSupport::TestCase
     end
   end
 
+  test "a file someone else stored in the meantime is not stored twice" do
+    Tenant.switch(@tenant) do
+      feed = staged("march.txt", "paid")
+      stale = Feed.find(feed.id)
+      stale.staged
+
+      stored = Placement.new(feed).now!
+
+      assert_equal stored, Placement.new(stale).place!(@archive, reason: "late")
+      assert_equal 1, feed.references.originals.count
+    end
+  end
+
   test "settling with nowhere to go says so and keeps the file staged" do
     Tenant.switch(@tenant) do
       feed = staged("march.txt", "paid")
@@ -119,7 +132,7 @@ class PlacementTest < ActiveSupport::TestCase
     end
   end
 
-  test "a file the default storage has room for waits for the analysis, then settles in default storage" do
+  test "a file the default storage has room for goes there, and not where big files go" do
     Tenant.switch(@tenant) do
       @archive.make_default_large_files!
       feed = staged("note.txt", "small")

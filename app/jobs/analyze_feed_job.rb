@@ -10,7 +10,7 @@ class AnalyzeFeedJob < ApplicationJob
     raise error
   end
 
-  discard_on(Analyzer::Failed, Placement::Nowhere) { |job, error| job.fail_analysis(error) }
+  discard_on(Analyzer::Failed) { |job, error| job.fail_analysis(error) }
   retry_on Resource::Failed, wait: :polynomially_longer, attempts: 5 do |job, error|
     job.fail_analysis(error)
   end
@@ -98,8 +98,7 @@ class AnalyzeFeedJob < ApplicationJob
   private
 
     def read(feed)
-      placement = Placement.new(feed, analysis: analysis)
-      placement.returned! || placement.directed! || placement.oversized!
+      stored(feed)
 
       unless feed.address?
         analyzer = Analyzer.for(feed, analysis: analysis)
@@ -118,12 +117,22 @@ class AnalyzeFeedJob < ApplicationJob
     end
 
     def agent_files?(feed)
-      feed.address? || feed.reload.staged?
+      feed.address? || first_read?(feed)
+    end
+
+    def first_read?(feed)
+      feed.analyses.exists?(cause: "upload") && !feed.analyses.exists?(status: "done")
+    end
+
+    def stored(feed)
+      Placement.new(feed, analysis: analysis).now!
+    rescue Placement::Nowhere, Placement::Refused, Resource::Failed, SystemCallError => e
+      analysis&.log_skip(Placement::STEP, "#{e.class}: #{e.message.truncate(200)}")
     end
 
     def file(feed)
       considered(feed) if agent_files?(feed)
-      Placement.new(feed, analysis: analysis).settled!
+      stored(feed)
 
       finish
 
@@ -364,8 +373,7 @@ class AnalyzeFeedJob < ApplicationJob
 
       return [ feed.schedule.prompt, searchable(feed) ].compact.join("\n\n") if feed.address? && feed.schedule
 
-      [ FILE_PROMPT, "It is feed #{feed.id}, called #{feed.title || feed.key}.", unplaced(feed) ]
-        .compact.join("\n\n")
+      [ FILE_PROMPT, "It is feed #{feed.id}, called #{feed.title || feed.key}." ].join("\n\n")
     end
 
     def searchable(feed)
@@ -376,24 +384,6 @@ class AnalyzeFeedJob < ApplicationJob
         Beyond the catalog you can look at the web. #{reach.told} Keep anything worth keeping: make a
         note with feed, do=create, type xixo:note and a title naming it, write what it is and its
         address with feed, do=note, and connect the note to feed #{feed.id} with connect.
-      TEXT
-    end
-
-    def unplaced(feed)
-      return nil unless feed.reload.staged?
-
-      offered = Placement.candidates(feed, by: analysis.grant).map do |resource|
-        "- `#{resource.key}`, #{resource.name}#{', the default' if resource.default_storage?}"
-      end
-
-      <<~TEXT
-        It has not been stored anywhere yet. Choose where it belongs with feed, do=place, passing
-        the key in backticks as resource and saying in one sentence why. These are the places that
-        accept it:
-
-        #{offered.join("\n")}
-
-        If none is clearly right, leave it; it goes to default storage.
       TEXT
     end
 

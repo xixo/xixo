@@ -107,10 +107,11 @@ class AnalyzeFeedJobTest < ActiveSupport::TestCase
     end
   end
 
-  test "a staged upload is read, then handed to the agent's lane to be placed" do
+  test "a staged upload is stored and read, then handed to the agent's lane to be tagged" do
     analysis = Tenant.switch(@tenant) do
       staged = Feed.create!(type: Feed::FILE, key: "plan.txt", title: "plan.txt")
       Staged.stage!(staged, path: "plan.txt", body: "a plan", mime: "text/plain")
+      Analysis.create!(feed: staged, cause: "upload", status: "failed")
       staged.analyze!(cause: "sync")
     end
 
@@ -120,7 +121,51 @@ class AnalyzeFeedJobTest < ActiveSupport::TestCase
 
     filing = enqueued_jobs.find { |job| job["job_class"] == "AnalyzeFeedJob" }
     assert_equal AnalyzeFeedJob::FILING, filing["arguments"].last
-    Tenant.switch(@tenant) { assert_equal "queued", analysis.reload.status }
+    Tenant.switch(@tenant) do
+      assert_equal "queued", analysis.reload.status
+      assert_not analysis.feed.reload.staged?
+      assert_equal "a plan", analysis.feed.reference.download.read
+    end
+  end
+
+  test "an upload is stored even when its analysis fails" do
+    analysis = Tenant.switch(@tenant) do
+      staged = Feed.create!(type: Feed::FILE, key: "plan.txt", title: "plan.txt")
+      Staged.stage!(staged, path: "plan.txt", body: "a plan", mime: "text/plain")
+      staged.analyze!(cause: "upload")
+    end
+    broken = Object.new
+    broken.define_singleton_method(:extract!) { raise Analyzer::Failed, "the model answered 500" }
+    broken.define_singleton_method(:close!) { nil }
+    original = Analyzer.method(:for)
+    Analyzer.define_singleton_method(:for) { |*, **| broken }
+
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal "failed", analysis.reload.status
+      assert_not analysis.feed.reload.staged?
+      assert_equal "a plan", analysis.feed.reference.download.read
+    end
+  ensure
+    Analyzer.define_singleton_method(:for, original) if original
+  end
+
+  test "an upload with nowhere to go is still read, and stays staged" do
+    analysis = Tenant.switch(@tenant) do
+      staged = Feed.create!(type: Feed::FILE, key: "plan.txt", title: "plan.txt")
+      Staged.stage!(staged, path: "plan.txt", body: "a plan", mime: "text/plain")
+      @storage.update!(archived_at: Time.current)
+      staged.analyze!(cause: "upload")
+    end
+
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal "done", analysis.reload.status
+      assert_equal "a plan", analysis.step_result("text")
+      assert analysis.feed.reload.staged?
+    end
   end
 
   test "a read whose analysis was cancelled hands nothing on" do
