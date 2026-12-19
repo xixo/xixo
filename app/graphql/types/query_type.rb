@@ -192,6 +192,29 @@ module Types
       Album.find(key, context[:grant])
     end
 
+    field :cast_links, [ Types::CastLinkType ], null: false, grants: "xixo:catalog:read",
+          description: "Links a speaker or a TV can open without signing in. Each opens one song or one cover, and " \
+                       "lasts six hours. xixo checks that the person who asked can still read the file every time " \
+                       "the link is opened. A path that is not a song or a cover they can read is left out." do
+      argument :paths, [ String ], required: true,
+               description: "The contentUrl of a song, the thumbnailUrl of an item, or the artUrl of an album. " \
+                            "Up to #{CastLink::MOST}."
+    end
+
+    def cast_links(paths:)
+      if paths.size > CastLink::MOST
+        raise GraphQL::ExecutionError, "Ask for #{CastLink::MOST} links or fewer at a time."
+      end
+
+      CastLink.for(paths, context[:grant]).tap do |links|
+        AuditEvent.record(
+          channel: "graphql", action: "cast_links", status: "ok", grant: context[:grant], context: Current.audit,
+          told: "made #{links.size} #{'link'.pluralize(links.size)} for a speaker",
+          arguments: { "paths" => links.map(&:path) }
+        )
+      end
+    end
+
     field :tracks, [ Types::TrackType ], null: false, grants: "xixo:catalog:read",
           description: "The tracks whose title, artist, or album holds every word of the query, by artist, then by album." do
       argument :query, String, required: true

@@ -7,8 +7,7 @@ public struct CastLink: Decodable, Sendable {
 }
 
 public struct CastLinksResult: Decodable, Sendable {
-    public struct Made: Decodable, Sendable { public let links: [CastLink] }
-    public let castLinks: Made
+    public let castLinks: [CastLink]
 }
 
 public struct PathsVariables: Encodable, Sendable {
@@ -19,6 +18,6 @@ public struct PathsVariables: Encodable, Sendable {
 
 extension Operations {
     public static let castLinks = Operation<PathsVariables, CastLinksResult>(name: "CastLinks", document: """
-    mutation CastLinks($paths: [String!]!) { castLinks(input: { paths: $paths }) { links { path url contentType } } }
+    query CastLinks($paths: [String!]!) { castLinks(paths: $paths) { path url contentType } }
     """)
 }

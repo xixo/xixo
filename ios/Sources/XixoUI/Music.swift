@@ -559,7 +559,7 @@ final class Music {
 
         do {
             let paths = Array(Set(wanted.flatMap { [$0.track.media.contentUrl, $0.track.thumbnail].compactMap { $0 } }))
-            let made = try await connection.run(Operations.castLinks, .init(paths: paths)).castLinks.links
+            let made = try await connection.run(Operations.castLinks, .init(paths: paths)).castLinks
             guard turn == mine, self.cast === cast else { return }
 
             let links = Dictionary(made.map { ($0.path, $0) }) { first, _ in first }

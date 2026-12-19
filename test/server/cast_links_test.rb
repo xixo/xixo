@@ -90,11 +90,11 @@ class CastLinksTest < ActionDispatch::IntegrationTest
 
     def link_to(reference) = links([ path(reference) ]).sole.fetch("url")
 
-    def links(paths) = ask(paths).dig("data", "castLinks", "links")
+    def links(paths) = ask(paths).dig("data", "castLinks")
 
     def ask(paths)
       post "/graphql", headers: host_for(@tenant).merge(bearer(@tenant, %w[xixo:catalog:read])), as: :json, params: {
-        query: "mutation($paths: [String!]!) { castLinks(input: { paths: $paths }) { links { path url contentType } } }",
+        query: "query($paths: [String!]!) { castLinks(paths: $paths) { path url contentType } }",
         variables: { paths: paths }
       }
       response.parsed_body
