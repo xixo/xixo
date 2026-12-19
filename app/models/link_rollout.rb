@@ -82,7 +82,9 @@ class LinkRollout < ApplicationRecord
 
   def advance!
     case phase
-    when "waiting_for_server" then start_first! if server_settled?
+    when "waiting_for_server"
+      wait_from_this_start!
+      start_first! if server_settled?
     when "first" then watch_first!
     when "everyone" then finish! if everyone_current?
     end
@@ -126,7 +128,12 @@ class LinkRollout < ApplicationRecord
 
   private
 
-    def server_settled? = Time.current - started_at >= SERVER_HEALTHY_FOR
+    def wait_from_this_start!
+      since = SchemaRelease.running_since
+      update!(started_at: since, phase_at: since) if since && since > started_at
+    end
+
+    def server_settled? = Time.current - started_at >= SERVER_HEALTHY_FOR && Health.serving?
 
     def start_first!
       picked = candidates.group_by { |machine| machine.machine["os"] }.slice(*PLATFORMS).transform_values do |machines|

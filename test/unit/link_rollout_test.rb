@@ -19,6 +19,9 @@ class LinkRolloutTest < ActiveSupport::TestCase
     File.write(File.join(@binaries, "release.json"), { "version" => SHIPPED, "serial" => 1234, "protocol" => 1, "files" => files }.to_json)
     File.write(File.join(@binaries, "release.sigstore.json"), "{}")
     ENV["XIXO_LINK_DIR"] = @binaries
+    forget_starts!
+    @health = Health.method(:checks)
+    healthy!
 
     @seasoned = linked("seasoned", "linux", updated: 3)
     @fresh = linked("fresh", "linux")
@@ -30,6 +33,9 @@ class LinkRolloutTest < ActiveSupport::TestCase
   teardown do
     ENV.delete("XIXO_LINK_DIR")
     FileUtils.rm_rf(@binaries)
+    forget_starts!
+    held = @health
+    Health.define_singleton_method(:checks) { held.call }
   end
 
   test "no machine is offered the release before the server has been healthy for 15 minutes, then one per platform goes first" do
@@ -49,6 +55,30 @@ class LinkRolloutTest < ActiveSupport::TestCase
     assert_equal [ @seasoned.key, @studio.key ], offered
     assert_equal "updating", switched { Resource::Machine.find(@seasoned.id).update_state }
     assert_equal "waiting", switched { Resource::Machine.find(@fresh.id).update_state }
+  end
+
+  test "no machine is offered the release while the server's search is down, however long it has run" do
+    tend!
+    healthy!(search: false)
+    travel 1.hour
+    assert_equal "waiting_for_server", tend!.phase
+    assert_equal [], offered
+
+    healthy!
+    assert_equal "first", tend!.phase
+  end
+
+  test "a build that went away and came back waits 15 minutes again" do
+    tend!
+    travel 1.day
+    SchemaRelease.record!
+
+    rollout = tend!
+    assert_equal "waiting_for_server", rollout.phase
+    assert_in_delta Time.current, rollout.started_at, 2
+
+    travel 16.minutes
+    assert_equal "first", tend!.phase
   end
 
   test "everyone follows once each first machine has been on the release for 30 minutes" do
@@ -154,6 +184,14 @@ class LinkRolloutTest < ActiveSupport::TestCase
         LinkRollout.tend!
         LinkRollout.current
       end
+    end
+
+    def healthy!(database: true, search: true)
+      Health.define_singleton_method(:checks) { { database: database, search: search, queue: true, worker: true } }
+    end
+
+    def forget_starts!
+      ActiveRecord::Base.connection.execute("DELETE FROM ar_internal_metadata WHERE key LIKE 'xixo_release:%'")
     end
 
     def offered

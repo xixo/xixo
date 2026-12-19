@@ -18,8 +18,16 @@ class SchemaReleaseTest < ActiveSupport::TestCase
     held = uncached { SchemaRelease.recorded }.sole
     assert_equal SchemaRelease.version, held.version
     assert_equal SchemaRelease.known.max, held.latest
-    assert_equal SchemaRelease.known.size, held.count
     assert_in_delta Time.current, Time.iso8601(held.at), 5
+  end
+
+  test "a build has run since its own last start, whatever other builds recorded" do
+    assert_nil uncached { SchemaRelease.running_since }
+
+    record("9.9.0", latest: 1, at: 1.minute.ago)
+    record(SchemaRelease.version, latest: 1, at: 1.hour.ago)
+
+    assert_in_delta 1.hour.ago, uncached { SchemaRelease.running_since }, 5
   end
 
   test "after a rollback the note says what the database holds from the newer build" do
@@ -52,6 +60,6 @@ class SchemaReleaseTest < ActiveSupport::TestCase
     def uncached(&) = ActiveRecord::Base.uncached(&)
 
     def record(version, latest:, at: Time.current)
-      ActiveRecord::Base.connection_pool.internal_metadata["xixo_release:#{version}"] = { latest: latest, count: 1, at: at.utc.iso8601 }.to_json
+      ActiveRecord::Base.connection_pool.internal_metadata["xixo_release:#{version}"] = { latest: latest, at: at.utc.iso8601 }.to_json
     end
 end

@@ -14,13 +14,10 @@ class UpdateCheck < ApplicationRecord
     end
 
     def due?
-      held = SchemaRelease.version
-      return false if held.blank? || current
+      return false if SchemaRelease.version.blank? || current
 
-      since = SchemaRelease.recorded.find { |release| release.version == held }&.at
-      since.present? && Time.iso8601(since) <= SETTLE.ago
-    rescue ArgumentError
-      false
+      since = SchemaRelease.running_since
+      since.present? && since <= SETTLE.ago
     end
 
     def run!

@@ -598,12 +598,12 @@ How the release of xixo link this xixo ships reaches the machines: the server fi
 | `firstHealthyFor` | `Int!` | How many seconds a first machine must stay connected before everyone follows. |
 | `firstMachines` | [`[LinkFirstMachine!]!`](#linkfirstmachine) | The machine that updates first on each platform, and when it arrived on the release. |
 | `heldReason` | `String` | Why the rollout stopped, when it is held. |
-| `phase` | `String!` | waiting_for_server, first, everyone, done, held, or paused. A rollout waits until the server has run the release for 15 minutes, updates one machine per platform and watches it for 30 minutes, then offers the release to every machine. It is held when a first machine rolls back. |
+| `phase` | `String!` | waiting_for_server, first, everyone, done, held, or paused. A rollout waits until the server has run the release for 15 minutes and its database and search answer, updates one machine per platform and watches it for 30 minutes, then offers the release to every machine. It is held when a first machine rolls back. |
 | `phaseAt` | `ISO8601DateTime!` | When the current phase began. |
 | `release` | `String!` | The SHA-256 of the release description, release.json. |
 | `serial` | `BigInt` | The release's serial, which only rises. |
 | `serverHealthyFor` | `Int!` | How many seconds the server runs a release before the first machine updates. |
-| `startedAt` | `ISO8601DateTime!` | When xixo first shipped this release. |
+| `startedAt` | `ISO8601DateTime!` | When the server began to run this release. A server that restarts before the first machine updates starts over. |
 | `version` | `String` | The version the release carries. |
 
 ### LinkUp
@@ -1066,7 +1066,7 @@ The build of xixo this server runs. Its operator chooses when it takes another. 
 | Field | Type | Description |
 | --- | --- | --- |
 | `checkedAfterUpdate` | [`UpdateCheck`](#updatecheck) | What xixo tried once the build it runs had run for five minutes. Empty until then. |
-| `migrationNote` | `String` | A sentence when the database holds migrations this build does not have, as it does after a rollback. |
+| `migrationNote` | `String` | A sentence when the database holds migrations this build does not have, as it does after a rollback. Always empty on a server with several tenants, whose administrators do not run it. |
 | `version` | `String` | The version this build names, such as 0.7.0+1a2b3c4. Empty in a build that carries no xixo link release. |
 
 ### SetDefaultInferencePayload

@@ -508,11 +508,12 @@ refuses anything older than what it was installed with.
 A failed update shows as a warning, and xixo link asks again six hours later.
 
 xixo rolls a release out in steps. The server runs it first, and once the
-server has run it for 15 minutes, one machine per platform updates. The
-rest are offered the release once that machine has stayed connected for 30
-minutes. When the first machine goes back to the release before, the rollout
-stops, and the line above the machine cards on **Resources** says why. A machine that was offline through
-all of this is offered the current release when it connects.
+server has run it for 15 minutes and its database and search answer, one
+machine per platform updates. The rest are offered the release once that
+machine has stayed connected for 30 minutes. When the first machine goes back
+to the release before, the rollout stops, and the line above the machine cards
+on **Resources** says why. A machine that was offline through all of this is
+offered the current release when it connects.
 
 Each build also speaks a protocol number, and xixo accepts the protocol it
 speaks and the one before it. When the server itself rolls back to a build that

@@ -7,6 +7,8 @@ module Health
       { database: database?, search: SearchIndex.healthy?, queue: queue?, worker: worker? }
     end
 
+    def serving? = checks.values_at(:database, :search).all?
+
     def quiet_worker
       Integer(ENV.fetch("XIXO_WORKER_QUIET_SECONDS", QUIET_WORKER), 10).seconds
     end

@@ -7,9 +7,11 @@ class ServerBuildTest < ActionDispatch::IntegrationTest
   setup do
     @tenant = Tenant.create!(subdomain: "build-#{SecureRandom.hex(4)}", name: "Build")
     connect!(@tenant)
+    @pinned = Rails.configuration.xixo.tenant
   end
 
   teardown do
+    Rails.configuration.xixo.tenant = @pinned
     ActiveRecord::Base.connection.execute("DELETE FROM schema_migrations WHERE version = '#{AHEAD}'")
   end
 
@@ -30,10 +32,20 @@ class ServerBuildTest < ActionDispatch::IntegrationTest
   test "a database migrated by a newer build is named" do
     ActiveRecord::Base.connection.execute("INSERT INTO schema_migrations (version) VALUES ('#{AHEAD}')")
 
+    Rails.configuration.xixo.tenant = @tenant.subdomain
     build = graphql(Grant::SCOPES, BUILD).dig("data", "serverBuild")
 
     assert_match(/\AThe database holds 1 migration from a newer build/, build["migrationNote"])
     assert_nil build["checkedAfterUpdate"]
+  end
+
+  test "on a server with several tenants, no tenant's administrator reads about the shared database" do
+    ActiveRecord::Base.connection.execute("INSERT INTO schema_migrations (version) VALUES ('#{AHEAD}')")
+
+    build = graphql(Grant::SCOPES, BUILD).dig("data", "serverBuild")
+
+    assert_equal SchemaRelease.version, build["version"]
+    assert_nil build["migrationNote"]
   end
 
   test "a member sees nothing" do

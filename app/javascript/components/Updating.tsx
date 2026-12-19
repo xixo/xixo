@@ -39,7 +39,7 @@ export function rolloutSaid(rollout: Rollout) {
 
   switch (rollout.phase) {
     case 'waiting_for_server':
-      return `The server has run ${version} for ${since(rollout.startedAt)}. The first machines update once it has run for ${minutes(rollout.serverHealthyFor)}.`
+      return `The server has run ${version} for ${since(rollout.startedAt)}. The first machines update once it has run for ${minutes(rollout.serverHealthyFor)} and its database and search answer.`
     case 'first':
       return rollout.firstMachines
         .map(({ os, resource, arrivedAt }) => {
