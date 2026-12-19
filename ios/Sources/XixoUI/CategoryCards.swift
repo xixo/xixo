@@ -14,6 +14,7 @@ enum CategoryCards {
         let name: String
         let count: Int
         var main = false
+        var featured = false
 
         var id: String {
             switch opens {
@@ -81,8 +82,8 @@ enum CategoryCards {
         let counted = Dictionary(families.map { ($0.key, $0.count) }, uniquingKeysWith: +)
         let typed = Dictionary(kinds.map { (Kind(type: $0.type), $0) }, uniquingKeysWith: { first, _ in first })
 
-        func family(_ key: String, main: Bool = false) -> Card? {
-            counted[key].flatMap { $0 > 0 ? Card(opens: .family([key]), name: Family.named(key), count: $0, main: main) : nil }
+        func family(_ key: String, main: Bool = false, featured: Bool = false) -> Card? {
+            counted[key].flatMap { $0 > 0 ? Card(opens: .family([key]), name: Family.named(key), count: $0, main: main, featured: featured) : nil }
         }
 
         func kind(_ kind: Kind, _ name: String, main: Bool = false) -> Card? {
@@ -91,11 +92,11 @@ enum CategoryCards {
 
         let documentCount = documents.reduce(0) { $0 + (counted[$1] ?? 0) }
         let main: [Card?] = [
-            todos.map { Card(opens: .todos, name: "To do", count: $0.open, main: true) },
-            family("image", main: true),
+            todos.map { Card(opens: .todos, name: "To do", count: $0.open, main: true, featured: true) },
+            albums > 0 ? Card(opens: .music, name: "Music", count: albums, main: true, featured: true) : nil,
+            family("image", main: true, featured: true),
             family("video", main: true),
             family("audio", main: true),
-            albums > 0 ? Card(opens: .music, name: "Music", count: albums, main: true) : nil,
             documentCount > 0 ? Card(opens: .family(documents), name: "Documents", count: documentCount, main: true) : nil,
             kind(.note, "Notes", main: true),
             kind(.address, "Links", main: true),

@@ -85,7 +85,11 @@ public struct XixoRoot: View {
         #endif
         #if os(iOS)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { lock.left() }
+            if phase == .background {
+                lock.left()
+                Music.shared.away()
+            }
+            if phase == .active { Music.shared.returned() }
             if phase == .active, case .signedIn = store.stage {
                 Task { Trace.log("syncPhone start"); await store.syncPhone(); Trace.log("syncPhone end") }
             }

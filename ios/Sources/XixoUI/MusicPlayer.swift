@@ -66,6 +66,7 @@ struct ToggleGlyph: View {
 struct MiniPlayer: View {
     let music: Music
     let open: () -> Void
+    let choose: () -> Void
 
     @State private var pulled: CGFloat = 0
 
@@ -79,7 +80,7 @@ struct MiniPlayer: View {
                             Text(track.title)
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
-                            if let line = music.failure ?? track.artist {
+                            if let line = music.failure ?? music.speaker?.name ?? track.artist {
                                 Text(line)
                                     .font(.footnote)
                                     .opacity(0.75)
@@ -96,7 +97,7 @@ struct MiniPlayer: View {
                 .accessibilityAction(named: "Stop") { music.stop() }
 
                 #if os(iOS)
-                RouteButton().frame(width: 36, height: 44)
+                SpeakerButton(music: music, size: 18, choose: choose).frame(width: 36, height: 44)
                 #endif
 
                 Button { music.toggle() } label: {
@@ -150,12 +151,16 @@ struct MiniPlayer: View {
 
 private struct PlayerBar: ViewModifier {
     @State private var open = false
+    @State private var choosing = false
 
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                MiniPlayer(music: Music.shared) { open = true }
+                MiniPlayer(music: Music.shared) { open = true } choose: { choosing = true }
             }
+            #if os(iOS)
+            .sheet(isPresented: $choosing) { SpeakersView(music: Music.shared) }
+            #endif
             .sheet(isPresented: $open) {
                 NowPlaying(music: Music.shared)
                     .presentationDragIndicator(.hidden)
@@ -241,6 +246,7 @@ struct NowPlaying: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var showingQueue = false
+    @State private var showingSpeakers = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -288,6 +294,9 @@ struct NowPlaying: View {
         }
         .environment(\.colorScheme, .dark)
         .sheet(isPresented: $showingQueue) { QueueView(music: music) }
+        #if os(iOS)
+        .sheet(isPresented: $showingSpeakers) { SpeakersView(music: music) }
+        #endif
         .onChange(of: music.track == nil) { _, gone in if gone { dismiss() } }
     }
 
@@ -359,7 +368,7 @@ struct NowPlaying: View {
     private var bottom: some View {
         HStack {
             #if os(iOS)
-            RouteButton().frame(width: 44, height: 44)
+            SpeakerButton(music: music, named: true) { showingSpeakers = true }.frame(minWidth: 44, minHeight: 44)
             #endif
             Spacer()
             if music.listed {
@@ -447,11 +456,115 @@ struct Cover: View {
 }
 
 #if os(iOS)
+struct SpeakerButton: View {
+    let music: Music
+    var size: CGFloat = 20
+    var named = false
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            HStack(spacing: 8) {
+                Image(systemName: "hifispeaker.and.homepod")
+                    .font(.system(size: size, weight: .semibold))
+                if named, let name = music.speaker?.name {
+                    Text(name).font(.footnote.weight(.semibold)).lineLimit(1)
+                }
+            }
+            .padding(.leading, named ? 10 : 0)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(music.speaker.map { "Playing on \($0.name)" } ?? "Choose a speaker")
+    }
+}
+
+struct SpeakersView: View {
+    let music: Music
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var nearby: [CastDevice] = []
+    @State private var looked = false
+
+    private var shown: [CastDevice] {
+        guard let speaker = music.speaker, !nearby.contains(where: { $0.id == speaker.id }) else { return nearby }
+        return [speaker] + nearby
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    row("This \(UIDevice.current.model)", "iphone", on: music.speaker == nil) { music.playHere() }
+                    ForEach(shown) { device in
+                        row(device.name, "tv.and.hifispeaker.fill", on: music.speaker?.id == device.id) { music.cast(to: device) }
+                    }
+                    if shown.isEmpty, !looked {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Looking for Chromecasts").foregroundStyle(.secondary)
+                        }
+                    }
+                    Label("AirPlay", systemImage: "airplay.audio")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay { RouteButton() }
+                } footer: {
+                    if shown.isEmpty, looked {
+                        Text("No Chromecast found. Check that your phone is on the same Wi-Fi, and that xixo is on under Settings, Privacy & Security, Local Network.")
+                    }
+                }
+                if music.speaker != nil {
+                    Section("Volume") {
+                        Slider(value: Binding(get: { music.volume }, set: { music.turn(volume: $0) }), in: 0...1) {
+                            Text("Volume")
+                        } minimumValueLabel: {
+                            Image(systemName: "speaker.fill")
+                        } maximumValueLabel: {
+                            Image(systemName: "speaker.wave.3.fill")
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Play on")
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .tint(.primary)
+        .presentationDetents([.medium, .large])
+        .task {
+            for await found in CastDevice.nearby() { nearby = found }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(6))
+            looked = true
+        }
+    }
+
+    private func row(_ name: String, _ symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            dismiss()
+        } label: {
+            HStack {
+                Label(name, systemImage: symbol).fontWeight(on ? .semibold : .regular)
+                Spacer()
+                if on { Image(systemName: "checkmark").fontWeight(.semibold) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 struct RouteButton: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.tintColor = .white
-        view.activeTintColor = .white
+        view.tintColor = .clear
+        view.activeTintColor = .clear
         return view
     }
 

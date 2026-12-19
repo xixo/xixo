@@ -57,6 +57,21 @@ final class Music {
     private var connection: Connection?
     private var turn = 0
 
+    private(set) var speaker: CastDevice?
+    private(set) var volume = 1.0
+    private var cast: CastSession?
+    private var castEvents: Task<Void, Never>?
+    private var castSession: String?
+    private var castPlaces: [String: Int] = [:]
+    private var castWhole = false
+    private var castClock: Task<Void, Never>?
+    private var castMark = (time: 0.0, at: Date())
+    private var castAway = false
+    private var castResume: (place: Int, time: Double)?
+    private var castTried = false
+    private var castDone = false
+    private static let castMost = 100
+
     var queue: [Track] { lined.items }
     var index: Int { lined.index }
     var hasNext: Bool { lined.next != nil }
@@ -70,11 +85,20 @@ final class Music {
     func shuffle() {
         lined.shuffle(!lined.shuffled)
         publish()
+        if cast != nil { recast() }
     }
 
     func repeatNext() {
         lined.repeats = lined.repeats.after
         publish()
+        if let cast {
+            if (lined.repeats == .all && !castWhole) || (lined.repeats == .off && castWhole && index > 0) {
+                recast()
+            } else {
+                let repeating = castRepeat
+                Task { await cast.repeats(repeating) }
+            }
+        }
     }
 
     func jump(to place: Int) {
@@ -87,11 +111,11 @@ final class Music {
 
     func play(_ tracks: [Track], at place: Int?, connection: Connection) async {
         guard !tracks.isEmpty, place.map(tracks.indices.contains) ?? true else { return }
-        if holds(tracks), player != nil, failure == nil, place.map({ tracks[$0] == track }) ?? true {
+        if holds(tracks), player != nil || cast != nil, failure == nil, place.map({ tracks[$0] == track }) ?? true {
             resume()
             return
         }
-        stop()
+        unload()
         lined.load(tracks, at: place)
         self.connection = connection
         await start(lined.index)
@@ -117,11 +141,17 @@ final class Music {
         let mine = turn
         let chosen = queue[place]
         let media = chosen.media
-        let thumbnail = chosen.thumbnail
         track = chosen
         loading = true
         prepareCommands()
         publish()
+        dress(chosen)
+
+        if speaker != nil {
+            time = resumed
+            await castFrom(place, at: resumed)
+            return
+        }
 
         do {
             let token = try await connection.bearer()
@@ -134,19 +164,6 @@ final class Music {
             player = made
             watch(made, item: item)
             made.play()
-
-            if let thumbnail {
-                art = Task { [weak self] in
-                    let found = try? await Images.shared.data(at: thumbnail, from: connection)
-                    guard let self, self.player === made else { return }
-                    self.artwork = found
-                    self.publish()
-                    if let found {
-                        let tone = await Task.detached { Tone(found) }.value
-                        if self.player === made { self.tone = tone }
-                    }
-                }
-            }
 
             while item.status == .unknown {
                 try? await Task.sleep(for: .milliseconds(150))
@@ -169,16 +186,42 @@ final class Music {
         }
     }
 
+    private func dress(_ chosen: Track) {
+        art?.cancel()
+        artwork = nil
+        tone = nil
+        guard let thumbnail = chosen.thumbnail, let connection else { return }
+        art = Task { [weak self] in
+            guard let found = try? await Images.shared.data(at: thumbnail, from: connection), !Task.isCancelled else { return }
+            self?.artwork = found
+            self?.publish()
+            let tone = await Task.detached { Tone(found) }.value
+            if !Task.isCancelled { self?.tone = tone }
+        }
+    }
+
     func toggle() {
         playing ? pause() : resume()
     }
 
     func pause() {
+        if let cast {
+            Task { await cast.pause() }
+            return
+        }
         player?.pause()
     }
 
     func resume() {
-        guard let player else { return }
+        if let cast, failure == nil, !castDone, !castPlaces.isEmpty {
+            Task { await cast.play() }
+            return
+        }
+        guard let player, failure == nil else {
+            let place = index, reached = time
+            if track != nil { Task { await start(place, from: reached) } }
+            return
+        }
         if duration > 0, time >= duration - 0.5 { player.seek(to: .zero) }
         listening()
         player.play()
@@ -204,6 +247,12 @@ final class Music {
     }
 
     func seek(to seconds: Double) {
+        if let cast {
+            time = seconds
+            castMark = (seconds, Date())
+            Task { await cast.seek(to: seconds) }
+            return
+        }
         guard let player else { return }
         time = seconds
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
@@ -220,6 +269,7 @@ final class Music {
         itemObserver = nil
         art?.cancel()
         art = nil
+        castClock?.cancel()
         ended?.cancel()
         ended = nil
         player = nil
@@ -233,6 +283,7 @@ final class Music {
     }
 
     func stop() {
+        leaveSpeaker()
         unload()
         track = nil
         lined.load([])
@@ -363,5 +414,201 @@ final class Music {
             return .success
         }
         #endif
+    }
+
+    private var castRepeat: CastRepeat {
+        switch lined.repeats {
+        case .off: .off
+        case .all: .all
+        case .one: .one
+        }
+    }
+
+    func cast(to device: CastDevice) {
+        guard device != speaker else { return }
+        let reached = time, place = index
+        leaveSpeaker()
+        unload()
+        time = reached
+        speaker = device
+        loading = track != nil
+        castResume = (place, reached)
+        join(device)
+    }
+
+    func playHere() {
+        guard speaker != nil else { return }
+        let reached = time, wasPlaying = playing, place = index
+        leaveSpeaker()
+        settle(place, at: reached)
+        if wasPlaying { Task { await start(place, from: reached) } }
+    }
+
+    func turn(volume level: Double) {
+        volume = level
+        if let cast { Task { await cast.volume(level) } }
+    }
+
+    func away() {
+        if cast != nil { castAway = true }
+    }
+
+    func returned() {
+        guard castAway, let speaker, let castSession else { return }
+        castAway = false
+        join(speaker, again: castSession)
+    }
+
+    private func join(_ device: CastDevice, again: String? = nil) {
+        castEvents?.cancel()
+        if let old = cast { Task { await old.close() } }
+        let made = CastSession(device.endpoint, rejoining: again)
+        cast = made
+        castEvents = Task { [weak self] in
+            await made.open()
+            for await event in made.events {
+                guard !Task.isCancelled, let self, self.cast === made else { return }
+                self.heard(event)
+            }
+        }
+    }
+
+    private func heard(_ event: CastEvent) {
+        switch event {
+        case .ready(let session):
+            castSession = session
+            guard let resumed = castResume else { return }
+            castResume = nil
+            if track != nil { Task { await start(resumed.place, from: resumed.time) } }
+        case .volume(let level):
+            volume = level
+        case .refused(let why):
+            loading = false
+            playing = false
+            failure = why
+        case .status(let status):
+            heard(status)
+        case .closed:
+            if castAway { return }
+            let name = speaker?.name ?? "the speaker"
+            let place = index, reached = time
+            let never = castSession == nil
+            if let castSession, !castTried, let speaker {
+                castTried = true
+                join(speaker, again: castSession)
+                return
+            }
+            leaveSpeaker()
+            settle(place, at: reached)
+            if never { failure = "xixo could not connect to \(name)." }
+        }
+    }
+
+    private func heard(_ status: CastStatus) {
+        castTried = false
+        guard let url = status.url, let place = castPlaces[url], queue.indices.contains(place) else { return }
+        if place != index {
+            lined.move(to: place)
+            track = queue[place]
+            duration = 0
+            dress(queue[place])
+        }
+        loading = status.state == .buffering || status.state == .loading
+        playing = status.state == .playing || loading
+        if let known = status.duration, known > 0 { duration = known }
+        if status.state == .idle {
+            if status.idleReason == "ERROR" { failure = "\(speaker?.name ?? "The speaker") could not play this song." }
+            if status.idleReason == "FINISHED" {
+                castDone = true
+                time = 0
+            }
+        } else {
+            castDone = false
+            failure = nil
+            time = status.time
+            castMark = (status.time, Date())
+        }
+        tick()
+        publish()
+    }
+
+    private func tick() {
+        castClock?.cancel()
+        guard playing, !loading else { return }
+        castClock = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled, let self else { return }
+                let now = self.castMark.time + Date().timeIntervalSince(self.castMark.at)
+                self.time = self.duration > 0 ? min(now, self.duration) : now
+            }
+        }
+    }
+
+    private func recast() {
+        let place = index, reached = time
+        Task { await castFrom(place, at: reached) }
+    }
+
+    private func castFrom(_ place: Int, at reached: Double) async {
+        guard let cast, castSession != nil, let connection else { return }
+        let mine = turn
+        castWhole = lined.repeats == .all
+        let places = Array((Array(place..<queue.count) + (castWhole ? Array(0..<place) : [])).prefix(Self.castMost))
+        let wanted = places.map { (place: $0, track: queue[$0]) }
+
+        do {
+            let paths = Array(Set(wanted.flatMap { [$0.track.media.contentUrl, $0.track.thumbnail].compactMap { $0 } }))
+            let made = try await connection.run(Operations.castLinks, .init(paths: paths)).castLinks.links
+            guard turn == mine, self.cast === cast else { return }
+
+            let links = Dictionary(made.map { ($0.path, $0) }) { first, _ in first }
+            guard let chosen = wanted.first, links[chosen.track.media.contentUrl] != nil else {
+                loading = false
+                failure = "xixo could not make a link to this song."
+                return
+            }
+            var found: [String: Int] = [:]
+            let songs = wanted.compactMap { wanted -> CastSong? in
+                guard let link = links[wanted.track.media.contentUrl] else { return nil }
+                let url = connection.url(at: link.url)
+                found[url.absoluteString] = wanted.place
+                return CastSong(url: url, contentType: link.contentType, title: wanted.track.title, artist: wanted.track.artist,
+                                album: wanted.track.album, cover: wanted.track.thumbnail.flatMap { links[$0] }.map { connection.url(at: $0.url) })
+            }
+            castPlaces = found
+            await cast.load(songs, from: reached, repeating: castRepeat)
+        } catch {
+            guard turn == mine else { return }
+            loading = false
+            failure = error.localizedDescription
+        }
+    }
+
+    private func settle(_ place: Int, at reached: Double) {
+        let known = duration
+        turn += 1
+        lined.move(to: place)
+        loading = false
+        playing = false
+        time = reached
+        duration = known
+        publish()
+    }
+
+    private func leaveSpeaker() {
+        castEvents?.cancel()
+        castEvents = nil
+        castClock?.cancel()
+        castClock = nil
+        if let old = cast { Task { await old.leave() } }
+        cast = nil
+        speaker = nil
+        castSession = nil
+        castPlaces = [:]
+        castAway = false
+        castTried = false
+        castDone = false
+        castResume = nil
     }
 }

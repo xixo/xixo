@@ -73,7 +73,7 @@ struct CatalogView: View {
                 }
             ))
             .sheet(isPresented: $showingFilters) {
-                FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick)
+                FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick, go: go)
             }
             .onSubmit(of: .search) {
                 if Prompt.reads(query) { askQuery() }
@@ -231,12 +231,12 @@ struct CatalogView: View {
         CategoryCards.cards(todos: todos, albums: albums.count, families: familyCounts, kinds: kinds)
     }
 
+    private func go(_ filter: Filter) {
+        query = ""
+        filters = [filter]
+    }
+
     private func pick(_ filter: Filter) {
-        if filter == .todos || filter == .music {
-            query = ""
-            filters = [filter]
-            return
-        }
         filters.removeAll { $0.group == filter.group || $0 == .todos || $0 == .music }
         filters.append(filter)
     }

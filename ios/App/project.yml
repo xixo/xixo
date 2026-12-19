@@ -72,6 +72,9 @@ targets:
         NSCameraUsageDescription: xixo uses the camera to scan documents into your catalog.
         NSPhotoLibraryUsageDescription: xixo reads the photos you pick, and syncs your library when you turn on photo sync.
         NSMicrophoneUsageDescription: xixo records voice memos into your catalog.
+        NSLocalNetworkUsageDescription: xixo looks for Chromecasts on your Wi-Fi so it can play your music on them.
+        NSBonjourServices:
+          - _googlecast._tcp
         NSFaceIDUsageDescription: xixo uses Face ID to unlock when you turn on its lock.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
