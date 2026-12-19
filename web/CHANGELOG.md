@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/xixo/xixo/compare/client-v0.18.0...client-v0.19.0) (2026-12-19)
+
+
+### Features
+
+* a podcast is found by its name, on the web and on the phone ([ff97ccb](https://github.com/xixo/xixo/commit/ff97ccb500bb4cc558935c4ff021d0026174abbe))
+
 ## [0.18.0](https://github.com/xixo/xixo/compare/client-v0.17.0...client-v0.18.0) (2026-12-19)
 
 
