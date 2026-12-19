@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.35.0](https://github.com/xixo/xixo/compare/server-v0.34.0...server-v0.35.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** the phone app reports its crashes and errors, and shows the Health page ([a2b5bec](https://github.com/xixo/xixo/commit/a2b5bec69d8848aaf7eb30d146658f2f3c527d1d)), refs [#91](https://github.com/xixo/xixo/issues/91) [#93](https://github.com/xixo/xixo/issues/93)
+* one Health page shows whether xixo works, what went wrong, and how it does over time ([1763b92](https://github.com/xixo/xixo/commit/1763b9247fe22a5796472ec05b65fad59116ffc4)), refs [#90](https://github.com/xixo/xixo/issues/90) [#92](https://github.com/xixo/xixo/issues/92)
+* **server:** the apps can report their errors, and xixo counts its own work each hour ([0f0ee65](https://github.com/xixo/xixo/commit/0f0ee659e40c663d177cd91d69c4dd7d043f299f)), refs [#88](https://github.com/xixo/xixo/issues/88) [#89](https://github.com/xixo/xixo/issues/89)
+
+
+### Fixes
+
+* **ios:** the player reaches the bottom of the screen on pages without the bottom bar ([9900a91](https://github.com/xixo/xixo/commit/9900a91ae1a8a6ae8432979763278f3210765470))
+
 ## [0.34.0](https://github.com/xixo/xixo/compare/server-v0.33.0...server-v0.34.0) (2026-12-19)
 
 
