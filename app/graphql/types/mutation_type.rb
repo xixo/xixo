@@ -47,6 +47,7 @@ module Types
     field :save_organizer, mutation: Mutations::SaveOrganizer, grants: "xixo:resources:command"
     field :remove_organizer, mutation: Mutations::RemoveOrganizer, grants: "xixo:resources:command"
     field :cancel_run, mutation: Mutations::CancelRun, grants: "xixo:catalog:write"
+    field :cast_links, mutation: Mutations::CastLinks, grants: "xixo:catalog:read"
     field :cancel_analysis, mutation: Mutations::CancelAnalysis, grants: "xixo:catalog:write"
     field :tag_feeds, mutation: Mutations::TagFeeds, grants: "xixo:catalog:write"
     field :save_feed, mutation: Mutations::SaveFeed, grants: "xixo:catalog:write"

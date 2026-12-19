@@ -13,6 +13,7 @@ xixo reads other people's files, fetches web pages, and gives text to models tha
 | A resource or a URL that points inside the network | Every address resolved, checked, and pinned | [Reaching addresses](#reaching-addresses) |
 | A page that attacks the browser rendering it | A locked-down Chrome behind a checking proxy | [Rendering pages](#rendering-pages) |
 | A stored file that runs script when opened | A sandbox, and downloads for anything active | [Serving files](#serving-files) |
+| A song link that leaves a speaker | One file per link, six hours, and access checked on every use | [Links for a speaker](#links-for-a-speaker) |
 | A path or id that reaches past what a resource was attached to | Every key cleaned and encoded | [Paths](#paths) |
 | A file built to break a parser | Parsers run in xixo link, away from the catalog | [Reading files](#reading-files) |
 | Text that gives a model instructions | Fenced prompts, narrow grants, and confined runs | [Models and prompt injection](#models-and-prompt-injection) |
@@ -161,6 +162,23 @@ Every page sends a `Content-Security-Policy`.
 | PDF | No sandbox, because Chrome's viewer refuses to start in one. |
 
 Active Storage's own routes are not drawn, so staged bytes are reached only through xixo.
+
+### Links for a speaker
+
+A Chromecast fetches each song itself and has no session. The phone app asks for links with
+`castLinks`, and `/cast?token=…` opens one without signing in.
+
+| Each link | |
+| --- | --- |
+| Opens | One song or one cover that the person can read. Any other file is refused a link. |
+| Lasts | Six hours. |
+| Is checked | On every request, against what the person can read then. |
+| Works on | The catalog that made it. |
+| Is signed with | A key derived from `SECRET_KEY_BASE`. The token is left out of the request log. |
+
+Signing out does not end a link before its six hours. The phone app talks to a Chromecast on the
+local network and does not check that the device is a genuine one, so cast only on a network you
+trust.
 
 ## Paths
 

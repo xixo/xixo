@@ -1,0 +1,67 @@
+class CastLink
+  LASTS = 6.hours
+  MOST = 200
+  REFERENCE = %r{\A/references/(\d{1,18})/content\z}
+  COVER = %r{\A/albums/([A-Za-z0-9_-]{1,128})/cover(?:\?v=\d+)?\z}
+
+  Listener = Data.define(:speaks_for)
+
+  attr_reader :path, :listener
+
+  def self.for(paths, grant)
+    paths.uniq.filter_map do |path|
+      link = new(path, Listener.new(speaks_for: grant.speaks_for))
+      link if link.opens?
+    end
+  end
+
+  def self.opened(token)
+    tenant, subject, path = verifier.verified(token.to_s)
+    return nil unless path && tenant == Current.tenant&.id
+
+    link = new(path, Listener.new(speaks_for: subject))
+    link if link.opens?
+  end
+
+  def self.verifier
+    Rails.application.message_verifier("cast")
+  end
+
+  def initialize(path, listener)
+    @path = path.to_s
+    @listener = listener
+  end
+
+  def opens?
+    reference.present? || cover.present?
+  end
+
+  def url
+    "/cast?token=#{CGI.escape(self.class.verifier.generate([ Current.tenant.id, listener.speaks_for, path ], expires_in: LASTS))}"
+  end
+
+  def content_type
+    reference ? reference.content_type : cover.cover_type
+  end
+
+  def reference
+    return @reference if defined?(@reference)
+
+    id = path[REFERENCE, 1]
+    held = Reference.reachable_by(listener).where(feed: Feed.readable_by(listener)).find_by(id: id) if id
+    @reference = held if held && (song?(held) || held.role == Reference::THUMBNAIL)
+  end
+
+  def cover
+    return @cover if defined?(@cover)
+
+    key = path[COVER, 1]
+    @cover = key && Album.cover(key, listener)
+  end
+
+  private
+
+    def song?(held)
+      held.role == Reference::ORIGINAL && MimeType.audio?(held.content_type)
+    end
+end
