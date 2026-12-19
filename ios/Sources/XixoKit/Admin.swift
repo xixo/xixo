@@ -254,19 +254,26 @@ extension Operations {
     """)
 
     static let settingFields = "key level value defaultValue allowed label note unit"
-    static let serverBuildFields = "version migrationNote checkedAfterUpdate { version finishedAt checks { key ok says } }"
 
     public struct SettingsResult: Decodable, Sendable {
         public let administrator: Bool
         public let settings: [Setting]
-        public let serverBuild: ServerBuild?
     }
 
     public static let settings = Operation<Empty, SettingsResult>(name: "SettingList", document: """
     query SettingList {
       administrator
       settings { \(settingFields) }
-      serverBuild { \(serverBuildFields) }
+    }
+    """)
+
+    public struct ServerBuildResult: Decodable, Sendable {
+        public let serverBuild: ServerBuild?
+    }
+
+    public static let serverBuild = Operation<Empty, ServerBuildResult>(name: "ServerBuild", document: """
+    query ServerBuild {
+      serverBuild { version migrationNote checkedAfterUpdate { version finishedAt checks { key ok says } } }
     }
     """)
 

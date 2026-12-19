@@ -112,7 +112,6 @@ struct ServerSettingsView: View {
         do {
             let result = try await connection.run(Operations.settings)
             settings = result.settings
-            build = result.serverBuild
             administrator = result.administrator
             failure = nil
         } catch is CancellationError {
@@ -120,6 +119,10 @@ struct ServerSettingsView: View {
             failure = store.failed(error)
         }
         loaded = true
+
+        if administrator {
+            build = try? await connection.run(Operations.serverBuild).serverBuild
+        }
     }
 }
 

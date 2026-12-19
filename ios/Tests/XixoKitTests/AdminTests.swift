@@ -79,6 +79,11 @@ import Masks
         #expect(read.checkedAfterUpdate?.failed.map(\.key) == ["storage"])
     }
 
+    @Test func theSettingsQueryAsksForNothingAboutTheBuild() {
+        #expect(!Operations.settings.document.contains("serverBuild"))
+        #expect(Operations.serverBuild.document.contains("serverBuild"))
+    }
+
     @Test func signInAsksForTheSettingsScopesTheResourceLeavesOut() {
         let resource = ResourceMetadata(resource: URL(string: "https://xixo.example.com/mcp")!,
                                         authorizationServers: [URL(string: "https://id.example.com")!],
