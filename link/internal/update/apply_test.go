@@ -479,4 +479,8 @@ func TestAShareRequestRewritesTheConfigAndTheUnitAndRestartsXixoLink(t *testing.
 	if err := Read(filepath.Join(held.requests, ShareFile), &written); err != nil || written.Folder != held.media || written.Writable || written.RequestedAt.IsZero() {
 		t.Fatalf("request %+v: %v", written, err)
 	}
+
+	if _, err := os.Stat(filepath.Join(held.requests, AskedFile)); err != nil {
+		t.Fatalf("a share request did not ring: %v", err)
+	}
 }

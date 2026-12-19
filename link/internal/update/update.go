@@ -98,6 +98,7 @@ type Result struct {
 
 const (
 	RequestFile = "update.json"
+	AskedFile   = "asked"
 	RunningFile = "running.json"
 	ResultFile  = "result.json"
 )

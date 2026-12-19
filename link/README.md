@@ -543,10 +543,11 @@ take one. Root never talks to the network, and the process with network access
 never has privileges. xixo link itself, which runs file readers on untrusted
 files, can only ask for a check:
 
-1. xixo link writes the request to `/run/xixo-link/update.json`.
-2. `xixo-link-update.path` sees it and starts `xixo-link-fetch.service`, which
-   runs `xixo-link fetch` as a dynamic user with network access and nothing
-   else. It downloads the release and its signature, checks them, downloads
+1. xixo link writes the request to `/run/xixo-link/update.json`, then writes
+   `/run/xixo-link/asked`.
+2. `xixo-link-update.path` sees `asked` change and starts
+   `xixo-link-fetch.service`, which runs `xixo-link fetch` as a dynamic user
+   with network access and nothing else. It downloads the release and its signature, checks them, downloads
    the binary and every unit, checks each against the release, and stages them
    under `/var/cache/xixo-link-update/staged/`. It records how the fetch went
    in `fetch.json`.

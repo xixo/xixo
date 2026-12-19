@@ -52,7 +52,11 @@ type ShareResult struct {
 func (r *Requester) Share(_ context.Context, asked Share) error {
 	asked.RequestedAt = time.Now().UTC()
 
-	return Write(filepath.Join(r.Dir, ShareFile), asked, 0o644)
+	if err := Write(filepath.Join(r.Dir, ShareFile), asked, 0o644); err != nil {
+		return err
+	}
+
+	return r.ring()
 }
 
 func (r *Requester) shareWarnings() []string {

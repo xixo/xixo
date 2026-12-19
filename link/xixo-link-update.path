@@ -3,8 +3,7 @@ Description=xixo link update requests
 Documentation=https://github.com/xixo/xixo/tree/main/link
 
 [Path]
-PathChanged=/run/xixo-link/update.json
-PathChanged=/run/xixo-link/share.json
+PathChanged=/run/xixo-link/asked
 Unit=xixo-link-fetch.service
 
 [Install]

@@ -178,6 +178,10 @@ func TestARequestIsMadeOnceUntilItIsRetried(t *testing.T) {
 		t.Fatalf("the request is mode %o", info.Mode().Perm())
 	}
 
+	if _, err := os.Stat(filepath.Join(dir, AskedFile)); err != nil {
+		t.Fatalf("a request did not ring: %v", err)
+	}
+
 	if len(asking.Warnings()) != 0 {
 		t.Fatalf("a request in flight warned: %v", asking.Warnings())
 	}
@@ -224,6 +228,28 @@ func TestACurrentLinkAsksForNothing(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(dir, RequestFile)); !os.IsNotExist(err) {
 		t.Fatalf("a current link made a request: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, AskedFile)); !os.IsNotExist(err) {
+		t.Fatalf("a current link rang: %v", err)
+	}
+}
+
+func TestTheUpdatePathWatchesOneFileTheLinkRings(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", UpdatePath))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	watched := []string{}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(line, "Path") {
+			watched = append(watched, line)
+		}
+	}
+
+	if len(watched) != 1 || watched[0] != "PathChanged=/run/xixo-link/"+AskedFile {
+		t.Fatalf("the unit watches %v", watched)
 	}
 }
 

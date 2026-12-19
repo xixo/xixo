@@ -162,9 +162,12 @@ func (r *Requester) Offer(_ context.Context, target Target) error {
 	book.lock.Lock()
 	defer book.lock.Unlock()
 
-	_, err := book.claim(r.Self, target)
+	asked, err := book.claim(r.Self, target)
+	if err != nil || !asked {
+		return err
+	}
 
-	return err
+	return r.ring()
 }
 
 func (r *Requester) Warnings() []string {
@@ -196,9 +199,16 @@ func (r *Requester) RollBack(_ context.Context, target Target) error {
 	book.lock.Lock()
 	defer book.lock.Unlock()
 
-	_, err := book.ask(r.Self, target, true)
+	asked, err := book.ask(r.Self, target, true)
+	if err != nil || !asked {
+		return err
+	}
 
-	return err
+	return r.ring()
+}
+
+func (r *Requester) ring() error {
+	return Write(filepath.Join(r.Dir, AskedFile), time.Now().UTC(), 0o644)
 }
 
 func (r *Requester) Report() Report {
