@@ -33,13 +33,6 @@ type Signer struct {
 	Workflows  []string
 }
 
-type Signed struct {
-	Repository string
-	Workflow   string
-	Commit     string
-	Ref        string
-}
-
 type Checker struct {
 	Trusted root.TrustedMaterial
 }
@@ -68,22 +61,22 @@ func (s Signer) san() string {
 		"(" + strings.Join(quoted, "|") + ")" + regexp.QuoteMeta("@"+Branch) + "$"
 }
 
-func (c *Checker) Check(raw []byte, digest string, signer Signer) (Signed, error) {
+func (c *Checker) Check(raw []byte, digest string, signer Signer) (string, error) {
 	if err := signer.Valid(); err != nil {
-		return Signed{}, err
+		return "", err
 	}
 
 	if !digestShape.MatchString(digest) {
-		return Signed{}, fmt.Errorf("%q is not a sha256 digest", digest)
+		return "", fmt.Errorf("%q is not a sha256 digest", digest)
 	}
 
 	if len(raw) > MostBundle {
-		return Signed{}, fmt.Errorf("%w: the bundle is larger than %d bytes", ErrUnsigned, MostBundle)
+		return "", fmt.Errorf("%w: the bundle is larger than %d bytes", ErrUnsigned, MostBundle)
 	}
 
 	held := &bundle.Bundle{}
 	if err := held.UnmarshalJSON(raw); err != nil {
-		return Signed{}, fmt.Errorf("%w: %v", ErrUnsigned, err)
+		return "", fmt.Errorf("%w: %v", ErrUnsigned, err)
 	}
 
 	verifier, err := sigstore.NewVerifier(c.Trusted,
@@ -91,12 +84,12 @@ func (c *Checker) Check(raw []byte, digest string, signer Signer) (Signed, error
 		sigstore.WithTransparencyLog(1),
 		sigstore.WithObserverTimestamps(1))
 	if err != nil {
-		return Signed{}, err
+		return "", err
 	}
 
 	identity, err := sigstore.NewShortCertificateIdentity(Issuer, "", "", signer.san())
 	if err != nil {
-		return Signed{}, err
+		return "", err
 	}
 
 	sum, _ := hex.DecodeString(strings.TrimPrefix(digest, "sha256:"))
@@ -105,19 +98,19 @@ func (c *Checker) Check(raw []byte, digest string, signer Signer) (Signed, error
 		sigstore.WithArtifactDigest("sha256", sum),
 		sigstore.WithCertificateIdentity(identity)))
 	if err != nil {
-		return Signed{}, fmt.Errorf("%w: %v", ErrUnsigned, err)
+		return "", fmt.Errorf("%w: %v", ErrUnsigned, err)
 	}
 
-	return signed(result, signer)
+	return commit(result, signer)
 }
 
-func signed(result *sigstore.VerificationResult, signer Signer) (Signed, error) {
+func commit(result *sigstore.VerificationResult, signer Signer) (string, error) {
 	if result.Statement == nil || result.Statement.GetPredicateType() != Provenance {
-		return Signed{}, fmt.Errorf("%w: the attestation is not SLSA provenance v1", ErrUnsigned)
+		return "", fmt.Errorf("%w: the attestation is not SLSA provenance v1", ErrUnsigned)
 	}
 
 	if result.Signature == nil || result.Signature.Certificate == nil {
-		return Signed{}, fmt.Errorf("%w: the attestation carries no certificate", ErrUnsigned)
+		return "", fmt.Errorf("%w: the attestation carries no certificate", ErrUnsigned)
 	}
 
 	held := result.Signature.Certificate
@@ -125,23 +118,20 @@ func signed(result *sigstore.VerificationResult, signer Signer) (Signed, error) 
 
 	switch {
 	case held.Issuer != Issuer:
-		return Signed{}, fmt.Errorf("%w: issued by %q", ErrUnsigned, held.Issuer)
+		return "", fmt.Errorf("%w: issued by %q", ErrUnsigned, held.Issuer)
 	case held.SourceRepositoryURI != source:
-		return Signed{}, fmt.Errorf("%w: built from %q, not %s", ErrUnsigned, held.SourceRepositoryURI, source)
+		return "", fmt.Errorf("%w: built from %q, not %s", ErrUnsigned, held.SourceRepositoryURI, source)
 	case held.SourceRepositoryRef != Branch:
-		return Signed{}, fmt.Errorf("%w: built from %q, not %s", ErrUnsigned, held.SourceRepositoryRef, Branch)
+		return "", fmt.Errorf("%w: built from %q, not %s", ErrUnsigned, held.SourceRepositoryRef, Branch)
 	case held.RunnerEnvironment != Hosted:
-		return Signed{}, fmt.Errorf("%w: built on a %q runner, not a GitHub-hosted one", ErrUnsigned, held.RunnerEnvironment)
+		return "", fmt.Errorf("%w: built on a %q runner, not a GitHub-hosted one", ErrUnsigned, held.RunnerEnvironment)
 	}
 
-	workflow := strings.TrimPrefix(held.BuildSignerURI, source+"/.github/workflows/")
-	workflow, _, _ = strings.Cut(workflow, "@")
-
-	return Signed{Repository: signer.Repository, Workflow: workflow, Commit: held.SourceRepositoryDigest, Ref: held.SourceRepositoryRef}, nil
+	return held.SourceRepositoryDigest, nil
 }
 
 func (c *Checker) Release(bundle, raw []byte, signer Signer) (release.Release, error) {
-	signed, err := c.Check(bundle, "sha256:"+release.Sum(raw), signer)
+	built, err := c.Check(bundle, "sha256:"+release.Sum(raw), signer)
 	if err != nil {
 		return release.Release{}, err
 	}
@@ -151,8 +141,8 @@ func (c *Checker) Release(bundle, raw []byte, signer Signer) (release.Release, e
 		return release.Release{}, fmt.Errorf("%w: %v", ErrUnsigned, err)
 	}
 
-	if held.Revision != signed.Commit {
-		return release.Release{}, fmt.Errorf("%w: the release names %s, and CI signed %s", ErrUnsigned, held.Revision, signed.Commit)
+	if held.Revision != built {
+		return release.Release{}, fmt.Errorf("%w: the release names %s, and CI signed %s", ErrUnsigned, held.Revision, built)
 	}
 
 	return held, nil

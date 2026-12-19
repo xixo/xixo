@@ -34,13 +34,13 @@ func bundled(t *testing.T) []byte {
 }
 
 func TestAnImageCIBuiltOnMainChecksOut(t *testing.T) {
-	signed, err := checker(t).Check(bundled(t), built, xixo)
+	commit, err := checker(t).Check(bundled(t), built, xixo)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if signed.Workflow != "ci.yml" || signed.Ref != Branch || len(signed.Commit) != 40 || signed.Repository != "xixo/xixo" {
-		t.Fatalf("signed %+v", signed)
+	if len(commit) != 40 {
+		t.Fatalf("commit %q", commit)
 	}
 }
 
