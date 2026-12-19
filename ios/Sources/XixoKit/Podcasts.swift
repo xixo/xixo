@@ -45,15 +45,14 @@ public struct Episode: Decodable, Identifiable, Hashable, Sendable {
     public let error: String?
     public let place: Double
     public let finished: Bool
+    public let playUrl: String
     public let audio: Audio?
 
     public var standing: State { State(rawValue: state) ?? .listed }
 
-    public var media: Media? {
-        audio.map {
-            Media(id: $0.id, contentUrl: $0.contentUrl, thumbnailUrl: nil, hiresUrl: nil,
-                  filename: $0.filename, contentType: $0.contentType, gone: false)
-        }
+    public var media: Media {
+        Media(id: "episode-\(id)", contentUrl: playUrl, thumbnailUrl: nil, hiresUrl: nil,
+              filename: audio?.filename ?? title, contentType: audio?.contentType ?? "audio/mpeg", gone: false)
     }
 
     public var listened: String? {
@@ -78,7 +77,7 @@ extension Operations {
 
     static let episode = """
     fragment EpisodeFields on Episode {
-      id podcastId title description publishedAt seconds state error place finished
+      id podcastId title description publishedAt seconds state error place finished playUrl
       audio { id filename contentType contentUrl }
     }
     """
@@ -160,6 +159,25 @@ extension Operations {
     public static let followPodcast = Operation<FollowVariables, FollowResult>(name: "FollowPodcast", document: """
     mutation FollowPodcast($address: String, $id: ID) {
       followPodcast(input: { address: $address, id: $id }) { podcast { ...PodcastFields } }
+    }
+    \(podcast)
+    """)
+
+    public struct AddressVariables: Encodable, Sendable {
+        public var address: String
+
+        public init(address: String) {
+            self.address = address
+        }
+    }
+
+    public struct OpenPodcastResult: Decodable, Sendable {
+        public let openPodcast: FollowResult.Held
+    }
+
+    public static let openPodcast = Operation<AddressVariables, OpenPodcastResult>(name: "OpenPodcast", document: """
+    mutation OpenPodcast($address: String!) {
+      openPodcast(input: { address: $address }) { podcast { ...PodcastFields } }
     }
     \(podcast)
     """)

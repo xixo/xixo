@@ -17,6 +17,8 @@ module Types
     field :error, String, description: "Why its audio could not be saved."
     field :feed_id, ID, description: "The catalog item that holds its audio."
     field :audio, Types::ReferenceType, description: "The file to play. Null until it is saved."
+    field :play_url, String, null: false,
+          description: "Where to play it from. xixo streams an episode from its show until the audio is saved."
     field :place, Float, null: false, description: "How many seconds in to start again."
     field :finished, Boolean, null: false
 
@@ -27,6 +29,12 @@ module Types
       originals = held&.references.to_a.select { |file| file.role == Reference::ORIGINAL && !hidden.include?(file.resource_id) }
 
       originals.find { |file| file.gone_at.nil? }
+    end
+
+    def play_url
+      held = audio
+
+      held ? "/references/#{held.id}/content" : "/episodes/#{object.id}/audio"
     end
 
     def place = listen ? listen.seconds : 0

@@ -4425,8 +4425,9 @@ a.tag:hover {
 
 .episode {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   gap: var(--s4);
+  max-width: 860px;
 }
 
 .episode-key {
@@ -4447,9 +4448,47 @@ a.tag:hover {
   background: var(--lifted);
 }
 
-.episode-key:disabled {
-  opacity: 0.4;
-  cursor: default;
+.episode-save {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--quick);
+}
+
+.episode-save:hover:enabled {
+  background: var(--raised);
+  color: var(--text);
+}
+
+:is(.episode-open, .found-open) {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.episode-open {
+  display: grid;
+  width: 100%;
+}
+
+.found-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s4);
 }
 
 .episode-key[data-on="true"] {
@@ -4476,20 +4515,14 @@ a.tag:hover {
   display: -webkit-box;
   overflow: hidden;
   margin-top: var(--s1);
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--muted);
-  font: inherit;
   font-size: var(--t-small);
-  text-align: left;
   overflow-wrap: anywhere;
-  cursor: pointer;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.episode-about[data-open="true"] {
+.episode-open[data-open="true"] .episode-about {
   display: block;
   white-space: pre-line;
 }

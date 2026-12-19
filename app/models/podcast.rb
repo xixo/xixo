@@ -2,6 +2,7 @@ class Podcast < ApplicationRecord
   include TenantScoped
 
   CHECKED_EVERY = 1.hour
+  LEFT_AFTER = 30.days
   SAVED_PER_CHECK = 5
   ART_EDGE = 800
   ART_BYTES = 15.megabytes
@@ -16,16 +17,22 @@ class Podcast < ApplicationRecord
 
   scope :listed, -> { select(column_names - %w[art]) }
   scope :followed, -> { where.not(followed_at: nil) }
+  scope :kept, -> { followed.or(where(id: Episode.saved.select(:podcast_id))).or(where(id: Episode.saving.select(:podcast_id))) }
+  scope :passed_by, -> { where.not(id: kept.select(:id)).where(checked_at: ..LEFT_AFTER.ago) }
   scope :due, -> { followed.where(next_check_at: ..Time.current) }
   scope :by_title, -> { order(Arel.sql("lower(podcasts.title)"), :id) }
 
   def self.follow!(address)
+    open!(address, following: true)
+  end
+
+  def self.open!(address, following: false)
     found = Source.at(address)
     tries = 0
 
     begin
       podcast = find_or_initialize_by(url_digest: digest(found.url))
-      podcast.followed_at ||= Time.current
+      podcast.followed_at ||= Time.current if following
       podcast.keep!(found)
       podcast
     rescue ActiveRecord::RecordNotUnique
@@ -58,6 +65,8 @@ class Podcast < ApplicationRecord
 
   def following? = followed_at.present?
 
+  def kept? = following? || episodes.saved.exists? || episodes.saving.exists?
+
   def follow!
     update!(followed_at: followed_at || Time.current)
     check!
@@ -65,8 +74,6 @@ class Podcast < ApplicationRecord
   end
 
   def unfollow!
-    return destroy! if episodes.saved.none? && episodes.saving.none?
-
     update!(followed_at: nil, next_check_at: nil, error: nil)
   end
 

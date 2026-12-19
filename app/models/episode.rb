@@ -70,7 +70,7 @@ class Episode < ApplicationRecord
 
     Tempfile.create([ "episode", ".audio" ], binmode: true) do |file|
       got = Download.into(file, audio_url, max_bytes: MOST_BYTES, within: WITHIN)
-      type = audio_type(got)
+      type = sound(got.content_type)
       landed = Intake.write!(path: path_for(type), body: file, mime: type, title: title)
 
       update!(feed: landed.feed, requested_at: nil, error: nil)
@@ -78,6 +78,15 @@ class Episode < ApplicationRecord
     end
 
     feed
+  end
+
+  def stream = Stream.new(self)
+
+  def sound(said)
+    raise Podcast::Source::Unreadable, "The address answered with something that is not audio." if said.to_s.start_with?("text/", "image/", "video/")
+
+    type = [ said, mime ].map(&:to_s).find { |named| MimeType.audio?(named) } || "audio/mpeg"
+    CastLink::SPOKEN.fetch(type, type)
   end
 
   private
@@ -90,16 +99,8 @@ class Episode < ApplicationRecord
       Rails.logger.warn("episode #{id} stays staged: #{e.class}: #{e.message.truncate(200)}")
     end
 
-    def audio_type(got)
-      said = got.content_type.to_s
-      return said if MimeType.audio?(said)
-      raise Podcast::Source::Unreadable, "The address answered with something that is not audio." if said.start_with?("text/", "image/", "video/")
-
-      mime.presence || "audio/mpeg"
-    end
-
     def path_for(type)
-      ending = MimeType::BY_EXTENSION.key(CastLink::SPOKEN.fetch(type, type)) || "mp3"
+      ending = MimeType::BY_EXTENSION.key(type) || "mp3"
       day = published_at&.strftime("%Y-%m-%d")
       name = [ day, title.parameterize.first(100).presence, id ].compact.join("-")
 

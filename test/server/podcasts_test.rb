@@ -7,11 +7,12 @@ class PodcastsTest < ActionDispatch::IntegrationTest
   SHOWS = "{ podcasts { id title author description website following error artUrl latestAt episodeCount } }".freeze
   SHOW = <<~GQL.freeze
     query($id: ID!, $saved: Boolean) {
-      podcast(id: $id) { title episodes(saved: $saved) { id title description state seconds place finished feedId audio { contentUrl contentType } } }
+      podcast(id: $id) { title episodes(saved: $saved) { id title description state seconds place finished feedId playUrl audio { contentUrl contentType } } }
     }
   GQL
   FOLLOW = "mutation($address: String!) { followPodcast(input: { address: $address }) { podcast { id title following } } }".freeze
   FIND = "query($term: String!) { foundPodcasts(term: $term) { title author address artUrl podcastId } }".freeze
+  OPEN = "mutation($address: String!) { openPodcast(input: { address: $address }) { podcast { id following } } }".freeze
   UNFOLLOW = "mutation($id: ID!) { unfollowPodcast(input: { id: $id }) { podcast { id following } } }".freeze
   SAVE = "mutation($id: ID!) { saveEpisode(input: { id: $id }) { episode { state } } }".freeze
   KEEP = <<~GQL.freeze
@@ -263,6 +264,107 @@ class PodcastsTest < ActionDispatch::IntegrationTest
     again = execute("mutation($id: ID!) { followPodcast(input: { id: $id }) { podcast { id following } } }", variables: { id: id })
     assert_equal({ "id" => id, "following" => true }, again.dig("data", "followPodcast", "podcast"))
     assert_equal id, follow!(publish(item("one")))
+  end
+
+  test "an episode streams through xixo in parts before it is saved" do
+    sound = Random.bytes(Episode::Stream::WINDOW + 5000)
+    id = follow!(publish(item("one")))
+    @web.serve_body("/real.mp3", sound, content_type: "audio/mpeg", ranges: true)
+    @web.serve_redirect("/audio/one.mp3", @web.url_for("/real.mp3"))
+    address = episodes_of(id).sole["playUrl"]
+
+    get address, headers: host
+    assert_response :unauthorized
+
+    get address, headers: host.merge(bearer, "HTTP_RANGE" => "bytes=0-")
+    assert_response :partial_content
+    assert_equal "bytes 0-#{Episode::Stream::WINDOW - 1}/#{sound.bytesize}", response.headers["Content-Range"]
+    assert_equal sound.byteslice(0, Episode::Stream::WINDOW), response.body.b
+    assert_equal "audio/mpeg", response.media_type
+
+    @web.serve_body("/audio/one.mp3", "", content_type: "text/html")
+    get address, headers: host.merge(bearer, "HTTP_RANGE" => "bytes=#{Episode::Stream::WINDOW}-")
+    assert_equal sound.byteslice(Episode::Stream::WINDOW..), response.body.b
+
+    get address, headers: host.merge(bearer, "HTTP_RANGE" => "bytes=0-#{sound.bytesize - 1}")
+    assert_equal "bytes 0-#{sound.bytesize - 1}/#{sound.bytesize}", response.headers["Content-Range"]
+    assert_equal sound, response.body.b
+
+    get address, headers: host.merge(bearer)
+    assert_response :success
+    assert_equal sound, response.body.b
+    assert_not_includes Rails.cache.read("episode_stream/#{Tenant.switch(@tenant) { Episode.sole.then { |one| "#{one.id}/#{Podcast.digest(one.audio_url)}" } }}"), "real.mp3"
+  end
+
+  test "a speaker streams an episode that is not saved from its link" do
+    id = follow!(publish(item("one")))
+    @web.serve_body("/audio/one.mp3", "0123456789", content_type: "audio/mpeg", ranges: true)
+    path = episodes_of(id).sole["playUrl"]
+    link = execute("query($paths: [String!]!) { castLinks(paths: $paths) { url contentType } }", variables: { paths: [ path, "/episodes/999999/audio" ] }).dig("data", "castLinks").sole
+
+    assert_equal "audio/mpeg", link["contentType"]
+    get link["url"], headers: host.merge("HTTP_RANGE" => "bytes=2-5")
+    assert_response :partial_content
+    assert_equal "2345", response.body
+  end
+
+  test "a stream follows a file that moved, and refuses one that changed, a page, and a private address" do
+    id = follow!(publish(item("one")))
+    address = episodes_of(id).sole["playUrl"]
+    ask = -> { get address, headers: host.merge(bearer, "HTTP_RANGE" => "bytes=0-99") }
+    point = ->(path) { @web.serve_redirect("/audio/one.mp3", @web.url_for(path)) }
+
+    @web.serve_body("/a.mp3", "a" * 5000, content_type: "audio/mpeg", ranges: true)
+    point.call("/a.mp3")
+    ask.call
+    assert_equal "a" * 100, response.body
+
+    @web.serve_raw("/a.mp3", "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
+    @web.serve_body("/b.mp3", "b" * 5000, content_type: "audio/mpeg", ranges: true)
+    point.call("/b.mp3")
+    ask.call
+    assert_equal "b" * 100, response.body
+
+    @web.serve_body("/b.mp3", "c" * 6000, content_type: "audio/mpeg", ranges: true)
+    ask.call
+    assert_response :bad_gateway
+    assert_nil response.headers["Content-Range"]
+    assert_not_includes response.body, "127.0.0.1"
+
+    Rails.cache.clear
+    @web.serve_body("/b.mp3", "<html>", content_type: "text/html", ranges: true)
+    ask.call
+    assert_response :bad_gateway
+
+    ENV.delete("XIXO_ALLOW_PRIVATE_FETCH")
+    @web.serve_body("/b.mp3", "b" * 5000, content_type: "audio/mpeg", ranges: true)
+    ask.call
+    assert_response :bad_gateway
+    assert_equal "That address is not a public one.", response.body
+  end
+
+  test "a show opens without being followed, and is forgotten when nobody comes back to it" do
+    opened = execute(OPEN, variables: { address: publish(item("one")) }).dig("data", "openPodcast", "podcast")
+    assert_equal false, opened["following"]
+    assert_equal "/episodes/#{Tenant.switch(@tenant) { Episode.sole.id }}/audio", episodes_of(opened["id"]).sole["playUrl"]
+    assert_empty execute(SHOWS).dig("data", "podcasts")
+
+    CheckPodcastsJob.perform_now
+    Tenant.switch(@tenant) { assert_equal 1, Podcast.count }
+
+    travel 31.days
+    CheckPodcastsJob.perform_now
+    Tenant.switch(@tenant) { assert_equal 0, Podcast.count }
+  end
+
+  test "following an opened show keeps it, and its place" do
+    address = publish(item("one"))
+    id = execute(OPEN, variables: { address: address }).dig("data", "openPodcast", "podcast", "id")
+    kept(episodes_of(id).sole["id"], 40)
+
+    assert_equal id, follow!(address)
+    assert_equal 40.0, episodes_of(id).sole["place"]
+    assert_equal [ true ], execute(SHOWS).dig("data", "podcasts").pluck("following")
   end
 
   test "deleting the saved item lists the episode again" do

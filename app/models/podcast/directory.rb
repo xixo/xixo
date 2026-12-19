@@ -18,7 +18,7 @@ class Podcast
         return [] if said.empty?
 
         listed = Rails.cache.fetch("podcast_directory/#{Podcast.digest(said.downcase)}", expires_in: KEPT_FOR) { asked(said) }
-        held = Podcast.where(url_digest: listed.map { |show| Podcast.digest(show[:address]) }).pluck(:url_digest, :id).to_h
+        held = Podcast.kept.where(url_digest: listed.map { |show| Podcast.digest(show[:address]) }).pluck(:url_digest, :id).to_h
 
         listed.map do |show|
           Show.new(title: show[:title], author: show[:author], address: show[:address],

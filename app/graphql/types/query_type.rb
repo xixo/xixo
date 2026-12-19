@@ -207,7 +207,7 @@ module Types
           description: "The shows this xixo follows, and the ones with saved episodes, by title."
 
     def podcasts
-      Podcast.listed.by_title
+      Podcast.kept.listed.by_title
     end
 
     field :podcast, Types::PodcastType, grants: "xixo:catalog:read" do

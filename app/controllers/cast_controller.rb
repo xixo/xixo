@@ -8,7 +8,10 @@ class CastController < ActionController::Base
 
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
-    link.reference ? play(link) : draw(link.cover)
+    if link.reference then play(link)
+    elsif link.episode then stream(link.episode)
+    else draw(link.cover)
+    end
   rescue Resource::Failed => e
     render plain: Redaction.scrub(e.message), status: :bad_gateway
   end

@@ -234,7 +234,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setPlaying(false)
       setFailure(
         currentOf(held.current)?.episode
-          ? 'This episode cannot be played here.'
+          ? 'This episode cannot be played right now. Save it, or try again later.'
           : 'This song cannot be played here.',
       )
     }

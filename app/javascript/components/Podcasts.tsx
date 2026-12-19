@@ -14,6 +14,7 @@ import {
   type EpisodeFieldsFragment,
   FollowPodcastDocument,
   FoundPodcastsDocument,
+  OpenPodcastDocument,
   type PodcastCardFragment,
   PodcastDocument,
   PodcastsDocument,
@@ -45,7 +46,9 @@ export function Podcasts() {
     FollowPodcastDocument,
     'That show could not be followed.',
   )
+  const open = useAloud(OpenPodcastDocument, 'That show could not be opened.')
   const [asked, setAsked] = useState<string | null>(null)
+  const [opening, setOpening] = useState<string | null>(null)
 
   const all = data?.podcasts ?? []
   const shows = link ? all : named(all, wanted)
@@ -62,6 +65,14 @@ export function Podcasts() {
     const answer = await follow.execute({ address })
     setAsked(null)
     const id = answer?.followPodcast?.podcast.id
+    if (id) navigate(`/podcasts/${id}`)
+  }
+
+  const look = async (address: string) => {
+    setOpening(address)
+    const answer = await open.execute({ address })
+    setOpening(null)
+    const id = answer?.openPodcast?.podcast.id
     if (id) navigate(`/podcasts/${id}`)
   }
 
@@ -121,7 +132,7 @@ export function Podcasts() {
 
       {searching && (
         <section>
-          <h2 className="music-heading">Apple Podcasts</h2>
+          <h2 className="music-heading">Shows</h2>
           {found.error && settled && (
             <Failed error={found.error} retry={found.refetch} />
           )}
@@ -138,25 +149,32 @@ export function Podcasts() {
           <ul className="found-shows">
             {results.map((show) => (
               <li key={show.address}>
-                <Art
-                  url={show.artUrl ?? null}
-                  size={56}
-                  blank={IconMicrophone}
-                />
-                <div className="found-names">
-                  <span className="episode-title">{show.title}</span>
-                  <span className="song-by">{show.author}</span>
-                </div>
-                {show.podcastId ? (
-                  <Button
-                    variant="default"
-                    component={Link}
-                    to={`/podcasts/${show.podcastId}`}
-                    aria-label={`Open ${show.title}`}
-                  >
-                    Open
-                  </Button>
-                ) : (
+                <button
+                  type="button"
+                  className="found-open"
+                  aria-label={`Open ${show.title}`}
+                  aria-busy={opening === show.address}
+                  disabled={open.loading}
+                  onClick={() =>
+                    show.podcastId
+                      ? navigate(`/podcasts/${show.podcastId}`)
+                      : look(show.address)
+                  }
+                >
+                  <Art
+                    url={show.artUrl ?? null}
+                    size={56}
+                    blank={IconMicrophone}
+                  />
+                  <span className="found-names">
+                    <span className="episode-title">{show.title}</span>
+                    <span className="song-by">{show.author}</span>
+                  </span>
+                  {opening === show.address && (
+                    <Loader size={16} color="var(--accent)" />
+                  )}
+                </button>
+                {!show.podcastId && (
                   <Button
                     variant="default"
                     loading={asked === show.address}
@@ -338,82 +356,87 @@ function EpisodeRow({
 
   return (
     <li className="episode">
-      <EpisodeKey episode={episode} show={show} onChanged={onChanged} />
+      <PlayKey episode={episode} show={show} />
       <div className="episode-body">
-        <span className="episode-title">{episode.title}</span>
-        <span className="song-by">{about.filter(Boolean).join(' · ')}</span>
+        <button
+          type="button"
+          className="episode-open"
+          data-open={open}
+          aria-expanded={open}
+          onClick={() => setOpen((was) => !was)}
+        >
+          <span className="episode-title">{episode.title}</span>
+          <span className="song-by">{about.filter(Boolean).join(' · ')}</span>
+          {episode.description && (
+            <span className="episode-about">{episode.description}</span>
+          )}
+        </button>
         {episode.state === 'failed' && (
           <span className="episode-error">
             This episode was not saved. {episode.error}
           </span>
         )}
-        {episode.description && (
-          <button
-            type="button"
-            className="episode-about"
-            data-open={open}
-            aria-expanded={open}
-            onClick={() => setOpen((was) => !was)}
-          >
-            {episode.description}
-          </button>
-        )}
       </div>
+      <SaveKey episode={episode} onChanged={onChanged} />
     </li>
   )
 }
 
-function EpisodeKey({
+function PlayKey({
   episode,
   show,
-  onChanged,
 }: {
   episode: EpisodeFieldsFragment
   show: PodcastCardFragment
-  onChanged: () => void
 }) {
   const player = usePlayer()
-  const save = useAloud(SaveEpisodeDocument, 'That episode could not be saved.')
   const track = playableEpisode(episode, show)
-
-  if (track) {
-    const here = player.track?.id === track.id
-    const playing = here && player.playing
-
-    return (
-      <button
-        type="button"
-        className="episode-key"
-        data-on={here}
-        aria-label={`${playing ? 'Pause' : 'Play'} ${episode.title}`}
-        onClick={() => (here ? player.toggle() : player.play([track], 0))}
-      >
-        {playing ? (
-          <IconPlayerPauseFilled size={18} />
-        ) : (
-          <IconPlayerPlayFilled size={18} />
-        )}
-      </button>
-    )
-  }
-
-  if (save.loading || episode.state === 'saving') {
-    return (
-      <span className="episode-key" role="status" aria-label="Saving">
-        <Loader size={16} color="var(--accent)" />
-      </span>
-    )
-  }
-
-  const failed = episode.state === 'failed'
-  const gone = episode.state === 'saved'
+  const here = player.track?.id === track.id
+  const playing = here && player.playing
 
   return (
     <button
       type="button"
       className="episode-key"
-      disabled={gone}
-      title={gone ? 'This file is not available right now.' : 'Save episode'}
+      data-on={here}
+      aria-label={`${playing ? 'Pause' : 'Play'} ${episode.title}`}
+      onClick={() => (here ? player.toggle() : player.play([track], 0))}
+    >
+      {playing ? (
+        <IconPlayerPauseFilled size={18} />
+      ) : (
+        <IconPlayerPlayFilled size={18} />
+      )}
+    </button>
+  )
+}
+
+function SaveKey({
+  episode,
+  onChanged,
+}: {
+  episode: EpisodeFieldsFragment
+  onChanged: () => void
+}) {
+  const save = useAloud(SaveEpisodeDocument, 'That episode could not be saved.')
+
+  if (save.loading || episode.state === 'saving') {
+    return (
+      <span className="episode-save" role="status" aria-label="Saving">
+        <Loader size={16} color="var(--accent)" />
+      </span>
+    )
+  }
+
+  if (episode.state === 'saved') return null
+
+  const failed = episode.state === 'failed'
+
+  return (
+    <button
+      type="button"
+      className="episode-save"
+      title="Save episode"
       aria-label={`${failed ? 'Try again to save' : 'Save'} ${episode.title}`}
       onClick={async () => {
         await save.execute({ id: episode.id })

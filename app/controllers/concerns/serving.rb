@@ -31,7 +31,7 @@ module Serving
 
   private
 
-    def serve(type, filename, size)
+    def serve(type, filename, size, most: nil)
       kind = Rack::MediaType.type(type).to_s
 
       response.headers["Content-Type"] = type
@@ -52,6 +52,7 @@ module Serving
       end
 
       if span
+        span = span.begin..[ span.end, span.begin + most - 1 ].min if most
         response.status = :partial_content
         response.headers["Content-Range"] = "bytes #{span.begin}-#{span.end}/#{size}"
         response.headers["Content-Length"] = span.size.to_s
@@ -60,6 +61,19 @@ module Serving
       end
 
       self.response_body = yield(span)
+    end
+
+    def stream(episode)
+      held = episode.stream
+
+      open_ended = request.headers["Range"].to_s.strip.end_with?("-")
+
+      serve(held.content_type, held.filename, held.size, most: (Episode::Stream::WINDOW if open_ended)) do |span|
+        held.windows(span || (0..(held.size - 1)))
+      end
+    rescue Download::Failed, Podcast::Source::Unreadable => e
+      %w[Content-Length Content-Range Content-Disposition].each { |name| response.headers.delete(name) }
+      render plain: Podcast.told(e), status: :bad_gateway
     end
 
     def inline?(kind)

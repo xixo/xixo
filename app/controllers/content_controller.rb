@@ -32,6 +32,13 @@ class ContentController < ApplicationController
     draw held.cover, held.cover_type
   end
 
+  def episode_audio
+    episode = Episode.find_by(id: params[:id]) or return head :not_found
+
+    response.headers["Cache-Control"] = "private, no-store"
+    stream episode
+  end
+
   def podcast_cover
     held = Podcast.cover(params[:id]) or return head :not_found
 

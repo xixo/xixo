@@ -21,19 +21,19 @@ import Testing
 
     @Test func aSavedEpisodePlaysItsFile() throws {
         let held = try episode("""
-        "seconds":3600,"state":"saved","place":600,"finished":false,
+        "seconds":3600,"state":"saved","place":600,"finished":false,"playUrl":"/references/2/content",
         "audio":{"id":"2","filename":"a.mp3","contentType":"audio/mpeg","contentUrl":"/references/2/content"}
         """)
 
         #expect(held.standing == .saved)
-        #expect(held.media?.contentUrl == "/references/2/content")
+        #expect(held.media.contentUrl == "/references/2/content")
         #expect(held.listened == "50 min left")
     }
 
-    @Test func anEpisodeThatIsNotSavedHasNothingToPlay() throws {
-        let held = try episode(#""seconds":3900,"state":"listed","place":0,"finished":false,"audio":null"#)
+    @Test func anEpisodeThatIsNotSavedStreams() throws {
+        let held = try episode(#""seconds":3900,"state":"listed","place":0,"finished":false,"playUrl":"/episodes/1/audio","audio":null"#)
 
-        #expect(held.media == nil)
+        #expect(held.media.contentUrl == "/episodes/1/audio")
         #expect(held.listened == "1 hr 5 min")
     }
 
@@ -49,9 +49,9 @@ import Testing
     }
 
     @Test func progressReadsPlainly() throws {
-        #expect(try episode(#""seconds":60,"state":"saved","place":0,"finished":true,"audio":null"#).listened == "Finished")
-        #expect(try episode(#""seconds":null,"state":"saved","place":120,"finished":false,"audio":null"#).listened == "2 min in")
-        #expect(try episode(#""seconds":null,"state":"new","place":0,"finished":false,"audio":null"#).standing == .listed)
+        #expect(try episode(#""seconds":60,"state":"saved","place":0,"finished":true,"playUrl":"/episodes/1/audio","audio":null"#).listened == "Finished")
+        #expect(try episode(#""seconds":null,"state":"saved","place":120,"finished":false,"playUrl":"/episodes/1/audio","audio":null"#).listened == "2 min in")
+        #expect(try episode(#""seconds":null,"state":"new","place":0,"finished":false,"playUrl":"/episodes/1/audio","audio":null"#).standing == .listed)
         #expect(Episode.spoken(20) == "1 min")
         #expect(Episode.spoken(7200) == "2 hr")
     }

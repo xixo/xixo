@@ -55,9 +55,7 @@ export function nextSpeed(now: number): number {
 export function playableEpisode(
   episode: EpisodeFieldsFragment,
   podcast: PodcastCardFragment,
-): Playable | null {
-  if (!episode.audio) return null
-
+): Playable {
   return {
     id: `episode-${episode.id}`,
     title: episode.title,
@@ -65,7 +63,7 @@ export function playableEpisode(
     album: null,
     albumKey: null,
     art: podcast.artUrl ?? null,
-    url: episode.audio.contentUrl,
+    url: episode.playUrl,
     episode: {
       id: episode.id,
       podcastId: podcast.id,

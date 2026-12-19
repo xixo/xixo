@@ -13,6 +13,7 @@ struct PodcastsView: View {
     @State private var foundFor: String?
     @State private var silent: String?
     @State private var asked: String?
+    @State private var opening: String?
     @State private var failure: String?
     @State private var refused: String?
     @State private var opened: Podcast?
@@ -44,9 +45,7 @@ struct PodcastsView: View {
                 if searching {
                     if !shown.isEmpty { heading("Your shows") }
                     ForEach(shown) { show in
-                        line(show.title, by: show.author, art: show.artUrl) {
-                            pill("Open") { opened = show }.accessibilityLabel("Open \(show.title)")
-                        }
+                        line(show.title, by: show.author, art: show.artUrl, open: { opened = show }) {}
                     }
                     results
                 } else {
@@ -64,7 +63,7 @@ struct PodcastsView: View {
         .overlay {
             if !loaded, !searching { ProgressView() }
         }
-        .alert("That show could not be followed", isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } }), presenting: refused) { _ in
+        .alert("That show could not be opened", isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } }), presenting: refused) { _ in
             Button("OK") {}
         } message: { reason in
             Text(reason)
@@ -89,13 +88,18 @@ struct PodcastsView: View {
         HStack(spacing: 12) {
             Text(said).font(.subheadline).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
+            if opening == said {
+                ProgressView().frame(width: 72, height: 36)
+            } else {
+                pill("Open") { Task { await open(said) } }
+            }
             follow(said, name: "this link")
         }
     }
 
     @ViewBuilder
     private var results: some View {
-        heading("Apple Podcasts")
+        heading("Shows")
         if foundFor != said {
             ProgressView().frame(maxWidth: .infinity)
         } else if let silent {
@@ -104,28 +108,36 @@ struct PodcastsView: View {
             note(found.isEmpty ? "No show matches that." : "No other show matches that.")
         } else {
             ForEach(elsewhere) { show in
-                line(show.title, by: show.author, art: show.artUrl) {
-                    if let held = shows.first(where: { $0.id == show.podcastId }) {
-                        pill("Open") { opened = held }.accessibilityLabel("Open \(show.title)")
-                    } else {
-                        follow(show.address, name: show.title)
-                    }
+                let held = shows.first { $0.id == show.podcastId }
+                line(show.title, by: show.author, art: show.artUrl, busy: opening == show.address) {
+                    if let held { opened = held } else { Task { await open(show.address) } }
+                } action: {
+                    if held == nil { follow(show.address, name: show.title) }
                 }
             }
         }
     }
 
-    private func line(_ title: String, by author: String?, art: String?, @ViewBuilder action: () -> some View) -> some View {
+    private func line(_ title: String, by author: String?, art: String?, busy: Bool = false, open: @escaping () -> Void,
+                      @ViewBuilder action: () -> some View) -> some View {
         HStack(spacing: 12) {
-            AlbumCover(path: art, connection: connection, glyph: 22, symbol: "mic")
-                .frame(width: 56, height: 56)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.semibold)).lineLimit(2)
-                if let author {
-                    Text(author).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    AlbumCover(path: art, connection: connection, glyph: 22, symbol: "mic")
+                        .frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.body.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                        if let author {
+                            Text(author).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if busy { ProgressView() }
                 }
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open \(title)")
             action()
         }
     }
@@ -206,6 +218,17 @@ struct PodcastsView: View {
         defer { asked = nil }
         do {
             opened = try await connection.run(Operations.followPodcast, .init(address: address)).followPodcast.podcast
+        } catch {
+            refused = error.localizedDescription
+        }
+    }
+
+    private func open(_ address: String) async {
+        guard opening == nil else { return }
+        opening = address
+        defer { opening = nil }
+        do {
+            opened = try await connection.run(Operations.openPodcast, .init(address: address)).openPodcast.podcast
         } catch {
             refused = error.localizedDescription
         }
@@ -377,40 +400,49 @@ struct PodcastView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .lineLimit(wide ? nil : 2)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if wide { opened.remove(episode.id) } else { opened.insert(episode.id) } }
-                        .accessibilityAddTraits(.isButton)
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { if wide { opened.remove(episode.id) } else { opened.insert(episode.id) } }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            saver(episode)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
     }
 
-    @ViewBuilder
     private func key(_ episode: Episode) -> some View {
         let track = Music.Track(episode, of: show, art: cover)
-        let here = track != nil && music.track?.id == track?.id
+        let here = music.track?.id == track.id
 
-        if let track {
-            round(here && music.playing ? "pause.fill" : "play.fill",
-                  "\(here && music.playing ? "Pause" : "Play") \(episode.title)") {
-                if here, music.failure == nil {
-                    music.toggle()
-                } else {
-                    Task { await music.play([track], at: 0, connection: connection) }
-                }
+        return round(here && music.playing ? "pause.fill" : "play.fill",
+              "\(here && music.playing ? "Pause" : "Play") \(episode.title)") {
+            if here, music.failure == nil {
+                music.toggle()
+            } else {
+                Task { await music.play([track], at: 0, connection: connection) }
             }
-        } else if episode.standing == .saving {
+        }
+    }
+
+    @ViewBuilder
+    private func saver(_ episode: Episode) -> some View {
+        switch episode.standing {
+        case .saved:
+            EmptyView()
+        case .saving:
             ProgressView().frame(width: 44, height: 44).accessibilityLabel("Saving")
-        } else {
-            round(episode.standing == .failed ? "arrow.clockwise" : "arrow.down.to.line",
-                  "\(episode.standing == .failed ? "Try again to save" : "Save") \(episode.title)") {
-                Task { await save(episode) }
+        case .listed, .failed:
+            Button { Task { await save(episode) } } label: {
+                Image(systemName: episode.standing == .failed ? "arrow.clockwise" : "arrow.down.to.line")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .disabled(episode.standing == .saved)
-            .opacity(episode.standing == .saved ? 0.4 : 1)
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(episode.standing == .failed ? "Try again to save" : "Save") \(episode.title)")
         }
     }
 

@@ -52,9 +52,8 @@ final class Music {
                       thumbnail: art ?? song.feed.thumbnailUrl)
         }
 
-        init?(_ episode: Episode, of show: Podcast, art: String?) {
-            guard let media = episode.media else { return nil }
-            self.init(media: media, title: episode.title, artist: show.title, thumbnail: art)
+        init(_ episode: Episode, of show: Podcast, art: String?) {
+            self.init(media: episode.media, title: episode.title, artist: show.title, thumbnail: art)
             spot = Spot(episode: episode.id, place: episode.place, finished: episode.finished)
         }
     }

@@ -2,7 +2,7 @@
 
 module Mutations
   class UnfollowPodcast < BaseMutation
-    description "Stops following a podcast. Its saved episodes stay. A show with none is removed."
+    description "Stops following a podcast. Its saved episodes stay. A show with none leaves the list."
 
     argument :id, ID, required: true
 
@@ -12,7 +12,7 @@ module Mutations
       podcast = podcast!(id)
       podcast.unfollow!
 
-      { podcast: podcast.destroyed? ? nil : podcast }
+      { podcast: podcast.kept? ? podcast : nil }
     end
   end
 end

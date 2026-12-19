@@ -6,6 +6,8 @@ class CastLink
 
   SHOW = %r{\A/podcasts/(\d{1,18})/cover(?:\?v=\d+)?\z}
 
+  EPISODE = %r{\A/episodes/(\d{1,18})/audio\z}
+
   ENDING = /\A\.[a-z0-9]{1,5}\z/
   SPOKEN = {
     "audio/mp3" => "audio/mpeg", "audio/x-mp3" => "audio/mpeg", "audio/x-mpeg" => "audio/mpeg",
@@ -43,7 +45,7 @@ class CastLink
   end
 
   def opens?
-    reference.present? || cover.present?
+    reference.present? || episode.present? || cover.present?
   end
 
   def url
@@ -51,12 +53,16 @@ class CastLink
   end
 
   def content_type
+    return episode.sound(nil) if episode
+
     said = (reference ? reference.content_type : cover.type).to_s
 
     SPOKEN.fetch(Rack::MediaType.type(said), said)
   end
 
   def name
+    return "episode.mp3" if episode
+
     ending = reference && File.extname(reference.filename.to_s).downcase[ENDING]
 
     reference && song?(reference) ? "song#{ending}" : "cover.#{content_type.end_with?('png') ? 'png' : 'jpg'}"
@@ -68,6 +74,13 @@ class CastLink
     id = path[REFERENCE, 1]
     held = Reference.reachable_by(listener).where(feed: Feed.readable_by(listener)).find_by(id: id) if id
     @reference = held if held && (song?(held) || held.role == Reference::THUMBNAIL)
+  end
+
+  def episode
+    return @episode if defined?(@episode)
+
+    id = path[EPISODE, 1]
+    @episode = id && Episode.find_by(id: id)
   end
 
   def cover

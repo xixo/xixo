@@ -12,7 +12,7 @@ class Download
   Got = Data.define(:url, :final_url, :filename, :content_type, :bytes)
 
   MAX_BYTES = 100.megabytes
-  MAX_REDIRECTS = 4
+  MAX_REDIRECTS = 10
   OPEN_TIMEOUT = 5
   READ_TIMEOUT = 30
   AGENT = "xixo"

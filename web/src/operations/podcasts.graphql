@@ -18,6 +18,7 @@ fragment EpisodeFields on Episode {
   state
   error
   feedId
+  playUrl
   place
   finished
   audio {
@@ -57,6 +58,14 @@ query Podcast($id: ID!, $saved: Boolean, $limit: Int) {
 
 mutation FollowPodcast($address: String, $id: ID) {
   followPodcast(input: { address: $address, id: $id }) {
+    podcast {
+      ...PodcastCard
+    }
+  }
+}
+
+mutation OpenPodcast($address: String!) {
+  openPodcast(input: { address: $address }) {
     podcast {
       ...PodcastCard
     }

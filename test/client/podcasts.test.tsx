@@ -39,6 +39,7 @@ const episode = (id: string, more: object = {}) => ({
   state: 'saved',
   error: null,
   feedId: '1',
+  playUrl: `/references/${id}/content`,
   place: 0,
   finished: false,
   audio: { id, contentUrl: `/references/${id}/content` },
@@ -46,7 +47,13 @@ const episode = (id: string, more: object = {}) => ({
 })
 
 const listed = (id: string, more: object = {}) =>
-  episode(id, { state: 'listed', audio: null, feedId: null, ...more })
+  episode(id, {
+    state: 'listed',
+    audio: null,
+    feedId: null,
+    playUrl: `/episodes/${id}/audio`,
+    ...more,
+  })
 
 describe('podcasts', () => {
   let audio: HTMLAudioElement
@@ -126,6 +133,7 @@ describe('podcasts', () => {
           episode: { __typename: 'Episode', id: '2', state: 'saving' },
         },
       }),
+      OpenPodcast: () => ({ openPodcast: { podcast: card } }),
       FollowPodcast: () => ({ followPodcast: { podcast: card } }),
     })
     show(
@@ -176,7 +184,7 @@ describe('podcasts', () => {
     const follow = await screen.findByRole('button', {
       name: 'Follow Tea Talk',
     })
-    expect(screen.queryByRole('link', { name: 'Open Tea Time' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open Tea Time' })).toBeNull()
     expect(screen.getAllByText('Tea Time')).toHaveLength(1)
     expect(
       asked
@@ -281,6 +289,35 @@ describe('podcasts', () => {
 
     expect(audio.playbackRate).toBe(1.25)
     expect(window.localStorage.getItem('xixo.speed')).toBe('1.25')
+  })
+
+  test('a show opens without being followed', async () => {
+    const { asked } = open('/podcasts')
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Find a show, or paste its link' }),
+      { target: { value: 'tea t' } },
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open Tea Talk' }),
+    )
+    await screen.findByRole('heading', { name: 'Tea Time', level: 1 })
+
+    expect(
+      asked.find((ask) => ask.name === 'OpenPodcast')?.variables.address,
+    ).toBe('https://talk.example/feed')
+    expect(asked.some((ask) => ask.name === 'FollowPodcast')).toBe(false)
+  })
+
+  test('an episode streams before it is saved, and opens to its notes', async () => {
+    open('/podcasts/7', [listed('2')])
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Play Episode 2' }),
+    )
+    expect(audio.src).toContain('/episodes/2/audio')
+
+    const body = screen.getByRole('button', { name: /^Episode 2/ })
+    fireEvent.click(body)
+    expect(body.getAttribute('aria-expanded')).toBe('true')
   })
 
   test('an episode that is not saved can be saved, and a failed one says why', async () => {

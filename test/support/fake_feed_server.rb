@@ -26,9 +26,9 @@ class FakeFeedServer
     "#{origin}#{path}"
   end
 
-  def serve_body(path, body, content_type: "application/xml", headers: {})
+  def serve_body(path, body, content_type: "application/xml", headers: {}, ranges: false)
     @lock.synchronize do
-      @routes[path] = { status: "200 OK", body: body, type: content_type, headers: headers }
+      @routes[path] = { status: "200 OK", body: body, type: content_type, headers: headers, ranges: ranges }
     end
     url_for(path)
   end
@@ -104,17 +104,28 @@ class FakeFeedServer
 
     def respond(socket)
       request = socket.gets.to_s
+      range = nil
       while (header = socket.gets) && header.strip != ""
+        range = header[/\Arange:\s*bytes=(\d+-\d+)/i, 1] || range
       end
 
       path = request.split(" ")[1].to_s
       route = @lock.synchronize { @routes[path] }
 
-      socket.print(route ? rendered(route) : missing)
+      socket.print(route ? rendered(range && route[:ranges] ? part_of(route, range) : route) : missing)
     rescue Errno::EPIPE, IOError
       nil
     ensure
       socket.close rescue nil
+    end
+
+    def part_of(route, range)
+      from, to = range.split("-").map(&:to_i)
+      size = route[:body].bytesize
+      to = [ to, size - 1 ].min
+
+      route.merge(status: "206 Partial Content", body: route[:body].byteslice(from..to),
+                  headers: route[:headers].to_h.merge("Content-Range" => "bytes #{from}-#{to}/#{size}"))
     end
 
     def rendered(route)
