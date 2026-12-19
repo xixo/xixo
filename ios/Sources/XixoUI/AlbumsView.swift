@@ -3,14 +3,110 @@ import XixoKit
 
 struct AlbumsView: View {
     let albums: [Album]
+    var query = ""
     let connection: Connection
 
+    @State private var songs: [Song] = []
+    private let music = Music.shared
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)]
+
+    private var said: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var shown: [Album] {
+        let words = said.lowercased().split(separator: " ")
+        guard !words.isEmpty else { return albums }
+
+        return albums.filter { album in
+            let held = "\(album.title) \(album.artist ?? "")".lowercased()
+            return words.allSatisfy { held.contains($0) }
+        }
+    }
 
     var body: some View {
         ScrollView {
+            if !said.isEmpty, !songs.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    heading("Songs")
+                    ForEach(songs) { song in
+                        found(song)
+                        Divider().padding(.leading, 16)
+                    }
+                    if !shown.isEmpty { heading("Albums").padding(.top, 12) }
+                }
+            }
+            grid
+        }
+        .overlay {
+            if !said.isEmpty, songs.isEmpty, shown.isEmpty { ContentUnavailableView.search(text: said) }
+        }
+        .task(id: said) {
+            guard !said.isEmpty else {
+                songs = []
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            if let held = try? await connection.run(Operations.songs, .init(query: said)).tracks { songs = held }
+        }
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.headline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+    }
+
+    private func found(_ song: Song) -> some View {
+        let track = Music.Track(song)
+
+        return Button {
+            Task { await listen(to: song) }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(song.title)
+                        .fontWeight(music.track?.id == track?.id && track != nil ? .semibold : .regular)
+                        .lineLimit(1)
+                    Text([song.artist, song.album].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Text(Song.clock(song.seconds))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(track == nil)
+        .opacity(track == nil ? 0.4 : 1)
+    }
+
+    private func listen(to song: Song) async {
+        guard let chosen = Music.Track(song) else { return }
+
+        if let key = song.albumKey,
+           let album = try? await connection.run(Operations.album, .init(key: key)).album {
+            let tracks = album.tracks.compactMap { Music.Track($0, art: album.artUrl) }
+            if let place = tracks.firstIndex(where: { $0.id == chosen.id }) {
+                await music.play(tracks, at: place, connection: connection)
+                return
+            }
+        }
+
+        await music.play([chosen], at: 0, connection: connection)
+    }
+
+    private var grid: some View {
+        Group {
             LazyVGrid(columns: columns, spacing: 20) {
-                ForEach(albums) { album in
+                ForEach(shown) { album in
                     NavigationLink(value: album) {
                         VStack(alignment: .leading, spacing: 6) {
                             AlbumCover(path: album.art, connection: connection)

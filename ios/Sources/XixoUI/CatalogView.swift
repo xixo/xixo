@@ -40,7 +40,7 @@ struct CatalogView: View {
                 if showsTodos {
                     TodosView(connection: connection, embedded: true) { todos = .init(open: $0) }
                 } else if showsMusic {
-                    AlbumsView(albums: albums, connection: connection)
+                    AlbumsView(albums: albums, query: query, connection: connection)
                 } else if showsTags {
                     List { TagsList(connection: connection) }
                         .listStyle(.plain)
@@ -50,7 +50,15 @@ struct CatalogView: View {
                     list
                 }
             }
-            .opacity(loading && !query.isEmpty ? 0.4 : 1)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if Prompt.reads(query) {
+                    askInstead
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                }
+            }
+            .opacity(loading && !query.isEmpty && !showsMusic ? 0.4 : 1)
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
@@ -192,7 +200,7 @@ struct CatalogView: View {
     }
 
     private var showsMusic: Bool {
-        filters.contains(.music) && query.isEmpty
+        filters.contains(.music)
     }
 
     private func loadAlbums() async {
@@ -297,7 +305,7 @@ struct CatalogView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
 
-            if !query.isEmpty {
+            if !query.isEmpty && !Prompt.reads(query) {
                 askInstead
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
@@ -336,7 +344,7 @@ struct CatalogView: View {
                     failed(failure).padding(.horizontal)
                 }
 
-                if !query.isEmpty {
+                if !query.isEmpty && !Prompt.reads(query) {
                     askInstead.padding(.horizontal)
                 }
                 #if os(iOS)

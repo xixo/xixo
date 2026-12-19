@@ -104,6 +104,23 @@ extension Operations {
     \(song)
     """)
 
+    public struct QueryVariables: Encodable, Sendable {
+        public var query: String
+
+        public init(query: String) {
+            self.query = query
+        }
+    }
+
+    public struct SongsResult: Decodable, Sendable {
+        public let tracks: [Song]
+    }
+
+    public static let songs = Operation<QueryVariables, SongsResult>(name: "Tracks", document: """
+    query Tracks($query: String!) { tracks(query: $query) { ...SongFields } }
+    \(song)
+    """)
+
     public struct SongResult: Decodable, Sendable {
         public struct Held: Decodable, Sendable {
             public let track: Song?
