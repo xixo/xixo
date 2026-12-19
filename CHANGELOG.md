@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.27.0](https://github.com/xixo/xixo/compare/server-v0.26.1...server-v0.27.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** music plays on a Chromecast, and To do, Music, and Photos lead the filters ([5523457](https://github.com/xixo/xixo/commit/5523457ef6950230d6d263177cfa9ec4364b1677))
+* **ios:** the music player works the way Spotify's does ([78383a1](https://github.com/xixo/xixo/commit/78383a1db692386d1eb8fe94c2baeb21c6fb0108))
+* **server:** a song gets a link that a Chromecast can open ([d57ea30](https://github.com/xixo/xixo/commit/d57ea3005fed6a64db68434625ba3f72fcf76b5d))
+
+
+### Fixes
+
+* **server:** links for a speaker are a read, and /cast is a reserved path ([7d1493c](https://github.com/xixo/xixo/commit/7d1493c24f3b4934ee7a0dd71cd6b689bb58e489))
+
 ## [0.26.1](https://github.com/xixo/xixo/compare/server-v0.26.0...server-v0.26.1) (2026-12-19)
 
 
