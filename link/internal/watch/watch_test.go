@@ -127,6 +127,10 @@ func TestWatchingStopsAtTheMostFoldersAndSaysSo(t *testing.T) {
 	watching(t, w)
 
 	warnings := w.Warnings()
+	for deadline := time.Now().Add(5 * time.Second); len(warnings) == 0 && time.Now().Before(deadline); warnings = w.Warnings() {
+		time.Sleep(10 * time.Millisecond)
+	}
+
 	if len(warnings) != 1 || !slices.ContainsFunc(warnings, func(said string) bool { return said != "" }) {
 		t.Fatalf("warned %q", warnings)
 	}
