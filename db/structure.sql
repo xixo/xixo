@@ -702,6 +702,41 @@ ALTER SEQUENCE public.listens_id_seq OWNED BY public.listens.id;
 
 
 --
+-- Name: measures; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.measures (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    name character varying NOT NULL,
+    label character varying DEFAULT ''::character varying NOT NULL,
+    hour timestamp(6) without time zone NOT NULL,
+    value double precision NOT NULL
+);
+
+ALTER TABLE ONLY public.measures FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: measures_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.measures_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: measures_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.measures_id_seq OWNED BY public.measures.id;
+
+
+--
 -- Name: moves; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -858,7 +893,11 @@ CREATE TABLE public.problems (
     last_at timestamp(6) without time zone NOT NULL,
     closed_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    app character varying,
+    screen character varying,
+    platform character varying,
+    stack jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 ALTER TABLE ONLY public.problems FORCE ROW LEVEL SECURITY;
@@ -1525,6 +1564,13 @@ ALTER TABLE ONLY public.listens ALTER COLUMN id SET DEFAULT nextval('public.list
 
 
 --
+-- Name: measures id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.measures ALTER COLUMN id SET DEFAULT nextval('public.measures_id_seq'::regclass);
+
+
+--
 -- Name: moves id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1770,6 +1816,14 @@ ALTER TABLE ONLY public.link_rollouts
 
 ALTER TABLE ONLY public.listens
     ADD CONSTRAINT listens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: measures measures_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.measures
+    ADD CONSTRAINT measures_pkey PRIMARY KEY (id);
 
 
 --
@@ -2404,6 +2458,20 @@ CREATE INDEX index_link_rollouts_on_tenant_id_and_started_at ON public.link_roll
 --
 
 CREATE UNIQUE INDEX index_listens_on_episode_id_and_subject ON public.listens USING btree (episode_id, subject);
+
+
+--
+-- Name: index_measures_on_tenant_id_and_hour; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_measures_on_tenant_id_and_hour ON public.measures USING btree (tenant_id, hour);
+
+
+--
+-- Name: index_measures_on_tenant_id_and_name_and_label_and_hour; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_measures_on_tenant_id_and_name_and_label_and_hour ON public.measures USING btree (tenant_id, name, label, hour);
 
 
 --
@@ -3085,6 +3153,14 @@ ALTER TABLE ONLY public.feeds
 
 
 --
+-- Name: measures fk_rails_839741072c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.measures
+    ADD CONSTRAINT fk_rails_839741072c FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: link_rollouts fk_rails_906eab746b; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3461,6 +3537,12 @@ ALTER TABLE public.link_rollouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.listens ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: measures; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.measures ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: moves; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3639,6 +3721,13 @@ CREATE POLICY tenant_isolation ON public.listens USING ((tenant_id = (NULLIF(cur
 
 
 --
+-- Name: measures tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.measures USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: moves tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3774,6 +3863,8 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261219231000'),
+('20261219230000'),
 ('20261219200000'),
 ('20261219170000'),
 ('20261219010000'),

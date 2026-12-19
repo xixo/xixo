@@ -22,7 +22,7 @@ class CollectProblemsJob < ApplicationJob
 
       Tenant.switch(tenant) do
         entries.each do |entry|
-          Problem.caught!(entry.held)
+          Problem.caught!(entry.held["app"] ? AppReport.settled(entry.held) : entry.held)
           entry.file.delete
         end
       end

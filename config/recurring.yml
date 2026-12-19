@@ -78,6 +78,11 @@ shared: &shared
     queue: sync
     schedule: every minute
 
+  count_measures:
+    class: CountMeasuresJob
+    queue: sync
+    schedule: every hour at minute 3
+
   watch_progress:
     class: WatchProgressJob
     queue: sync

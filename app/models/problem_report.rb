@@ -1,5 +1,7 @@
 class ProblemReport
   MOST_HELD = 200
+  MOST_FROM_APPS = 50
+  FROM_APPS = "app-".freeze
   MOST_TAKEN = 1_000
   MOST_MESSAGE = 300
   SHORT = 12
@@ -34,6 +36,13 @@ class ProblemReport
       nil
     end
 
+    def receive(held)
+      dir.present? && keep(held).present?
+    rescue StandardError => e
+      Rails.logger.error("xixo could not keep an app's error report: #{e.class}: #{e.message.truncate(200)}")
+      false
+    end
+
     def dir = Rails.configuration.xixo.problems
 
     def belongs!(error, tenant)
@@ -56,7 +65,11 @@ class ProblemReport
     end
 
     def message_of(error, names: [])
-      said = error.message.to_s.scrub.delete("\0").lines.first.to_s.strip
+      cleaned(error.message, names: names)
+    end
+
+    def cleaned(text, names: [])
+      said = text.to_s.scrub.delete("\0").lines.first.to_s.strip
       said = names.map(&:to_s).select { |name| name.length >= SHORTEST_NAME }.sort_by { |name| -name.length }.reduce(said) { |text, name| text.gsub(name, "the file") }
       said = Redaction.scrub(said)
       said = said.gsub(QUOTED) { NAME.match?(Regexp.last_match[:said]) ? Regexp.last_match[0] : "[left out]" }
@@ -112,17 +125,23 @@ class ProblemReport
 
       def keep(held)
         FileUtils.mkdir_p(taken, mode: 0o700)
-        path = dir.join("#{held['tenant_id'] || 'server'}-#{held['signature']}.json")
-        return if !path.exist? && dir.glob("*.json").size >= MOST_HELD
+        path = dir.join("#{FROM_APPS if held['app']}#{held['tenant_id'] || 'server'}-#{held['signature']}.json")
+        return if !path.exist? && full?(app: held["app"].present?)
 
         TRIES.times { return path if added(path, held) }
         nil
       end
 
+      def full?(app:)
+        from_apps, own = dir.glob("*.json").partition { |path| path.basename.to_s.start_with?(FROM_APPS) }
+
+        app ? from_apps.size >= MOST_FROM_APPS : own.size >= MOST_HELD - MOST_FROM_APPS
+      end
+
       def added(path, held)
         locked(path, File::RDWR | File::CREAT) do |file|
           before = parsed(file.read)
-          held = held.merge("times" => before["times"].to_i + 1, "first_at" => before["first_at"]) if before
+          held = held.merge("times" => before["times"].to_i + held["times"], "first_at" => before["first_at"]) if before
           file.rewind
           file.truncate(0)
           file.write(JSON.generate(held))

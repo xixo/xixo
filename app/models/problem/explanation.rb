@@ -50,12 +50,21 @@ class Problem
 
     def prompt
       format(PROMPT, error_class: @problem.error_class, message: @problem.message, place: @problem.place,
-                     source: @problem.source.presence || "unknown", times: @problem.times, code: code)
+                     source: doing, times: @problem.times, code: code)
     end
 
     private
 
+      def doing
+        return @problem.source.presence || "unknown" if @problem.app.nil?
+
+        [ "running xixo's #{AppReport::APPS.fetch(@problem.app)}", @problem.screen && "on the screen #{@problem.screen}",
+          @problem.platform && "in #{@problem.platform}" ].compact.join(", ")
+      end
+
       def code
+        return "" if @problem.app
+
         found = OURS.match(@problem.place.to_s)
         path = found && Rails.root.join(found[:file]).cleanpath
         return "" unless path&.file? && path.to_s.start_with?("#{Rails.root}/")

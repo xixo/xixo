@@ -7,6 +7,7 @@ class Problem < ApplicationRecord
   MOST_TRIES = 3
   TRY_AGAIN = 10.minutes
   MOST_SHOWN = 200
+  MOST_FROM_APPS = 50
 
   validates :signature, :kind, :first_at, :last_at, presence: true
   validates :kind, inclusion: { in: KINDS }
@@ -15,6 +16,7 @@ class Problem < ApplicationRecord
   scope :closed, -> { where.not(closed_at: nil) }
   scope :errors_caught, -> { where(kind: "error") }
   scope :checks, -> { where(kind: "check") }
+  scope :from_apps, -> { where.not(app: nil) }
   scope :newest_first, -> { order(last_at: :desc, id: :desc) }
   scope :unexplained, lambda {
     open.errors_caught.where(explained_at: nil, explain_tries: ...MOST_TRIES)
@@ -25,6 +27,8 @@ class Problem < ApplicationRecord
     def caught!(held)
       transaction do
         problem = lock.find_or_initialize_by(signature: held.fetch("signature"))
+        next if held["app"] && !problem.open_already? && open.from_apps.count >= MOST_FROM_APPS
+
         problem.caught(held)
         problem.save!
         problem
@@ -42,7 +46,7 @@ class Problem < ApplicationRecord
     end
 
     def tidy!
-      errors_caught.open.where(last_at: ...QUIET_FOR.ago).update_all(closed_at: Time.current, updated_at: Time.current)
+      errors_caught.open.where(last_at: ...QUIET_FOR.ago, updated_at: ...QUIET_FOR.ago).update_all(closed_at: Time.current, updated_at: Time.current)
       closed.where(closed_at: ...KEPT_FOR.ago).delete_all
     end
   end
@@ -55,6 +59,10 @@ class Problem < ApplicationRecord
     self.place = held["place"]
     self.source = held["source"]
     self.version = held["version"]
+    self.app = held["app"]
+    self.screen = held["screen"]
+    self.platform = held["platform"]
+    self.stack = Array(held["stack"])
     self.ids = held["ids"].is_a?(Hash) ? held["ids"] : {}
     self.closed_at = nil if closed_at && seen > closed_at
     self.times += [ held["times"].to_i, 1 ].max
@@ -72,6 +80,7 @@ class Problem < ApplicationRecord
     title.presence || [ error_class, place.to_s[/'([^']+)'\z/, 1] ].compact.join(" in ")
   end
 
+  def open_already? = persisted? && open?
   def open? = closed_at.nil?
 
   def explain!

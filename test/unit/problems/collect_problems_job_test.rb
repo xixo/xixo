@@ -44,7 +44,7 @@ class CollectProblemsJobTest < ActiveSupport::TestCase
     with_problems do
       caught_in(@tenant)
       CollectProblemsJob.perform_now
-      inside { Problem.update_all(last_at: 25.hours.ago) }
+      inside { Problem.update_all(last_at: 25.hours.ago, updated_at: 25.hours.ago) }
       CollectProblemsJob.perform_now
       assert_equal 1, inside { Problem.closed.count }
 

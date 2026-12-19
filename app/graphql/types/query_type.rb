@@ -41,6 +41,16 @@ module Types
       (closed ? Problem.closed : Problem.open).newest_first.limit(Problem::MOST_SHOWN)
     end
 
+    field :health, Types::HealthType, grants: "xixo:settings:read",
+          description: "Whether xixo works now, and what it has counted about its own work. Empty for anyone but an administrator." do
+      argument :days, Integer, required: false, validates: { inclusion: { in: Measure::STEPS.keys } },
+                               description: "How far back the measures go: 1 by the hour, 7 by six hours, or 30 by the day. 1 by default."
+    end
+
+    def health(days: 1)
+      Health::Report.new(days) if context[:grant].administers?
+    end
+
     field :link_updates, Types::LinkUpdatesType, grants: "xixo:settings:read",
           description: "How xixo link on each machine is kept on the release this xixo ships. Empty for anyone but an administrator."
 

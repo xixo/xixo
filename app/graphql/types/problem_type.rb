@@ -15,6 +15,9 @@ module Types
     field :advice, String, description: "What to check or do. Empty until a model has explained an error."
     field :explained_by, String, description: "The model that wrote the title, cause, and advice. Empty for a check."
     field :error_class, String, description: "The class of the error. Empty for a check."
+    field :source, String, null: false, description: "Where it happened: server, web for the web app, or ios for the phone app."
+    field :screen, String, description: "The screen of the web or phone app it happened on, as a pattern without ids. Empty for the server."
+    field :platform, String, description: "The system and browser or phone model of the app it happened in. Empty for the server."
     field :message, String, description: "The error's message, without quoted text, paths, and credentials."
     field :place, String, description: "The file, line, and method in xixo that raised it."
     field :version, String, description: "The build it last happened on."
@@ -23,6 +26,7 @@ module Types
     field :last_at, String, null: false, description: "When it last happened."
     field :closed_at, String, description: "When xixo closed it: an error after a day without it, a check once it passes."
 
+    def source = object.app || "server"
     def first_at = object.first_at.utc.iso8601
     def last_at = object.last_at.utc.iso8601
     def closed_at = object.closed_at&.utc&.iso8601
