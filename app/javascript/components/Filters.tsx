@@ -10,12 +10,7 @@ import {
 } from '@tabler/icons-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import {
-  FrontCountsDocument,
-  PlacesDocument,
-  SliceCountsDocument,
-  TypesDocument,
-} from 'xixo'
+import { PlacesDocument, SliceCountsDocument, TypesDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { glyphOf, KEPT, type Short, TYPE } from '../looks'
 
@@ -253,7 +248,7 @@ function useTokens() {
       shown: STATES[slice.analysis],
       clear: () => change({ analysis: null }),
     })
-  if (params.get('sort') === 'oldest')
+  if (params.get('sort') === 'oldest' && !params.get('q')?.trim())
     tokens.push({
       name: 'sort',
       shown: 'Oldest first',
@@ -356,8 +351,19 @@ export function Filters(scope: Scope) {
 function Groups({ query, types, connectedTo, topLevel }: Scope) {
   const { params, change, type, slice } = useFilters()
   const places = useQuery(PlacesDocument)
-  const typed = useQuery(TypesDocument, undefined, { skip: !topLevel })
-  const front = useQuery(FrontCountsDocument, { types: KEPT }, { skip: !type })
+  const typeable = topLevel || query !== null
+  const typed = useQuery(TypesDocument, undefined, { skip: !typeable })
+  const untyped = useQuery(
+    SliceCountsDocument,
+    {
+      query,
+      types: typeable ? KEPT : null,
+      connectedTo,
+      topLevel,
+      ...slice,
+    },
+    { skip: !type },
+  )
   const counts = useQuery(SliceCountsDocument, {
     query,
     types,
@@ -369,7 +375,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
   const found = counts.data?.sliceCounts
   const where = tally(found?.where)
   const analysis = tally(found?.analysis)
-  const kinds = tally(type ? front.data?.sliceCounts.kind : found?.kind)
+  const kinds = tally(type ? untyped.data?.sliceCounts.kind : found?.kind)
   const spans = tally(found?.when)
   const held = new Map(
     (typed.data?.types ?? []).map((entry) => [entry.type, entry.count]),
@@ -433,7 +439,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
               onClick={() => change({ kind: key, type: null })}
             />
           ))}
-        {topLevel &&
+        {typeable &&
           TYPES.filter(
             ([short]) => held.get(TYPE[short]) || type?.[0] === short,
           ).map(([short, label]) => (
@@ -441,7 +447,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
               key={short}
               label={label}
               icon={glyph(TYPE[short])}
-              count={held.get(TYPE[short]) ?? 0}
+              count={topLevel ? (held.get(TYPE[short]) ?? 0) : undefined}
               on={type?.[0] === short}
               onClick={() => change({ type: short, kind: null })}
             />

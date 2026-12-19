@@ -137,7 +137,8 @@ export function Catalog() {
 
   return (
     <Listing
-      key={`${slug ?? ''} ${type ?? ''} ${term} ${sliceKey(params)} ${params.get('sort') ?? ''}`}
+      key={`${slug ?? ''} ${term !== ''}`}
+      asked={`${type ?? ''} ${term} ${sliceKey(params)} ${params.get('sort') ?? ''}`}
       oldest={params.get('sort') === 'oldest'}
       type={type}
       term={term}
@@ -157,6 +158,7 @@ function typeFrom(given: string | null): string | null {
 }
 
 function Listing({
+  asked,
   oldest,
   type,
   term,
@@ -168,6 +170,7 @@ function Listing({
   setup,
   onSetupHidden,
 }: {
+  asked: string
   oldest: boolean
   type: string | null
   term: string
@@ -182,6 +185,13 @@ function Listing({
   const searching = term.length > 0
 
   const [cursor, setCursor] = useState<string | null>(null)
+  const [listing, setListing] = useState(asked)
+
+  if (listing !== asked) {
+    setListing(asked)
+    setCursor(null)
+  }
+
   const { settledAt } = useUploads()
   const { addedAt } = useAdd()
   const { slice, set: sliced } = useSlice()
@@ -223,7 +233,10 @@ function Listing({
   )
 
   const page = searching ? found.data?.search : catalog.data?.feeds
-  const [rows] = usePages<Row>(page, cursor)
+  const [kept] = usePages<Row>(page, cursor)
+  const [landed, setLanded] = useState({ page, asked })
+
+  if (landed.page !== page) setLanded({ page, asked })
 
   const analyses = thinking.data?.feed?.analyses ?? []
 
@@ -261,6 +274,7 @@ function Listing({
     : (page?.total ?? null)
   const loading = searching ? found.loading : catalog.loading
   const error = searching ? found.error : catalog.error
+  const rows = error && landed.asked !== asked ? [] : kept
   const next = page?.hasMore ? (page.nextCursor ?? null) : null
   const edge = useEndless(
     () => setCursor(next),
@@ -397,7 +411,7 @@ function Shelf({ feeds, here }: { feeds: Feed[]; here: Feed | null }) {
   const [params] = useSearchParams()
 
   const kept = new URLSearchParams()
-  for (const name of SLICE_PARAMS) {
+  for (const name of [...SLICE_PARAMS, 'sort']) {
     const value = params.get(name)
     if (value) kept.set(name, value)
   }

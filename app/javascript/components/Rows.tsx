@@ -106,7 +106,12 @@ export function Rows({
                     looked={row}
                     title={named(row)}
                     summary={<Gist row={row} className="tile-summary" />}
-                    foot={<Side row={row} />}
+                    foot={
+                      <>
+                        <Within row={row} />
+                        <Side row={row} />
+                      </>
+                    }
                   />
                 </Link>
               ) : (

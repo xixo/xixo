@@ -1915,6 +1915,11 @@ pre,
   grid-template-columns: 3px minmax(0, 1fr) auto;
   align-items: flex-start;
   padding: var(--s4) var(--s4) var(--s4) 0;
+  border-radius: 0;
+}
+
+.entry[data-spine="true"] + .entry[data-spine="true"] {
+  border-top: 1px solid var(--line);
 }
 
 .entry[data-spine="true"]::before {
@@ -5084,7 +5089,7 @@ a.player-title:hover {
   margin-inline: calc(var(--s3) * -1);
 }
 
-.entry + .entry::before,
+.entry + .entry:not([data-spine])::before,
 .entry-pick + .entry-pick .entry::before {
   content: "";
   position: absolute;

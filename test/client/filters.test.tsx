@@ -94,6 +94,7 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
     }),
     Feeds: () => ({ feeds: page(feeds) }),
     Catalog: () => ({ feeds: page([row]) }),
+    Search: () => ({ search: page([row]) }),
     Types: () => ({ types: [{ type: 'xixo:note', count: 2 }] }),
     FrontCounts: () => ({
       todoLists: [],
@@ -225,6 +226,59 @@ describe('Filters', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(await screen.findByRole('button', { name: 'Filters' })).toBeTruthy()
+  })
+
+  test('the panel stays open while one filter after another is set', async () => {
+    const { asked } = showFiltered()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
+    expect(
+      await screen.findByRole('button', { name: 'Filters, 1 on' }),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Past week' }))
+
+    await waitFor(() => {
+      const listed = asked.filter((ask) => ask.name === 'Catalog').pop()
+      expect(listed?.variables.kind).toBe('image')
+      expect(listed?.variables.within).toBe('week')
+    })
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy()
+  })
+
+  test('a search can be narrowed to a type, and shows no sort', async () => {
+    const { asked } = showFiltered('/?q=tea&sort=oldest&added=week')
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Filters, 1 on' }),
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Clear Oldest first' }),
+    ).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Notes' }))
+
+    await waitFor(() => {
+      expect(
+        asked.filter((ask) => ask.name === 'Search').pop()?.variables.types,
+      ).toEqual(['xixo:note'])
+      expect(
+        asked.filter((ask) => ask.name === 'SliceCounts').slice(-2),
+      ).toContainEqual({
+        name: 'SliceCounts',
+        variables: expect.objectContaining({
+          query: 'tea',
+          within: 'week',
+          types: ['xixo:file', 'xixo:note'],
+        }),
+      })
+    })
+  })
+
+  test('a feed keeps the sort that is on', async () => {
+    showFiltered('/?kind=image&sort=oldest', [view])
+
+    const feed = await screen.findByRole('link', { name: '/images' })
+    expect(feed.getAttribute('href')).toBe('/images?kind=image&sort=oldest')
   })
 
   test('a filtered list keeps its tools, and an export carries the filters', async () => {
