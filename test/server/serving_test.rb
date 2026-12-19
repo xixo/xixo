@@ -80,6 +80,43 @@ class ServingTest < ActionDispatch::IntegrationTest
     assert_equal "456789", response.body
   end
 
+  test "a file whose resource was archived plays from an identical copy the caller can reach" do
+    digest = Digest::SHA256.hexdigest("0123456789")
+    clip = content_of("song.mp3", "gone", "audio/mpeg", size: 10)
+
+    Tenant.switch(@tenant) do
+      Reference.originals.where(resource: @store).update_all(digest: digest)
+      @store.update_columns(archived_at: Time.current)
+      @store = Resource::Database.create!(key: "attic", name: "Attic")
+    end
+    content_of("copy.mp3", "0123456789", "audio/mpeg", size: 10)
+    Tenant.switch(@tenant) { Reference.originals.where(resource: @store).update_all(digest: digest) }
+
+    get clip, headers: reader.merge("Range" => "bytes=2-5")
+
+    assert_response :partial_content
+    assert_equal "2345", response.body
+    assert_match(/song\.mp3/, response.headers["Content-Disposition"])
+
+    Tenant.switch(@tenant) { @store.update_columns(owner_subject: "somebody-else") }
+    get clip, headers: reader
+
+    assert_no_match(/0123456789/, response.body)
+  end
+
+  test "a file whose resource answers is read from that resource, even when a copy exists" do
+    digest = Digest::SHA256.hexdigest("same")
+    here = content_of("here.mp3", "here", "audio/mpeg", size: 4)
+
+    Tenant.switch(@tenant) { @store = Resource::Database.create!(key: "attic", name: "Attic") }
+    content_of("there.mp3", "there", "audio/mpeg", size: 5)
+    Tenant.switch(@tenant) { Reference.originals.update_all(digest: digest) }
+
+    get here, headers: reader
+
+    assert_equal "here", response.body
+  end
+
   test "a range past the end is refused, and one xixo cannot place is answered whole" do
     clip = content_of("clip.mp4", "0123456789", "video/mp4", size: 10)
 

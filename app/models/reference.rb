@@ -219,6 +219,17 @@ class Reference < ApplicationRecord
     super || locator.to_h["size"]&.to_i
   end
 
+  def at_hand?
+    resource.archived_at.nil? && !resource.down? && resource.via.try(:connected?) != false
+  end
+
+  def nearest(grant)
+    return self if at_hand? || role != ORIGINAL || digest.blank?
+
+    Reference.joinable.reachable_by(grant).where(feed: Feed.readable_by(grant), digest: digest).where.not(id: id)
+             .includes(resource: :via).order(:id).find(&:at_hand?) || self
+  end
+
   def content(offset: 0, length: nil)
     resource.reading { resource.stream(locator, offset: offset, length: length) }
   end

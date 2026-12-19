@@ -35,8 +35,10 @@ class ContentController < ApplicationController
   def show
     reference = find_reference or return head :not_found
 
-    serve(reference.content_type, reference.filename, reference.size) do |span|
-      span ? reference.content(offset: span.begin, length: span.size) : reference.content
+    held = reference.nearest(grant)
+
+    serve(reference.content_type, reference.filename, held.size) do |span|
+      span ? held.content(offset: span.begin, length: span.size) : held.content
     end
   rescue Resource::Failed => e
     render plain: Redaction.scrub(e.message), status: :bad_gateway
