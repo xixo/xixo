@@ -8,19 +8,21 @@ class AlbumDetail < ApplicationRecord
 
   scope :found, -> { where.not(source_id: nil) }
 
-  def self.wanted(limit = BATCH)
-    Track.where.not(album_key: nil)
+  def self.wanted(limit = BATCH, tracks: Track.all)
+    tracks.where.not(album_key: nil)
          .where("coalesce(tracks.album_artist, tracks.artist) IS NOT NULL")
-         .where.not(album_key: where("source_id IS NOT NULL OR looked_at >= ?", RETRY_AFTER.ago).select(:album_key))
-         .group(:album_key).order(Arel.sql("min(tracks.id)")).limit(limit)
-         .pluck(:album_key, Arel.sql("min(tracks.album)"), Arel.sql(Album::BY), Arel.sql("count(*)"))
+         .where.not(tracks: { album_key: where("source_id IS NOT NULL OR looked_at >= ?", RETRY_AFTER.ago).select(:album_key) })
+         .group("tracks.album_key").order(Arel.sql("min(tracks.id)")).limit(limit)
+         .pluck(Arel.sql("tracks.album_key"), Arel.sql("min(tracks.album)"), Arel.sql(Album::BY), Arel.sql("count(*)"))
   end
 
   def self.look_up!(music, limit: BATCH)
     failed = 0
     matched = 0
 
-    wanted(limit).each do |key, title, artist, count|
+    heard = music.owner_subject ? Track.joins(:feed).merge(Feed.readable_to(music.owner_subject)) : Track.all
+
+    wanted(limit, tracks: heard).each do |key, title, artist, count|
       break if failed >= GIVE_UP_AFTER
 
       found = music.release(album: title, artist: artist, tracks: count)

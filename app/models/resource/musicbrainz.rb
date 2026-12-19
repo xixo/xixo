@@ -28,8 +28,9 @@ class Resource
           label: "Music details",
           blurb: "Fills in what your albums are missing: the year, track numbers, and a cover. xixo sends each " \
                  "album's title and artist to MusicBrainz, and fetches the cover from the Cover Art Archive. " \
-                 "It sends them for every album in the catalog, whoever the files belong to. Tags in your files " \
-                 "are kept, and no file is changed.",
+                 "Attached for everyone, it looks up every album in the catalog, whoever the files belong to. " \
+                 "Attached for you alone, it looks up the albums you can see. Tags in your files are kept, and " \
+                 "no file is changed.",
           names: "A name for it",
           fields: [
             field("provider", "Provider", kind: "choice", value: MUSICBRAINZ,

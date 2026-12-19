@@ -145,6 +145,21 @@ class MusicbrainzResourceTest < ActiveSupport::TestCase
     end
   end
 
+  test "one attached for a person looks up only the albums that person can see" do
+    Tenant.switch(@tenant) do
+      theirs = song("a.flac", "title" => "So What", "album" => "Private", "artist" => "Miles Davis")
+      theirs.update_columns(readers: [ "someone-else" ])
+      song("b.flac", "title" => "So What")
+      music.update_columns(owner_subject: "usr-1")
+
+      LookUpAlbumsJob.perform_now
+
+      assert_equal [ "Private" ], AlbumDetail.wanted.map(&:second)
+      assert_not_requested(:get, %r{musicbrainz\.org/ws/2/release\?.*Private})
+      assert_equal 1, AlbumDetail.found.count
+    end
+  end
+
   test "a various artists album is matched only when the track count is the same" do
     listed = [ { "id" => MBID, "score" => 100, "title" => "Greatest Hits", "track-count" => 17,
                  "artist-credit" => [ { "name" => "Queen" } ] } ]
