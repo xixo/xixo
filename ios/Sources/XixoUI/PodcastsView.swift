@@ -151,12 +151,18 @@ struct PodcastView: View {
     @State private var limit = Self.page
     @State private var loaded = false
     @State private var failure: String?
+    @State private var refused: Refused?
     @State private var passed = false
     @State private var opened: Set<String> = []
 
     private static let page = 50
     private static let coverLooks = 5
     private let music = Music.shared
+
+    private struct Refused {
+        let title: String
+        let reason: String
+    }
 
     private struct Wanted: Hashable {
         let saved: Bool
@@ -206,6 +212,11 @@ struct PodcastView: View {
         }
         .onChange(of: music.kept) { Task { await load() } }
         .refreshable { await load() }
+        .alert(refused?.title ?? "", isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } }), presenting: refused) { _ in
+            Button("OK") {}
+        } message: { refused in
+            Text(refused.reason)
+        }
     }
 
     private var header: some View {
@@ -330,15 +341,16 @@ struct PodcastView: View {
             _ = try await connection.run(Operations.saveEpisode, .init(id: episode.id))
             await load()
         } catch {
-            failure = error.localizedDescription
+            refused = Refused(title: "That episode could not be saved", reason: error.localizedDescription)
         }
     }
 
     private func change() async {
+        let stopping = following
         changing = true
         defer { changing = false }
         do {
-            if following {
+            if stopping {
                 let kept = try await connection.run(Operations.unfollowPodcast, .init(id: show.id)).unfollowPodcast.podcast
                 guard kept != nil else {
                     dismiss()
@@ -349,14 +361,15 @@ struct PodcastView: View {
             }
             await load()
         } catch {
-            failure = error.localizedDescription
+            refused = Refused(title: stopping ? "xixo could not stop following that show" : "That show could not be followed", reason: error.localizedDescription)
         }
     }
 
     private func load() async {
+        let (filter, most) = (saved, limit)
         do {
-            let held = try await connection.run(Operations.episodes, .init(id: show.id, saved: saved, limit: limit)).podcast
-            guard !Task.isCancelled else { return }
+            let held = try await connection.run(Operations.episodes, .init(id: show.id, saved: filter, limit: most)).podcast
+            guard !Task.isCancelled, filter == saved, most == limit else { return }
             episodes = held?.episodes ?? []
             about = held?.description
             art = held?.artUrl
@@ -364,7 +377,7 @@ struct PodcastView: View {
             following = held?.following ?? false
             failure = held == nil ? "This show is not here." : nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, filter == saved, most == limit else { return }
             failure = error.localizedDescription
         }
         loaded = true
