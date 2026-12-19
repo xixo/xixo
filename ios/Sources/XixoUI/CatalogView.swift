@@ -27,6 +27,7 @@ struct CatalogView: View {
     @State private var showingRecordings = false
     @State private var showingAsks = false
     @State private var searchOpen = false
+    @State private var showingFront = false
     @State private var filters: [Filter] = []
     @State private var oldest = false
     @State private var showingFilters = false
@@ -64,21 +65,26 @@ struct CatalogView: View {
                 }
             }
             .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts ? 0.4 : 1)
+            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
             .playerBar()
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
-            .searchable(text: $query, isPresented: $searchOpen, prompt: showsPodcasts ? "Find a show, or paste its link" : "Search or ask")
+            .searchable(text: $query, isPresented: $searchOpen, prompt: prompt)
             .modifier(HomeBar(
                 account: Button { showingSettings = true } label: { AccountBadge(person: person) }.buttonStyle(.plain),
                 filters: FilterButton(count: filtersOn) { showingFilters = true },
+                star: FrontStar(on: filters.contains(where: isFeatured)) { showingFront = true },
                 add: AddMenu(connection: connection, see: see) { landed in
                     await load()
                     if let landed { opened = landed }
                 }
             ))
+            .sheet(isPresented: $showingFront) {
+                FrontSheet(cards: featured, chosen: filters, open: turn)
+            }
             .sheet(isPresented: $showingFilters) {
-                FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick, go: go)
+                FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick)
             }
             .onSubmit(of: .search) {
                 if asks { askQuery() }
@@ -112,8 +118,6 @@ struct CatalogView: View {
             .task {
                 if let found = try? await connection.run(Operations.podcasts, Empty()).podcasts { podcasts = found.count }
             }
-            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
-            .modifier(Front(cards: categories.filter(\.featured), chosen: filters, shown: showsFront, searching: searchOpen, open: turn))
             .refreshable { await load() }
             .task(id: narrowed) {
                 let wanted = narrowed
@@ -216,12 +220,13 @@ struct CatalogView: View {
         filters.contains(.music)
     }
 
-    private var asks: Bool {
-        !showsPodcasts && Prompt.reads(query)
+    private var prompt: String {
+        if showsPodcasts { return searchOpen ? "Find a show, or paste its link" : "Search" }
+        return searchOpen ? "Search or ask" : "Search"
     }
 
-    private var showsFront: Bool {
-        query.isEmpty || showsMusic || showsPodcasts
+    private var asks: Bool {
+        !showsPodcasts && Prompt.reads(query)
     }
 
     private var showsPodcasts: Bool {
@@ -249,7 +254,7 @@ struct CatalogView: View {
     }
 
     private var filtersOn: Int {
-        filters.count + (oldest ? 1 : 0)
+        filters.filter { !isFeatured($0) }.count + (oldest ? 1 : 0)
     }
 
     private var sliceWanted: Operations.SliceVariables? {
@@ -260,6 +265,10 @@ struct CatalogView: View {
     private var categories: [CategoryCards.Card] {
         CategoryCards.cards(todos: todos, albums: albums?.count, podcasts: podcasts, families: familyCounts, kinds: kinds)
     }
+
+    private var featured: [CategoryCards.Card] { categories.filter(\.featured) }
+
+    private func isFeatured(_ filter: Filter) -> Bool { featured.contains { $0.filter == filter } }
 
     private func go(_ filter: Filter) {
         query = ""

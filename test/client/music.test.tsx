@@ -242,8 +242,8 @@ describe('the player', () => {
   })
 })
 
-describe('the front tiles', () => {
-  test('are all there before their counts, and stay when one is empty', async () => {
+describe('the star button', () => {
+  test('opens every place before its count, and keeps one that is empty', async () => {
     const { client } = fakeClient({
       FrontCounts: () => ({
         podcasts: [],
@@ -257,11 +257,10 @@ describe('the front tiles', () => {
     })
 
     show(<Front />, client)
+    expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
 
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
-      ['To do', 'Music', 'Podcasts', 'Photos'],
-    )
-
+    expect(screen.getAllByRole('link')).toHaveLength(4)
     const photos = await screen.findByRole('link', { name: 'Photos 12' })
     expect(photos.getAttribute('href')).toBe('/?kind=image')
     expect(
@@ -270,32 +269,25 @@ describe('the front tiles', () => {
     expect(screen.getByRole('link', { name: 'Music 0' })).toBeTruthy()
   })
 
-  test('stay in place on the music pages, with Music on', async () => {
-    const counts = {
+  test('marks the place it is in, and closes once a place is chosen', async () => {
+    const { client } = fakeClient({
       FrontCounts: () => ({
         podcasts: [],
         todoLists: [],
         albums: [{ key: 'kob' }],
         sliceCounts: { kind: [{ key: 'image', count: 12 }] },
       }),
-    }
+    })
 
-    const { client } = fakeClient(counts)
-    const { unmount } = show(<Front />, client, '/music')
+    show(<Front />, client, '/music/kob')
+    fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
     const music = await screen.findByRole('link', { name: 'Music 1' })
     expect(music.getAttribute('aria-current')).toBe('page')
-    expect(music.getAttribute('href')).toBe('/')
-    expect(screen.getByRole('link', { name: 'Photos 12' })).toBeTruthy()
-    unmount()
+    expect(music.getAttribute('href')).toBe('/music')
 
-    show(<Front />, fakeClient(counts).client, '/music/kob')
-    const back = await screen.findByRole('link', { name: 'Music 1' })
-    expect(back.getAttribute('href')).toBe('/music')
-  })
-
-  test('leave a search alone', () => {
-    const { client } = fakeClient({})
-    show(<Front />, client, '/?q=tea')
-    expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Photos 12' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull(),
+    )
   })
 })

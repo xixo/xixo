@@ -17,6 +17,12 @@ enum CategoryCards {
         var main = false
         var featured = false
 
+        var listed: Bool {
+            guard main else { return false }
+            if case .family = opens { return true }
+            return !featured
+        }
+
         var id: String {
             switch opens {
             case .todos: "todos"

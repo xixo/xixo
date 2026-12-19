@@ -1,87 +1,87 @@
 import SwiftUI
 import XixoKit
 
-struct Front: ViewModifier {
-    let cards: [CategoryCards.Card]
-    let chosen: [Filter]
-    let shown: Bool
-    let searching: Bool
-    let open: (Filter) -> Void
+struct FrontStar: View {
+    let on: Bool
+    let open: () -> Void
 
-    @State private var scrolled = false
-    @ScaledMetric(relativeTo: .headline) private var tall: CGFloat = 96
-    @ScaledMetric(relativeTo: .footnote) private var short: CGFloat = 40
-
-    private let margin: CGFloat = 8
-    private var small: Bool { scrolled || searching }
-
-    func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if shown { Color.clear.frame(height: (searching ? short : tall) + margin * 2) }
-            }
-            .onScrollGeometryChange(for: CGFloat.self) { scroll in
-                scroll.contentOffset.y + scroll.contentInsets.top
-            } action: { _, passed in
-                if passed > 24 { scrolled = true } else if passed < 8 { scrolled = false }
-            }
-            .onChange(of: chosen) { scrolled = false }
-            .overlay(alignment: .top) {
-                if shown { bar }
-            }
-    }
-
-    private var bar: some View {
-        HStack(spacing: 8) {
-            ForEach(cards) { card in
-                Button { open(card.filter) } label: {
-                    FrontCard(card: card, on: chosen.contains(card.filter), small: small)
-                        .frame(height: small ? short : tall)
-                }
-                .buttonStyle(.plain)
-            }
+    var body: some View {
+        Button(action: open) {
+            Image(systemName: on ? "star.fill" : "star")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, margin)
-        .background {
-            Rectangle().fill(.bar).ignoresSafeArea(edges: .top).opacity(small ? 1 : 0)
-        }
-        .animation(.snappy(duration: 0.25), value: small)
+        .tint(.primary)
+        .accessibilityLabel("Go to")
     }
 }
 
-struct FrontCard: View {
-    let card: CategoryCards.Card
-    let on: Bool
-    let small: Bool
+struct FrontSheet: View {
+    let cards: [CategoryCards.Card]
+    let chosen: [Filter]
+    let open: (Filter) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 176
 
     var body: some View {
-        let layout = small ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 1))
+        FrontRow(cards: cards, chosen: chosen) { filter in
+            open(filter)
+            dismiss()
+        }
+        .frame(maxHeight: .infinity)
+        #if os(macOS)
+        .frame(width: 440, height: height)
+        #endif
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+    }
+}
 
-        layout {
-            Image(systemName: card.symbol)
-                .font(small ? .footnote.weight(.semibold) : .title3.weight(.medium))
-            if !small { Spacer(minLength: 0) }
-            Text(card.name)
-                .font(small ? .footnote.weight(.semibold) : .subheadline.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            if !small {
-                Text(card.count.map(Counts.short) ?? " ")
-                    .font(.footnote.monospacedDigit())
-                    .opacity(0.6)
-                    .lineLimit(1)
+private struct FrontRow: View {
+    let cards: [CategoryCards.Card]
+    let chosen: [Filter]
+    let open: (Filter) -> Void
+
+    @ScaledMetric(relativeTo: .headline) private var tall: CGFloat = 96
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(cards) { card in
+                let on = chosen.contains(card.filter)
+                Button { open(card.filter) } label: {
+                    FrontCard(card: card, on: on).frame(height: tall)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(card.name)
+                .accessibilityValue(card.count.map { $0.formatted() } ?? "")
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.horizontal, small ? 6 : 10)
-        .padding(.vertical, small ? 0 : 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: small ? .center : .leading)
+        .padding(.horizontal, 16)
+    }
+}
+
+private struct FrontCard: View {
+    let card: CategoryCards.Card
+    let on: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Image(systemName: card.symbol)
+                .font(.title3.weight(.medium))
+            Spacer(minLength: 0)
+            Text(card.name)
+                .font(.subheadline.weight(.semibold))
+                .minimumScaleFactor(0.7)
+            Text(card.count.map(Counts.short) ?? " ")
+                .font(.footnote.monospacedDigit())
+                .opacity(0.6)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .foregroundStyle(on ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-        .background(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary.opacity(0.6)), in: RoundedRectangle(cornerRadius: small ? 20 : 18, style: .continuous))
+        .background(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary.opacity(0.6)), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(card.name)
-        .accessibilityValue(card.count.map { $0.formatted() } ?? "")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }

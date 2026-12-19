@@ -71,11 +71,8 @@ struct FilterSheet: View {
     @Binding var filters: [Filter]
     @Binding var oldest: Bool
     let pick: (Filter) -> Void
-    let go: (Filter) -> Void
 
     @Environment(\.dismiss) private var dismiss
-
-    private var featured: [CategoryCards.Card] { cards.filter(\.featured) }
 
     private var active: Bool {
         !filters.isEmpty || oldest
@@ -100,27 +97,9 @@ struct FilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if !featured.isEmpty {
-                    Section {
-                        HStack(spacing: 10) {
-                            ForEach(featured) { card in
-                                Button {
-                                    go(card.filter)
-                                    dismiss()
-                                } label: {
-                                    FeaturedTile(card: card, on: filters.contains(card.filter))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                    }
-                }
-
                 Section("Show") {
                     row("Everything", symbol: "square.grid.2x2", count: nil, on: !has(0)) { drop(0) }
-                    ForEach(cards.filter { $0.main && !$0.featured }) { card in
+                    ForEach(cards.filter(\.listed)) { card in
                         row(card.name, symbol: card.symbol, count: card.count, on: filters.contains(card.filter)) {
                             pick(card.filter)
                         }
@@ -211,71 +190,23 @@ struct FilterSheet: View {
     }
 }
 
-struct FeaturedTile: View {
-    let card: CategoryCards.Card
-    let on: Bool
-
-    private static var card: Color {
-        #if os(iOS)
-        Color(uiColor: .secondarySystemGroupedBackground)
-        #else
-        Color(nsColor: .controlBackgroundColor)
-        #endif
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Image(systemName: card.symbol)
-                .font(.title2.weight(.medium))
-                .frame(height: 26)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(card.name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-                Text(card.count.map(Counts.short) ?? " ")
-                    .font(.subheadline.monospacedDigit())
-                    .opacity(0.6)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .foregroundStyle(on ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-        .background(on ? Color.primary : Self.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
 struct FilterButton: View {
     let count: Int
     let open: () -> Void
 
     var body: some View {
-        if count > 0, #available(iOS 26, macOS 26, *) {
-            button.buttonStyle(.glassProminent)
-        } else {
-            button
-        }
-    }
-
-    private var button: some View {
         Button(action: open) {
-            HStack(spacing: 4) {
-                Image(systemName: "line.3.horizontal.decrease")
-                if count > 0 {
-                    Text("\(count)")
-                        .monospacedDigit()
-                        .fontWeight(.semibold)
-                }
-            }
+            Image(systemName: count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
         }
         .tint(.primary)
         .accessibilityLabel(count > 0 ? "Filters, \(count) on" : "Filters")
     }
 }
 
-struct HomeBar<Account: View, Filters: View, Add: View>: ViewModifier {
+struct HomeBar<Account: View, Filters: View, Star: View, Add: View>: ViewModifier {
     let account: Account
     let filters: Filters
+    let star: Star
     let add: Add
 
     func body(content: Content) -> some View {
@@ -286,6 +217,7 @@ struct HomeBar<Account: View, Filters: View, Add: View>: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .bottomBar) { account }
                     ToolbarItem(placement: .bottomBar) { filters }
+                    ToolbarItem(placement: .bottomBar) { star }
                     DefaultToolbarItem(kind: .search, placement: .bottomBar)
                     ToolbarItem(placement: .bottomBar) { add }
                 }
@@ -293,6 +225,7 @@ struct HomeBar<Account: View, Filters: View, Add: View>: ViewModifier {
             content.toolbar {
                 ToolbarItem(placement: .topBarLeading) { account }
                 ToolbarItem(placement: .primaryAction) { filters }
+                ToolbarItem(placement: .primaryAction) { star }
                 ToolbarItem(placement: .primaryAction) { add }
             }
         }
@@ -300,6 +233,7 @@ struct HomeBar<Account: View, Filters: View, Add: View>: ViewModifier {
         content.toolbar {
             ToolbarItem(placement: .navigation) { account }
             ToolbarItem(placement: .automatic) { filters }
+            ToolbarItem(placement: .automatic) { star }
             ToolbarItem(placement: .primaryAction) { add }
         }
         #endif

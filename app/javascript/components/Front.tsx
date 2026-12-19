@@ -1,36 +1,34 @@
+import { Popover } from '@mantine/core'
 import {
   IconListCheck,
   IconMicrophone,
   IconMusic,
   IconPhoto,
+  IconStar,
+  IconStarFilled,
 } from '@tabler/icons-react'
+import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
-import { KEPT, typeFrom } from '../looks'
+import { KEPT } from '../looks'
+
+type Place = 'todos' | 'music' | 'podcasts' | 'photos'
+
+function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
+  for (const place of ['todos', 'music', 'podcasts'] as const) {
+    if (pathname === `/${place}` || pathname.startsWith(`/${place}/`))
+      return place
+  }
+  if (pathname === '/' && params.get('kind') === 'image') return 'photos'
+}
 
 export function Front() {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
-
-  for (const on of ['music', 'podcasts'] as const) {
-    if (pathname === `/${on}`) return <Tiles on={on} />
-    if (pathname.startsWith(`/${on}/`)) return <Tiles on={on} inside />
-  }
-  if (pathname !== '/') return null
-  if (params.get('q')?.trim() || typeFrom(params.get('type'))) return null
-
-  return <Tiles on={params.get('kind') === 'image' ? 'photos' : undefined} />
-}
-
-function Tiles({
-  on,
-  inside = false,
-}: {
-  on?: 'music' | 'podcasts' | 'photos'
-  inside?: boolean
-}) {
+  const [open, setOpen] = useState(false)
   const { data } = useQuery(FrontCountsDocument, { types: KEPT })
+  const on = placeAt(pathname, params)
   const photos =
     data?.sliceCounts.kind.find((held) => held.key === 'image')?.count ?? 0
 
@@ -44,21 +42,21 @@ function Tiles({
     },
     {
       key: 'music',
-      to: on === 'music' && !inside ? '/' : '/music',
+      to: '/music',
       name: 'Music',
       Icon: IconMusic,
       count: data?.albums.length,
     },
     {
       key: 'podcasts',
-      to: on === 'podcasts' && !inside ? '/' : '/podcasts',
+      to: '/podcasts',
       name: 'Podcasts',
       Icon: IconMicrophone,
       count: data?.podcasts.length,
     },
     {
       key: 'photos',
-      to: on === 'photos' ? '/' : '/?kind=image',
+      to: '/?kind=image',
       name: 'Photos',
       Icon: IconPhoto,
       count: data ? photos : undefined,
@@ -66,20 +64,47 @@ function Tiles({
   ]
 
   return (
-    <nav className="front" aria-label="Go to">
-      {places.map(({ key, to, name, Icon, count }) => (
-        <Link
-          key={key}
-          to={to}
-          className="front-tile"
-          data-on={key === on}
-          aria-current={key === on ? 'page' : undefined}
+    <Popover
+      opened={open}
+      onChange={setOpen}
+      position="bottom-end"
+      offset={10}
+      radius={18}
+      width={320}
+      trapFocus
+      returnFocus
+    >
+      <Popover.Target>
+        <button
+          type="button"
+          className="head-icon"
+          aria-label="Go to"
+          data-on={Boolean(on)}
+          onClick={() => setOpen((was) => !was)}
         >
-          <Icon size={24} />
-          <span className="front-name">{name}</span>
-          <span className="front-count">{count?.toLocaleString() ?? ''}</span>
-        </Link>
-      ))}
-    </nav>
+          {on ? <IconStarFilled size={20} /> : <IconStar size={20} />}
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown p="var(--s3)">
+        <nav className="front" aria-label="Go to">
+          {places.map(({ key, to, name, Icon, count }) => (
+            <Link
+              key={key}
+              to={to}
+              className="front-tile"
+              data-on={key === on}
+              onClick={() => setOpen(false)}
+              aria-current={key === on ? 'page' : undefined}
+            >
+              <Icon size={24} />
+              <span className="front-name">{name}</span>
+              <span className="front-count">
+                {count?.toLocaleString() ?? ''}
+              </span>
+            </Link>
+          ))}
+        </nav>
+      </Popover.Dropdown>
+    </Popover>
   )
 }
