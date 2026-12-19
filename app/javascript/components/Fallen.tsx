@@ -44,18 +44,13 @@ export class Fallen extends Component<Props, State> {
 
         <Group gap="var(--s3)" mt="var(--s5)">
           <Button
-            radius="xl"
             color="brand"
             leftSection={<IconRefresh size={16} />}
             onClick={() => this.setState({ fell: null })}
           >
             Try again
           </Button>
-          <Button
-            radius="xl"
-            variant="default"
-            onClick={() => window.location.assign('/')}
-          >
+          <Button variant="default" onClick={() => window.location.assign('/')}>
             Back to the catalog
           </Button>
         </Group>

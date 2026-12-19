@@ -26,9 +26,9 @@ import {
 } from 'xixo'
 import { useQuery, useSubscription } from 'xixo/react'
 import { useEndless } from '../hooks/useEndless'
-import { usePages } from '../hooks/usePages'
+import { useCursor, usePages } from '../hooks/usePages'
 import { useTitle } from '../hooks/useTitle'
-import { KEPT, pluralOf, type Short, TYPE } from '../looks'
+import { KEPT, pluralOf, TYPE, typeFrom } from '../looks'
 import { useAdd } from './Add'
 import { Export } from './Export'
 import { Failed } from './Failed'
@@ -36,11 +36,12 @@ import { FeedForm } from './FeedForm'
 import { FeedHead } from './FeedHead'
 import {
   Filters,
+  LISTING_PARAMS,
   mergeSlice,
-  SLICE_PARAMS,
-  sliceKey,
+  orderOf,
   Tokens,
   useSlice,
+  useTokens,
 } from './Filters'
 import { Front } from './Front'
 import { Lost } from './Lost'
@@ -138,8 +139,7 @@ export function Catalog() {
   return (
     <Listing
       key={`${slug ?? ''} ${term !== ''}`}
-      asked={`${type ?? ''} ${term} ${sliceKey(params)} ${params.get('sort') ?? ''}`}
-      oldest={params.get('sort') === 'oldest'}
+      order={orderOf(params)}
       type={type}
       term={term}
       feed={here}
@@ -153,13 +153,8 @@ export function Catalog() {
   )
 }
 
-function typeFrom(given: string | null): string | null {
-  return given && given in TYPE ? TYPE[given as Short] : null
-}
-
 function Listing({
-  asked,
-  oldest,
+  order,
   type,
   term,
   feed,
@@ -170,8 +165,7 @@ function Listing({
   setup,
   onSetupHidden,
 }: {
-  asked: string
-  oldest: boolean
+  order: string | null
   type: string | null
   term: string
   feed: Feed | null
@@ -184,17 +178,12 @@ function Listing({
 }) {
   const searching = term.length > 0
 
-  const [cursor, setCursor] = useState<string | null>(null)
-  const [listing, setListing] = useState(asked)
-
-  if (listing !== asked) {
-    setListing(asked)
-    setCursor(null)
-  }
-
+  const { slice, set: sliced } = useSlice()
+  const asked = JSON.stringify([type, term, slice, order])
+  const [cursor, setCursor] = useCursor(asked)
+  const held = useTokens()
   const { settledAt } = useUploads()
   const { addedAt } = useAdd()
-  const { slice, set: sliced } = useSlice()
   const selection = selected(type, term, slice, feed)
   const current: Selection = { type, term, slice }
 
@@ -206,7 +195,7 @@ function Listing({
       connectedTo: feed?.id ?? null,
       topLevel: !feed,
       ...slice,
-      order: oldest ? 'oldest' : null,
+      order,
       after: cursor,
       limit: PAGE,
     },
@@ -233,10 +222,7 @@ function Listing({
   )
 
   const page = searching ? found.data?.search : catalog.data?.feeds
-  const [kept] = usePages<Row>(page, cursor)
-  const [landed, setLanded] = useState({ page, asked })
-
-  if (landed.page !== page) setLanded({ page, asked })
+  const [kept, stale] = usePages<Row>(page, cursor, asked)
 
   const analyses = thinking.data?.feed?.analyses ?? []
 
@@ -259,7 +245,7 @@ function Listing({
       setCursor(null)
       catalog.refetch()
     }
-  }, [settledAt, addedAt, searching, catalog.refetch])
+  }, [settledAt, addedAt, searching, catalog.refetch, setCursor])
 
   useEffect(() => {
     if (!settled) return
@@ -267,14 +253,14 @@ function Listing({
     setCursor(null)
     catalog.refetch()
     thinking.refetch()
-  }, [settled, catalog.refetch, thinking.refetch])
+  }, [settled, catalog.refetch, thinking.refetch, setCursor])
 
   const total = searching
     ? (found.data?.search.total ?? null)
     : (page?.total ?? null)
   const loading = searching ? found.loading : catalog.loading
   const error = searching ? found.error : catalog.error
-  const rows = error && landed.asked !== asked ? [] : kept
+  const rows = error && stale ? [] : kept
   const next = page?.hasMore ? (page.nextCursor ?? null) : null
   const edge = useEndless(
     () => setCursor(next),
@@ -336,6 +322,7 @@ function Listing({
 
           <div className="catalog-tools">
             <Filters
+              held={held}
               query={searching ? term : null}
               types={searching ? (type ? [type] : KEPT) : listed}
               connectedTo={searching ? null : (feed?.id ?? null)}
@@ -349,7 +336,7 @@ function Listing({
           </div>
         </div>
 
-        <Tokens>
+        <Tokens held={held}>
           {!feed && selectionSet(current) && (
             <SaveView selection={current} onChanged={onChanged} />
           )}
@@ -393,7 +380,6 @@ function Listing({
         <Group justify="center" ref={edge}>
           <Button
             variant="default"
-            radius="xl"
             onClick={() => setCursor(next)}
             loading={loading}
           >
@@ -411,7 +397,7 @@ function Shelf({ feeds, here }: { feeds: Feed[]; here: Feed | null }) {
   const [params] = useSearchParams()
 
   const kept = new URLSearchParams()
-  for (const name of [...SLICE_PARAMS, 'sort']) {
+  for (const name of LISTING_PARAMS) {
     const value = params.get(name)
     if (value) kept.set(name, value)
   }
@@ -519,12 +505,12 @@ function Tools({
       <Menu position="bottom-end" width={210}>
         <Menu.Target>
           <button type="button" className="round" aria-label="More">
-            <IconDots size={18} stroke={2} />
+            <IconDots size={18} />
           </button>
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item
-            leftSection={<IconPlus size={16} stroke={2} />}
+            leftSection={<IconPlus size={16} />}
             onClick={() => setMaking(true)}
           >
             New feed…
@@ -532,13 +518,13 @@ function Tools({
           {selection && (
             <>
               <Menu.Item
-                leftSection={<IconPackageExport size={16} stroke={2} />}
+                leftSection={<IconPackageExport size={16} />}
                 onClick={() => setExporting(true)}
               >
                 Export these…
               </Menu.Item>
               <Menu.Item
-                leftSection={<IconArrowsMove size={16} stroke={2} />}
+                leftSection={<IconArrowsMove size={16} />}
                 onClick={() => setMoving({ kind: 'selection', ...selection })}
               >
                 Move these…
@@ -572,7 +558,7 @@ function Switcher({
             aria-label={value === 'cards' ? 'Cards' : 'List'}
             onClick={() => onPick(value)}
           >
-            <Icon size={18} stroke={2} />
+            <Icon size={18} />
           </button>
         )
       })}
@@ -607,7 +593,7 @@ function AskAbout({ term }: { term: string }) {
         {ask.loading ? (
           <Loader size="xs" color="var(--accent)" />
         ) : (
-          <IconSparkles size={20} stroke={2} />
+          <IconSparkles size={20} />
         )}
       </span>
       <div style={{ minWidth: 0 }}>
@@ -710,7 +696,6 @@ function Empty({
 
       <Group justify="center" gap="var(--s3)" mt="var(--s5)">
         <Button
-          radius="xl"
           color="brand"
           leftSection={<IconFilePlus size={16} />}
           onClick={() => picker.current?.click()}
@@ -718,7 +703,6 @@ function Empty({
           Choose files
         </Button>
         <Button
-          radius="xl"
           variant="default"
           leftSection={<IconFolderPlus size={16} />}
           onClick={() => folders.current?.click()}
@@ -726,7 +710,6 @@ function Empty({
           Choose a folder
         </Button>
         <Button
-          radius="xl"
           variant="default"
           leftSection={<IconLink size={16} />}
           onClick={() => open()}

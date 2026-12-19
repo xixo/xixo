@@ -1,13 +1,19 @@
-import {
-  type Dispatch,
-  type SetStateAction,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface Paged<T> {
   nodes: readonly T[]
+}
+
+export function useCursor(asked: string) {
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [held, setHeld] = useState(asked)
+
+  if (held !== asked) {
+    setHeld(asked)
+    setCursor(null)
+  }
+
+  return [cursor, setCursor] as const
 }
 
 // Asking for the next page sets the cursor, but the answer arrives later and
@@ -17,16 +23,23 @@ interface Paged<T> {
 export function usePages<T>(
   page: Paged<T> | null | undefined,
   cursor: string | null,
-): [T[], Dispatch<SetStateAction<T[]>>] {
-  const [rows, setRows] = useState<T[]>([])
+  asked = '',
+): [rows: T[], stale: boolean] {
+  const [held, setHeld] = useState<{ rows: T[]; asked: string }>({
+    rows: [],
+    asked,
+  })
   const taken = useRef<Paged<T> | null>(null)
 
   useEffect(() => {
     if (!page || page === taken.current) return
 
     taken.current = page
-    setRows((held) => (cursor ? [...held, ...page.nodes] : [...page.nodes]))
-  }, [page, cursor])
+    setHeld(({ rows }) => ({
+      rows: cursor ? [...rows, ...page.nodes] : [...page.nodes],
+      asked,
+    }))
+  }, [page, cursor, asked])
 
-  return [rows, setRows]
+  return [held.rows, held.asked !== asked]
 }

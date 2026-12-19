@@ -169,7 +169,6 @@ export function Fleet({
       {rollout && (
         <Button
           size="xs"
-          radius="xl"
           variant="default"
           loading={busy}
           onClick={() => onSteer(paused ? 'resume' : 'pause')}
@@ -211,14 +210,12 @@ function CheckedAfterUpdate({ checked }: { checked?: Checked | null }) {
                 <IconCheck
                   className="update-passed"
                   size={14}
-                  stroke={2}
                   aria-label="Passed"
                 />
               ) : (
                 <IconX
                   className="update-failed"
                   size={14}
-                  stroke={2}
                   aria-label="Failed"
                 />
               )}

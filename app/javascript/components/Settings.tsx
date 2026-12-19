@@ -34,7 +34,7 @@ export function Settings() {
             className="subnav-link"
             aria-current={pathname.startsWith(to) ? 'page' : undefined}
           >
-            <Icon size={16} stroke={2} />
+            <Icon size={16} />
             {label}
           </Link>
         ))}
@@ -117,9 +117,8 @@ export function SignedIn({
             href={profile}
             target="_blank"
             rel="noreferrer"
-            radius="xl"
             color="brand"
-            rightSection={<IconArrowUpRight size={16} stroke={2} />}
+            rightSection={<IconArrowUpRight size={16} />}
           >
             Manage account
           </Button>
@@ -136,12 +135,11 @@ export function SignedIn({
           </div>
 
           <Group gap="var(--s2)" wrap="nowrap">
-            <Button size="xs" radius="xl" variant="default" onClick={logout}>
+            <Button size="xs" variant="default" onClick={logout}>
               Sign out
             </Button>
             <Button
               size="xs"
-              radius="xl"
               variant="subtle"
               color="gray"
               onClick={logoutEverywhere}

@@ -112,7 +112,6 @@ function Gate({
         <Button
           mt="var(--s6)"
           size="md"
-          radius="xl"
           color="#fff"
           c="var(--brand)"
           onClick={enter}
@@ -192,7 +191,7 @@ function Shell({
               aria-label="To do"
               aria-current={location.pathname === '/todos' ? 'page' : undefined}
             >
-              <IconListCheck size={20} stroke={2} />
+              <IconListCheck size={20} />
             </Link>
           </Tooltip>
           <Tooltip label={who} openDelay={400}>
@@ -366,9 +365,9 @@ function Hunt() {
       }}
     >
       {found ? (
-        <IconLink size={17} stroke={2} color="var(--accent)" />
+        <IconLink size={17} color="var(--accent)" />
       ) : (
-        <IconSearch size={17} stroke={2} color="var(--muted)" />
+        <IconSearch size={17} color="var(--muted)" />
       )}
 
       <input

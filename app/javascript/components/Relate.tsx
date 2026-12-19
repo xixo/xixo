@@ -133,7 +133,6 @@ export function Relate({
                   </div>
                   <Button
                     size="compact-sm"
-                    radius="xl"
                     variant={on ? 'default' : 'light'}
                     loading={busy === row.id}
                     disabled={

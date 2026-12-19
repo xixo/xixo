@@ -49,7 +49,7 @@ export function Tagger({
         submit()
       }}
     >
-      <IconTag size={15} stroke={2} color="var(--accent)" />
+      <IconTag size={15} color="var(--accent)" />
       <Autocomplete
         className="tagger-field"
         variant="unstyled"

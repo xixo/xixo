@@ -102,6 +102,7 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
       sliceCounts: { kind: [] },
     }),
     SliceCounts: () => ({ sliceCounts: counts }),
+    KindCounts: () => ({ sliceCounts: { kind: counts.kind } }),
     Places: () => ({
       resources: [
         { id: '1', type: 'machine', key: 'box', name: 'box', machineId: null },
@@ -261,16 +262,10 @@ describe('Filters', () => {
       expect(
         asked.filter((ask) => ask.name === 'Search').pop()?.variables.types,
       ).toEqual(['xixo:note'])
-      expect(
-        asked.filter((ask) => ask.name === 'SliceCounts').slice(-2),
-      ).toContainEqual({
-        name: 'SliceCounts',
-        variables: expect.objectContaining({
-          query: 'tea',
-          within: 'week',
-          types: ['xixo:file', 'xixo:note'],
-        }),
-      })
+      const counted = asked.filter((ask) => ask.name === 'KindCounts').pop()
+      expect(counted?.variables.query).toBe('tea')
+      expect(counted?.variables.within).toBe('week')
+      expect(counted?.variables.types).toEqual(['xixo:file', 'xixo:note'])
     })
   })
 

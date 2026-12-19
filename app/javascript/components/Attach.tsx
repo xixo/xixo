@@ -436,14 +436,14 @@ export function Attach({
               size="md"
               radius="xl"
               autoFocus
-              leftSection={<IconSearch size={16} stroke={2} />}
+              leftSection={<IconSearch size={16} />}
               placeholder="Find a kind of resource"
               aria-label="Find a kind of resource"
               value={find}
               onChange={(event) => setFind(event.currentTarget.value)}
             />
 
-            <div className="shelf attach-shelves">
+            <div className="shelf">
               <button
                 type="button"
                 className="chip"
@@ -500,7 +500,7 @@ export function Attach({
                     >
                       <span className="attach-card-top">
                         <span className="attach-icon">
-                          <Icon size={20} stroke={2} />
+                          <Icon size={20} />
                         </span>
                         {meta && <span className="attach-meta">{meta}</span>}
                       </span>
@@ -523,7 +523,7 @@ export function Attach({
         <Stack gap="var(--s5)">
           <div className="attach-head">
             <span className="attach-icon attach-icon-large">
-              <Glyph size={28} stroke={2} />
+              <Glyph size={28} />
             </span>
             <div style={{ minWidth: 0 }}>
               <h2 className="attach-title">{type.label}</h2>
@@ -660,12 +660,11 @@ export function Attach({
           )}
 
           <Group justify="flex-end" gap="var(--s3)" className="attach-actions">
-            <Button size="md" radius="xl" variant="default" onClick={onClose}>
+            <Button size="md" variant="default" onClick={onClose}>
               {warned ? 'Done' : 'Cancel'}
             </Button>
             <Button
               size="md"
-              radius="xl"
               color="brand"
               onClick={editing ? save : connect}
               loading={attaching}

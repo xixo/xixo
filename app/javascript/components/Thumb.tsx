@@ -5,18 +5,17 @@ import { familyOf, type Looked, lookOf, TYPE, toned } from '../looks'
 interface Props {
   url?: string | null
   looked: Looked
-  alt: string
   size: number
 }
 
-export function Thumb({ url, looked, alt, size }: Props) {
+export function Thumb({ url, looked, size }: Props) {
   const [broken, setBroken] = useState<string | null>(null)
 
   if (url && broken !== url) {
     return (
       <img
         src={url}
-        alt={alt}
+        alt=""
         width={size}
         height={size}
         loading="lazy"
@@ -34,12 +33,10 @@ export function Thumb({ url, looked, alt, size }: Props) {
       className="thumb-blank"
       style={{ ...toned(tone), width: size, height: size }}
     >
-      <Glyph size={Math.round(size * 0.44)} stroke={2} />
+      <Glyph size={Math.round(size * 0.44)} />
     </div>
   )
 }
-
-const PICTURED = new Set(['image', 'video'])
 
 export function Tile({
   url,
@@ -58,8 +55,8 @@ export function Tile({
   const { tone, glyph: Glyph } = lookOf(looked)
 
   if (url && broken !== url) {
-    const pictured =
-      looked.type === TYPE.file && PICTURED.has(familyOf(looked.mime))
+    const family = looked.type === TYPE.file ? familyOf(looked.mime) : null
+    const pictured = family === 'image' || family === 'video'
 
     return (
       <>
@@ -70,7 +67,7 @@ export function Tile({
           className="tile-picture"
           onError={() => setBroken(url)}
         />
-        {pictured && familyOf(looked.mime) === 'video' && (
+        {family === 'video' && (
           <IconPlayerPlayFilled className="tile-badge" size={16} />
         )}
         <span className="tile-caption" data-quiet={pictured}>
@@ -83,7 +80,7 @@ export function Tile({
 
   return (
     <span className="tile-poster" style={toned(tone)}>
-      <Glyph className="tile-glyph" size={24} stroke={2} />
+      <Glyph className="tile-glyph" size={24} />
       <span className="tile-title">{title}</span>
       {summary}
       <span className="tile-foot">{foot}</span>

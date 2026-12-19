@@ -344,7 +344,7 @@ describe('Resources', () => {
 
     const machine = await open('Studio')
     expect(
-      within(machine).getByText('Models', { selector: '.machine-group-label' }),
+      within(machine).getByText('Models', { selector: '.label' }),
     ).toBeTruthy()
     expect(within(machine).getByText('Ollama')).toBeTruthy()
     expect(within(machine).getByText('answers questions')).toBeTruthy()

@@ -10,17 +10,28 @@ import {
 } from '@tabler/icons-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { PlacesDocument, SliceCountsDocument, TypesDocument } from 'xixo'
+import {
+  KindCountsDocument,
+  PlacesDocument,
+  SliceCountsDocument,
+  TypesDocument,
+} from 'xixo'
 import { useQuery } from 'xixo/react'
-import { glyphOf, KEPT, type Short, TYPE } from '../looks'
+import { glyphOf, headingOf, KEPT, SHORTS, TYPE, typeFrom } from '../looks'
 
-export const SLICE_PARAMS = [
+const SLICE_PARAMS = [
   'machine',
   'resource',
   'analysis',
   'kind',
   'added',
 ] as const
+
+export const LISTING_PARAMS = [...SLICE_PARAMS, 'sort'] as const
+
+export function orderOf(params: URLSearchParams) {
+  return params.get('sort') === 'oldest' ? 'oldest' : null
+}
 
 const SPANS: Record<string, { label: string }> = {
   day: { label: 'Past day' },
@@ -53,18 +64,7 @@ const KINDS: Record<string, string> = {
   file: 'Other files',
 }
 
-const TYPES: [Short, string][] = [
-  ['file', 'Files'],
-  ['note', 'Notes'],
-  ['address', 'Links'],
-  ['tag', 'Tags'],
-  ['mime', 'Content types'],
-]
-
-const ORDERS: [string | null, string][] = [
-  [null, 'Newest first'],
-  ['oldest', 'Oldest first'],
-]
+const ORDERS = { newest: 'Newest first', oldest: 'Oldest first' }
 
 function inProse(kind: string) {
   const name = KINDS[kind]
@@ -72,7 +72,7 @@ function inProse(kind: string) {
   return name === 'PDFs' ? name : name.toLowerCase()
 }
 
-export function sliceKey(params: URLSearchParams) {
+function sliceKey(params: URLSearchParams) {
   return SLICE_PARAMS.map((name) => params.get(name) ?? '').join(' ')
 }
 
@@ -196,23 +196,19 @@ function useFilters() {
     setParams(held)
   }
 
-  const type = TYPES.find(([short]) => short === params.get('type')) ?? null
+  const type = typeFrom(params.get('type'))
   const { slice } = useSlice()
 
   return { params, change, type, slice }
 }
 
-const CLEARED = {
-  type: null,
-  kind: null,
-  machine: null,
-  resource: null,
-  analysis: null,
-  added: null,
-  sort: null,
-}
+const CLEARED = Object.fromEntries(
+  ['type', ...LISTING_PARAMS].map((name) => [name, null]),
+)
 
-function useTokens() {
+export type Held = ReturnType<typeof useTokens>
+
+export function useTokens() {
   const { params, change, type, slice } = useFilters()
   const place = slice.resourceId ?? slice.machineId
   const named = usePlaceNamer(place === null)
@@ -221,7 +217,7 @@ function useTokens() {
   if (type)
     tokens.push({
       name: 'type',
-      shown: type[1],
+      shown: headingOf(type),
       clear: () => change({ type: null }),
     })
   if (slice.kind)
@@ -248,18 +244,24 @@ function useTokens() {
       shown: STATES[slice.analysis],
       clear: () => change({ analysis: null }),
     })
-  if (params.get('sort') === 'oldest' && !params.get('q')?.trim())
+  if (orderOf(params) && !params.get('q')?.trim())
     tokens.push({
       name: 'sort',
-      shown: 'Oldest first',
+      shown: ORDERS.oldest,
       clear: () => change({ sort: null }),
     })
 
   return { tokens, clear: () => change(CLEARED) }
 }
 
-export function Tokens({ children }: { children?: ReactNode }) {
-  const { tokens, clear } = useTokens()
+export function Tokens({
+  held,
+  children,
+}: {
+  held: Held
+  children?: ReactNode
+}) {
+  const { tokens, clear } = held
 
   if (tokens.length === 0 && !children) return null
 
@@ -294,9 +296,9 @@ interface Scope {
   topLevel: boolean
 }
 
-export function Filters(scope: Scope) {
+export function Filters({ held, ...scope }: Scope & { held: Held }) {
   const [open, setOpen] = useState(false)
-  const { tokens, clear } = useTokens()
+  const { tokens, clear } = held
   const on = tokens.length
 
   return (
@@ -317,7 +319,7 @@ export function Filters(scope: Scope) {
           aria-label={on > 0 ? `Filters, ${on} on` : 'Filters'}
           onClick={() => setOpen((was) => !was)}
         >
-          <IconFilter2 size={18} stroke={2} />
+          <IconFilter2 size={18} />
           <span>Filters</span>
           {on > 0 && <span className="filter-count">{on}</span>}
         </button>
@@ -354,7 +356,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
   const typeable = topLevel || query !== null
   const typed = useQuery(TypesDocument, undefined, { skip: !typeable })
   const untyped = useQuery(
-    SliceCountsDocument,
+    KindCountsDocument,
     {
       query,
       types: typeable ? KEPT : null,
@@ -405,7 +407,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
     <Choice
       key={place.id}
       label={place.name ?? place.key}
-      icon={<IconFolder size={18} stroke={2} />}
+      icon={<IconFolder size={18} />}
       count={where.get(place.id) ?? 0}
       on={slice.resourceId === place.id}
       onClick={() => change({ resource: place.id, machine: null })}
@@ -415,7 +417,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
   const glyph = (kind: string) => {
     const Glyph = glyphOf(kind)
 
-    return <Glyph size={18} stroke={2} />
+    return <Glyph size={18} />
   }
 
   return (
@@ -423,7 +425,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
       <Section title="Show">
         <Choice
           label="Everything"
-          icon={<IconLayoutGrid size={18} stroke={2} />}
+          icon={<IconLayoutGrid size={18} />}
           on={!type && !slice.kind}
           onClick={() => change({ type: null, kind: null })}
         />
@@ -440,15 +442,15 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
             />
           ))}
         {typeable &&
-          TYPES.filter(
-            ([short]) => held.get(TYPE[short]) || type?.[0] === short,
-          ).map(([short, label]) => (
+          SHORTS.filter(
+            (short) => held.get(TYPE[short]) || type === TYPE[short],
+          ).map((short) => (
             <Choice
               key={short}
-              label={label}
+              label={headingOf(TYPE[short])}
               icon={glyph(TYPE[short])}
               count={topLevel ? (held.get(TYPE[short]) ?? 0) : undefined}
-              on={type?.[0] === short}
+              on={type === TYPE[short]}
               onClick={() => change({ type: short, kind: null })}
             />
           ))}
@@ -457,7 +459,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
       <Section title="Where">
         <Choice
           label="Anywhere"
-          icon={<IconWorld size={18} stroke={2} />}
+          icon={<IconWorld size={18} />}
           on={!slice.machineId && !slice.resourceId}
           onClick={() => change({ machine: null, resource: null })}
         />
@@ -470,7 +472,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
             <div key={machine.id} className="choice-nest">
               <Choice
                 label={machine.name ?? machine.key}
-                icon={<IconServer size={18} stroke={2} />}
+                icon={<IconServer size={18} />}
                 count={onMachine(machine.id)}
                 on={slice.machineId === machine.id}
                 onClick={() => change({ machine: machine.id, resource: null })}
@@ -518,12 +520,12 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
 
         {query === null && (
           <Section title="Sort">
-            {ORDERS.map(([key, label]) => (
+            {Object.entries(ORDERS).map(([key, label]) => (
               <Choice
-                key={label}
+                key={key}
                 label={label}
-                on={(params.get('sort') === 'oldest') === (key === 'oldest')}
-                onClick={() => change({ sort: key })}
+                on={(orderOf(params) ?? 'newest') === key}
+                onClick={() => change({ sort: key === 'oldest' ? key : null })}
               />
             ))}
           </Section>
@@ -535,8 +537,8 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="filter-section" aria-label={title}>
-      <h3 className="filter-title">{title}</h3>
+    <section aria-label={title}>
+      <h3 className="label filter-title">{title}</h3>
       {children}
     </section>
   )

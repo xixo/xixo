@@ -151,7 +151,6 @@ function ViewHead({
         <Group gap="var(--s2)" wrap="nowrap">
           {narrowed && (
             <Button
-              radius="xl"
               color="brand"
               leftSection={<IconBookmark size={15} />}
               loading={keep.loading}
@@ -177,7 +176,6 @@ function ViewHead({
           )}
 
           <Button
-            radius="xl"
             variant="default"
             leftSection={<IconPencil size={15} />}
             onClick={() => setEditing(true)}
@@ -188,18 +186,17 @@ function ViewHead({
           <Menu position="bottom-end" width={200}>
             <Menu.Target>
               <Button
-                radius="xl"
                 variant="subtle"
                 color="gray"
                 aria-label={`More for ${feed.key}`}
               >
-                <IconDots size={16} stroke={2} />
+                <IconDots size={16} />
               </Button>
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item
                 color="red"
-                leftSection={<IconTrash size={15} stroke={2} />}
+                leftSection={<IconTrash size={15} />}
                 onClick={() => setDeleting(true)}
               >
                 Delete
@@ -288,7 +285,6 @@ function RunningHead({
 
         <Group gap="var(--s2)" wrap="nowrap">
           <Button
-            radius="xl"
             color="brand"
             leftSection={<IconPlayerPlay size={15} />}
             loading={start.loading}
@@ -310,7 +306,6 @@ function RunningHead({
           </Button>
 
           <Button
-            radius="xl"
             variant="default"
             leftSection={<IconPencil size={15} />}
             onClick={() => setEditing(true)}
@@ -321,12 +316,11 @@ function RunningHead({
           <Menu position="bottom-end" width={200}>
             <Menu.Target>
               <Button
-                radius="xl"
                 variant="subtle"
                 color="gray"
                 aria-label={`More for ${feed.key}`}
               >
-                <IconDots size={16} stroke={2} />
+                <IconDots size={16} />
               </Button>
             </Menu.Target>
             <Menu.Dropdown>
@@ -334,9 +328,9 @@ function RunningHead({
                 <Menu.Item
                   leftSection={
                     feed.schedule.pausedAt ? (
-                      <IconPlayerPlay size={15} stroke={2} />
+                      <IconPlayerPlay size={15} />
                     ) : (
-                      <IconPlayerPause size={15} stroke={2} />
+                      <IconPlayerPause size={15} />
                     )
                   }
                   onClick={async () => {
@@ -363,7 +357,7 @@ function RunningHead({
 
               <Menu.Item
                 color="red"
-                leftSection={<IconTrash size={15} stroke={2} />}
+                leftSection={<IconTrash size={15} />}
                 onClick={() => setDeleting(true)}
               >
                 Delete

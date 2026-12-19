@@ -173,13 +173,13 @@ export function ItemDetail() {
   return (
     <Stack gap="var(--s5)">
       <Link to="/" className="back">
-        <IconArrowLeft size={15} stroke={2} />
+        <IconArrowLeft size={15} />
         Catalog
       </Link>
 
       <header className="item-head" style={toned(lookOf(item).tone)}>
         <div className="item-lead">
-          {facet && <Thumb looked={item} alt="" size={56} />}
+          {facet && <Thumb looked={item} size={56} />}
           {!facet && pictured.length > 0 && (
             <button
               type="button"
@@ -239,7 +239,6 @@ export function ItemDetail() {
                   </span>
                   <Button
                     size="compact-xs"
-                    radius="xl"
                     variant="subtle"
                     color="gray"
                     loading={lifetime.loading}
@@ -267,7 +266,6 @@ export function ItemDetail() {
           <div className="item-actions">
             {!item.asked && (
               <Button
-                radius="xl"
                 color="brand"
                 className="item-ask"
                 leftSection={<IconSparkles size={16} />}
@@ -281,29 +279,28 @@ export function ItemDetail() {
             <Menu position="bottom-end" width={200}>
               <Menu.Target>
                 <Button
-                  radius="xl"
                   variant="default"
                   px="var(--s3)"
                   aria-label={`More for ${name}`}
                 >
-                  <IconDots size={16} stroke={2} />
+                  <IconDots size={16} />
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Item
-                  leftSection={<IconNote size={15} stroke={2} />}
+                  leftSection={<IconNote size={15} />}
                   onClick={() => setNotingOpen(true)}
                 >
                   Add a note
                 </Menu.Item>
                 <Menu.Item
-                  leftSection={<IconTag size={15} stroke={2} />}
+                  leftSection={<IconTag size={15} />}
                   onClick={() => setTaggerOpen(true)}
                 >
                   Tag
                 </Menu.Item>
                 <Menu.Item
-                  leftSection={<IconLink size={15} stroke={2} />}
+                  leftSection={<IconLink size={15} />}
                   onClick={() => setRelating(true)}
                 >
                   Relate to another item
@@ -312,7 +309,7 @@ export function ItemDetail() {
                   (reference) => reference.resource.type === 'filesystem',
                 ) && (
                   <Menu.Item
-                    leftSection={<IconArrowsMove size={15} stroke={2} />}
+                    leftSection={<IconArrowsMove size={15} />}
                     onClick={() =>
                       setMoving({ kind: 'feed', id: item.id, name })
                     }
@@ -321,7 +318,7 @@ export function ItemDetail() {
                   </Menu.Item>
                 )}
                 <Menu.Item
-                  leftSection={<IconRefresh size={15} stroke={2} />}
+                  leftSection={<IconRefresh size={15} />}
                   disabled={analyze.loading}
                   onClick={async () => {
                     const answered = await analyze.execute({ id: item.id })
@@ -341,7 +338,7 @@ export function ItemDetail() {
                 <Menu.Divider />
                 <Menu.Item
                   color="red"
-                  leftSection={<IconEraser size={15} stroke={2} />}
+                  leftSection={<IconEraser size={15} />}
                   onClick={() => setForgetting(true)}
                 >
                   Forget
@@ -451,7 +448,7 @@ export function ItemDetail() {
                   disabled={untagging.loading}
                   onClick={() => untag(held.key)}
                 >
-                  <IconX size={12} stroke={2} />
+                  <IconX size={12} />
                 </button>
               )}
             </span>
@@ -542,11 +539,7 @@ export function ItemDetail() {
         <Section label="Storage" defaultOpen={item.staged}>
           <div className="panel">
             {item.staged && (
-              <div
-                className="entry"
-                data-spine="true"
-                style={toned('var(--accent)')}
-              >
+              <div className="ledger" style={toned('var(--accent)')}>
                 <div style={{ minWidth: 0 }}>
                   <span className="entry-title">Not stored yet</span>
                   <Text size="xs" c="dimmed" mt="var(--s1)">
@@ -560,8 +553,7 @@ export function ItemDetail() {
             {originals.map((reference) => (
               <div
                 key={reference.id}
-                className="entry"
-                data-spine="true"
+                className="ledger"
                 style={toned('var(--edge)')}
               >
                 <div style={{ minWidth: 0 }}>
@@ -569,9 +561,7 @@ export function ItemDetail() {
                     <span className="entry-title">
                       {reference.resource.key}
                     </span>
-                    <span className="tag" data-dot="false">
-                      {reference.resource.type}
-                    </span>
+                    <span className="tag">{reference.resource.type}</span>
                   </Group>
 
                   <Text
@@ -613,7 +603,6 @@ export function ItemDetail() {
                     target="_blank"
                     rel="noreferrer"
                     variant="default"
-                    radius="xl"
                     size="xs"
                   >
                     Open
@@ -622,7 +611,6 @@ export function ItemDetail() {
                     component="a"
                     href={`${reference.contentUrl}?download=1`}
                     variant="default"
-                    radius="xl"
                     size="xs"
                   >
                     Download
@@ -631,7 +619,6 @@ export function ItemDetail() {
                     <Button
                       variant="subtle"
                       color="gray"
-                      radius="xl"
                       size="xs"
                       leftSection={<IconCut size={14} />}
                       onClick={async () => {
@@ -689,7 +676,7 @@ function Section({
         onClick={() => setOpen(!open)}
       >
         <span className="label">{label}</span>
-        <IconChevronDown size={16} stroke={2} className="fold-chevron" />
+        <IconChevronDown size={16} className="fold-chevron" />
       </button>
       {open && <div className="fold-body">{children}</div>}
     </section>
@@ -780,7 +767,7 @@ function Naming({
         <h1 className="page-title page-title-line">
           {title ? breakable(title) : 'Untitled'}
         </h1>
-        <IconPencil size={17} stroke={2} />
+        <IconPencil size={17} />
       </button>
     )
   }
@@ -867,18 +854,11 @@ function Noting({
       />
 
       <Group gap="var(--s2)">
-        <Button
-          size="xs"
-          radius="xl"
-          color="brand"
-          loading={busy}
-          onClick={keep}
-        >
+        <Button size="xs" color="brand" loading={busy} onClick={keep}>
           Keep it
         </Button>
         <Button
           size="xs"
-          radius="xl"
           variant="default"
           onClick={() => {
             setDraft(note)
@@ -928,7 +908,7 @@ function AskAboutThis({
         submit()
       }}
     >
-      <IconSparkles size={17} stroke={2} color="var(--accent)" />
+      <IconSparkles size={17} color="var(--accent)" />
       <input
         value={question}
         onChange={(event) => setQuestion(event.currentTarget.value)}
@@ -942,7 +922,6 @@ function AskAboutThis({
       />
       <Button
         type="submit"
-        radius="xl"
         color="brand"
         size="compact-md"
         loading={ask.loading}

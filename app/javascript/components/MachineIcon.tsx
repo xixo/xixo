@@ -48,10 +48,10 @@ export function MachineIcon({
 
   return (
     <span className="machine-glyph">
-      <Kind size={size} stroke={2} />
+      <Kind size={size} />
       {Brand && (
         <span className="machine-glyph-os">
-          <Brand size={Math.round(size * 0.45)} stroke={2} />
+          <Brand size={Math.round(size * 0.45)} />
         </span>
       )}
     </span>

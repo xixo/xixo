@@ -85,7 +85,6 @@ function Chips<T extends string>({
           key={value}
           type="button"
           className="tag"
-          data-dot={toned ? undefined : 'false'}
           style={{ ...(toned ? tone(value) : {}), cursor: 'pointer' }}
           data-on={held === value}
           aria-pressed={held === value}
@@ -124,7 +123,7 @@ function Figure({
 }) {
   return (
     <div className="going-tile">
-      <dt className="going-label">{label}</dt>
+      <dt className="label">{label}</dt>
       <dd className="going-body">
         <span className="going-number figure">{number.toLocaleString()}</span>
         <span className="going-said">{children}</span>
@@ -287,7 +286,6 @@ function Trail({
         <Group justify="center">
           <Button
             variant="default"
-            radius="xl"
             loading={loading}
             onClick={() => setCursor(page.nextCursor ?? null)}
           >
@@ -330,7 +328,6 @@ function When({
         <button
           type="button"
           className="tag"
-          data-dot="false"
           data-on={open}
           aria-expanded={open}
           style={{ cursor: 'pointer' }}
@@ -416,7 +413,7 @@ function One({ line }: { line: Line }) {
   const { event } = line
 
   return (
-    <div className="entry" data-spine="true" style={tone(event.status)}>
+    <div className="ledger" style={tone(event.status)}>
       <div style={{ minWidth: 0 }}>
         <Group gap="var(--s2)" wrap="wrap">
           <span className="entry-title" style={WRAPPED}>
@@ -458,7 +455,7 @@ function Run({ entry }: { entry: Extract<Entry, { kind: 'run' }> }) {
   const doing = entry.cause === 'ask' ? 'answering' : 'analyzing'
 
   return (
-    <div className="entry" data-spine="true" style={tone(status)}>
+    <div className="ledger" style={tone(status)}>
       <div style={{ minWidth: 0 }}>
         <span className="entry-title" style={WRAPPED}>
           The agent {doing}{' '}

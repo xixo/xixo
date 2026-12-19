@@ -137,7 +137,6 @@ function Runs({ resourceId }: { resourceId: string }) {
                   <Group>
                     <Button
                       size="compact-sm"
-                      radius="xl"
                       variant="default"
                       color="red"
                       loading={cancel.loading}
@@ -163,7 +162,6 @@ function Runs({ resourceId }: { resourceId: string }) {
         <Group justify="center" p="var(--s2)">
           <Button
             size="compact-sm"
-            radius="xl"
             variant="subtle"
             onClick={() => setCursor(next)}
           >

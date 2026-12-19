@@ -114,7 +114,7 @@ export function Conversation({
           submit()
         }}
       >
-        <IconSparkles size={17} stroke={2} color="var(--accent)" />
+        <IconSparkles size={17} color="var(--accent)" />
         <input
           value={question}
           onChange={(event) => setQuestion(event.currentTarget.value)}
@@ -129,7 +129,6 @@ export function Conversation({
         />
         <Button
           type="submit"
-          radius="xl"
           color="brand"
           size="compact-md"
           loading={ask.loading}

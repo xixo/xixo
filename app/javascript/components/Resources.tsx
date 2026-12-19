@@ -926,9 +926,8 @@ export function Resources() {
 
         {!shelved && (
           <Button
-            radius="xl"
             variant="default"
-            leftSection={<IconPlus size={16} stroke={2} />}
+            leftSection={<IconPlus size={16} />}
             onClick={() => setAdding({ place: LOCAL, choosing: true })}
           >
             Add
@@ -938,7 +937,7 @@ export function Resources() {
 
       {!administrator && !shelved && (
         <p className="quiet-note">
-          <IconShieldLock size={15} stroke={2} />
+          <IconShieldLock size={15} />
           <span>Places everyone shares are changed by an administrator.</span>
           <a href={administratorSignIn()}>Sign in as one</a>
         </p>
@@ -947,7 +946,7 @@ export function Resources() {
       {!shelved && (
         <p className="defaults-line">
           <span>
-            <IconStar size={14} stroke={2} />
+            <IconStar size={14} />
             {drops ? (
               <>
                 Drops land in{' '}
@@ -961,7 +960,7 @@ export function Resources() {
             )}
           </span>
           <span>
-            <IconSparkles size={14} stroke={2} />
+            <IconSparkles size={14} />
             {questions ? (
               <>
                 Questions go to{' '}
@@ -1227,7 +1226,7 @@ function MachineTile({
       <div className="machine-tile-head">
         <span className="machine-icon">
           {place.local ? (
-            <IconServer size={20} stroke={2} />
+            <IconServer size={20} />
           ) : (
             <MachineIcon
               os={machine?.os}
@@ -1327,7 +1326,6 @@ function MachineDialog({
     <Modal.Root opened onClose={onClose} size={760} radius="lg">
       <Modal.Overlay />
       <Modal.Content
-        className="machine-dialog"
         data-away={away}
         style={{ '--state': state?.tone } as CSSProperties}
       >
@@ -1335,7 +1333,7 @@ function MachineDialog({
           <div className="machine-head">
             <span className="machine-icon">
               {place.local ? (
-                <IconServer size={20} stroke={2} />
+                <IconServer size={20} />
               ) : (
                 <MachineIcon
                   os={machine?.os}
@@ -1477,7 +1475,7 @@ function MachineDialog({
 
           {addable && (
             <button type="button" className="machine-add" onClick={onAdd}>
-              <IconPlus size={15} stroke={2} />
+              <IconPlus size={15} />
               Add to {place.name}
             </button>
           )}
@@ -1490,7 +1488,7 @@ function MachineDialog({
 function Grouping({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="machine-group">
-      <span className="machine-group-label">{label}</span>
+      <span className="label">{label}</span>
       {children}
     </div>
   )
@@ -1500,7 +1498,7 @@ function Unheld({ folder, mode }: { folder: string; mode: Mode }) {
   return (
     <li className="rrow">
       <span className="rrow-icon">
-        <IconFolder size={17} stroke={2} />
+        <IconFolder size={17} />
       </span>
       <div className="rrow-main">
         <div className="rrow-says">
@@ -1653,7 +1651,7 @@ function ResourceRow({
       style={{ '--state': state.tone } as CSSProperties}
     >
       <span className="rrow-icon">
-        <Glyph size={17} stroke={2} />
+        <Glyph size={17} />
       </span>
 
       <div className="rrow-main">
@@ -1661,27 +1659,27 @@ function ResourceRow({
           <h3>{named(resource)}</h3>
           {resource.defaultStorage && (
             <span className="rrow-badge">
-              <IconStar size={11} stroke={2} /> drops land here
+              <IconStar size={11} /> drops land here
             </span>
           )}
           {resource.defaultInference && (
             <span className="rrow-badge">
-              <IconSparkles size={11} stroke={2} /> answers questions
+              <IconSparkles size={11} /> answers questions
             </span>
           )}
           {resource.defaultLargeFiles && (
             <span className="rrow-badge">
-              <IconServer size={11} stroke={2} /> big files land here
+              <IconServer size={11} /> big files land here
             </span>
           )}
           {resource.personal && (
             <span className="rrow-badge" data-plain="true">
-              <IconLock size={11} stroke={2} /> only you
+              <IconLock size={11} /> only you
             </span>
           )}
           {resource.forOperators && (
             <span className="rrow-badge" data-plain="true">
-              <IconLock size={11} stroke={2} /> only its operators
+              <IconLock size={11} /> only its operators
             </span>
           )}
         </div>
@@ -1734,7 +1732,6 @@ function ResourceRow({
             <>
               <Button
                 size="compact-sm"
-                radius="xl"
                 variant="subtle"
                 color="red"
                 leftSection={<IconTrash size={14} />}
@@ -1745,7 +1742,6 @@ function ResourceRow({
               </Button>
               <Button
                 size="compact-sm"
-                radius="xl"
                 variant="default"
                 leftSection={<IconArchiveOff size={14} />}
                 loading={putting}
@@ -1762,7 +1758,6 @@ function ResourceRow({
                 {({ copied, copy }) => (
                   <Button
                     size="compact-sm"
-                    radius="xl"
                     variant="default"
                     onClick={copy}
                     aria-label={`Copy the clone address of ${named(resource)}`}
@@ -1780,7 +1775,6 @@ function ResourceRow({
                   component="a"
                   href={resource.connectUrl}
                   size="compact-sm"
-                  radius="xl"
                   color="brand"
                   leftSection={<IconPlugConnected size={14} />}
                 >
@@ -1846,18 +1840,17 @@ function More({
         onClick={onDetails}
       >
         {compact ? null : 'Details'}
-        <IconChevronDown size={14} stroke={2} data-open={open} />
+        <IconChevronDown size={14} data-open={open} />
       </button>
       <Menu position="bottom-end" width={220}>
         <Menu.Target>
           <ActionIcon
             size={30}
-            radius="xl"
             variant="subtle"
             color="gray"
             aria-label={`More for ${resource.key}`}
           >
-            <IconDots size={16} stroke={2} />
+            <IconDots size={16} />
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown>
@@ -2138,7 +2131,7 @@ function Every({
   if (!onKeep) {
     return (
       <span className="rdetails-when">
-        <IconClock size={13} stroke={2} />
+        <IconClock size={13} />
         {said}
       </span>
     )
@@ -2161,7 +2154,7 @@ function Every({
           aria-label={`Sync schedule for ${resource.key}: ${said}`}
           onClick={() => setOpen((held) => !held)}
         >
-          <IconClock size={13} stroke={2} />
+          <IconClock size={13} />
           {said}
         </button>
       </Popover.Target>

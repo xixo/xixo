@@ -24,13 +24,13 @@ export function Connection() {
     <div className="connection" role="status">
       {shown === 'offline' ? (
         <>
-          <IconWifiOff size={15} stroke={2} />
+          <IconWifiOff size={15} />
           This device is offline. What is on screen stays, and nothing new
           arrives until it is back.
         </>
       ) : (
         <>
-          <IconPlugConnectedX size={15} stroke={2} />
+          <IconPlugConnectedX size={15} />
           Live updates stopped. xixo is reconnecting.
         </>
       )}

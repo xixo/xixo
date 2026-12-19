@@ -1,4 +1,5 @@
 import { Checkbox } from '@mantine/core'
+import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import type { RowFragment } from 'xixo'
 import { hrefFor, lookOf } from '../looks'
@@ -71,7 +72,7 @@ function grouped(rows: Row[], named: ((at: string) => string) | null) {
   return groups
 }
 
-export function Rows({
+export const Rows = memo(function Rows({
   rows,
   view = 'list',
   pick,
@@ -123,7 +124,7 @@ export function Rows({
       ))}
     </div>
   )
-}
+})
 
 function Entry({ row, pick }: { row: Row; pick?: Pick }) {
   const entry = (
@@ -132,7 +133,7 @@ function Entry({ row, pick }: { row: Row; pick?: Pick }) {
       className="entry"
       data-picked={pick?.chosen.has(row.id) || undefined}
     >
-      <Thumb url={row.thumbnailUrl} looked={row} alt="" size={52} />
+      <Thumb url={row.thumbnailUrl} looked={row} size={52} />
       <div className="entry-copy">
         <div className="entry-title">{named(row)}</div>
         <Within row={row} />

@@ -48,7 +48,7 @@ export function Front({ on }: { on?: 'photos' }) {
             data-on={key === on}
             aria-current={key === on ? 'page' : undefined}
           >
-            <Icon size={24} stroke={2} />
+            <Icon size={24} />
             <span className="front-name">{name}</span>
             <span className="front-count">{count?.toLocaleString() ?? ''}</span>
           </Link>

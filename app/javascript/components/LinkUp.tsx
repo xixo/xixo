@@ -163,12 +163,7 @@ export function LinkUpDialog({
             <code>{line}</code>
             <CopyButton value={line}>
               {({ copied, copy }) => (
-                <Button
-                  size="compact-sm"
-                  radius="xl"
-                  color="brand"
-                  onClick={copy}
-                >
+                <Button size="compact-sm" color="brand" onClick={copy}>
                   {copied ? 'Copied' : 'Copy'}
                 </Button>
               )}
@@ -385,7 +380,6 @@ export function Decide({
           <PlanLines lines={request.plan ?? []} off={off} onChange={toggle} />
           <div className="linkup-request-acts">
             <Button
-              radius="xl"
               color="brand"
               loading={approve.loading}
               onClick={() => decide(true)}
@@ -393,7 +387,6 @@ export function Decide({
               Approve
             </Button>
             <Button
-              radius="xl"
               variant="subtle"
               color="gray"
               loading={deny.loading}
@@ -440,11 +433,7 @@ function Step({
 }) {
   return (
     <li data-done={done}>
-      {done ? (
-        <IconCircleCheck size={18} stroke={2} />
-      ) : (
-        <span className="linkup-dot" />
-      )}
+      {done ? <IconCircleCheck size={18} /> : <span className="linkup-dot" />}
       {children}
     </li>
   )

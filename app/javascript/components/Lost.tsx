@@ -33,10 +33,9 @@ export function Lost() {
             key={to}
             component={Link}
             to={to}
-            radius="xl"
             variant={to === '/' ? 'filled' : 'default'}
             color="brand"
-            leftSection={<Icon size={16} stroke={2} />}
+            leftSection={<Icon size={16} />}
           >
             {label}
           </Button>

@@ -173,7 +173,7 @@ function Approval({
 
       {request.status === 'pending' && request.namedLike && (
         <p className="linkup-notice">
-          <IconAlertTriangle size={18} stroke={2} />
+          <IconAlertTriangle size={18} />
           <span>
             A machine named {request.namedLike} is already linked. Approving
             adds this one as a second machine, {request.linksAs}.

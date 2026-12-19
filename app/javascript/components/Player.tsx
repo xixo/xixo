@@ -269,7 +269,7 @@ export function Art({ url, size }: { url: string | null; size?: number }) {
     />
   ) : (
     <span className="art art-blank" style={shape}>
-      <IconMusic size={size ? size * 0.45 : 40} stroke={2} />
+      <IconMusic size={size ? size * 0.45 : 40} />
     </span>
   )
 }
@@ -309,7 +309,7 @@ export function PlayerBar() {
             wide
             onClick={player.shuffle}
           >
-            <IconArrowsShuffle size={18} stroke={2} />
+            <IconArrowsShuffle size={18} />
           </Key>
           <Key label="Previous song" wide onClick={player.back}>
             <IconPlayerSkipBackFilled size={18} />
@@ -339,7 +339,7 @@ export function PlayerBar() {
             wide
             onClick={player.repeat}
           >
-            <Again size={18} stroke={2} />
+            <Again size={18} />
           </Key>
         </div>
         <Position key={track.id} audio={player.audio} />
@@ -349,7 +349,7 @@ export function PlayerBar() {
         <Upcoming />
         <Volume audio={player.audio} />
         <Key label="Close the player" onClick={player.close}>
-          <IconX size={18} stroke={2} />
+          <IconX size={18} />
         </Key>
       </div>
     </section>
@@ -438,7 +438,7 @@ function Volume({ audio }: { audio: HTMLAudioElement }) {
 
   return (
     <div className="player-volume">
-      <IconVolume size={18} stroke={2} aria-hidden />
+      <IconVolume size={18} aria-hidden />
       <Slider
         size={4}
         thumbSize={12}
@@ -482,7 +482,7 @@ function Upcoming() {
           data-on={open}
           onClick={() => setOpen((was) => !was)}
         >
-          <IconPlaylist size={20} stroke={2} />
+          <IconPlaylist size={20} />
         </ActionIcon>
       </Popover.Target>
       <Popover.Dropdown p="var(--s2)">

@@ -59,7 +59,6 @@ export function Connections({
         <Group justify="center">
           <Button
             variant="default"
-            radius="xl"
             loading={loading}
             onClick={() => setCursor(next)}
           >

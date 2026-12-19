@@ -17,7 +17,6 @@ export function Failed({ error, retry }: { error: Error; retry: () => void }) {
         </span>
         <Button
           size="compact-sm"
-          radius="xl"
           variant="default"
           leftSection={<IconRefresh size={14} />}
           onClick={() => retry()}

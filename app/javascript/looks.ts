@@ -29,6 +29,8 @@ export const TYPE = {
 
 export type Short = keyof typeof TYPE
 
+export const SHORTS = Object.keys(TYPE) as Short[]
+
 export const KEPT: string[] = [TYPE.file, TYPE.note]
 export const LINKED: string[] = [TYPE.file, TYPE.note, TYPE.address]
 
@@ -195,6 +197,16 @@ export function pluralOf(type: string): string {
   const short = shortOf(type)
 
   return short ? PLURAL[short] : type
+}
+
+export function headingOf(type: string): string {
+  const name = pluralOf(type)
+
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+export function typeFrom(given: string | null): string | null {
+  return given && given in TYPE ? TYPE[given as Short] : null
 }
 
 export function hrefFor(feed: {

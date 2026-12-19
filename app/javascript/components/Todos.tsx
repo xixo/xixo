@@ -68,7 +68,7 @@ export function Todos() {
         <Button
           size="xs"
           variant="default"
-          leftSection={<IconPlus size={14} stroke={2} />}
+          leftSection={<IconPlus size={14} />}
           onClick={() => setMaking(true)}
         >
           Make a list
@@ -166,7 +166,7 @@ function ListSection({
                 className="todo-list-menu"
                 aria-label={`${list.title} options`}
               >
-                <IconDots size={16} stroke={2} />
+                <IconDots size={16} />
               </button>
             </Menu.Target>
             <Menu.Dropdown>
@@ -281,15 +281,13 @@ function Row({
           <div className="todo-meta">
             {todo.dueOn && (
               <span className="todo-due" data-late={overdue(todo)}>
-                <IconCalendar size={12} stroke={2} />
+                <IconCalendar size={12} />
                 {shown(todo.dueOn)}
               </span>
             )}
             {todo.source && (
               <Link to={`/items/${todo.source.id}`} className="todo-source">
-                {todo.madeBy === 'xixo' && (
-                  <IconSparkles size={12} stroke={2} />
-                )}
+                {todo.madeBy === 'xixo' && <IconSparkles size={12} />}
                 {todo.source.title ?? todo.source.key}
               </Link>
             )}
@@ -321,7 +319,7 @@ function Adding({ list, added }: { list: List | null; added: () => void }) {
 
   return (
     <form className="todo-add" onSubmit={add}>
-      <IconPlus size={16} stroke={2} />
+      <IconPlus size={16} />
       <input
         value={text}
         onChange={(event) => setText(event.currentTarget.value)}

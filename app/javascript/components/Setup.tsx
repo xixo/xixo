@@ -58,7 +58,6 @@ export function Setup({ onHidden }: { onHidden: () => void }) {
         </div>
         <Button
           size="compact-sm"
-          radius="xl"
           variant="subtle"
           color="gray"
           loading={hide.loading}
@@ -132,12 +131,7 @@ export function Setup({ onHidden }: { onHidden: () => void }) {
             <Code>{command}</Code>
             <CopyButton value={command}>
               {({ copied, copy }) => (
-                <Button
-                  size="compact-sm"
-                  radius="xl"
-                  variant="default"
-                  onClick={copy}
-                >
+                <Button size="compact-sm" variant="default" onClick={copy}>
                   {copied ? 'Copied' : 'Copy'}
                 </Button>
               )}
@@ -271,7 +265,6 @@ function Attach({ children }: { children: ReactNode }) {
       component={Link}
       to="/settings/resources?attach=1"
       size="compact-sm"
-      radius="xl"
       variant="default"
     >
       {children}

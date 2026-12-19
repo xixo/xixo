@@ -155,7 +155,7 @@ export function Organizers({
           <Button
             size="xs"
             variant="default"
-            leftSection={<IconPlus size={14} stroke={2} />}
+            leftSection={<IconPlus size={14} />}
             onClick={() => setOpen({ organizer: null, folderId: null })}
           >
             New organizer
@@ -190,7 +190,7 @@ export function Organizers({
                   }
                 >
                   <span className="organizer-tile-head">
-                    <IconSparkles size={16} stroke={2} />
+                    <IconSparkles size={16} />
                     <span className="organizer-tile-name">
                       {named(organizer.folder)}
                     </span>

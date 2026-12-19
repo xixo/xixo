@@ -282,7 +282,6 @@ export function AddProvider({ children }: { children: ReactNode }) {
               loading={busy}
               disabled={!text.trim()}
               color="brand"
-              radius="xl"
             >
               Keep it
             </Button>
@@ -363,18 +362,16 @@ function Files() {
       <Group gap="var(--s2)" wrap="nowrap">
         <Button
           size="xs"
-          radius="xl"
           variant="default"
-          leftSection={<IconArrowBarToDown size={15} stroke={2} />}
+          leftSection={<IconArrowBarToDown size={15} />}
           onClick={() => loose.current?.click()}
         >
           Files
         </Button>
         <Button
           size="xs"
-          radius="xl"
           variant="default"
-          leftSection={<IconFolder size={15} stroke={2} />}
+          leftSection={<IconFolder size={15} />}
           onClick={() => folder.current?.click()}
         >
           A folder
