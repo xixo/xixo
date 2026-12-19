@@ -27,6 +27,14 @@ class CastLinksTest < ActionDispatch::IntegrationTest
     assert_equal "2345", response.body
   end
 
+  test "a link ends in a file name, and names the type the way speakers do" do
+    url = link_to(kept("song.M4A", "audio/x-m4a"))
+
+    assert_match(%r{\A/cast/song\.m4a\?token=}, url)
+    get url, headers: speaker
+    assert_equal "audio/mp4", response.media_type
+  end
+
   test "a link stops working after six hours" do
     url = link_to(song)
 

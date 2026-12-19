@@ -165,8 +165,8 @@ Active Storage's own routes are not drawn, so staged bytes are reached only thro
 
 ### Links for a speaker
 
-A Chromecast fetches each song itself and has no session. The phone app asks for links with
-`castLinks`, and `/cast?token=…` opens one without signing in.
+A Chromecast or a Sonos speaker fetches each song itself and has no session. The phone app asks for
+links with `castLinks`, and an address such as `/cast/song.mp3?token=…` opens one without signing in.
 
 | Each link | |
 | --- | --- |
@@ -176,8 +176,9 @@ A Chromecast fetches each song itself and has no session. The phone app asks for
 | Works on | The catalog that made it. |
 | Is signed with | A key derived from `SECRET_KEY_BASE`. The token is left out of the request log. |
 
-Signing out does not end a link before its six hours. The phone app talks to a Chromecast on the
-local network and does not check that the device is a genuine one, so cast only on a network you
+Signing out does not end a link before its six hours. The phone app talks to speakers on the local
+network and does not check that a speaker is a genuine one. Sonos takes its commands over plain HTTP,
+so anyone on that network can read the links sent to it. Play on a speaker only on a network you
 trust.
 
 ## Paths

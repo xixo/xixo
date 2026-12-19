@@ -2,23 +2,35 @@ import Foundation
 import Network
 
 public struct CastDevice: Identifiable, Hashable, Sendable {
+    public enum Kind: Sendable {
+        case chromecast, sonos
+
+        var service: String {
+            switch self {
+            case .chromecast: "_googlecast._tcp"
+            case .sonos: "_sonos._tcp"
+            }
+        }
+    }
+
+    public let kind: Kind
     public let id: String
     public let name: String
-    public let model: String?
     public let endpoint: NWEndpoint
 
-    public init(id: String, name: String, model: String? = nil, endpoint: NWEndpoint) {
+    public init(kind: Kind, id: String, name: String, endpoint: NWEndpoint) {
+        self.kind = kind
         self.id = id
         self.name = name
-        self.model = model
         self.endpoint = endpoint
     }
 
-    public static func nearby() -> AsyncStream<[CastDevice]> {
+    public static func nearby(_ kind: Kind) -> AsyncStream<[CastDevice]> {
         AsyncStream { found in
-            let browser = NWBrowser(for: .bonjourWithTXTRecord(type: "_googlecast._tcp", domain: nil), using: .tcp)
+            let browser = NWBrowser(for: .bonjourWithTXTRecord(type: kind.service, domain: nil), using: .tcp)
             browser.browseResultsChangedHandler = { results, _ in
-                found.yield(Dictionary(results.compactMap(CastDevice.init).map { ($0.id, $0) }) { first, _ in first }
+                let held = results.compactMap { CastDevice($0, kind: kind) }.sorted { $0.id < $1.id }
+                found.yield(Dictionary(held.map { (kind == .sonos ? $0.name : $0.id, $0) }) { first, _ in first }
                     .values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
             }
             found.onTermination = { _ in browser.cancel() }
@@ -26,11 +38,30 @@ public struct CastDevice: Identifiable, Hashable, Sendable {
         }
     }
 
-    init?(_ result: NWBrowser.Result) {
+    public func session(rejoining: String? = nil) -> any SpeakerSession {
+        switch kind {
+        case .chromecast: CastSession(endpoint, rejoining: rejoining)
+        case .sonos: SonosSession(endpoint, id: id)
+        }
+    }
+
+    init?(_ result: NWBrowser.Result, kind: Kind) {
         guard case .service(let service, _, _, _) = result.endpoint else { return nil }
         var record = NWTXTRecord()
         if case .bonjour(let held) = result.metadata { record = held }
-        self.init(id: record["id"] ?? service, name: record["fn"] ?? service, model: record["md"], endpoint: result.endpoint)
+
+        switch kind {
+        case .chromecast:
+            self.init(kind: kind, id: record["id"] ?? service, name: record["fn"] ?? service, endpoint: result.endpoint)
+        case .sonos:
+            guard let (id, room) = Self.room(service) else { return nil }
+            self.init(kind: kind, id: id, name: room, endpoint: result.endpoint)
+        }
+    }
+
+    static func room(_ service: String) -> (String, String)? {
+        let parts = service.split(separator: "@", maxSplits: 1).map(String.init)
+        return parts.count == 2 && parts[0].hasPrefix("RINCON_") ? (parts[0], parts[1]) : nil
     }
 }
 

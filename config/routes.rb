@@ -17,7 +17,7 @@ Rails.application.routes.draw do
   get "/references/:id/content", to: "content#show", as: :reference_content
   get "/feeds/:id/content", to: "content#staged", as: :feed_content
   get "/albums/:key/cover", to: "content#cover", as: :album_cover
-  get "/cast", to: "cast#show", as: :cast
+  get "/cast(/:name)", to: "cast#show", as: :cast, format: false, constraints: { name: /(?:song|cover)(?:\.[a-z0-9]{1,5})?/ }
 
   get "/link/uploads/:request", to: "link_uploads#show", as: :link_upload
   get "/link.sh", to: "links#script", as: :link_script, format: false

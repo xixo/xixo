@@ -18,7 +18,7 @@ class CastController < ActionController::Base
     def play(link)
       held = link.reference.nearest(link.listener)
 
-      serve(link.reference.content_type, link.reference.filename, held.size) do |span|
+      serve(link.content_type, link.reference.filename, held.size) do |span|
         span ? held.content(offset: span.begin, length: span.size) : held.content
       end
     end

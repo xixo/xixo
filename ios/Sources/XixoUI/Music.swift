@@ -59,7 +59,7 @@ final class Music {
 
     private(set) var speaker: CastDevice?
     private(set) var volume = 1.0
-    private var cast: CastSession?
+    private var cast: (any SpeakerSession)?
     private var castEvents: Task<Void, Never>?
     private var castSession: String?
     private var castPlaces: [String: Int] = [:]
@@ -462,7 +462,7 @@ final class Music {
     private func join(_ device: CastDevice, again: String? = nil) {
         castEvents?.cancel()
         if let old = cast { Task { await old.close() } }
-        let made = CastSession(device.endpoint, rejoining: again)
+        let made = device.session(rejoining: again)
         cast = made
         castEvents = Task { [weak self] in
             await made.open()

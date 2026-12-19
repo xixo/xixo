@@ -484,8 +484,11 @@ struct SpeakersView: View {
     let music: Music
 
     @Environment(\.dismiss) private var dismiss
-    @State private var nearby: [CastDevice] = []
+    @State private var chromecasts: [CastDevice] = []
+    @State private var sonos: [CastDevice] = []
     @State private var looked = false
+
+    private var nearby: [CastDevice] { sonos + chromecasts }
 
     private var shown: [CastDevice] {
         guard let speaker = music.speaker, !nearby.contains(where: { $0.id == speaker.id }) else { return nearby }
@@ -498,20 +501,22 @@ struct SpeakersView: View {
                 Section {
                     row("This \(UIDevice.current.model)", "iphone", on: music.speaker == nil) { music.playHere() }
                     ForEach(shown) { device in
-                        row(device.name, "tv.and.hifispeaker.fill", on: music.speaker?.id == device.id) { music.cast(to: device) }
+                        row(device.name, device.kind == .sonos ? "hifispeaker.fill" : "tv.and.hifispeaker.fill", on: music.speaker?.id == device.id) { music.cast(to: device) }
                     }
                     if shown.isEmpty, !looked {
                         HStack(spacing: 12) {
                             ProgressView()
-                            Text("Looking for Chromecasts").foregroundStyle(.secondary)
+                            Text("Looking for speakers").foregroundStyle(.secondary)
                         }
                     }
                     Label("AirPlay", systemImage: "airplay.audio")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay { RouteButton() }
                 } footer: {
-                    if shown.isEmpty, looked {
-                        Text("No Chromecast found. Check that your phone is on the same Wi-Fi, and that xixo is on under Settings, Privacy & Security, Local Network.")
+                    if music.speaker?.kind == .sonos {
+                        Text("Your songs replace the queue on Sonos.")
+                    } else if shown.isEmpty, looked {
+                        Text("No Sonos or Chromecast found. Check that your phone is on the same Wi-Fi, and that xixo is on under Settings, Privacy & Security, Local Network.")
                     }
                 }
                 if music.speaker != nil {
@@ -535,7 +540,10 @@ struct SpeakersView: View {
         .tint(.primary)
         .presentationDetents([.medium, .large])
         .task {
-            for await found in CastDevice.nearby() { nearby = found }
+            for await found in CastDevice.nearby(.chromecast) { chromecasts = found }
+        }
+        .task {
+            for await found in CastDevice.nearby(.sonos) { sonos = found }
         }
         .task {
             try? await Task.sleep(for: .seconds(6))

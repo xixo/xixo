@@ -4,6 +4,13 @@ class CastLink
   REFERENCE = %r{\A/references/(\d{1,18})/content\z}
   COVER = %r{\A/albums/([A-Za-z0-9_-]{1,128})/cover(?:\?v=\d+)?\z}
 
+  ENDING = /\A\.[a-z0-9]{1,5}\z/
+  SPOKEN = {
+    "audio/mp3" => "audio/mpeg", "audio/x-mp3" => "audio/mpeg", "audio/x-mpeg" => "audio/mpeg",
+    "audio/x-flac" => "audio/flac", "audio/x-m4a" => "audio/mp4", "audio/m4a" => "audio/mp4",
+    "audio/x-wav" => "audio/wav", "audio/vnd.wave" => "audio/wav", "audio/wave" => "audio/wav", "audio/x-aac" => "audio/aac"
+  }.freeze
+
   Listener = Data.define(:speaks_for)
 
   attr_reader :path, :listener
@@ -37,11 +44,19 @@ class CastLink
   end
 
   def url
-    "/cast?token=#{CGI.escape(self.class.verifier.generate([ Current.tenant.id, listener.speaks_for, path ], expires_in: LASTS))}"
+    "/cast/#{name}?token=#{CGI.escape(self.class.verifier.generate([ Current.tenant.id, listener.speaks_for, path ], expires_in: LASTS))}"
   end
 
   def content_type
-    reference ? reference.content_type : cover.cover_type
+    said = (reference ? reference.content_type : cover.cover_type).to_s
+
+    SPOKEN.fetch(Rack::MediaType.type(said), said)
+  end
+
+  def name
+    ending = reference && File.extname(reference.filename.to_s).downcase[ENDING]
+
+    reference && song?(reference) ? "song#{ending}" : "cover.#{content_type.end_with?('png') ? 'png' : 'jpg'}"
   end
 
   def reference
