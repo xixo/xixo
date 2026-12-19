@@ -63,6 +63,7 @@ interface Player {
   skip: (seconds: number) => void
   speed: number
   faster: () => void
+  kept: number
   shuffle: () => void
   repeat: () => void
   close: () => void
@@ -91,6 +92,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const places = useRef(new Map<string, Kept>())
   const begin = useRef<number | null>(null)
   const [speed, setSpeed] = useState(keptSpeed)
+  const [kept, setKept] = useState(0)
 
   const keep = useCallback((next: Queue<Playable>) => {
     held.current = next
@@ -122,6 +124,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           finished,
         })
         .toPromise()
+        .then(() => setKept((count) => count + 1))
     },
     [audio, client],
   )
@@ -291,6 +294,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       skip,
       speed,
       faster,
+      kept,
       shuffle: () => keep(shuffled(held.current)),
       repeat: () =>
         keep({ ...held.current, repeats: AFTER[held.current.repeats] }),
@@ -308,6 +312,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       skip,
       speed,
       faster,
+      kept,
       keep,
       close,
     ],

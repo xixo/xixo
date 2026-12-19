@@ -191,6 +191,38 @@ describe('podcasts', () => {
     expect(screen.queryByRole('button', { name: 'Next song' })).toBeNull()
   })
 
+  test('the list asks again once a new place is kept', async () => {
+    const { asked } = open('/podcasts/7')
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Play Episode 1' }),
+    )
+    act(() => void audio.dispatchEvent(new Event('loadedmetadata')))
+    const before = asked.filter((ask) => ask.name === 'Podcast').length
+    audio.currentTime = 90
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+
+    await waitFor(() =>
+      expect(
+        asked.filter((ask) => ask.name === 'Podcast').length,
+      ).toBeGreaterThan(before),
+    )
+  })
+
+  test('a show without a cover asks a few more times, then stops', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { asked } = open('/podcasts/7')
+      await screen.findByRole('heading', { name: 'Tea Time' })
+      const count = () => asked.filter((ask) => ask.name === 'Podcast').length
+      const before = count()
+      await act(() => vi.advanceTimersByTimeAsync(60_000))
+
+      expect(count() - before).toBe(5)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('the speed is kept for the next episode', async () => {
     open('/podcasts/7')
     fireEvent.click(

@@ -4524,6 +4524,12 @@ a.tag:hover {
   white-space: pre-line;
 }
 
+.player button:has(.player-speed) {
+  width: auto;
+  min-width: 44px;
+  padding-inline: 4px;
+}
+
 .player-speed {
   font-size: var(--t-small);
   font-weight: 600;

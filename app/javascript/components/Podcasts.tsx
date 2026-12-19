@@ -6,7 +6,7 @@ import {
   IconPlayerPlayFilled,
   IconRefresh,
 } from '@tabler/icons-react'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   type EpisodeFieldsFragment,
@@ -27,6 +27,7 @@ import { useAloud } from './Say'
 
 const PAGE = 50
 const LOOK_AGAIN = 4000
+const COVER_LOOKS = 5
 
 export function Podcasts() {
   useTitle('Podcasts')
@@ -108,6 +109,8 @@ function Follow() {
 export function PodcastPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
+  const { kept } = usePlayer()
+  const looks = useRef(0)
   const [saved, setSaved] = useState(false)
   const [limit, setLimit] = useState(PAGE)
   const { data, loading, error, refetch } = useQuery(PodcastDocument, {
@@ -126,14 +129,23 @@ export function PodcastPage() {
   const show = data?.podcast
   const saving = show?.episodes.some((episode) => episode.state === 'saving')
 
+  const bare = Boolean(show && !show.artUrl)
+
   useTitle(show?.title ?? 'Podcasts')
 
   useEffect(() => {
-    if (!saving) return
+    if (!saving && !bare) return
 
-    const timer = setInterval(refetch, LOOK_AGAIN)
+    const timer = setInterval(() => {
+      if (!saving && ++looks.current >= COVER_LOOKS) clearInterval(timer)
+      refetch()
+    }, LOOK_AGAIN)
     return () => clearInterval(timer)
-  }, [saving, refetch])
+  }, [saving, bare, refetch])
+
+  useEffect(() => {
+    if (kept > 0) refetch()
+  }, [kept, refetch])
 
   if (!data && error) return <Failed error={error} retry={refetch} />
   if (!data && loading) return <Loader size="sm" color="var(--accent)" />
