@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.0](https://github.com/xixo/xixo/compare/client-v0.17.0...client-v0.18.0) (2026-12-19)
+
+
+### Features
+
+* **web:** podcasts have their own pages, and the player keeps your place, skips, and changes speed ([6d8dfaf](https://github.com/xixo/xixo/commit/6d8dfaf1e92c6a020b16688ff5a194d081dac8d9))
+
+
+### Fixes
+
+* **web:** your place in an episode is kept when you close the tab ([e3c45a5](https://github.com/xixo/xixo/commit/e3c45a527be23ac576abe4e5048a440251cd7a91))
+
 ## [0.17.0](https://github.com/xixo/xixo/compare/client-v0.16.0...client-v0.17.0) (2026-12-19)
 
 
