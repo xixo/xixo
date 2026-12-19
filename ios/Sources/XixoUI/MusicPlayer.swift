@@ -65,10 +65,18 @@ struct ToggleGlyph: View {
 
 struct MiniPlayer: View {
     let music: Music
+    let docked: Bool
     let open: () -> Void
     let choose: () -> Void
 
     @State private var pulled: CGFloat = 0
+
+    private var shape: UnevenRoundedRectangle {
+        let foot: CGFloat = docked ? 0 : 10
+        let head: CGFloat = docked ? 16 : 10
+        return UnevenRoundedRectangle(topLeadingRadius: head, bottomLeadingRadius: foot, bottomTrailingRadius: foot,
+                                      topTrailingRadius: head, style: .continuous)
+    }
 
     var body: some View {
         if let track = music.track {
@@ -116,19 +124,18 @@ struct MiniPlayer: View {
                 .accessibilityLabel(music.playing ? "Pause" : "Play")
             }
             .foregroundStyle(.white)
-            .padding(.leading, 8)
-            .padding(.trailing, 6)
-            .frame(height: 58)
-            .background(Color(music.tone))
+            .padding(.leading, docked ? 16 : 8)
+            .padding(.trailing, docked ? 12 : 6)
+            .frame(height: docked ? 64 : 58)
             .overlay(alignment: .bottom) {
                 Progress(share: music.duration > 0 ? music.time / music.duration : 0, height: 2)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, docked ? 16 : 8)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background { shape.fill(Color(music.tone)).ignoresSafeArea(edges: docked ? .bottom : []) }
             .offset(y: pulled)
             .opacity(1 - min(pulled / 80, 0.8))
-            .padding(.horizontal, 8)
-            .padding(.bottom, 6)
+            .padding(.horizontal, docked ? 0 : 8)
+            .padding(.bottom, docked ? 0 : 6)
             .animation(.easeInOut(duration: 0.3), value: music.tone)
             .highPriorityGesture(
                 DragGesture(minimumDistance: 16)
@@ -150,13 +157,24 @@ struct MiniPlayer: View {
 }
 
 private struct PlayerBar: ViewModifier {
+    let overToolbar: Bool
+
     @State private var open = false
     @State private var choosing = false
+
+    private var docked: Bool {
+        #if os(iOS)
+        if #available(iOS 26, *) { return !overToolbar }
+        return true
+        #else
+        return false
+        #endif
+    }
 
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                MiniPlayer(music: Music.shared) { open = true } choose: { choosing = true }
+                MiniPlayer(music: Music.shared, docked: docked) { open = true } choose: { choosing = true }
             }
             #if os(iOS)
             .sheet(isPresented: $choosing) { SpeakersView(music: Music.shared) }
@@ -169,7 +187,7 @@ private struct PlayerBar: ViewModifier {
 }
 
 extension View {
-    func playerBar() -> some View { modifier(PlayerBar()) }
+    func playerBar(overToolbar: Bool = false) -> some View { modifier(PlayerBar(overToolbar: overToolbar)) }
 }
 
 struct Progress: View {

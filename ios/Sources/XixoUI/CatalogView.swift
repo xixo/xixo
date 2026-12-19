@@ -67,7 +67,7 @@ struct CatalogView: View {
             }
             .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts ? 0.4 : 1)
             .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
-            .playerBar()
+            .playerBar(overToolbar: true)
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
