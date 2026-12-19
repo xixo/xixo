@@ -119,6 +119,7 @@ struct AlbumsView: View {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel([album.title, album.artist].compactMap { $0 }.joined(separator: ", "))
@@ -140,7 +141,7 @@ struct AlbumCover: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image {
-                    image.resizable().scaledToFill()
+                    image.resizable().scaledToFill().allowsHitTesting(false)
                 } else {
                     ZStack {
                         Rectangle().fill(.quaternary)
@@ -151,6 +152,7 @@ struct AlbumCover: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.quaternary, lineWidth: 0.5))
             .task(id: path) { image = await Remote.image(path, connection) }
             .accessibilityHidden(true)

@@ -251,6 +251,12 @@ final class Music {
         publish()
     }
 
+    #if os(iOS)
+    nonisolated static func cover(_ image: UIImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
+    }
+    #endif
+
     private func publish() {
         #if os(iOS)
         guard let track else { return }
@@ -268,7 +274,7 @@ final class Music {
         }
         if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
         if let artwork, let image = UIImage(data: artwork) {
-            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            info[MPMediaItemPropertyArtwork] = Self.cover(image)
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
 
