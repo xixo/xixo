@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.1](https://github.com/xixo/xixo/compare/server-v0.28.0...server-v0.28.1) (2026-12-19)
+
+
+### Fixes
+
+* an answer that holds a zero byte is kept, so one such file no longer stops all analysis ([14e2f95](https://github.com/xixo/xixo/commit/14e2f954c9fe9cfa5d02314a8233bad4ad7737ea))
+* **link:** a Linux machine notices every update xixo offers it ([990a63f](https://github.com/xixo/xixo/commit/990a63f625d42ef141ac19a38afd21b57e50bbd9))
+
 ## [0.28.0](https://github.com/xixo/xixo/compare/server-v0.27.0...server-v0.28.0) (2026-12-19)
 
 
