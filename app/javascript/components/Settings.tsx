@@ -34,7 +34,7 @@ export function Settings() {
             className="subnav-link"
             aria-current={pathname.startsWith(to) ? 'page' : undefined}
           >
-            <Icon size={16} stroke={1.6} />
+            <Icon size={16} stroke={2} />
             {label}
           </Link>
         ))}
@@ -119,7 +119,7 @@ export function SignedIn({
             rel="noreferrer"
             radius="xl"
             color="brand"
-            rightSection={<IconArrowUpRight size={16} stroke={1.8} />}
+            rightSection={<IconArrowUpRight size={16} stroke={2} />}
           >
             Manage account
           </Button>

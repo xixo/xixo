@@ -441,7 +441,7 @@ function Step({
   return (
     <li data-done={done}>
       {done ? (
-        <IconCircleCheck size={18} stroke={1.8} />
+        <IconCircleCheck size={18} stroke={2} />
       ) : (
         <span className="linkup-dot" />
       )}

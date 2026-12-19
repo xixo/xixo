@@ -49,7 +49,7 @@ export function Music() {
           radius="xl"
           aria-label="Find a song or an album"
           placeholder="Find a song or an album"
-          leftSection={<IconSearch size={16} stroke={1.8} />}
+          leftSection={<IconSearch size={16} stroke={2} />}
           value={typed}
           onChange={(event) => setTyped(event.currentTarget.value)}
         />
@@ -201,7 +201,7 @@ export function AlbumPage() {
               data-on={player.queue.shuffled}
               onClick={player.shuffle}
             >
-              <IconArrowsShuffle size={24} stroke={1.8} />
+              <IconArrowsShuffle size={24} stroke={2} />
             </button>
           </div>
         </div>

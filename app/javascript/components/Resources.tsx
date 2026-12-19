@@ -938,7 +938,7 @@ export function Resources() {
 
       {!administrator && !shelved && (
         <p className="quiet-note">
-          <IconShieldLock size={15} stroke={1.8} />
+          <IconShieldLock size={15} stroke={2} />
           <span>Places everyone shares are changed by an administrator.</span>
           <a href={administratorSignIn()}>Sign in as one</a>
         </p>
@@ -947,7 +947,7 @@ export function Resources() {
       {!shelved && (
         <p className="defaults-line">
           <span>
-            <IconStar size={14} stroke={1.8} />
+            <IconStar size={14} stroke={2} />
             {drops ? (
               <>
                 Drops land in{' '}
@@ -961,7 +961,7 @@ export function Resources() {
             )}
           </span>
           <span>
-            <IconSparkles size={14} stroke={1.8} />
+            <IconSparkles size={14} stroke={2} />
             {questions ? (
               <>
                 Questions go to{' '}
@@ -1227,7 +1227,7 @@ function MachineTile({
       <div className="machine-tile-head">
         <span className="machine-icon">
           {place.local ? (
-            <IconServer size={20} stroke={1.6} />
+            <IconServer size={20} stroke={2} />
           ) : (
             <MachineIcon
               os={machine?.os}
@@ -1335,7 +1335,7 @@ function MachineDialog({
           <div className="machine-head">
             <span className="machine-icon">
               {place.local ? (
-                <IconServer size={20} stroke={1.6} />
+                <IconServer size={20} stroke={2} />
               ) : (
                 <MachineIcon
                   os={machine?.os}
@@ -1500,7 +1500,7 @@ function Unheld({ folder, mode }: { folder: string; mode: Mode }) {
   return (
     <li className="rrow">
       <span className="rrow-icon">
-        <IconFolder size={17} stroke={1.7} />
+        <IconFolder size={17} stroke={2} />
       </span>
       <div className="rrow-main">
         <div className="rrow-says">
@@ -1653,7 +1653,7 @@ function ResourceRow({
       style={{ '--state': state.tone } as CSSProperties}
     >
       <span className="rrow-icon">
-        <Glyph size={17} stroke={1.7} />
+        <Glyph size={17} stroke={2} />
       </span>
 
       <div className="rrow-main">
@@ -1846,7 +1846,7 @@ function More({
         onClick={onDetails}
       >
         {compact ? null : 'Details'}
-        <IconChevronDown size={14} stroke={1.8} data-open={open} />
+        <IconChevronDown size={14} stroke={2} data-open={open} />
       </button>
       <Menu position="bottom-end" width={220}>
         <Menu.Target>
@@ -1857,7 +1857,7 @@ function More({
             color="gray"
             aria-label={`More for ${resource.key}`}
           >
-            <IconDots size={16} stroke={1.8} />
+            <IconDots size={16} stroke={2} />
           </ActionIcon>
         </Menu.Target>
         <Menu.Dropdown>
@@ -2138,7 +2138,7 @@ function Every({
   if (!onKeep) {
     return (
       <span className="rdetails-when">
-        <IconClock size={13} stroke={1.8} />
+        <IconClock size={13} stroke={2} />
         {said}
       </span>
     )
@@ -2161,7 +2161,7 @@ function Every({
           aria-label={`Sync schedule for ${resource.key}: ${said}`}
           onClick={() => setOpen((held) => !held)}
         >
-          <IconClock size={13} stroke={1.8} />
+          <IconClock size={13} stroke={2} />
           {said}
         </button>
       </Popover.Target>

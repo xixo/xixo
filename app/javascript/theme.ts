@@ -1,16 +1,16 @@
 import { createTheme, type MantineColorsTuple } from '@mantine/core'
 
 const night: MantineColorsTuple = [
-  '#e8e9f7',
-  '#c3c5e0',
-  '#9497b8',
-  '#6b6e94',
-  '#4a4d72',
-  '#3b3f66',
-  '#1d1f38',
-  '#15172b',
-  '#0e0f1e',
-  '#090a17',
+  '#f0f0f4',
+  '#c9c9d0',
+  '#9a9aa2',
+  '#6e6e76',
+  '#48484d',
+  '#38383d',
+  '#2a2a2e',
+  '#1a1a1d',
+  '#0b0b0d',
+  '#000000',
 ]
 
 const brand: MantineColorsTuple = [
@@ -31,7 +31,7 @@ export const theme = createTheme({
   primaryColor: 'brand',
   primaryShade: { light: 6, dark: 6 },
   autoContrast: true,
-  defaultRadius: 'md',
+  defaultRadius: 12,
   fontFamily: 'var(--sans)',
   fontFamilyMonospace: 'var(--mono)',
   headings: {
@@ -39,28 +39,40 @@ export const theme = createTheme({
     fontWeight: '700',
   },
   components: {
+    ActionIcon: {
+      defaultProps: { radius: 'xl' },
+    },
+    Button: {
+      defaultProps: { radius: 'xl' },
+    },
     Alert: {
-      defaultProps: { radius: 'md', variant: 'light' },
+      defaultProps: { radius: 12, variant: 'light' },
     },
     Card: {
-      defaultProps: { radius: 'md', withBorder: true, bg: 'var(--raised)' },
+      defaultProps: { radius: 12, bg: 'var(--raised)' },
     },
     Code: {
       defaultProps: { color: 'var(--void)' },
     },
+    Input: {
+      defaultProps: { variant: 'filled', radius: 12 },
+    },
     Menu: {
       defaultProps: {
-        radius: 'md',
+        radius: 16,
         shadow: 'xl',
         transitionProps: { transition: 'pop-top-right', duration: 140 },
       },
     },
     Modal: {
       defaultProps: {
-        radius: 'lg',
+        radius: 24,
         overlayProps: { backgroundOpacity: 0.6, blur: 6 },
         transitionProps: { transition: 'pop', duration: 180 },
       },
+    },
+    ModalRoot: {
+      defaultProps: { radius: 24 },
     },
     Tooltip: {
       defaultProps: { radius: 'sm', openDelay: 250 },

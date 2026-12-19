@@ -1,4 +1,4 @@
-import { IconChecklist, IconMusic, IconPhoto } from '@tabler/icons-react'
+import { IconListCheck, IconMusic, IconPhoto } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
@@ -14,7 +14,7 @@ export function Front({ on }: { on?: 'photos' }) {
       key: 'todos',
       to: '/todos',
       name: 'To do',
-      Icon: IconChecklist,
+      Icon: IconListCheck,
       count: data?.todoLists.reduce((sum, list) => sum + list.openCount, 0),
       shown: true,
     },
@@ -48,11 +48,9 @@ export function Front({ on }: { on?: 'photos' }) {
             data-on={key === on}
             aria-current={key === on ? 'page' : undefined}
           >
-            <Icon size={22} stroke={1.7} />
+            <Icon size={24} stroke={2} />
             <span className="front-name">{name}</span>
-            <span className="front-count figure">
-              {count?.toLocaleString() ?? ''}
-            </span>
+            <span className="front-count">{count?.toLocaleString() ?? ''}</span>
           </Link>
         ))}
     </nav>

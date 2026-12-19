@@ -1,21 +1,20 @@
 import {
+  IconAlignLeft,
   IconBraces,
-  IconCalendarEvent,
+  IconCalendar,
   IconFile,
-  IconFileSpreadsheet,
+  IconFileDescription,
   IconFileText,
-  IconFileTypeDoc,
-  IconFileTypePdf,
+  IconLink,
   IconMail,
-  IconMovie,
-  IconMusic,
-  IconNote,
+  IconNotes,
   IconPhoto,
-  IconRadar,
   IconTable,
   IconTag,
   IconTicket,
-  IconUser,
+  IconUserCircle,
+  IconVideo,
+  IconWaveform,
   IconWorld,
 } from '@tabler/icons-react'
 import type { CSSProperties } from 'react'
@@ -36,7 +35,7 @@ export const LINKED: string[] = [TYPE.file, TYPE.note, TYPE.address]
 const PLURAL: Record<Short, string> = {
   file: 'files',
   note: 'notes',
-  address: 'addresses',
+  address: 'links',
   tag: 'tags',
   mime: 'content types',
 }
@@ -61,38 +60,52 @@ export const FAMILIES = [
 export type Family = (typeof FAMILIES)[number]
 
 const GLYPHS: Record<string, typeof IconFile> = {
-  pdf: IconFileTypePdf,
+  pdf: IconFileText,
   image: IconPhoto,
-  text: IconFileText,
-  data: IconTable,
+  text: IconAlignLeft,
+  data: IconBraces,
   email: IconMail,
-  xlsx: IconFileSpreadsheet,
-  doc: IconFileTypeDoc,
-  audio: IconMusic,
-  video: IconMovie,
-  calendar: IconCalendarEvent,
-  contact: IconUser,
+  xlsx: IconTable,
+  doc: IconFileDescription,
+  audio: IconWaveform,
+  video: IconVideo,
+  calendar: IconCalendar,
+  contact: IconUserCircle,
   page: IconWorld,
   pkpass: IconTicket,
   file: IconFile,
-  [TYPE.note]: IconNote,
-  [TYPE.address]: IconRadar,
+  [TYPE.note]: IconNotes,
+  [TYPE.address]: IconLink,
   [TYPE.tag]: IconTag,
   [TYPE.mime]: IconBraces,
 }
 
 const TONES: Record<string, string> = {
-  [TYPE.note]: 'var(--k-text)',
-  [TYPE.address]: 'var(--accent)',
-  [TYPE.tag]: 'var(--soft)',
+  [TYPE.note]: 'var(--k-note)',
+  [TYPE.address]: 'var(--k-address)',
+  [TYPE.tag]: 'var(--k-tag)',
   [TYPE.mime]: 'var(--muted)',
 }
 
 const LABELS: Record<string, string> = {
-  [TYPE.note]: 'note',
-  [TYPE.address]: 'address',
-  [TYPE.tag]: 'tag',
-  [TYPE.mime]: 'content type',
+  [TYPE.note]: 'Note',
+  [TYPE.address]: 'Link',
+  [TYPE.tag]: 'Tag',
+  [TYPE.mime]: 'Content type',
+  pdf: 'PDF',
+  image: 'Photo',
+  text: 'Text',
+  data: 'Data',
+  email: 'Email',
+  xlsx: 'Spreadsheet',
+  doc: 'Document',
+  audio: 'Audio',
+  video: 'Video',
+  calendar: 'Calendar',
+  contact: 'Contact',
+  page: 'Page',
+  pkpass: 'Pass',
+  file: 'File',
 }
 
 const SHEETS = new Set([
@@ -145,20 +158,27 @@ export interface Look {
   label: string
 }
 
-export function lookOf({ type, mime }: Looked): Look {
+export function lookOf({ type: given, mime }: Looked): Look {
+  const type =
+    given === TYPE.file && mime === 'text/markdown' ? TYPE.note : given
+
   if (type !== TYPE.file && TONES[type]) {
     return { tone: TONES[type], glyph: GLYPHS[type], label: LABELS[type] }
   }
 
   const family = familyOf(mime)
 
-  return { tone: toneOf(family), glyph: GLYPHS[family], label: family }
+  return { tone: toneOf(family), glyph: GLYPHS[family], label: LABELS[family] }
 }
 
 export function toneOf(family: string): string {
   return (FAMILIES as readonly string[]).includes(family)
     ? `var(--k-${family})`
     : 'var(--k-file)'
+}
+
+export function glyphOf(kind: string): typeof IconFile {
+  return GLYPHS[kind] ?? IconFile
 }
 
 export function toned(tone: string): CSSProperties {

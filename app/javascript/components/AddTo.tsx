@@ -123,7 +123,7 @@ export function AddTo({
                 return (
                   <li key={`${service.kind}-${service.port}`}>
                     <div className="addto-item" data-static="true">
-                      <IconCpu size={18} stroke={1.7} />
+                      <IconCpu size={18} stroke={2} />
                       <span className="addto-item-name">
                         {label}
                         <span className="addto-item-says">

@@ -44,19 +44,24 @@ lexical only.
 
 ## Filters
 
+**Filters** in the catalog opens every filter in one panel, with the number of items behind each choice.
+The filters that are on appear above the list, and selecting one clears it.
+
 | Filter | Narrows to |
 | --- | --- |
+| **Show** | one kind of file, such as photos, PDFs, or spreadsheets, or one type: files, notes, links, tags, or content types |
 | **Where** | one machine, or one resource on it |
+| **Added** | added in the past day, week, month, or year |
 | **Analysis** | analyzed, waiting, waiting for a machine or a model server, or failed |
-| **Kind** | one kind of file, such as images, PDFs, or spreadsheets |
-| **When** | added in the past day, week, month, or year |
 
-Filters combine with each other, the type menu, a saved feed, and a search, and stay in the page's
+**Sort** in the same panel lists the newest or the oldest items first. A search has no sort.
+
+Filters combine with each other, a saved feed, and a search, and stay in the page's
 address. GraphQL takes them as `slice` on `feeds` and `search`. The `search` tool takes them as
 `machine_id`, `resource_id`, `analysis`, `kind`, `since`, and `before`. A filtered search keeps to
 its best 200 matches.
 
-The `feeds` query lists from Postgres, newest first, without the index. See the
+The `feeds` query lists from Postgres without the index, newest first unless `order` is `oldest`. See the
 [GraphQL reference](/reference/graphql/).
 
 ## Embeddings

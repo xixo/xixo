@@ -73,7 +73,7 @@ export function SayProvider({ children }: { children: ReactNode }) {
             }
           >
             {word.wrong ? (
-              <IconAlertTriangle size={16} stroke={1.8} color="var(--bad)" />
+              <IconAlertTriangle size={16} stroke={2} color="var(--bad)" />
             ) : (
               <IconCheck size={16} stroke={2} color="var(--ok)" />
             )}

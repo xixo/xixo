@@ -1,7 +1,6 @@
 import { Button, Group, Loader, Menu, Stack, Text } from '@mantine/core'
 import {
   IconArrowsMove,
-  IconBookmark,
   IconDots,
   IconFilePlus,
   IconFolderPlus,
@@ -24,13 +23,12 @@ import {
   SearchDocument,
   SetSettingDocument,
   SettingsDocument,
-  TypesDocument,
 } from 'xixo'
 import { useQuery, useSubscription } from 'xixo/react'
 import { useEndless } from '../hooks/useEndless'
 import { usePages } from '../hooks/usePages'
 import { useTitle } from '../hooks/useTitle'
-import { KEPT, lookOf, pluralOf, type Short, TYPE, toned } from '../looks'
+import { KEPT, pluralOf, type Short, TYPE } from '../looks'
 import { useAdd } from './Add'
 import { Export } from './Export'
 import { Failed } from './Failed'
@@ -41,6 +39,7 @@ import {
   mergeSlice,
   SLICE_PARAMS,
   sliceKey,
+  Tokens,
   useSlice,
 } from './Filters'
 import { Front } from './Front'
@@ -138,7 +137,8 @@ export function Catalog() {
 
   return (
     <Listing
-      key={`${slug ?? ''} ${type ?? ''} ${term} ${sliceKey(params)}`}
+      key={`${slug ?? ''} ${type ?? ''} ${term} ${sliceKey(params)} ${params.get('sort') ?? ''}`}
+      oldest={params.get('sort') === 'oldest'}
       type={type}
       term={term}
       feed={here}
@@ -157,6 +157,7 @@ function typeFrom(given: string | null): string | null {
 }
 
 function Listing({
+  oldest,
   type,
   term,
   feed,
@@ -167,6 +168,7 @@ function Listing({
   setup,
   onSetupHidden,
 }: {
+  oldest: boolean
   type: string | null
   term: string
   feed: Feed | null
@@ -194,6 +196,7 @@ function Listing({
       connectedTo: feed?.id ?? null,
       topLevel: !feed,
       ...slice,
+      order: oldest ? 'oldest' : null,
       after: cursor,
       limit: PAGE,
     },
@@ -282,61 +285,61 @@ function Listing({
 
       <div className="catalog-head">
         <div className="catalog-bar">
-          <Shelf
-            feeds={feeds}
-            here={feed}
-            saveable={!feed && selectionSet(current) ? current : null}
-            onChanged={onChanged}
-          />
+          {feeds.length > 0 && <Shelf feeds={feeds} here={feed} />}
+
+          <div className="catalog-total">
+            {searching ? (
+              <>
+                <span className="figure">{rows.length.toLocaleString()}</span>
+                {total !== null && total > rows.length && (
+                  <>
+                    {' of '}
+                    <span className="figure">{total.toLocaleString()}</span>
+                  </>
+                )}{' '}
+                {total === 1 ? 'match' : 'matches'}
+                {type ? ` among ${pluralOf(type)}` : ''}
+              </>
+            ) : (
+              <>
+                <span className="figure">
+                  {(total ?? rows.length).toLocaleString()}
+                </span>{' '}
+                {type
+                  ? pluralOf(type)
+                  : (total ?? rows.length) === 1
+                    ? 'item'
+                    : 'items'}
+                {total === null && page?.hasMore ? ' so far' : ''}
+                {feed
+                  ? feed.view
+                    ? ' in this view'
+                    : ' kept by this feed'
+                  : ''}
+              </>
+            )}
+          </div>
 
           <div className="catalog-tools">
-            <div className="eyebrow">
-              {searching ? (
-                <>
-                  <span className="figure">{rows.length.toLocaleString()}</span>
-                  {total !== null && total > rows.length && (
-                    <>
-                      {' of '}
-                      <span className="figure">{total.toLocaleString()}</span>
-                    </>
-                  )}{' '}
-                  {total === 1 ? 'match' : 'matches'}
-                  {type ? ` among ${pluralOf(type)}` : ''}
-                </>
-              ) : (
-                <>
-                  <span className="figure">
-                    {(total ?? rows.length).toLocaleString()}
-                  </span>{' '}
-                  {type
-                    ? pluralOf(type)
-                    : (total ?? rows.length) === 1
-                      ? 'item'
-                      : 'items'}
-                  {total === null && page?.hasMore ? ' so far' : ''}
-                  {feed
-                    ? feed.view
-                      ? ' in this view'
-                      : ' kept by this feed'
-                    : ''}
-                </>
-              )}
-            </div>
-
-            <Group gap="var(--s2)" wrap="nowrap">
-              {!feed && <Types />}
-              <Switcher view={view} onPick={onPick} />
-              {(!feed || feed.view) && <Tools selection={selection} />}
-            </Group>
+            <Filters
+              query={searching ? term : null}
+              types={searching ? (type ? [type] : KEPT) : listed}
+              connectedTo={searching ? null : (feed?.id ?? null)}
+              topLevel={!searching && !feed}
+            />
+            <Switcher view={view} onPick={onPick} />
+            <Tools
+              selection={!feed || feed.view ? selection : null}
+              onChanged={onChanged}
+            />
           </div>
         </div>
 
-        <Filters
-          query={searching ? term : null}
-          types={searching ? (type ? [type] : KEPT) : listed}
-          connectedTo={searching ? null : (feed?.id ?? null)}
-          topLevel={!searching && !feed}
-        />
+        <Tokens>
+          {!feed && selectionSet(current) && (
+            <SaveView selection={current} onChanged={onChanged} />
+          )}
+        </Tokens>
       </div>
 
       {feed && (
@@ -358,7 +361,11 @@ function Listing({
         />
       )}
 
-      <Rows rows={rows} view={view} />
+      <Rows
+        rows={rows}
+        view={view}
+        days={!searching && type !== TYPE.tag && type !== TYPE.mime}
+      />
 
       {loading && rows.length === 0 && (
         <Loader size="sm" color="var(--accent)" />
@@ -386,22 +393,8 @@ function Listing({
 
 // A feed is a saved way of cutting the catalog, so it sits with the catalog
 // rather than in a section of its own.
-function Shelf({
-  feeds,
-  here,
-  saveable,
-  onChanged,
-}: {
-  feeds: Feed[]
-  here: Feed | null
-  saveable: Selection | null
-  onChanged: () => void
-}) {
-  const say = useSay()
-  const navigate = useNavigate()
+function Shelf({ feeds, here }: { feeds: Feed[]; here: Feed | null }) {
   const [params] = useSearchParams()
-  const [making, setMaking] = useState(false)
-  const [saving, setSaving] = useState(false)
 
   const kept = new URLSearchParams()
   for (const name of SLICE_PARAMS) {
@@ -411,7 +404,7 @@ function Shelf({
   const carried = kept.toString() ? `?${kept.toString()}` : ''
 
   return (
-    <div className="shelf">
+    <nav className="shelf" aria-label="Feeds">
       <Link
         to={`/${carried}`}
         className="chip"
@@ -429,177 +422,115 @@ function Shelf({
           data-on={feed.id === here?.id}
           aria-current={feed.id === here?.id ? 'page' : undefined}
         >
-          {feed.key}
+          {feed.title ?? feed.key}
           {feed.schedule?.pausedAt ? (
             <span className="chip-note">paused</span>
           ) : null}
         </Link>
       ))}
-
-      <button
-        type="button"
-        className="chip chip-new"
-        aria-label="New feed"
-        onClick={() => setMaking(true)}
-      >
-        <IconPlus size={14} stroke={2} />
-      </button>
-
-      {saveable && (
-        <button
-          type="button"
-          className="chip chip-new chip-save"
-          onClick={() => setSaving(true)}
-        >
-          <IconBookmark size={14} stroke={2} />
-          Save this view
-        </button>
-      )}
-
-      {saveable && (
-        <ViewForm
-          opened={saving}
-          onClose={() => setSaving(false)}
-          selection={saveable}
-          onSaved={(saved) => {
-            say({ text: `${saved} is saved.` })
-            onChanged()
-            navigate(saved)
-          }}
-        />
-      )}
-
-      <FeedForm
-        opened={making}
-        onClose={() => setMaking(false)}
-        onSaved={(saved) => {
-          say({ text: `${saved} is saved.` })
-          onChanged()
-          navigate(saved)
-        }}
-      />
-    </div>
+    </nav>
   )
 }
 
-const MENU: Short[] = ['file', 'note', 'address', 'tag', 'mime']
+function useSaved(onChanged: () => void) {
+  const say = useSay()
+  const navigate = useNavigate()
 
-function Types() {
-  const [params] = useSearchParams()
-  const { settledAt } = useUploads()
-  const { addedAt } = useAdd()
-  const { data, refetch } = useQuery(TypesDocument)
-
-  useEffect(() => {
-    if (settledAt || addedAt) refetch()
-  }, [settledAt, addedAt, refetch])
-
-  const type = typeFrom(params.get('type'))
-  const counts = new Map(
-    (data?.types ?? []).map((entry) => [entry.type, entry.count]),
-  )
-  const kept = KEPT.reduce((sum, held) => sum + (counts.get(held) ?? 0), 0)
-
-  const linkTo = (next: Short | null) => {
-    const held = new URLSearchParams(params)
-
-    if (next) held.set('type', next)
-    else held.delete('type')
-
-    const query = held.toString()
-
-    return query ? `/?${query}` : '/'
+  return (saved: string) => {
+    say({ text: `${saved} is saved.` })
+    onChanged()
+    navigate(saved)
   }
-
-  const dot = (full: string) => (
-    <span className="dot" style={toned(lookOf({ type: full }).tone)} />
-  )
-
-  return (
-    <Menu position="bottom-end" width={230}>
-      <Menu.Target>
-        <Button
-          variant={type ? 'light' : 'default'}
-          color="gray"
-          size="compact-sm"
-          radius="xl"
-          leftSection={type ? dot(type) : undefined}
-        >
-          {type ? pluralOf(type) : 'Files and notes'}
-        </Button>
-      </Menu.Target>
-      <Menu.Dropdown>
-        <Menu.Item component={Link} to={linkTo(null)}>
-          <Group justify="space-between" gap="var(--s4)">
-            <span>files and notes</span>
-            <span className="figure">{kept.toLocaleString()}</span>
-          </Group>
-        </Menu.Item>
-
-        <Menu.Divider />
-
-        {MENU.map((short) => (
-          <Menu.Item
-            key={short}
-            component={Link}
-            to={linkTo(TYPE[short] === type ? null : short)}
-            leftSection={dot(TYPE[short])}
-            disabled={!counts.get(TYPE[short])}
-          >
-            <Group justify="space-between" gap="var(--s4)">
-              <span>{pluralOf(TYPE[short])}</span>
-              <span className="figure">
-                {(counts.get(TYPE[short]) ?? 0).toLocaleString()}
-              </span>
-            </Group>
-          </Menu.Item>
-        ))}
-      </Menu.Dropdown>
-    </Menu>
-  )
 }
 
-function Tools({ selection }: { selection: Selection }) {
-  const { type, term, slice } = selection
-  const [exporting, setExporting] = useState(false)
-  const [moving, setMoving] = useState<Moving | null>(null)
+function SaveView({
+  selection,
+  onChanged,
+}: {
+  selection: Selection
+  onChanged: () => void
+}) {
+  const [saving, setSaving] = useState(false)
+  const saved = useSaved(onChanged)
 
   return (
     <>
-      <Export
-        opened={exporting}
-        onClose={() => setExporting(false)}
-        type={type}
-        term={term}
-        slice={slice}
+      <button
+        type="button"
+        className="token-act"
+        onClick={() => setSaving(true)}
+      >
+        Save this view
+      </button>
+      <ViewForm
+        opened={saving}
+        onClose={() => setSaving(false)}
+        selection={selection}
+        onSaved={saved}
       />
+    </>
+  )
+}
+
+function Tools({
+  selection,
+  onChanged,
+}: {
+  selection: Selection | null
+  onChanged: () => void
+}) {
+  const [making, setMaking] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [moving, setMoving] = useState<Moving | null>(null)
+  const saved = useSaved(onChanged)
+
+  return (
+    <>
+      <FeedForm
+        opened={making}
+        onClose={() => setMaking(false)}
+        onSaved={saved}
+      />
+      {selection && (
+        <Export
+          opened={exporting}
+          onClose={() => setExporting(false)}
+          type={selection.type}
+          term={selection.term}
+          slice={selection.slice}
+        />
+      )}
       <Move moving={moving} onClose={() => setMoving(null)} />
 
       <Menu position="bottom-end" width={210}>
         <Menu.Target>
-          <Button
-            variant="subtle"
-            color="gray"
-            size="compact-sm"
-            radius="xl"
-            aria-label="More"
-          >
-            <IconDots size={16} stroke={1.8} />
-          </Button>
+          <button type="button" className="round" aria-label="More">
+            <IconDots size={18} stroke={2} />
+          </button>
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item
-            leftSection={<IconPackageExport size={16} stroke={1.6} />}
-            onClick={() => setExporting(true)}
+            leftSection={<IconPlus size={16} stroke={2} />}
+            onClick={() => setMaking(true)}
           >
-            Export these…
+            New feed…
           </Menu.Item>
-          <Menu.Item
-            leftSection={<IconArrowsMove size={16} stroke={1.6} />}
-            onClick={() => setMoving({ kind: 'selection', type, term, slice })}
-          >
-            Move these…
-          </Menu.Item>
+          {selection && (
+            <>
+              <Menu.Item
+                leftSection={<IconPackageExport size={16} stroke={2} />}
+                onClick={() => setExporting(true)}
+              >
+                Export these…
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<IconArrowsMove size={16} stroke={2} />}
+                onClick={() => setMoving({ kind: 'selection', ...selection })}
+              >
+                Move these…
+              </Menu.Item>
+            </>
+          )}
         </Menu.Dropdown>
       </Menu>
     </>
@@ -627,7 +558,7 @@ function Switcher({
             aria-label={value === 'cards' ? 'Cards' : 'List'}
             onClick={() => onPick(value)}
           >
-            <Icon size={16} stroke={1.7} />
+            <Icon size={18} stroke={2} />
           </button>
         )
       })}
@@ -662,7 +593,7 @@ function AskAbout({ term }: { term: string }) {
         {ask.loading ? (
           <Loader size="xs" color="var(--accent)" />
         ) : (
-          <IconSparkles size={20} stroke={1.7} />
+          <IconSparkles size={20} stroke={2} />
         )}
       </span>
       <div style={{ minWidth: 0 }}>
@@ -672,9 +603,6 @@ function AskAbout({ term }: { term: string }) {
           on asking in.
         </div>
       </div>
-      <span className="tag" data-dot="false">
-        ask
-      </span>
     </button>
   )
 }

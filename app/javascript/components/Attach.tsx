@@ -436,7 +436,7 @@ export function Attach({
               size="md"
               radius="xl"
               autoFocus
-              leftSection={<IconSearch size={16} stroke={1.8} />}
+              leftSection={<IconSearch size={16} stroke={2} />}
               placeholder="Find a kind of resource"
               aria-label="Find a kind of resource"
               value={find}
@@ -500,7 +500,7 @@ export function Attach({
                     >
                       <span className="attach-card-top">
                         <span className="attach-icon">
-                          <Icon size={20} stroke={1.7} />
+                          <Icon size={20} stroke={2} />
                         </span>
                         {meta && <span className="attach-meta">{meta}</span>}
                       </span>
@@ -523,7 +523,7 @@ export function Attach({
         <Stack gap="var(--s5)">
           <div className="attach-head">
             <span className="attach-icon attach-icon-large">
-              <Glyph size={28} stroke={1.5} />
+              <Glyph size={28} stroke={2} />
             </span>
             <div style={{ minWidth: 0 }}>
               <h2 className="attach-title">{type.label}</h2>

@@ -36,7 +36,7 @@ export function Lost() {
             radius="xl"
             variant={to === '/' ? 'filled' : 'default'}
             color="brand"
-            leftSection={<Icon size={16} stroke={1.6} />}
+            leftSection={<Icon size={16} stroke={2} />}
           >
             {label}
           </Button>

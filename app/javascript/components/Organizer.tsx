@@ -190,7 +190,7 @@ export function Organizers({
                   }
                 >
                   <span className="organizer-tile-head">
-                    <IconSparkles size={16} stroke={1.8} />
+                    <IconSparkles size={16} stroke={2} />
                     <span className="organizer-tile-name">
                       {named(organizer.folder)}
                     </span>

@@ -94,7 +94,7 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
     }),
     Feeds: () => ({ feeds: page(feeds) }),
     Catalog: () => ({ feeds: page([row]) }),
-    Types: () => ({ types: [] }),
+    Types: () => ({ types: [{ type: 'xixo:note', count: 2 }] }),
     FrontCounts: () => ({
       todoLists: [],
       albums: [],
@@ -133,13 +133,11 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
 }
 
 describe('Filters', () => {
-  test('the list opens unfiltered, with a chip for each filter', async () => {
+  test('the list opens unfiltered, newest first, behind one filter button', async () => {
     const { asked } = showFiltered()
 
-    expect(await screen.findByRole('button', { name: 'Where' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Analysis' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Kind' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'When' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Filters' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save this view' })).toBeNull()
 
     await waitFor(() =>
       expect(asked.map((ask) => ask.name)).toContain('Catalog'),
@@ -147,20 +145,22 @@ describe('Filters', () => {
     const listed = asked.find((ask) => ask.name === 'Catalog')
     expect(listed?.variables.analysis).toBeNull()
     expect(listed?.variables.machineId).toBeNull()
+    expect(listed?.variables.order).toBeNull()
   })
 
-  test('a menu shows how many each choice holds, and picking one filters the list', async () => {
+  test('the filters show how many each choice holds, and picking one filters the list', async () => {
     const { asked } = showFiltered()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Where' }))
-    expect(await screen.findByText('Media')).toBeTruthy()
-    expect(screen.getByText('bucket')).toBeTruthy()
-    expect(screen.getAllByText('7').length).toBeGreaterThan(0)
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    const media = await screen.findByRole('button', { name: 'Media' })
+    expect(media.textContent).toContain('7')
+    expect(screen.getByRole('button', { name: 'bucket' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'PDFs' })).toBeNull()
 
-    fireEvent.click(screen.getByText('Media'))
+    fireEvent.click(media)
 
     expect(
-      await screen.findByRole('button', { name: 'Where: Media' }),
+      await screen.findByRole('button', { name: 'Clear Media' }),
     ).toBeTruthy()
     await waitFor(() =>
       expect(
@@ -171,16 +171,44 @@ describe('Filters', () => {
     )
   })
 
-  test('filters set in the address are filled chips with a clear mark, and a waiting row says what it waits for', async () => {
+  test('a kind and a type replace each other', async () => {
+    const { asked } = showFiltered('/?kind=image')
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Filters, 1 on' }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Notes' }))
+
+    await waitFor(() => {
+      const listed = asked.filter((ask) => ask.name === 'Catalog').pop()
+      expect(listed?.variables.types).toEqual(['xixo:note'])
+      expect(listed?.variables.kind).toBeNull()
+    })
+  })
+
+  test('the oldest items can come first', async () => {
+    const { asked } = showFiltered()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Oldest first' }))
+
+    await waitFor(() =>
+      expect(
+        asked.filter((ask) => ask.name === 'Catalog').pop()?.variables.order,
+      ).toBe('oldest'),
+    )
+  })
+
+  test('each filter in the address shows below the bar and can be cleared there, and a waiting row says what it waits for', async () => {
     const { asked } = showFiltered('/?analysis=parked&kind=image&added=week')
 
     expect(
       await screen.findByRole('button', {
-        name: 'Analysis: Waiting for a machine or a model server',
+        name: 'Clear Waiting for a machine or a model server',
       }),
     ).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Kind: images' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'When: Past week' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Clear Past week' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Filters, 3 on' })).toBeTruthy()
     expect(
       await screen.findByText('Waiting for box, where it lives, to come back.'),
     ).toBeTruthy()
@@ -190,9 +218,13 @@ describe('Filters', () => {
     expect(listed?.variables.kind).toBe('image')
     expect(listed?.variables.within).toBe('week')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear kind' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Photos' }))
+    expect(
+      await screen.findByRole('button', { name: 'Filters, 2 on' }),
+    ).toBeTruthy()
 
-    expect(await screen.findByRole('button', { name: 'Kind' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(await screen.findByRole('button', { name: 'Filters' })).toBeTruthy()
   })
 
   test('a filtered list keeps its tools, and an export carries the filters', async () => {
@@ -203,7 +235,7 @@ describe('Filters', () => {
 
     expect(
       await screen.findByText(
-        'Only images, on box, as the catalog is filtered now.',
+        'Only photos, on box, as the catalog is filtered now.',
       ),
     ).toBeTruthy()
 
@@ -225,9 +257,9 @@ describe('Filters', () => {
       await screen.findByRole('button', { name: 'Save this view' }),
     )
 
-    expect(await screen.findByText(/A view of images\./)).toBeTruthy()
+    expect(await screen.findByText(/A view of photos\./)).toBeTruthy()
     expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe(
-      'images',
+      'photos',
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Save view' }))
@@ -236,11 +268,11 @@ describe('Filters', () => {
       expect(asked.map((ask) => ask.name)).toContain('SaveView'),
     )
     const saved = asked.find((ask) => ask.name === 'SaveView')
-    expect(saved?.variables.key).toBe('images')
+    expect(saved?.variables.key).toBe('photos')
     expect(saved?.variables.kind).toBe('image')
     expect(saved?.variables.viewType).toBeNull()
 
-    expect(await screen.findByText('A view of images.')).toBeTruthy()
+    expect(await screen.findByText('A view of photos.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull()
     await waitFor(() => {
       const listed = asked.filter((ask) => ask.name === 'Catalog').pop()

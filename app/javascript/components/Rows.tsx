@@ -1,9 +1,9 @@
 import { Checkbox } from '@mantine/core'
 import { Link } from 'react-router-dom'
 import type { RowFragment } from 'xixo'
-import { hrefFor, lookOf, toned } from '../looks'
-import { dated } from '../when'
-import { Cover, Thumb } from './Thumb'
+import { hrefFor, lookOf } from '../looks'
+import { dated, dayOf, spanOf } from '../when'
+import { Thumb, Tile } from './Thumb'
 
 export type Row = RowFragment
 
@@ -37,15 +37,13 @@ function Gist({ row, className }: { row: Row; className: string }) {
 }
 
 function Side({ row }: { row: Row }) {
-  const { tone, label } = lookOf(row)
-
   return (
-    <div className="entry-side" style={toned(tone)}>
-      <span className="entry-kind">{label}</span>
+    <span className="entry-side">
+      <span className="entry-kind">{lookOf(row).label}</span>
       <time className="entry-when" dateTime={row.createdAt}>
         {dated(row.createdAt)}
       </time>
-    </div>
+    </span>
   )
 }
 
@@ -53,45 +51,70 @@ function named(row: Row) {
   return row.title ?? row.key ?? 'Untitled'
 }
 
+interface Group {
+  key: string
+  title: string | null
+  rows: Row[]
+}
+
+function grouped(rows: Row[], named: ((at: string) => string) | null) {
+  const groups: Group[] = []
+
+  for (const row of rows) {
+    const title = named?.(row.createdAt) ?? null
+    const last = groups.at(-1)
+
+    if (last?.title === title) last.rows.push(row)
+    else groups.push({ key: row.id, title, rows: [row] })
+  }
+
+  return groups
+}
+
 export function Rows({
   rows,
   view = 'list',
   pick,
+  days = false,
 }: {
   rows: Row[]
   view?: View
   pick?: Pick
+  days?: boolean
 }) {
-  if (view === 'cards') {
-    return (
-      <>
-        {rows.length > 0 && (
-          <div className="grid">
-            {rows.map((row) => (
-              <Link key={row.id} to={hrefFor(row)} className="card">
-                <Cover url={row.thumbnailUrl} looked={row} alt={named(row)} />
-                <div className="card-body">
-                  <div className="card-title">{named(row)}</div>
-                  <Within row={row} />
-                  <Gist row={row} className="card-summary" />
-                  <div className="card-foot">
-                    <Side row={row} />
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </>
-    )
-  }
-
   if (rows.length === 0) return null
 
+  const cards = view === 'cards'
+  const groups = grouped(rows, days ? (cards ? spanOf : dayOf) : null)
+
   return (
-    <div className="panel">
-      {rows.map((row) => (
-        <Entry key={row.id} row={row} pick={pick} />
+    <div className="days">
+      {groups.map((group) => (
+        <section key={group.key}>
+          {group.title && <h2 className="day">{group.title}</h2>}
+          <div className={cards ? 'grid' : 'entries'}>
+            {group.rows.map((row) =>
+              cards ? (
+                <Link
+                  key={row.id}
+                  to={hrefFor(row)}
+                  className="tile"
+                  title={named(row)}
+                >
+                  <Tile
+                    url={row.thumbnailUrl}
+                    looked={row}
+                    title={named(row)}
+                    summary={<Gist row={row} className="tile-summary" />}
+                    foot={<Side row={row} />}
+                  />
+                </Link>
+              ) : (
+                <Entry key={row.id} row={row} pick={pick} />
+              ),
+            )}
+          </div>
+        </section>
       ))}
     </div>
   )
@@ -102,10 +125,9 @@ function Entry({ row, pick }: { row: Row; pick?: Pick }) {
     <Link
       to={hrefFor(row)}
       className="entry"
-      style={toned(lookOf(row).tone)}
       data-picked={pick?.chosen.has(row.id) || undefined}
     >
-      <Thumb url={row.thumbnailUrl} looked={row} alt="" size={44} />
+      <Thumb url={row.thumbnailUrl} looked={row} alt="" size={52} />
       <div className="entry-copy">
         <div className="entry-title">{named(row)}</div>
         <Within row={row} />

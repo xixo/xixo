@@ -166,7 +166,7 @@ function ListSection({
                 className="todo-list-menu"
                 aria-label={`${list.title} options`}
               >
-                <IconDots size={16} stroke={1.8} />
+                <IconDots size={16} stroke={2} />
               </button>
             </Menu.Target>
             <Menu.Dropdown>
@@ -281,14 +281,14 @@ function Row({
           <div className="todo-meta">
             {todo.dueOn && (
               <span className="todo-due" data-late={overdue(todo)}>
-                <IconCalendar size={12} stroke={1.8} />
+                <IconCalendar size={12} stroke={2} />
                 {shown(todo.dueOn)}
               </span>
             )}
             {todo.source && (
               <Link to={`/items/${todo.source.id}`} className="todo-source">
                 {todo.madeBy === 'xixo' && (
-                  <IconSparkles size={12} stroke={1.8} />
+                  <IconSparkles size={12} stroke={2} />
                 )}
                 {todo.source.title ?? todo.source.key}
               </Link>

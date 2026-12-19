@@ -1,10 +1,23 @@
-import { Group, Menu } from '@mantine/core'
-import { IconChevronDown, IconX } from '@tabler/icons-react'
-import { type ReactNode, useMemo } from 'react'
+import { Popover, UnstyledButton } from '@mantine/core'
+import {
+  IconCheck,
+  IconFilter2,
+  IconFolder,
+  IconLayoutGrid,
+  IconServer,
+  IconWorld,
+  IconX,
+} from '@tabler/icons-react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { PlacesDocument, SliceCountsDocument } from 'xixo'
+import {
+  FrontCountsDocument,
+  PlacesDocument,
+  SliceCountsDocument,
+  TypesDocument,
+} from 'xixo'
 import { useQuery } from 'xixo/react'
-import { toned, toneOf } from '../looks'
+import { glyphOf, KEPT, type Short, TYPE } from '../looks'
 
 export const SLICE_PARAMS = [
   'machine',
@@ -29,20 +42,39 @@ const STATES: Record<string, string> = {
 }
 
 const KINDS: Record<string, string> = {
+  image: 'Photos',
+  video: 'Videos',
+  audio: 'Audio',
   pdf: 'PDFs',
-  email: 'email',
-  calendar: 'calendars',
-  contact: 'contacts',
-  pkpass: 'passes',
-  page: 'pages',
-  xlsx: 'spreadsheets',
-  doc: 'documents',
-  data: 'data files',
-  image: 'images',
-  video: 'video',
-  audio: 'audio',
-  text: 'text',
-  file: 'other files',
+  doc: 'Documents',
+  xlsx: 'Spreadsheets',
+  email: 'Email',
+  calendar: 'Calendars',
+  contact: 'Contacts',
+  pkpass: 'Passes',
+  page: 'Pages',
+  data: 'Data files',
+  text: 'Text',
+  file: 'Other files',
+}
+
+const TYPES: [Short, string][] = [
+  ['file', 'Files'],
+  ['note', 'Notes'],
+  ['address', 'Links'],
+  ['tag', 'Tags'],
+  ['mime', 'Content types'],
+]
+
+const ORDERS: [string | null, string][] = [
+  [null, 'Newest first'],
+  ['oldest', 'Oldest first'],
+]
+
+function inProse(kind: string) {
+  const name = KINDS[kind]
+
+  return name === 'PDFs' ? name : name.toLowerCase()
 }
 
 export function sliceKey(params: URLSearchParams) {
@@ -108,7 +140,7 @@ export function sliceWords(
   const words: string[] = []
   const place = slice.resourceId ?? slice.machineId
 
-  if (slice.kind && KINDS[slice.kind]) words.push(KINDS[slice.kind])
+  if (slice.kind && KINDS[slice.kind]) words.push(inProse(slice.kind))
   if (place) words.push(`on ${named(place) ?? 'a place that is gone'}`)
   if (slice.analysis && STATES[slice.analysis])
     words.push(STATES[slice.analysis].toLowerCase())
@@ -155,27 +187,8 @@ function tally(counts: readonly Counted[] | undefined) {
   return new Map((counts ?? []).map((held) => [held.key, held.count]))
 }
 
-export function Filters({
-  query,
-  types,
-  connectedTo,
-  topLevel,
-}: {
-  query: string | null
-  types: string[] | null
-  connectedTo: string | null
-  topLevel: boolean
-}) {
+function useFilters() {
   const [params, setParams] = useSearchParams()
-  const { slice } = useSlice()
-  const places = useQuery(PlacesDocument)
-  const counts = useQuery(SliceCountsDocument, {
-    query,
-    types,
-    connectedTo,
-    topLevel,
-    ...slice,
-  })
 
   const change = (next: Record<string, string | null>) => {
     const held = new URLSearchParams(params)
@@ -188,203 +201,368 @@ export function Filters({
     setParams(held)
   }
 
-  const found = counts.data?.sliceCounts
-  const where = tally(found?.where)
-  const analysis = tally(found?.analysis)
-  const kinds = tally(found?.kind)
-  const spans = tally(found?.when)
+  const type = TYPES.find(([short]) => short === params.get('type')) ?? null
+  const { slice } = useSlice()
 
-  const resources = places.data?.resources ?? []
-  const machines = resources.filter((held) => held.type === 'machine')
-  const named = (id: string | null) =>
-    resources.find((held) => held.id === id)?.name ??
-    resources.find((held) => held.id === id)?.key ??
-    null
-  const holding = (machine: string) =>
-    resources.filter(
-      (held) => held.type !== 'machine' && held.machineId === machine,
-    )
-  const elsewhere = resources.filter(
-    (held) =>
-      held.type !== 'machine' &&
-      !machines.some((machine) => machine.id === held.machineId),
-  )
-  const onMachine = (machine: string) =>
-    holding(machine).reduce((sum, held) => sum + (where.get(held.id) ?? 0), 0)
+  return { params, change, type, slice }
+}
 
-  const machine = params.get('machine')
-  const resource = params.get('resource')
-  const state = params.get('analysis')
-  const kind = params.get('kind')
-  const added = params.get('added')
+const CLEARED = {
+  type: null,
+  kind: null,
+  machine: null,
+  resource: null,
+  analysis: null,
+  added: null,
+  sort: null,
+}
 
-  const placed = resource ? named(resource) : machine ? named(machine) : null
+function useTokens() {
+  const { params, change, type, slice } = useFilters()
+  const place = slice.resourceId ?? slice.machineId
+  const named = usePlaceNamer(place === null)
+  const tokens: { name: string; shown: string; clear: () => void }[] = []
 
-  const folder = (held: { id: string; name?: string | null; key: string }) => (
-    <Item
-      key={held.id}
-      label={held.name ?? held.key}
-      count={where.get(held.id) ?? 0}
-      on={resource === held.id}
-      indented
-      onClick={() => change({ resource: held.id, machine: null })}
-    />
-  )
+  if (type)
+    tokens.push({
+      name: 'type',
+      shown: type[1],
+      clear: () => change({ type: null }),
+    })
+  if (slice.kind)
+    tokens.push({
+      name: 'kind',
+      shown: KINDS[slice.kind],
+      clear: () => change({ kind: null }),
+    })
+  if (place)
+    tokens.push({
+      name: 'place',
+      shown: named(place) ?? 'A place that is gone',
+      clear: () => change({ machine: null, resource: null }),
+    })
+  if (slice.within)
+    tokens.push({
+      name: 'added',
+      shown: SPANS[slice.within].label,
+      clear: () => change({ added: null }),
+    })
+  if (slice.analysis)
+    tokens.push({
+      name: 'analysis',
+      shown: STATES[slice.analysis],
+      clear: () => change({ analysis: null }),
+    })
+  if (params.get('sort') === 'oldest')
+    tokens.push({
+      name: 'sort',
+      shown: 'Oldest first',
+      clear: () => change({ sort: null }),
+    })
+
+  return { tokens, clear: () => change(CLEARED) }
+}
+
+export function Tokens({ children }: { children?: ReactNode }) {
+  const { tokens, clear } = useTokens()
+
+  if (tokens.length === 0 && !children) return null
 
   return (
-    <div className="shelf filters" role="toolbar" aria-label="Filters">
-      <Filter
-        name="Where"
-        shown={placed}
-        onClear={() => change({ machine: null, resource: null })}
-      >
-        {machines.map((held) => (
-          <div key={held.id}>
-            <Item
-              label={held.name ?? held.key}
-              count={onMachine(held.id)}
-              on={machine === held.id && !resource}
-              onClick={() => change({ machine: held.id, resource: null })}
-            />
-            {holding(held.id).map(folder)}
-          </div>
-        ))}
-        {elsewhere.length > 0 && machines.length > 0 && <Menu.Divider />}
-        {elsewhere.map(folder)}
-      </Filter>
-
-      <Filter
-        name="Analysis"
-        shown={state && STATES[state] ? STATES[state] : null}
-        onClear={() => change({ analysis: null })}
-      >
-        {Object.entries(STATES).map(([key, label]) => (
-          <Item
-            key={key}
-            label={label}
-            count={analysis.get(key) ?? 0}
-            on={state === key}
-            onClick={() => change({ analysis: key })}
-          />
-        ))}
-      </Filter>
-
-      <Filter
-        name="Kind"
-        shown={kind && KINDS[kind] ? KINDS[kind] : null}
-        tone={kind ? toneOf(kind) : undefined}
-        onClear={() => change({ kind: null })}
-      >
-        {Object.entries(KINDS)
-          .filter(([key]) => (kinds.get(key) ?? 0) > 0 || kind === key)
-          .map(([key, label]) => (
-            <Item
-              key={key}
-              label={label}
-              count={kinds.get(key) ?? 0}
-              on={kind === key}
-              tone={toneOf(key)}
-              onClick={() => change({ kind: key })}
-            />
-          ))}
-      </Filter>
-
-      <Filter
-        name="When"
-        shown={added && SPANS[added] ? SPANS[added].label : null}
-        onClear={() => change({ added: null })}
-      >
-        {Object.entries(SPANS).map(([key, span]) => (
-          <Item
-            key={key}
-            label={`Added in the ${span.label.toLowerCase()}`}
-            count={spans.get(key) ?? 0}
-            on={added === key}
-            onClick={() => change({ added: key })}
-          />
-        ))}
-      </Filter>
+    <div className="tokens">
+      {tokens.map(({ name, shown, clear: drop }) => (
+        <button
+          key={name}
+          type="button"
+          className="token"
+          aria-label={`Clear ${shown}`}
+          onClick={drop}
+        >
+          {shown}
+          <IconX size={14} stroke={2.4} />
+        </button>
+      ))}
+      {tokens.length > 1 && (
+        <button type="button" className="token-act" onClick={clear}>
+          Clear all
+        </button>
+      )}
+      {children}
     </div>
   )
 }
 
-function Filter({
-  name,
-  shown,
-  tone,
-  onClear,
-  children,
-}: {
-  name: string
-  shown: string | null
-  tone?: string
-  onClear: () => void
-  children: ReactNode
-}) {
+interface Scope {
+  query: string | null
+  types: string[] | null
+  connectedTo: string | null
+  topLevel: boolean
+}
+
+export function Filters(scope: Scope) {
+  const [open, setOpen] = useState(false)
+  const { tokens, clear } = useTokens()
+  const on = tokens.length
+
   return (
-    <span className="filter" data-on={shown !== null}>
-      <Menu position="bottom-start" width={280}>
-        <Menu.Target>
-          <button
-            type="button"
-            className="chip"
-            data-on={shown !== null}
-            aria-label={shown ? `${name}: ${shown}` : name}
-          >
-            {tone && <span className="dot" style={toned(tone)} />}
-            {shown ?? name}
-            {shown === null && (
-              <IconChevronDown className="filter-mark" size={14} stroke={1.8} />
-            )}
-          </button>
-        </Menu.Target>
-        <Menu.Dropdown mah={360} style={{ overflowY: 'auto' }}>
-          {children}
-        </Menu.Dropdown>
-      </Menu>
-      {shown !== null && (
+    <Popover
+      opened={open}
+      onChange={setOpen}
+      position="bottom-end"
+      offset={10}
+      trapFocus
+      returnFocus
+      width="min(820px, calc(100vw - 32px))"
+    >
+      <Popover.Target>
         <button
           type="button"
-          className="filter-clear"
-          aria-label={`Clear ${name.toLowerCase()}`}
-          onClick={onClear}
+          className="filter-button"
+          data-on={on > 0}
+          aria-label={on > 0 ? `Filters, ${on} on` : 'Filters'}
+          onClick={() => setOpen((was) => !was)}
         >
-          <IconX size={12} stroke={2.2} />
+          <IconFilter2 size={18} stroke={2} />
+          <span>Filters</span>
+          {on > 0 && <span className="filter-count">{on}</span>}
         </button>
-      )}
-    </span>
+      </Popover.Target>
+      <Popover.Dropdown p={0} className="filter-panel" aria-label="Filters">
+        <div className="filter-groups">
+          <Groups {...scope} />
+        </div>
+        <div className="filter-foot">
+          <button
+            type="button"
+            className="token-act"
+            disabled={on === 0}
+            onClick={clear}
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            className="filter-done"
+            onClick={() => setOpen(false)}
+          >
+            Done
+          </button>
+        </div>
+      </Popover.Dropdown>
+    </Popover>
   )
 }
 
-function Item({
+function Groups({ query, types, connectedTo, topLevel }: Scope) {
+  const { params, change, type, slice } = useFilters()
+  const places = useQuery(PlacesDocument)
+  const typed = useQuery(TypesDocument, undefined, { skip: !topLevel })
+  const front = useQuery(FrontCountsDocument, { types: KEPT }, { skip: !type })
+  const counts = useQuery(SliceCountsDocument, {
+    query,
+    types,
+    connectedTo,
+    topLevel,
+    ...slice,
+  })
+
+  const found = counts.data?.sliceCounts
+  const where = tally(found?.where)
+  const analysis = tally(found?.analysis)
+  const kinds = tally(type ? front.data?.sliceCounts.kind : found?.kind)
+  const spans = tally(found?.when)
+  const held = new Map(
+    (typed.data?.types ?? []).map((entry) => [entry.type, entry.count]),
+  )
+
+  const resources = places.data?.resources ?? []
+  const machines = resources.filter((place) => place.type === 'machine')
+  const folders = resources.filter(
+    (place) =>
+      place.type !== 'machine' &&
+      ((where.get(place.id) ?? 0) > 0 || slice.resourceId === place.id),
+  )
+  const holding = (machine: string) =>
+    folders.filter((place) => place.machineId === machine)
+  const elsewhere = folders.filter(
+    (place) => !machines.some((machine) => machine.id === place.machineId),
+  )
+  const onMachine = (machine: string) =>
+    holding(machine).reduce((sum, place) => sum + (where.get(place.id) ?? 0), 0)
+
+  const folder = (place: {
+    id: string
+    name?: string | null
+    key: string
+    machineId?: string | null
+  }) => (
+    <Choice
+      key={place.id}
+      label={place.name ?? place.key}
+      icon={<IconFolder size={18} stroke={2} />}
+      count={where.get(place.id) ?? 0}
+      on={slice.resourceId === place.id}
+      onClick={() => change({ resource: place.id, machine: null })}
+    />
+  )
+
+  const glyph = (kind: string) => {
+    const Glyph = glyphOf(kind)
+
+    return <Glyph size={18} stroke={2} />
+  }
+
+  return (
+    <>
+      <Section title="Show">
+        <Choice
+          label="Everything"
+          icon={<IconLayoutGrid size={18} stroke={2} />}
+          on={!type && !slice.kind}
+          onClick={() => change({ type: null, kind: null })}
+        />
+        {Object.entries(KINDS)
+          .filter(([key]) => (kinds.get(key) ?? 0) > 0 || slice.kind === key)
+          .map(([key, label]) => (
+            <Choice
+              key={key}
+              label={label}
+              icon={glyph(key)}
+              count={kinds.get(key) ?? 0}
+              on={slice.kind === key}
+              onClick={() => change({ kind: key, type: null })}
+            />
+          ))}
+        {topLevel &&
+          TYPES.filter(
+            ([short]) => held.get(TYPE[short]) || type?.[0] === short,
+          ).map(([short, label]) => (
+            <Choice
+              key={short}
+              label={label}
+              icon={glyph(TYPE[short])}
+              count={held.get(TYPE[short]) ?? 0}
+              on={type?.[0] === short}
+              onClick={() => change({ type: short, kind: null })}
+            />
+          ))}
+      </Section>
+
+      <Section title="Where">
+        <Choice
+          label="Anywhere"
+          icon={<IconWorld size={18} stroke={2} />}
+          on={!slice.machineId && !slice.resourceId}
+          onClick={() => change({ machine: null, resource: null })}
+        />
+        {machines
+          .filter(
+            (machine) =>
+              holding(machine.id).length > 0 || slice.machineId === machine.id,
+          )
+          .map((machine) => (
+            <div key={machine.id} className="choice-nest">
+              <Choice
+                label={machine.name ?? machine.key}
+                icon={<IconServer size={18} stroke={2} />}
+                count={onMachine(machine.id)}
+                on={slice.machineId === machine.id}
+                onClick={() => change({ machine: machine.id, resource: null })}
+              />
+              {holding(machine.id).map(folder)}
+            </div>
+          ))}
+        {elsewhere.map(folder)}
+      </Section>
+
+      <div className="filter-column">
+        <Section title="Added">
+          <Choice
+            label="Any time"
+            on={!slice.within}
+            onClick={() => change({ added: null })}
+          />
+          {Object.entries(SPANS).map(([key, span]) => (
+            <Choice
+              key={key}
+              label={span.label}
+              count={spans.get(key) ?? 0}
+              on={slice.within === key}
+              onClick={() => change({ added: key })}
+            />
+          ))}
+        </Section>
+
+        <Section title="Analysis">
+          <Choice
+            label="Any analysis"
+            on={!slice.analysis}
+            onClick={() => change({ analysis: null })}
+          />
+          {Object.entries(STATES).map(([key, label]) => (
+            <Choice
+              key={key}
+              label={label}
+              count={analysis.get(key) ?? 0}
+              on={slice.analysis === key}
+              onClick={() => change({ analysis: key })}
+            />
+          ))}
+        </Section>
+
+        {query === null && (
+          <Section title="Sort">
+            {ORDERS.map(([key, label]) => (
+              <Choice
+                key={label}
+                label={label}
+                on={(params.get('sort') === 'oldest') === (key === 'oldest')}
+                onClick={() => change({ sort: key })}
+              />
+            ))}
+          </Section>
+        )}
+      </div>
+    </>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="filter-section" aria-label={title}>
+      <h3 className="filter-title">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+function Choice({
   label,
+  icon,
   count,
   on,
-  tone,
-  indented,
   onClick,
 }: {
   label: string
-  count: number
+  icon?: ReactNode
+  count?: number
   on: boolean
-  tone?: string
-  indented?: boolean
   onClick: () => void
 }) {
   return (
-    <Menu.Item
+    <UnstyledButton
+      className="choice"
+      data-on={on}
+      aria-pressed={on}
+      aria-label={label}
       onClick={onClick}
-      aria-current={on || undefined}
-      fw={on ? 600 : undefined}
-      pl={indented ? 'var(--s6)' : undefined}
-      leftSection={
-        tone ? <span className="dot" style={toned(tone)} /> : undefined
-      }
     >
-      <Group justify="space-between" gap="var(--s4)" wrap="nowrap">
-        <span>{label}</span>
-        <span className="figure">{count.toLocaleString()}</span>
-      </Group>
-    </Menu.Item>
+      {icon}
+      <span className="choice-name">{label}</span>
+      {count !== undefined && (
+        <span className="choice-count">{count.toLocaleString()}</span>
+      )}
+      <IconCheck className="choice-check" size={16} stroke={2.6} aria-hidden />
+    </UnstyledButton>
   )
 }

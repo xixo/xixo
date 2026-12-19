@@ -26,6 +26,7 @@ query Catalog(
   $analysis: String
   $kind: String
   $within: String
+  $order: String
   $after: ID
   $limit: Int
 ) {
@@ -45,6 +46,7 @@ query Catalog(
       kind: $kind
       within: $within
     }
+    order: $order
     after: $after
     limit: $limit
   ) {

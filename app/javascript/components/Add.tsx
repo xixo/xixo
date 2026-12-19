@@ -365,7 +365,7 @@ function Files() {
           size="xs"
           radius="xl"
           variant="default"
-          leftSection={<IconArrowBarToDown size={15} stroke={1.6} />}
+          leftSection={<IconArrowBarToDown size={15} stroke={2} />}
           onClick={() => loose.current?.click()}
         >
           Files
@@ -374,7 +374,7 @@ function Files() {
           size="xs"
           radius="xl"
           variant="default"
-          leftSection={<IconFolder size={15} stroke={1.6} />}
+          leftSection={<IconFolder size={15} stroke={2} />}
           onClick={() => folder.current?.click()}
         >
           A folder

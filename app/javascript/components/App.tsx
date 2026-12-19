@@ -1,7 +1,7 @@
 import { Button, Loader, Tooltip } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import type { Account } from '@masks/client'
-import { IconChecklist, IconLink, IconSearch } from '@tabler/icons-react'
+import { IconLink, IconListCheck, IconSearch } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Link,
@@ -192,7 +192,7 @@ function Shell({
               aria-label="To do"
               aria-current={location.pathname === '/todos' ? 'page' : undefined}
             >
-              <IconChecklist size={20} stroke={1.7} />
+              <IconListCheck size={20} stroke={2} />
             </Link>
           </Tooltip>
           <Tooltip label={who} openDelay={400}>
@@ -366,9 +366,9 @@ function Hunt() {
       }}
     >
       {found ? (
-        <IconLink size={16} stroke={1.8} color="var(--accent)" />
+        <IconLink size={17} stroke={2} color="var(--accent)" />
       ) : (
-        <IconSearch size={16} stroke={1.8} color="var(--muted)" />
+        <IconSearch size={17} stroke={2} color="var(--muted)" />
       )}
 
       <input

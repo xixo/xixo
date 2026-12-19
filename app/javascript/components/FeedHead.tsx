@@ -193,13 +193,13 @@ function ViewHead({
                 color="gray"
                 aria-label={`More for ${feed.key}`}
               >
-                <IconDots size={16} stroke={1.8} />
+                <IconDots size={16} stroke={2} />
               </Button>
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item
                 color="red"
-                leftSection={<IconTrash size={15} stroke={1.6} />}
+                leftSection={<IconTrash size={15} stroke={2} />}
                 onClick={() => setDeleting(true)}
               >
                 Delete
@@ -326,7 +326,7 @@ function RunningHead({
                 color="gray"
                 aria-label={`More for ${feed.key}`}
               >
-                <IconDots size={16} stroke={1.8} />
+                <IconDots size={16} stroke={2} />
               </Button>
             </Menu.Target>
             <Menu.Dropdown>
@@ -334,9 +334,9 @@ function RunningHead({
                 <Menu.Item
                   leftSection={
                     feed.schedule.pausedAt ? (
-                      <IconPlayerPlay size={15} stroke={1.6} />
+                      <IconPlayerPlay size={15} stroke={2} />
                     ) : (
-                      <IconPlayerPause size={15} stroke={1.6} />
+                      <IconPlayerPause size={15} stroke={2} />
                     )
                   }
                   onClick={async () => {
@@ -363,7 +363,7 @@ function RunningHead({
 
               <Menu.Item
                 color="red"
-                leftSection={<IconTrash size={15} stroke={1.6} />}
+                leftSection={<IconTrash size={15} stroke={2} />}
                 onClick={() => setDeleting(true)}
               >
                 Delete
