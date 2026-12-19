@@ -26,6 +26,11 @@ function showCatalog(
       },
     }),
     Feeds: () => ({ feeds: page([]) }),
+    FrontCounts: () => ({
+      todoLists: [],
+      albums: [],
+      sliceCounts: { kind: [] },
+    }),
     Catalog: () => ({ feeds }),
     Types: () => ({ types: [] }),
     SliceCounts: () => ({

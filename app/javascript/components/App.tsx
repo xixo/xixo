@@ -26,6 +26,8 @@ import { ItemDetail } from './ItemDetail'
 import { LinkApproval } from './LinkApproval'
 import { Lost } from './Lost'
 import { Mark } from './Mark'
+import { AlbumPage, Music } from './Music'
+import { PlayerBar, PlayerProvider } from './Player'
 import { Resources } from './Resources'
 import { SayProvider } from './Say'
 import { Settings, SignedIn } from './Settings'
@@ -72,13 +74,15 @@ export function App() {
     <SayProvider>
       <UploadsProvider>
         <AddProvider>
-          <Shell
-            account={account}
-            who={account.nickname ?? account.name ?? account.email ?? 'you'}
-            tenant={account.tenant?.name}
-            logout={logout}
-            logoutEverywhere={logoutEverywhere}
-          />
+          <PlayerProvider>
+            <Shell
+              account={account}
+              who={account.nickname ?? account.name ?? account.email ?? 'you'}
+              tenant={account.tenant?.name}
+              logout={logout}
+              logoutEverywhere={logoutEverywhere}
+            />
+          </PlayerProvider>
         </AddProvider>
       </UploadsProvider>
     </SayProvider>
@@ -215,6 +219,8 @@ function Shell({
             <Route path="/" element={<Catalog />} />
             <Route path="/items/:id" element={<ItemDetail />} />
             <Route path="/todos" element={<Todos />} />
+            <Route path="/music" element={<Music />} />
+            <Route path="/music/:key" element={<AlbumPage />} />
             <Route path="/settings" element={<Settings />}>
               <Route index element={<Navigate to="account" replace />} />
               <Route
@@ -243,6 +249,8 @@ function Shell({
           </Routes>
         </Fallen>
       </main>
+
+      <PlayerBar />
     </div>
   )
 }

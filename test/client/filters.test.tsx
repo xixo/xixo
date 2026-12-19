@@ -95,6 +95,11 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
     Feeds: () => ({ feeds: page(feeds) }),
     Catalog: () => ({ feeds: page([row]) }),
     Types: () => ({ types: [] }),
+    FrontCounts: () => ({
+      todoLists: [],
+      albums: [],
+      sliceCounts: { kind: [] },
+    }),
     SliceCounts: () => ({ sliceCounts: counts }),
     Places: () => ({
       resources: [

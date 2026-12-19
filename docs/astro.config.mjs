@@ -56,6 +56,7 @@ export default defineConfig({
             { label: "Connect an agent", slug: "guides/connect-an-agent" },
             { label: "Ask the catalog", slug: "guides/ask" },
             { label: "Tag items", slug: "guides/tag" },
+            { label: "Play music", slug: "guides/play-music" },
             { label: "Export your catalog", slug: "guides/export" },
             { label: "Move files between machines", slug: "guides/move-files" },
             { label: "Organize a folder", slug: "guides/organize-a-folder" },

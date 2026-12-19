@@ -1,0 +1,71 @@
+fragment AlbumCard on Album {
+  key
+  title
+  artist
+  year
+  trackCount
+  artUrl
+  cover {
+    id
+    thumbnailUrl
+  }
+}
+
+fragment Song on Track {
+  id
+  title
+  artist
+  album
+  albumKey
+  number
+  disc
+  seconds
+  feed {
+    id
+    thumbnailUrl
+    references {
+      id
+      role
+      contentType
+      contentUrl
+      goneAt
+    }
+  }
+}
+
+query Albums {
+  albums {
+    ...AlbumCard
+  }
+}
+
+query Album($key: ID!) {
+  album(key: $key) {
+    ...AlbumCard
+    tracks {
+      ...Song
+    }
+  }
+}
+
+query Songs($query: String!) {
+  tracks(query: $query) {
+    ...Song
+  }
+}
+
+query FrontCounts($types: [String!]) {
+  todoLists {
+    id
+    openCount
+  }
+  albums {
+    key
+  }
+  sliceCounts(types: $types, topLevel: true) {
+    kind {
+      key
+      count
+    }
+  }
+}
