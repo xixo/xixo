@@ -63,7 +63,7 @@ public actor Connection {
 
     public func send(_ path: String, method: String = "GET", body: Data? = nil, contentType: String? = nil,
                      accept: String = "application/json") async throws -> (Data, HTTPURLResponse) {
-        var request = URLRequest(url: origin.appending(path: path.trimmingPrefix("/")))
+        var request = URLRequest(url: url(at: path))
         request.httpMethod = method
         request.httpBody = body
         request.setValue(accept, forHTTPHeaderField: "Accept")
@@ -78,7 +78,12 @@ public actor Connection {
     }
 
     nonisolated public func url(at path: String) -> URL {
-        origin.appending(path: path.trimmingPrefix("/"))
+        let parts = path.trimmingPrefix("/").split(separator: "?", maxSplits: 1)
+        let page = origin.appending(path: parts.first ?? "")
+        guard parts.count == 2, var components = URLComponents(url: page, resolvingAgainstBaseURL: false) else { return page }
+
+        components.query = String(parts[1])
+        return components.url ?? page
     }
 
     public func bearer() async throws -> String {

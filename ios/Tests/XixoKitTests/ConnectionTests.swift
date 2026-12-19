@@ -37,6 +37,17 @@ import Testing
         #expect(row.createdAt.timeIntervalSince1970 == 1_796_117_415.25)
     }
 
+    @Test func aCoverKeepsItsVersionAsAQuery() async throws {
+        let fake = Fake()
+        fake.on("GET", "xixo.example.com/albums/kob/cover") { _ in (200, Data("jpeg".utf8)) }
+        let connection = Connection.example(fake)
+
+        #expect(try await connection.data(at: "/albums/kob/cover?v=1797660758") == Data("jpeg".utf8))
+        #expect(fake.requests(to: "/albums/kob/cover")[0].url?.absoluteString == "https://xixo.example.com/albums/kob/cover?v=1797660758")
+        #expect(connection.url(at: "/references/9/content").absoluteString == "https://xixo.example.com/references/9/content")
+        #expect(connection.url(at: "//other.example.com/a?b=c%20d").host() == "xixo.example.com")
+    }
+
     @Test func listVariablesNameTheirKeysAsTheSchemaDoes() throws {
         let data = try GraphQLJSON.encoder.encode(Operations.ListVariables(types: ["xixo:note"], topLevel: true, after: "10", limit: 20))
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
