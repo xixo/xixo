@@ -48,6 +48,22 @@ swift test -Xswiftc -F$F -Xlinker -F$F -Xlinker -rpath -Xlinker $F -Xlinker -rpa
 
 CI runs the tests and builds the app for the simulator on every push.
 
+## Read a crash
+
+The phone app sends its crashes to xixo, where they show on the Health page. Each line of a crash names
+a build and an offset, such as `ios/Xixo/6C1F…:in '0x1a2b4'`. The symbols of that build turn it into a
+function and a line. Keep them each time you install a build on a phone:
+
+```sh
+ios/script/symbols keep <the build's Products folder>
+```
+
+They go to `ios/.symbols`, which git ignores. Then read a line, or add more offsets from the same crash:
+
+```sh
+ios/script/symbols read "ios/Xixo/6C1F…:in '0x1a2b4'" 0x1a300
+```
+
 ## The masks dependency
 
 `Package.swift` follows the `main` branch of masks, and `Package.resolved` pins the commit CI builds

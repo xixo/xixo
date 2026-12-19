@@ -4,6 +4,7 @@ import Masks
 public struct SignIn: Sendable {
     public static let scheme = "xixo"
     public static let redirectURI = URL(string: "xixo://oauth/callback")!
+    public static let administratorScope = "xixo:settings:admin"
     public static let settingsScopes = ["xixo:settings:read", "xixo:settings:write"]
 
     public struct Pending: Sendable, Equatable {
@@ -22,7 +23,7 @@ public struct SignIn: Sendable {
         self.vaults = vaults
     }
 
-    public func begin(address: String, clientName: String) async throws -> Pending {
+    public func begin(address: String, clientName: String, administrator: Bool = false) async throws -> Pending {
         let id = try Address.id(from: address)
         let origin = id.origin
         let resource: ResourceMetadata
@@ -34,7 +35,7 @@ public struct SignIn: Sendable {
         }
 
         let pending = try await authorization.connect(issuer: resource.authorizationServers[0], clientName: clientName,
-                                                      redirectURI: Self.redirectURI, scopes: Self.scopes(for: resource),
+                                                      redirectURI: Self.redirectURI, scopes: Self.scopes(for: resource) + (administrator ? [Self.administratorScope] : []),
                                                       resource: resource.resource, loginHint: id.username)
 
         return Pending(origin: origin, resource: resource, authorization: pending)

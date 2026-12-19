@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+held="$(cd "$(dirname "$0")/.." && pwd)/.symbols"
+
+usage() {
+  echo "usage: script/symbols keep <folder with the built app>"
+  echo "       script/symbols read <place from a crash report> [<offset> ...]"
+  exit 64
+}
+
+[ $# -ge 2 ] || usage
+command="$1"
+shift
+
+case "$command" in
+  keep)
+    find "$1" -name '*.dSYM' -type d -prune | while read -r symbols; do
+      dwarfdump --uuid "$symbols" | while read -r _ uuid _; do
+        mkdir -p "$held/$uuid"
+        cp -R "$symbols" "$held/$uuid/"
+        echo "kept $(basename "$symbols") for build $uuid"
+      done
+    done
+    ;;
+  read)
+    uuid="$(echo "$1" | grep -oiE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' | tr 'a-f' 'A-F')" || usage
+    offsets="$(echo "$*" | grep -oE '0x[0-9a-fA-F]+' || true)"
+    binary="$(find "$held/$uuid" -path '*/DWARF/*' -type f 2>/dev/null | head -1)"
+    [ -n "$binary" ] || { echo "No symbols are kept for build $uuid."; exit 1; }
+    [ -n "$offsets" ] || usage
+    for offset in $offsets; do
+      atos -o "$binary" -offset "$offset"
+    done
+    ;;
+  *) usage ;;
+esac

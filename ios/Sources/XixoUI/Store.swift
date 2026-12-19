@@ -36,7 +36,25 @@ public final class Store {
         Trace.log("restore -> \(stage)")
     }
 
-    public func signIn(address: String) async {
+    func sendReports() async {
+        guard case .signedIn(let connection) = stage else { return }
+        try? await Task.sleep(for: .seconds(5))
+        if !Task.isCancelled { await Reports.shared.send(through: connection) }
+    }
+
+    func signInAsAdministrator() async -> String? {
+        guard case .signedIn(let connection) = stage else { return nil }
+        let before = await connection.session.account
+
+        await signIn(address: connection.origin.absoluteString, administrator: true)
+        defer { failure = nil }
+        guard case .signedIn(let now) = stage, now !== connection else { return failure }
+
+        await Session(account: before, transport: transport, vault: MemoryVault()).signOut()
+        return nil
+    }
+
+    public func signIn(address: String, administrator: Bool = false) async {
         busy = true
         failure = nil
         defer { busy = false }
@@ -45,7 +63,7 @@ public final class Store {
 
         do {
             Trace.log("signIn begin \(address)")
-            let pending = try await signIn.begin(address: address, clientName: Self.clientName)
+            let pending = try await signIn.begin(address: address, clientName: Self.clientName, administrator: administrator)
             Trace.log("signIn pending \(pending.url.host() ?? "")")
             let callback: URL
 
@@ -75,6 +93,7 @@ public final class Store {
         Music.shared.stop()
         if case .signedIn(let connection) = stage { await connection.signOut() }
         AskHistory.save([])
+        Reports.shared.forget()
         CatalogCache.forget()
         await Images.shared.forget()
         #if os(iOS)

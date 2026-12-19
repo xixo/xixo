@@ -101,6 +101,7 @@ struct ShareSheet: View {
             connection = Connection.restore()
             outgoing = await Gatherer.gather(items)
             gathered = true
+            if let connection { await Reports.shared.send(through: connection) }
         }
     }
 
@@ -117,7 +118,9 @@ struct ShareSheet: View {
                 finish()
             }
         } catch {
+            Reports.shared.caught(error, doing: "Sharing", screen: "/share")
             failure = error.localizedDescription
+            await Reports.shared.send(through: connection)
         }
     }
 }

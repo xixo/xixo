@@ -971,6 +971,7 @@ Something that went wrong inside xixo: an error it caught, or a check that found
 | `platform` | `String` | The system and browser or phone model of the app it happened in. Empty for the server. |
 | `screen` | `String` | The screen of the web or phone app it happened on, as a pattern without ids. Empty for the server. |
 | `source` | `String!` | Where it happened: server, web for the web app, or ios for the phone app. |
+| `stack` | `[String!]!` | The code that led to an error in the web or phone app, latest first. Empty for the server. |
 | `times` | `Int!` | How many times an error was caught, or a check found the trouble again. |
 | `title` | `String!` | What went wrong, in a few words. The error's class and place until a model has explained it. |
 | `version` | `String` | The build it last happened on. |

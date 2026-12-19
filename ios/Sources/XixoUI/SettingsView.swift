@@ -9,6 +9,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var account: Account?
     @State private var problems: Int?
+    @State private var administrator: Bool?
+    @State private var refused: String?
     @State private var confirming = false
     @AppStorage("catalogGrid") private var grid = false
 
@@ -44,13 +46,24 @@ struct SettingsView: View {
                         Label("Settings", systemImage: "gearshape")
                     }
                     if let problems {
-                        NavigationLink { ProblemsView(connection: connection) } label: {
+                        NavigationLink { HealthView(connection: connection) } label: {
                             LabeledContent {
-                                if problems > 0 { Text(problems.formatted()) }
+                                if problems > 0 {
+                                    Text(problems.formatted()).accessibilityLabel("\(problems) open \(problems == 1 ? "problem" : "problems")")
+                                }
                             } label: {
-                                Label("Problems", systemImage: "exclamationmark.triangle")
+                                Label("Health", systemImage: "waveform.path.ecg")
                             }
                         }
+                    }
+                }
+
+                if administrator == false {
+                    Section {
+                        Button("Sign in as an administrator") { Task { refused = await store.signInAsAdministrator() } }
+                            .disabled(store.busy)
+                    } footer: {
+                        Text(refused ?? "Administrators can see the health of this xixo. If you are one, sign in again to add it.")
                     }
                 }
 
@@ -84,7 +97,10 @@ struct SettingsView: View {
             }
             .task {
                 account = await connection.account()
-                problems = try? await connection.run(Operations.problemCount).open
+                if let held = try? await connection.run(Operations.problemCount) {
+                    problems = held.open
+                    administrator = held.administrator
+                }
             }
             .confirmationDialog("Sign out of xixo?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) {

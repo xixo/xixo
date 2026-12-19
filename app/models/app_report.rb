@@ -25,6 +25,12 @@ class AppReport
       end
     end
 
+    def place_of(frame)
+      return "" if frame.nil?
+
+      [ frame["file"], (frame["line"] if frame["line"].to_i.positive?), ("in '#{frame['function']}'" if frame["function"].present?) ].compact.join(":")
+    end
+
     def settled(held)
       stack = SourceMaps.resolve(held["stack"])
       place = place_of(stack.find { |frame| OURS.match?(frame["file"]) } || stack.first)
@@ -84,12 +90,6 @@ class AppReport
 
         parts = screen.to_s.scrub.first(200).sub(/[?#].*\z/m, "").split("/").compact_blank
         "/#{parts.map { |part| SCREEN_PART.match?(part) ? part : ':id' }.join('/')}"
-      end
-
-      def place_of(frame)
-        return "" if frame.nil?
-
-        "#{frame['file']}:#{frame['line']}#{":in '#{frame['function']}'" if frame['function'].present?}"
       end
 
       def signature(held, place)

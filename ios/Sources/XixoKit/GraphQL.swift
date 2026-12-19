@@ -71,10 +71,16 @@ extension Connection {
         do {
             envelope = try GraphQLJSON.decoder.decode(Envelope<R>.self, from: data)
         } catch {
-            throw XixoError.decoding(String(describing: error))
+            let what = (error as? DecodingError).map(Reports.place) ?? ""
+            let failure = XixoError.decoding(what)
+            Reports.shared.caught(failure, doing: operation.name)
+            throw failure
         }
 
-        guard let result = envelope.data else { throw XixoError.noData }
+        guard let result = envelope.data else {
+            Reports.shared.caught(XixoError.noData, doing: operation.name)
+            throw XixoError.noData
+        }
 
         return result
     }

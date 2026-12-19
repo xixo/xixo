@@ -104,6 +104,18 @@ class AppReportsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a crash of the phone app names its build and where it stopped" do
+    with_problems do
+      sent([ report(source: "ios", errorClass: "Crash.SIGTRAP", version: "0.3.0+4", platform: "iOS 26, iPhone16,1", screen: nil,
+                    stack: [ { file: "libswiftCore.dylib", function: "0x10" }, { file: "ios/Xixo/70B8-1", function: "0x1234" } ]) ])
+      CollectProblemsJob.perform_now
+      held = ask("{ problems { source place stack version platform } }", scopes: Grant::SCOPES).dig("data", "problems").sole
+
+      assert_equal [ "ios", "ios/Xixo/70B8-1:in '0x1234'", "0.3.0+4", "iOS 26, iPhone16,1" ], held.values_at("source", "place", "version", "platform")
+      assert_equal [ "libswiftCore.dylib:in '0x10'", "ios/Xixo/70B8-1:in '0x1234'" ], held["stack"]
+    end
+  end
+
   private
 
     def report(**changes)

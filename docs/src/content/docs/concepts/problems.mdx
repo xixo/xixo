@@ -27,8 +27,8 @@ a file that is gone, and a machine that is offline.
 
 ## Errors in the apps
 
-The web app sends its own errors to xixo with the `reportProblems` mutation, and they join the same
-list. Each problem says whether it came from the server, the web app, or the phone app.
+The web app and the phone app send their own errors to xixo with the `reportProblems` mutation, and
+they join the same list. Each problem says whether it came from the server, the web app, or the phone app.
 
 Anyone signed in sends them, and only an administrator reads them. An error before sign-in is not sent.
 Being offline, a stopped request, and an error in a browser extension make no report.
@@ -37,6 +37,18 @@ A report from an app holds the error's class and message, the build, the screen 
 `/podcasts/:id`, the system and browser with their major versions, a count, and the code that led to
 the error. A page's code is built into one file, so xixo looks up each place in the source maps of its
 own build. It does not serve those maps to browsers.
+
+The phone app reports these:
+
+- a crash, or a time when the app stopped responding, which iOS hands to the app at a later launch
+- an answer from xixo the app cannot read
+- a song or a video that does not play
+- a photo xixo did not take after several tries
+- something shared to xixo that failed
+
+It keeps up to 50 reports on the phone and sends them a few seconds after it opens. Signing out deletes
+the ones not sent. A crash names the app's build and the offsets in its code, which
+[the app's README](https://github.com/xixo/xixo/tree/main/ios#read-a-crash) explains how to read.
 
 xixo treats a report from an app as text from outside:
 

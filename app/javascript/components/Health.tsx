@@ -267,6 +267,12 @@ function Row({ problem }: { problem: Problem }) {
                 <dd>{problem.platform}</dd>
               </>
             )}
+            {problem.stack.length > 1 && (
+              <>
+                <dt>Code</dt>
+                <dd className="problem-stack">{problem.stack.join('\n')}</dd>
+              </>
+            )}
             <dt>First seen</dt>
             <dd>{new Date(problem.firstAt).toLocaleString()}</dd>
             <dt>Last seen</dt>

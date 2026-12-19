@@ -460,7 +460,7 @@ public final class PhoneSync: NSObject {
         let identifier = prepared.identifier
 
         if prepared.failed {
-            ledger.failed[identifier, default: 0] += 1
+            strike(identifier, why: "the photo could not be read")
             return .missed
         }
         guard let exported = prepared.exported else {
@@ -505,6 +505,13 @@ public final class PhoneSync: NSObject {
         return true
     }
 
+    private func strike(_ identifier: String, why: String) {
+        ledger.failed[identifier, default: 0] += 1
+        guard ledger.failed[identifier] == Self.attempts else { return }
+        Reports.shared.add(AppReport(errorClass: "UploadGaveUp", message: "A photo was tried \(Self.attempts) times: \(why)",
+                                     screen: "/photo-sync"))
+    }
+
     private func settle(_ description: String?, status: Int?, cancelled: Bool) {
         inFlight = max(inFlight - 1, 0)
         guard let sent = Sent(description: description) else { return }
@@ -528,7 +535,7 @@ public final class PhoneSync: NSObject {
         case (nil, _)?:
             ledger.lastTold = "An upload did not reach xixo. Syncing tries it again."
         case (_, .photo(let identifier))?:
-            ledger.failed[identifier, default: 0] += 1
+            strike(identifier, why: "xixo answered \(status ?? 0)")
             ledger.lastTold = status.map { "xixo answered \($0) to a photo." }
         case (_, .memo)?:
             ledger.lastTold = status.map { "xixo answered \($0) to a voice memo." }

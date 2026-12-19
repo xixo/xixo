@@ -231,6 +231,7 @@ final class Music {
             }
             loading = false
             if item.status == .failed {
+                if let error = item.error { Reports.shared.caught(error, doing: "Playback", screen: "/player") }
                 failure = item.error?.localizedDescription ?? "xixo did not hand over the file."
                 playing = false
                 return

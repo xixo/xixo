@@ -83,6 +83,7 @@ struct Player: View {
             }
             if item.status == .failed {
                 player = nil
+                if let error = item.error { Reports.shared.caught(error, doing: "Playback", screen: "/item") }
                 failure = item.error?.localizedDescription ?? "xixo did not hand over the file."
             }
         } catch {

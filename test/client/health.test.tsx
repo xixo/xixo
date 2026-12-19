@@ -23,6 +23,7 @@ const caught = (overrides: Record<string, unknown> = {}) => ({
   errorClass: 'TypeError',
   message: 'it broke',
   place: "app/javascript/components/Page.tsx:3:in 'Page'",
+  stack: ["app/javascript/components/Page.tsx:3:in 'Page'", 'other.js:9'],
   screen: '/podcasts/:id',
   platform: 'Chrome 140, macOS',
   version: '1.2.3',
@@ -111,6 +112,7 @@ describe('the Health page', () => {
     ) as HTMLElement
     expect(within(row).getByText(/Web app · 18,000 times/)).toBeTruthy()
     expect(within(row).getByText('/podcasts/:id')).toBeTruthy()
+    expect(within(row).getByText(/other\.js:9/)).toBeTruthy()
     expect(screen.getByText('1 open problem')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Health\s*1/ })).toBeTruthy()
 

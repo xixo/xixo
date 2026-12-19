@@ -11,12 +11,24 @@ public struct Problem: Decodable, Sendable, Identifiable, Hashable {
     public let message: String?
     public let place: String?
     public let version: String?
+    public let source: String?
+    public let screen: String?
+    public let platform: String?
     public let times: Int
     public let firstAt: Date
     public let lastAt: Date
     public let closedAt: Date?
 
     public var caught: Bool { kind == "error" }
+
+    public var from: String? {
+        switch source {
+        case "server": "Server"
+        case "web": "Web app"
+        case "ios": "Phone app"
+        default: nil
+        }
+    }
 
     public func told(at now: Date = .now, locale: Locale = .current) -> String {
         let formatter = RelativeDateTimeFormatter()

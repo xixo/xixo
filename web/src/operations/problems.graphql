@@ -18,6 +18,7 @@ query Problems($closed: Boolean) {
     errorClass
     message
     place
+    stack
     screen
     platform
     version
@@ -56,6 +57,7 @@ query Health($days: Int!) {
     errorClass
     message
     place
+    stack
     screen
     platform
     version

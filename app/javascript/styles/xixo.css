@@ -1906,6 +1906,12 @@ pre,
   margin-top: var(--s3);
 }
 
+.problem-stack {
+  white-space: pre-line;
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+}
+
 .health-now {
   padding: var(--s5);
 }

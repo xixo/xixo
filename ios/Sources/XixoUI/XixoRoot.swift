@@ -8,7 +8,11 @@ import XixoKit
 public struct XixoScene: Scene {
     @State private var store = Store()
 
-    public init() {}
+    public init() {
+        #if os(iOS)
+        Diagnostics.shared.start()
+        #endif
+    }
 
     public var body: some Scene {
         WindowGroup {
@@ -65,6 +69,7 @@ public struct XixoRoot: View {
         .onChange(of: signedIn && scenePhase == .active, initial: true) { _, awake in
             if awake { Task { Trace.log("lock returned on=\(lock.on) locked=\(lock.locked)"); await lock.returned(); Trace.log("lock done locked=\(lock.locked) failure=\(lock.failure ?? "")") } }
         }
+        .task(id: signedIn && scenePhase == .active) { await store.sendReports() }
         #if os(iOS)
         .onChange(of: [covered, scenePhase != .active], initial: true) { _, state in
             LockWindow.shared.show(state[0], asleep: state[1])
