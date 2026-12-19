@@ -192,6 +192,12 @@ class Reference < ApplicationRecord
     Feed.where(id: twins.select(:feed_id)).order(:id).first
   end
 
+  def announce_arrival!
+    return unless role == ORIGINAL && resource.is_a?(Resource::Filesystem) && feed&.type == Feed::FILE
+
+    Schedule.drawing_from(resource_id).find_each { |schedule| schedule.arrived!(feed_id) }
+  end
+
   def settle!
     return feed unless Reference.joinable.exists?(id: id)
 
@@ -295,8 +301,6 @@ class Reference < ApplicationRecord
   private
 
     def arrived_somewhere
-      return unless role == ORIGINAL && resource.is_a?(Resource::Filesystem) && feed&.type == Feed::FILE
-
-      Schedule.drawing_from(resource_id).find_each { |schedule| schedule.arrived!(feed_id) }
+      announce_arrival! unless feed&.analyses&.open&.exists?(cause: "upload")
     end
 end

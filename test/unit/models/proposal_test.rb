@@ -224,6 +224,22 @@ class ProposalTest < ActiveSupport::TestCase
     end
   end
 
+  test "an uploaded file is put to the charter once it has been read, and only then" do
+    Tenant.switch(@tenant) do
+      charter = Feed.create!(type: Feed::ADDRESS, key: "/space-media-xixo", title: "Charter", space: @space)
+      charter.create_schedule!(prompt: "Screenshots from the Desktop.", speaks_for: "alice")
+      charter.schedule.learned!(@desktop.id)
+
+      feed = Feed.create!(type: Feed::FILE, key: "bill.png", title: "bill.png")
+      analysis = Analysis.open!(feed: feed, cause: "upload")
+      Reference.record!(feed: feed, resource: @desktop, locator_key: "bill.png", locator: { "path" => "bill.png" }, mime: "image/png")
+      assert_empty Array(charter.schedule.reload.arrived)
+
+      AnalyzeFeedJob.new(@tenant.id, feed.id, analysis.id).send(:file, feed)
+      assert_equal [ feed.id.to_s ], charter.schedule.reload.arrived
+    end
+  end
+
   test "a space learns its sources from the charter's looks, and a file arriving in one is put to the charter a little later" do
     Tenant.switch(@tenant) do
       charter = Feed.create!(type: Feed::ADDRESS, key: "/space-media-xixo", title: "Charter", space: @space)

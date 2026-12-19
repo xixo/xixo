@@ -131,11 +131,13 @@ class AnalyzeFeedJob < ApplicationJob
     end
 
     def file(feed)
+      uploaded = first_read?(feed)
       considered(feed) if agent_files?(feed)
       stored(feed)
 
       finish
 
+      feed.references.originals.reload.each(&:announce_arrival!) if uploaded
       wake_parent(feed)
       feed.references.originals.reload.each(&:settle!)
     end
