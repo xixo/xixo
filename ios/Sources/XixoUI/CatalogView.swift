@@ -25,6 +25,7 @@ struct CatalogView: View {
     @State private var moreFailed = false
     @State private var loadedFor: String?
     @State private var showingRecordings = false
+    @State private var showingAsks = false
     @State private var searchOpen = false
     @State private var filters: [Filter] = []
     @State private var oldest = false
@@ -70,7 +71,7 @@ struct CatalogView: View {
             .modifier(HomeBar(
                 account: Button { showingSettings = true } label: { AccountBadge(person: person) }.buttonStyle(.plain),
                 filters: FilterButton(count: filtersOn) { showingFilters = true },
-                add: AddMenu(connection: connection) { landed in
+                add: AddMenu(connection: connection, see: see) { landed in
                     await load()
                     if let landed { opened = landed }
                 }
@@ -89,6 +90,9 @@ struct CatalogView: View {
             }
             .navigationDestination(isPresented: $showingRecordings) {
                 RecordingsView(connection: connection).playerBar()
+            }
+            .navigationDestination(isPresented: $showingAsks) {
+                AsksView(connection: connection).playerBar()
             }
             .onChange(of: store.pending, initial: true) { _, route in
                 if case .item(let id) = route, store.take(route!) { opened = id }
@@ -121,7 +125,7 @@ struct CatalogView: View {
             .task {
                 guard kinds.isEmpty else { return }
                 do {
-                    kinds = try await connection.run(Operations.types, Empty()).types.sorted { $0.count > $1.count }
+                    kinds = try await connection.run(Operations.types, Empty()).withoutAsks.sorted { $0.count > $1.count }
                     familyCounts = try await connection.run(Operations.kindCounts, Empty()).sliceCounts.kind
                         .filter { $0.count > 0 }.sorted { $0.count > $1.count }
                     folders = try await connection.run(Operations.places, Empty()).resources
@@ -257,6 +261,21 @@ struct CatalogView: View {
 
     private func turn(_ filter: Filter) {
         if filters.contains(filter) { filters.removeAll { $0 == filter } } else { go(filter) }
+    }
+
+    private func see(_ place: AddPlace) {
+        searchOpen = false
+
+        switch place {
+        case .asks: showingAsks = true
+        case .recordings: showingRecordings = true
+        case .todos: go(.todos)
+        case .photos: go(.family(keys: ["image"], name: Family.named("image")))
+        case .documents: go(.family(keys: CategoryCards.documents, name: place.name))
+        case .files: go(.kind(type: Kind.file.rawValue, name: place.name))
+        case .notes: go(.kind(type: Kind.note.rawValue, name: place.name))
+        case .links: go(.kind(type: Kind.address.rawValue, name: place.name))
+        }
     }
 
     private func pick(_ filter: Filter) {

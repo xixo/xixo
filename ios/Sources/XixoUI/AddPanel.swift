@@ -23,26 +23,27 @@ enum AddChoice: CaseIterable, Identifiable {
         switch self {
         case .ask: "sparkles"
         case .todo: Look.todo.symbol
-        case .camera: "camera.fill"
-        case .memo: "mic.fill"
+        case .camera: "camera"
+        case .memo: "mic"
         case .photos: "photo.on.rectangle"
         case .scan: "doc.viewfinder"
-        case .files: "folder.fill"
+        case .files: "folder"
         case .note: "note.text"
         case .link: "link"
         }
     }
 
-    var tint: Color {
+    var place: AddPlace? {
         switch self {
-        case .ask: .purple
-        case .todo: Look.todo.tint
-        case .camera, .photos: .teal
-        case .memo: .orange
-        case .scan: .red
-        case .files: .indigo
-        case .note: .yellow
-        case .link: .blue
+        case .ask: .asks
+        case .todo: .todos
+        case .camera: nil
+        case .photos: .photos
+        case .memo: .recordings
+        case .scan: .documents
+        case .files: .files
+        case .note: .notes
+        case .link: .links
         }
     }
 
@@ -61,90 +62,122 @@ enum AddChoice: CaseIterable, Identifiable {
     }
 }
 
-struct AddPanel: View {
-    let choose: (AddChoice?) -> Void
+enum AddPlace {
+    case asks, todos, photos, recordings, documents, files, notes, links
 
-    private var rows: [[AddChoice]] {
-        stride(from: 0, to: AddChoice.offered.count, by: 2).map { Array(AddChoice.offered[$0..<min($0 + 2, AddChoice.offered.count)]) }
+    var name: String {
+        switch self {
+        case .asks: "Asks"
+        case .todos: "To do"
+        case .photos: "Photos"
+        case .recordings: "Recordings"
+        case .documents: "Documents"
+        case .files: "Files"
+        case .notes: "Notes"
+        case .links: "Links"
+        }
     }
+}
+
+struct AddPanel: View {
+    var offered = AddChoice.offered
+    let choose: (AddChoice) -> Void
+    let see: (AddPlace) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var vertical
+    private var covers: Bool { vertical == .compact }
+    #else
+    private let covers = true
+    #endif
+
+    private static let tallest: CGFloat = 52
+    private static let above: CGFloat = 24
+    private static let below: CGFloat = 8
+
+    static var height: CGFloat { CGFloat(AddChoice.offered.count) * tallest + above + below }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .trailing, spacing: 16) {
-                Button { choose(nil) } label: {
-                    Image(systemName: "xmark")
-                        .font(.title3.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                        .background(.thickMaterial, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+        GeometryReader { space in
+            let columns = space.size.height < 400 ? 2 : 1
+            let deep = (offered.count + columns - 1) / columns
+            let tall = min(Self.tallest, max(0, space.size.height - Self.above - Self.below) / CGFloat(deep))
 
-                VStack(spacing: 12) {
-                    ForEach(rows, id: \.self) { row in
-                        HStack(spacing: 12) {
-                            ForEach(row) { choice in
-                                AddTile(choice: choice) { choose(choice) }
-                            }
+            HStack(alignment: .top, spacing: 24) {
+                ForEach(0..<columns, id: \.self) { column in
+                    VStack(spacing: 0) {
+                        ForEach(offered.dropFirst(column * deep).prefix(deep)) { choice in
+                            AddRow(choice: choice, tall: tall) { choose(choice) } see: { see($0) }
                         }
                     }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 20)
+            .padding(.top, Self.above)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .contentShape(Rectangle())
-        .onTapGesture { choose(nil) }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .overlay(alignment: .bottomTrailing) {
+            if covers {
+                Button("Close") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .padding(20)
+            }
+        }
+        #if os(macOS)
+        .frame(width: 380, height: Self.height + 52)
+        #endif
     }
 }
 
-struct AddTile: View {
+private struct AddRow: View {
     let choice: AddChoice
+    let tall: CGFloat
     let action: () -> Void
+    let see: (AddPlace) -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                Image(systemName: choice.symbol)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
-                    .background(choice.tint.gradient, in: Circle())
-                Spacer(minLength: 12)
-                Text(choice.title)
-                    .font(.headline)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2)
-                    .foregroundStyle(.primary)
+        HStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 16) {
+                    Image(systemName: choice.symbol)
+                        .font(.system(size: 19, weight: .medium))
+                        .frame(width: 28)
+                    Text(choice.title)
+                        .font(.body.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    Spacer(minLength: 8)
+                }
+                .frame(height: tall)
+                .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
-            .padding(18)
-            .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .buttonStyle(RowPress())
+
+            if let place = choice.place {
+                Button { see(place) } label: {
+                    HStack(spacing: 4) {
+                        Text(place.name).lineLimit(1).minimumScaleFactor(0.5)
+                        Image(systemName: "chevron.right").imageScale(.small)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(height: tall)
+                    .padding(.leading, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(RowPress())
+                .accessibilityLabel("Open \(place.name)")
+            }
         }
-        .buttonStyle(TilePress())
     }
 }
 
-private struct TilePress: ButtonStyle {
+private struct RowPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(duration: 0.2), value: configuration.isPressed)
-    }
-}
-
-extension View {
-    func coverOrSheet<Content: View>(isPresented: Binding<Bool>, onDismiss: @escaping () -> Void,
-                                     @ViewBuilder content: @escaping () -> Content) -> some View {
-        #if os(iOS)
-        fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
-            content().presentationBackground(.ultraThinMaterial)
-        }
-        #else
-        sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
-        #endif
+            .opacity(configuration.isPressed ? 0.4 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }

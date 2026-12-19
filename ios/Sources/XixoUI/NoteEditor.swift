@@ -57,7 +57,7 @@ struct NoteEditor: View {
             .padding(.horizontal, 20)
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .tint(AddChoice.note.tint)
+            .tint(.yellow)
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

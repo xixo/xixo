@@ -6,6 +6,7 @@ import XixoKit
 
 struct AddMenu: View {
     let connection: Connection
+    let see: (AddPlace) -> Void
     let landed: (String?) async -> Void
 
     @Environment(Store.self) private var store
@@ -25,6 +26,7 @@ struct AddMenu: View {
     @State private var recording = false
     @State private var adding = false
     @State private var chosen: AddChoice?
+    @State private var seeing: AddPlace?
 
     struct Progress: Equatable {
         var done: Int
@@ -42,7 +44,7 @@ struct AddMenu: View {
         }
         .disabled(progress != nil)
         .sensoryFeedback(.selection, trigger: adding) { _, opened in opened }
-        .coverOrSheet(isPresented: $adding, onDismiss: open) {
+        .sheet(isPresented: $adding, onDismiss: open) {
             AddPanel { choice in
                 if choice == .files {
                     pickingFiles = true
@@ -50,7 +52,12 @@ struct AddMenu: View {
                     chosen = choice
                     adding = false
                 }
+            } see: { place in
+                seeing = place
+                adding = false
             }
+            .presentationDetents([.height(AddPanel.height)])
+            .presentationDragIndicator(.visible)
             .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
                 guard case .success(let urls) = result, !urls.isEmpty else { return }
                 adding = false
@@ -107,6 +114,11 @@ struct AddMenu: View {
     }
 
     private func open() {
+        if let place = seeing {
+            seeing = nil
+            see(place)
+        }
+
         guard let choice = chosen else { return }
         chosen = nil
 

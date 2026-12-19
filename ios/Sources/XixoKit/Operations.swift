@@ -206,11 +206,24 @@ public enum Operations {
             public let count: Int
         }
 
+        public struct Total: Decodable, Sendable {
+            public let total: Int
+        }
+
         public let types: [Count]
+        public let notes: Total?
+
+        public var withoutAsks: [Count] {
+            guard let notes else { return types }
+            return types.map { $0.type == "xixo:note" ? Count(type: $0.type, count: notes.total) : $0 }
+        }
     }
 
     public static let types = Operation<Empty, TypesResult>(name: "Types", document: """
-    query Types { types { type count } }
+    query Types {
+      types { type count }
+      notes: feeds(type: "xixo:note", topLevel: true, asked: false, limit: 1) { total }
+    }
     """)
 
     public struct KindCountsResult: Decodable, Sendable {
@@ -291,6 +304,30 @@ extension Operations {
       feed(id: $id) {
         id title
         analyses { \(analysisFields) }
+      }
+    }
+    \(row)
+    """)
+
+    public struct AsksVariables: Encodable, Sendable {
+        public var after: String?
+        public var limit: Int?
+
+        public init(after: String? = nil, limit: Int? = 50) {
+            self.after = after
+            self.limit = limit
+        }
+    }
+
+    public struct AsksResult: Decodable, Sendable {
+        public let feeds: Page
+    }
+
+    public static let asks = Operation<AsksVariables, AsksResult>(name: "Asks", document: """
+    query Asks($after: ID, $limit: Int) {
+      feeds(asked: true, after: $after, limit: $limit) {
+        hasMore nextCursor total
+        nodes { ...Row }
       }
     }
     \(row)
