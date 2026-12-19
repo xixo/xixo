@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var account: Account?
+    @State private var problems: Int?
     @State private var confirming = false
     @AppStorage("catalogGrid") private var grid = false
 
@@ -42,6 +43,15 @@ struct SettingsView: View {
                     NavigationLink { ServerSettingsView(connection: connection) } label: {
                         Label("Settings", systemImage: "gearshape")
                     }
+                    if let problems {
+                        NavigationLink { ProblemsView(connection: connection) } label: {
+                            LabeledContent {
+                                if problems > 0 { Text(problems.formatted()) }
+                            } label: {
+                                Label("Problems", systemImage: "exclamationmark.triangle")
+                            }
+                        }
+                    }
                 }
 
                 Section {
@@ -72,7 +82,10 @@ struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task { account = await connection.account() }
+            .task {
+                account = await connection.account()
+                problems = try? await connection.run(Operations.problemCount).open
+            }
             .confirmationDialog("Sign out of xixo?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) {
                     Task {

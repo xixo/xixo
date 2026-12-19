@@ -1,0 +1,67 @@
+import Foundation
+
+public struct Problem: Decodable, Sendable, Identifiable, Hashable {
+    public let id: String
+    public let kind: String
+    public let title: String
+    public let cause: String?
+    public let advice: String?
+    public let explainedBy: String?
+    public let errorClass: String?
+    public let message: String?
+    public let place: String?
+    public let version: String?
+    public let times: Int
+    public let firstAt: Date
+    public let lastAt: Date
+    public let closedAt: Date?
+
+    public var caught: Bool { kind == "error" }
+
+    public func told(at now: Date = .now, locale: Locale = .current) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        formatter.locale = locale
+        let named = { (date: Date) in formatter.localizedString(for: min(date, now), relativeTo: now) }
+
+        if let closedAt { return "Closed \(named(closedAt))" }
+        guard caught else { return "Started \(named(firstAt))" }
+        guard times > 1 else { return named(lastAt).prefix(1).uppercased() + named(lastAt).dropFirst() }
+        return "\(times.formatted(.number.locale(locale))) times, last \(named(lastAt))"
+    }
+}
+
+extension Operations {
+    static let problemFields = """
+    id kind title cause advice explainedBy errorClass message place version times firstAt lastAt closedAt
+    """
+
+    public struct ProblemsResult: Decodable, Sendable {
+        public let administrator: Bool
+        public let open: [Problem]?
+        public let closed: [Problem]?
+    }
+
+    public static let problems = Operation<Empty, ProblemsResult>(name: "ProblemList", document: """
+    query ProblemList {
+      administrator
+      open: problems { \(problemFields) }
+      closed: problems(closed: true) { \(problemFields) }
+    }
+    """)
+
+    public struct ProblemCount: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public let id: String
+        }
+
+        public let administrator: Bool
+        public let problems: [Held]?
+
+        public var open: Int? { administrator ? problems?.count : nil }
+    }
+
+    public static let problemCount = Operation<Empty, ProblemCount>(name: "ProblemCount", document: """
+    query ProblemCount { administrator problems { id } }
+    """)
+}
