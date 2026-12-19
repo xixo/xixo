@@ -243,7 +243,7 @@ describe('the player', () => {
 })
 
 describe('the front tiles', () => {
-  test('go straight to what they name, and leave out what is empty', async () => {
+  test('are all there before their counts, and stay when one is empty', async () => {
     const { client } = fakeClient({
       FrontCounts: () => ({
         podcasts: [],
@@ -258,12 +258,16 @@ describe('the front tiles', () => {
 
     show(<Front />, client)
 
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
+      ['To do', 'Music', 'Podcasts', 'Photos'],
+    )
+
     const photos = await screen.findByRole('link', { name: 'Photos 12' })
     expect(photos.getAttribute('href')).toBe('/?kind=image')
     expect(
       screen.getByRole('link', { name: 'To do 7' }).getAttribute('href'),
     ).toBe('/todos')
-    expect(screen.queryByRole('link', { name: /Music/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Music 0' })).toBeTruthy()
   })
 
   test('stay in place on the music pages, with Music on', async () => {

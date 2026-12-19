@@ -17,7 +17,7 @@ struct CatalogView: View {
     @State private var showingSettings = false
     @State private var opened: String?
     @State private var kinds: [Operations.TypesResult.Count] = []
-    @State private var familyCounts: [Operations.SliceCount] = []
+    @State private var familyCounts: [Operations.SliceCount]?
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
     @AppStorage("syncOffered") private var syncOffered = false
@@ -32,7 +32,8 @@ struct CatalogView: View {
     @State private var showingFilters = false
     @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
-    @State private var albums: [Album] = []
+    @State private var albums: [Album]?
+    @State private var albumsFailure: String?
     @State private var podcasts: Int?
     @State private var person: Person?
 
@@ -42,7 +43,7 @@ struct CatalogView: View {
                 if showsTodos {
                     TodosView(connection: connection, embedded: true) { todos = .init(open: $0) }
                 } else if showsMusic {
-                    AlbumsView(albums: albums, query: query, connection: connection)
+                    AlbumsView(albums: albums, failure: albumsFailure, query: query, connection: connection, reload: loadAlbums)
                 } else if showsPodcasts {
                     PodcastsView(query: query, connection: connection, find: { searchOpen = true }) { podcasts = $0 }
                 } else if showsTags {
@@ -131,7 +132,7 @@ struct CatalogView: View {
                     folders = try await connection.run(Operations.places, Empty()).resources
                         .filter { $0.type == "filesystem" }
                         .sorted { $0.shown.localizedStandardCompare($1.shown) == .orderedAscending }
-                    Trace.log("kinds \(kinds.count) families \(familyCounts.map { "\($0.key)=\($0.count)" }.joined(separator: " "))")
+                    Trace.log("kinds \(kinds.count) families \((familyCounts ?? []).map { "\($0.key)=\($0.count)" }.joined(separator: " "))")
                 } catch {
                     Trace.log("types error \(error)")
                 }
@@ -228,7 +229,13 @@ struct CatalogView: View {
     }
 
     private func loadAlbums() async {
-        if let found = try? await connection.run(Operations.albums, Empty()).albums { albums = found }
+        albumsFailure = nil
+        do {
+            albums = try await connection.run(Operations.albums, Empty()).albums
+        } catch where error.isCancellation {
+        } catch {
+            albumsFailure = error.localizedDescription
+        }
     }
 
     private var order: String? {
@@ -251,7 +258,7 @@ struct CatalogView: View {
     }
 
     private var categories: [CategoryCards.Card] {
-        CategoryCards.cards(todos: todos, albums: albums.count, podcasts: podcasts, families: familyCounts, kinds: kinds)
+        CategoryCards.cards(todos: todos, albums: albums?.count, podcasts: podcasts, families: familyCounts, kinds: kinds)
     }
 
     private func go(_ filter: Filter) {

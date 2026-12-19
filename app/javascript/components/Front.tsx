@@ -41,7 +41,6 @@ function Tiles({
       name: 'To do',
       Icon: IconListCheck,
       count: data?.todoLists.reduce((sum, list) => sum + list.openCount, 0),
-      shown: true,
     },
     {
       key: 'music',
@@ -49,7 +48,6 @@ function Tiles({
       name: 'Music',
       Icon: IconMusic,
       count: data?.albums.length,
-      shown: on === 'music' || (data?.albums.length ?? 0) > 0,
     },
     {
       key: 'podcasts',
@@ -57,7 +55,6 @@ function Tiles({
       name: 'Podcasts',
       Icon: IconMicrophone,
       count: data?.podcasts.length,
-      shown: true,
     },
     {
       key: 'photos',
@@ -65,27 +62,24 @@ function Tiles({
       name: 'Photos',
       Icon: IconPhoto,
       count: data ? photos : undefined,
-      shown: on === 'photos' || photos > 0,
     },
   ]
 
   return (
     <nav className="front" aria-label="Go to">
-      {places
-        .filter((place) => place.shown)
-        .map(({ key, to, name, Icon, count }) => (
-          <Link
-            key={key}
-            to={to}
-            className="front-tile"
-            data-on={key === on}
-            aria-current={key === on ? 'page' : undefined}
-          >
-            <Icon size={24} />
-            <span className="front-name">{name}</span>
-            <span className="front-count">{count?.toLocaleString() ?? ''}</span>
-          </Link>
-        ))}
+      {places.map(({ key, to, name, Icon, count }) => (
+        <Link
+          key={key}
+          to={to}
+          className="front-tile"
+          data-on={key === on}
+          aria-current={key === on ? 'page' : undefined}
+        >
+          <Icon size={24} />
+          <span className="front-name">{name}</span>
+          <span className="front-count">{count?.toLocaleString() ?? ''}</span>
+        </Link>
+      ))}
     </nav>
   )
 }

@@ -2,9 +2,11 @@ import SwiftUI
 import XixoKit
 
 struct AlbumsView: View {
-    let albums: [Album]
+    let albums: [Album]?
+    var failure: String?
     var query = ""
     let connection: Connection
+    let reload: () async -> Void
 
     @State private var songs: [Song] = []
     private let music = Music.shared
@@ -13,6 +15,7 @@ struct AlbumsView: View {
     private var said: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var shown: [Album] {
+        let albums = albums ?? []
         let words = said.lowercased().split(separator: " ")
         guard !words.isEmpty else { return albums }
 
@@ -36,7 +39,20 @@ struct AlbumsView: View {
             grid
         }
         .overlay {
-            if !said.isEmpty, songs.isEmpty, shown.isEmpty { ContentUnavailableView.search(text: said) }
+            if albums == nil, let failure {
+                ContentUnavailableView {
+                    Label("Nothing loaded", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(failure)
+                } actions: {
+                    Button("Try again") { Task { await reload() } }
+                }
+            } else if albums == nil {
+                ProgressView()
+            } else if albums?.isEmpty == true, said.isEmpty {
+                ContentUnavailableView("No music yet", systemImage: "music.note",
+                                       description: Text("Songs with an album or artist tag show up here."))
+            } else if !said.isEmpty, songs.isEmpty, shown.isEmpty { ContentUnavailableView.search(text: said) }
         }
         .task(id: said) {
             guard !said.isEmpty else {

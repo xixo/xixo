@@ -82,12 +82,12 @@ enum CategoryCards {
         return Todos(open: lists.reduce(0) { $0 + $1.openCount })
     }
 
-    static func cards(todos: Todos?, albums: Int = 0, podcasts: Int? = nil, families: [Operations.SliceCount], kinds: [Operations.TypesResult.Count]) -> [Card] {
-        let counted = Dictionary(families.map { ($0.key, $0.count) }, uniquingKeysWith: +)
+    static func cards(todos: Todos?, albums: Int? = nil, podcasts: Int? = nil, families: [Operations.SliceCount]?, kinds: [Operations.TypesResult.Count]) -> [Card] {
+        let counted = Dictionary((families ?? []).map { ($0.key, $0.count) }, uniquingKeysWith: +)
         let typed = Dictionary(kinds.map { (Kind(type: $0.type), $0) }, uniquingKeysWith: { first, _ in first })
 
-        func family(_ key: String, main: Bool = false, featured: Bool = false) -> Card? {
-            counted[key].flatMap { $0 > 0 ? Card(opens: .family([key]), name: Family.named(key), count: $0, main: main, featured: featured) : nil }
+        func family(_ key: String, main: Bool = false) -> Card? {
+            counted[key].flatMap { $0 > 0 ? Card(opens: .family([key]), name: Family.named(key), count: $0, main: main) : nil }
         }
 
         func kind(_ kind: Kind, _ name: String, main: Bool = false) -> Card? {
@@ -97,9 +97,9 @@ enum CategoryCards {
         let documentCount = documents.reduce(0) { $0 + (counted[$1] ?? 0) }
         let main: [Card?] = [
             Card(opens: .todos, name: "To do", count: todos?.open, main: true, featured: true),
-            albums > 0 ? Card(opens: .music, name: "Music", count: albums, main: true, featured: true) : nil,
+            Card(opens: .music, name: "Music", count: albums, main: true, featured: true),
             Card(opens: .podcasts, name: "Podcasts", count: podcasts, main: true, featured: true),
-            family("image", main: true, featured: true),
+            Card(opens: .family(["image"]), name: Family.named("image"), count: families.map { _ in counted["image"] ?? 0 }, main: true, featured: true),
             family("video", main: true),
             family("audio", main: true),
             documentCount > 0 ? Card(opens: .family(documents), name: "Documents", count: documentCount, main: true) : nil,
@@ -108,7 +108,7 @@ enum CategoryCards {
             kind(.tag, "Tags", main: true),
         ]
         let shown = Set(["image", "video", "audio"] + documents)
-        let rest = families.filter { !shown.contains($0.key) }.compactMap { family($0.key) } 
+        let rest = (families ?? []).filter { !shown.contains($0.key) }.compactMap { family($0.key) } 
 
         return main.compactMap { $0 } + rest.sorted { ($0.count ?? 0) > ($1.count ?? 0) }
     }
