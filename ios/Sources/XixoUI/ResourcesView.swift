@@ -10,6 +10,8 @@ struct ResourcesView: View {
     @State private var loaded = false
     @State private var failure: String?
     @State private var showingArchived = false
+    @State private var attaching = false
+    @State private var requests: [LinkRequest] = []
 
     private var machines: [Resource] { shown.filter(\.isMachine) }
     private var places: [Resource] { shown.filter { !$0.isMachine } }
@@ -28,7 +30,19 @@ struct ResourcesView: View {
 
             if loaded && shown.isEmpty {
                 ContentUnavailableView("Nothing connected yet", systemImage: "externaldrive.badge.plus",
-                                       description: Text("Connect storage, a machine running xixo link, or a model server from xixo on a computer."))
+                                       description: Text("Attach storage, an account, or a model server with the plus button."))
+            }
+
+            if !requests.isEmpty {
+                Section("Asking to link up") {
+                    ForEach(requests) { request in
+                        NavigationLink {
+                            LinkRequestView(connection: connection, request: request) { await load() }
+                        } label: {
+                            LabeledContent(request.hostname, value: request.code)
+                        }
+                    }
+                }
             }
 
             if !machines.isEmpty {
@@ -55,14 +69,28 @@ struct ResourcesView: View {
         }
         .overlay { if !loaded && failure == nil { ProgressView() } }
         .navigationTitle("Resources")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { attaching = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Attach a resource")
+                    .disabled(!loaded)
+            }
+        }
+        .sheet(isPresented: $attaching) {
+            AttachView(connection: connection, administrator: administrator, machines: linked) { await load() }
+        }
         .refreshable { await load() }
         .task { await load() }
     }
 
+    private var linked: [Resource] { resources.filter { $0.isMachine && !$0.archived } }
+
     private func link(_ resource: Resource) -> some View {
         NavigationLink {
-            ResourceDetail(connection: connection, resource: resource, administrator: administrator) { changed in
+            ResourceDetail(connection: connection, resource: resource, administrator: administrator, machines: linked) { changed in
                 replace(changed)
+            } deleted: {
+                resources.removeAll { $0.id == resource.id }
             }
         } label: {
             ResourceRow(resource: resource)
@@ -84,6 +112,9 @@ struct ResourcesView: View {
             let result = try await active
             resources = result.resources + (try await archived).resources.filter { held in !result.resources.contains { $0.id == held.id } }
             administrator = result.administrator
+            if administrator {
+                requests = try await connection.run(Operations.linkRequests, Empty()).linkRequests.filter(\.waiting)
+            }
             failure = nil
         } catch is CancellationError {
         } catch {
@@ -131,16 +162,29 @@ struct ResourceRow: View {
             default: return "desktopcomputer"
             }
         }
-        switch resource.type {
+        return symbol(forType: resource.type)
+    }
+
+    static func symbol(forType type: String) -> String {
+        switch type {
         case "filesystem": return "folder"
         case "database": return "internaldrive"
         case "s3", "webdav": return "externaldrive.connected.to.line.below"
-        case "openai_compatible", "ollama": return "brain"
-        case "web", "rss": return "globe"
+        case "openai-compatible": return "brain"
+        case "web", "curl": return "globe"
+        case "rss": return "dot.radiowaves.up.forward"
+        case "search": return "magnifyingglass"
+        case "weather": return "cloud.sun"
+        case "places": return "mappin.and.ellipse"
+        case "musicbrainz": return "music.note"
+        case "caldav": return "calendar"
+        case "carddav": return "person.crop.circle"
+        case "mcp": return "puzzlepiece.extension"
+        case "git", "repository": return "arrow.triangle.branch"
         case "imap": return "envelope"
         case "github": return "chevron.left.forwardslash.chevron.right"
         case "slack": return "number"
-        case "notion", "oauth_google", "microsoft_graph": return "doc.on.doc"
+        case "notion", "oauth-google", "microsoft-graph": return "doc.on.doc"
         default: return "shippingbox"
         }
     }
@@ -170,9 +214,15 @@ struct ResourceDetail: View {
     let connection: Connection
     @State var resource: Resource
     let administrator: Bool
+    let machines: [Resource]
     let changed: (Resource) -> Void
+    let deleted: () -> Void
 
     @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var changing = false
+    @State private var confirmingDelete = false
     @State private var working: String?
     @State private var failure: String?
     @State private var confirmingArchive = false
@@ -187,6 +237,7 @@ struct ResourceDetail: View {
                 }
                 LabeledContent("State", value: ResourceRow.state(of: resource))
                 if resource.defaultStorage { LabeledContent("Default storage", value: "Yes") }
+                if resource.defaultLargeFiles { LabeledContent("Big files land here", value: "Yes") }
                 if resource.defaultInference { LabeledContent("Default for models", value: "Yes") }
             }
 
@@ -217,6 +268,12 @@ struct ResourceDetail: View {
 
             if !resource.isMachine {
                 Section("Syncing") {
+                    if resource.syncable && resource.manageable && !resource.archived {
+                        Picker("Sync", selection: schedule) {
+                            ForEach(intervals, id: \.self) { Text(Self.every($0)).tag($0) }
+                        }
+                        .disabled(working != nil)
+                    }
                     if let synced = resource.syncedAt {
                         LabeledContent("Last synced", value: synced.formatted(date: .abbreviated, time: .shortened))
                     }
@@ -232,8 +289,31 @@ struct ResourceDetail: View {
                 }
             }
 
+            if administrator && resource.sharedFolder && !resource.archived {
+                Section {
+                    Toggle("Take files", isOn: folder(resource.movable, "writable", Operations.setFolderWritable))
+                    if !resource.personal {
+                        Toggle("Show to everyone", isOn: folder(!resource.forOperators, "everyone", Operations.setFolderForEveryone))
+                    }
+                } header: {
+                    Text("Sharing")
+                } footer: {
+                    Text("Take files lets xixo save and move files into this folder. It changes once the machine connects again.")
+                }
+                .disabled(working != nil)
+            }
+
             if administrator || resource.manageable {
                 Section {
+                    if resource.needsConnect, let connect = resource.connectUrl {
+                        Button("Connect it") {
+                            Task { openURL(await connection.signedIn(at: connect)) }
+                        }
+                    }
+                    if resource.manageable && resource.changeable && !resource.archived {
+                        Button("Change") { changing = true }
+                            .disabled(working != nil)
+                    }
                     if resource.syncable && !resource.isMachine {
                         action("Sync now", key: "sync", disabled: resource.syncing) {
                             try await connection.run(Operations.syncResource, .init(id: resource.id)).resource
@@ -242,12 +322,17 @@ struct ResourceDetail: View {
                     action("Check it answers", key: "check", disabled: resource.checking) {
                         try await connection.run(Operations.checkResource, .init(id: resource.id)).resource
                     }
-                    if administrator && !resource.defaultStorage && !resource.isMachine && resource.type != "openai_compatible" {
+                    if administrator && !resource.defaultStorage && resource.stores {
                         action("Make it the default storage", key: "storage") {
                             try await connection.run(Operations.setDefaultStorage, .init(id: resource.id)).resource
                         }
                     }
-                    if administrator && !resource.defaultInference && resource.type == "openai_compatible" {
+                    if administrator && !resource.defaultLargeFiles && resource.stores {
+                        action("Send big files here", key: "large") {
+                            try await connection.run(Operations.setDefaultLargeFiles, .init(id: resource.id)).resource
+                        }
+                    }
+                    if administrator && !resource.defaultInference && resource.infers {
                         action("Use it for models by default", key: "inference") {
                             try await connection.run(Operations.setDefaultInference, .init(id: resource.id)).resource
                         }
@@ -258,28 +343,90 @@ struct ResourceDetail: View {
                     }
                 }
 
-                if administrator && !resource.isMachine {
+                if resource.manageable {
                     Section {
                         if resource.archived {
                             action("Bring it back", key: "archive") {
                                 try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: false)).resource
                             }
+                            Button("Delete", role: .destructive) { confirmingDelete = true }
+                                .disabled(working != nil)
                         } else {
                             Button("Archive", role: .destructive) { confirmingArchive = true }
                                 .disabled(working != nil)
                         }
                     } footer: {
-                        Text("Archiving hides it and stops syncing. What xixo already read from it stays in xixo until you delete it on a computer.")
+                        Text(resource.archived
+                            ? "Deleting removes it from xixo, with the items found only there. The files themselves are not touched."
+                            : "Archiving hides it and stops syncing. What xixo already read from it stays in xixo until you delete it.")
                     }
                 }
             }
         }
         .navigationTitle(resource.shown)
         .inlineTitle()
+        .sheet(isPresented: $changing) {
+            ChangeView(connection: connection, resource: resource, administrator: administrator, machines: machines) { held in
+                resource = held
+                changed(held)
+            }
+        }
+        .confirmationDialog("Delete \(resource.shown)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await delete() } }
+        } message: {
+            Text("This cannot be undone.")
+        }
         .confirmationDialog("Archive \(resource.shown)?", isPresented: $confirmingArchive, titleVisibility: .visible) {
             Button("Archive", role: .destructive) {
                 Task { await run("archive") { try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: true)).resource } }
             }
+        }
+    }
+
+    private var intervals: [Int] {
+        let usual = [0, 900, 3600, 21600, 86400]
+        guard let held = resource.syncInterval, !usual.contains(held) else { return usual }
+        return (usual + [held]).sorted()
+    }
+
+    static func every(_ seconds: Int) -> String {
+        switch seconds {
+        case 0: "Only when asked"
+        case 3600: "Every hour"
+        case 86400: "Every day"
+        case let long where long % 3600 == 0: "Every \(long / 3600) hours"
+        case let short: "Every \(max(1, short / 60)) minutes"
+        }
+    }
+
+    private var schedule: Binding<Int> {
+        Binding(get: { resource.syncInterval ?? 0 }, set: { chosen in
+            Task {
+                await run("schedule") {
+                    try await connection.run(Operations.setSyncInterval, .init(id: resource.id, seconds: chosen == 0 ? nil : chosen)).resource
+                }
+            }
+        })
+    }
+
+    private func folder(_ on: Bool, _ key: String,
+                        _ operation: XixoKit.Operation<Operations.FolderVariables, Operations.ResourceResult>) -> Binding<Bool> {
+        Binding(get: { on }, set: { wanted in
+            Task { await run(key) { try await connection.run(operation, .init(id: resource.id, on: wanted)).resource } }
+        })
+    }
+
+    private func delete() async {
+        working = "delete"
+        failure = nil
+        defer { working = nil }
+
+        do {
+            _ = try await connection.run(Operations.deleteResource, .init(id: resource.id))
+            deleted()
+            dismiss()
+        } catch {
+            failure = store.failed(error)
         }
     }
 
@@ -315,17 +462,18 @@ struct ResourceDetail: View {
         case "database": "xixo's own storage"
         case "s3": "S3 bucket"
         case "webdav": "WebDAV"
-        case "openai_compatible": "Model server"
+        case "openai-compatible": "Model server"
+        case "musicbrainz": "Music details"
         case "imap": "Mailbox"
         case "web": "Web page"
         case "rss": "Feed"
         case "github": "GitHub"
         case "slack": "Slack"
         case "notion": "Notion"
-        case "oauth_google": "Google"
-        case "microsoft_graph": "Microsoft"
+        case "oauth-google": "Google"
+        case "microsoft-graph": "Microsoft"
         case "machine": "Machine"
-        default: type.replacingOccurrences(of: "_", with: " ").capitalized
+        default: type.replacingOccurrences(of: "-", with: " ").capitalized
         }
     }
 }

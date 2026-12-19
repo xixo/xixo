@@ -8,7 +8,9 @@ import Masks
     {"id":"7","type":"filesystem","key":"photos","name":null,"itemsCount":1200,"defaultStorage":true,"defaultInference":false,
      "syncInterval":3600,"nextSyncAt":"2026-12-14T01:00:00Z","syncedAt":"2026-12-14T00:00:00.123Z","syncing":false,"syncable":true,
      "checkedAt":null,"checkError":null,"healthy":true,"checking":false,"offline":false,"offlineHost":null,"needsConnect":false,
-     "manageable":true,"changeable":true,"personal":false,"archivedAt":null,"machineId":"3","machine":null}
+     "manageable":true,"changeable":true,"personal":false,"archivedAt":null,"machineId":"3","machine":null,
+     "capabilities":["storage"],"defaultLargeFiles":false,"forOperators":true,"movable":false,"copyable":true,"via":"media",
+     "connectUrl":null,"settings":{"folder":"/srv/photos","port":993,"ssl":true,"skip":["a","b"]},"heldCredentials":["password"]}
     """
 
     @Test func aMutationPayloadIsReadWhateverItsRootKey() throws {

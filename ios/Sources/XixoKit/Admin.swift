@@ -42,6 +42,19 @@ public struct Resource: Decodable, Identifiable, Hashable, Sendable {
     public let archivedAt: Date?
     public let machineId: String?
     public let machine: Machine?
+    public let capabilities: [String]
+    public let defaultLargeFiles: Bool
+    public let forOperators: Bool
+    public let movable: Bool
+    public let copyable: Bool
+    public let via: String?
+    public let connectUrl: String?
+    public let settings: [String: SettingValue]
+    public let heldCredentials: [String]
+
+    public var stores: Bool { capabilities.contains("storage") }
+    public var infers: Bool { capabilities.contains("inference") }
+    public var sharedFolder: Bool { type == "filesystem" && (movable || copyable) }
 
     public var shown: String {
         name?.isEmpty == false ? name! : key
@@ -162,6 +175,7 @@ extension Operations {
     static let resourceFields = """
     id type key name itemsCount defaultStorage defaultInference syncInterval nextSyncAt syncedAt syncing syncable
     checkedAt checkError healthy checking offline offlineHost needsConnect manageable changeable personal archivedAt machineId
+    capabilities defaultLargeFiles forOperators movable copyable via connectUrl settings heldCredentials
     machine { hostname system model kind version release current updates updateState connected seenAt folders writable }
     """
 
