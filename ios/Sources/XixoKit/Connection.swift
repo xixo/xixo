@@ -111,6 +111,27 @@ public actor Connection {
         return components.url!
     }
 
+    public func gain(_ scopes: [String], reason: String, approvals: Bool,
+                     present: @Sendable (Upgrade) async throws -> URL) async throws {
+        if await session.holds(scopes) { return }
+
+        if await session.canApprove {
+            do {
+                try await session.approve(scopes, reason: reason)
+                return
+            } catch MasksError.tokenRefused {
+            } catch MasksError.approvalUnavailable {
+            }
+        }
+
+        let upgrade = try await session.beginUpgrade(to: scopes, redirectURI: SignIn.redirectURI, maxAge: approvals ? 600 : nil,
+                                                     approvals: approvals)
+        try await session.finishUpgrade(upgrade, callback: try await present(upgrade))
+
+        guard await session.holds(scopes) else { throw MasksError.scopesRefused(scopes) }
+        if approvals { try? await session.enrollApproval(reason: reason) }
+    }
+
     public func signOut() async {
         await session.signOut()
         vaults.erase()

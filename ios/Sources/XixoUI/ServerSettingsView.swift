@@ -10,7 +10,8 @@ struct ServerSettingsView: View {
     @State private var administrator = false
     @State private var loaded = false
     @State private var failure: String?
-    @State private var signedInBeforeSettings = false
+    @State private var needsPermission = false
+    @State private var refused: String?
     @State private var saving: Set<String> = []
 
     private static let levels: [(key: String, title: String, footer: String)] = [
@@ -47,11 +48,20 @@ struct ServerSettingsView: View {
             }
         }
         .overlay {
-            if signedInBeforeSettings {
+            if needsPermission {
                 ContentUnavailableView {
-                    Label("Sign in again to see settings", systemImage: "person.crop.circle.badge.exclamationmark")
+                    Label("Allow settings", systemImage: "gearshape")
                 } description: {
-                    Text("This sign-in is from before the app could read settings. Sign out, then sign in again.")
+                    Text(refused ?? "This app does not have permission to read or change settings yet. You stay signed in.")
+                } actions: {
+                    Button("Allow settings") {
+                        Task {
+                            refused = await store.gain(SignIn.settingsScopes, reason: "Let this app read and change settings")
+                            await load()
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(store.busy)
                 }
             } else if !loaded && failure == nil {
                 ProgressView()
@@ -104,10 +114,11 @@ struct ServerSettingsView: View {
 
     private func load() async {
         if await !connection.account().scopes.contains("xixo:settings:read") {
-            signedInBeforeSettings = true
+            needsPermission = true
             loaded = true
             return
         }
+        needsPermission = false
 
         do {
             let result = try await connection.run(Operations.settings)

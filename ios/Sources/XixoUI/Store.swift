@@ -42,19 +42,29 @@ public final class Store {
         if !Task.isCancelled { await Reports.shared.send(through: connection) }
     }
 
-    func signInAsAdministrator() async -> String? {
-        guard case .signedIn(let connection) = stage else { return nil }
-        let before = await connection.session.account
+    func gain(_ scopes: [String], reason: String) async -> String? {
+        guard case .signedIn(let connection) = stage, !busy else { return nil }
+        busy = true
+        defer { busy = false }
 
-        await signIn(address: connection.origin.absoluteString, administrator: true)
-        defer { failure = nil }
-        guard case .signedIn(let now) = stage, now !== connection else { return failure }
-
-        await Session(account: before, transport: transport, vault: MemoryVault()).signOut()
-        return nil
+        do {
+            try await connection.gain(scopes, reason: reason, approvals: BiometricApprover.available) { upgrade in
+                try await WebAuthentication.signIn(at: upgrade.url, callbackScheme: SignIn.scheme, ephemeral: upgrade.carriesSession)
+            }
+            return nil
+        } catch MasksError.signInCancelled, MasksError.approvalCancelled {
+            return nil
+        } catch MasksError.scopesRefused {
+            return scopes.contains(SignIn.administratorScope)
+                ? "This account is not an administrator. Ask an administrator of this xixo to make it one."
+                : "This account cannot have that permission. Ask an administrator of this xixo."
+        } catch {
+            Trace.log("gain failed \(error)")
+            return failed(error)
+        }
     }
 
-    public func signIn(address: String, administrator: Bool = false) async {
+    public func signIn(address: String) async {
         busy = true
         failure = nil
         defer { busy = false }
@@ -63,7 +73,7 @@ public final class Store {
 
         do {
             Trace.log("signIn begin \(address)")
-            let pending = try await signIn.begin(address: address, clientName: Self.clientName, administrator: administrator)
+            let pending = try await signIn.begin(address: address, clientName: Self.clientName, approvals: BiometricApprover.available)
             Trace.log("signIn pending \(pending.url.host() ?? "")")
             let callback: URL
 
@@ -75,8 +85,10 @@ public final class Store {
             }
 
             Trace.log("signIn callback received")
-            stage = .signedIn(try await signIn.finish(pending, callback: callback))
+            let connection = try await signIn.finish(pending, callback: callback)
+            stage = .signedIn(connection)
             Trace.log("signIn finished")
+            try? await connection.session.enrollApproval(reason: "Approve new permissions for xixo on this device")
         } catch MasksError.signInCancelled {
             Trace.log("signIn cancelled")
             failure = nil

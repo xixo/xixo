@@ -60,10 +60,15 @@ struct SettingsView: View {
 
                 if administrator == false {
                     Section {
-                        Button("Sign in as an administrator") { Task { refused = await store.signInAsAdministrator() } }
-                            .disabled(store.busy)
+                        Button("Continue as an administrator") {
+                            Task {
+                                refused = await store.gain([SignIn.administratorScope], reason: "Continue as an administrator of this xixo")
+                                await load()
+                            }
+                        }
+                        .disabled(store.busy)
                     } footer: {
-                        Text(refused ?? "Administrators can see the health of this xixo. If you are one, sign in again to add it.")
+                        Text(refused ?? "Administrators can see the health of this xixo and change its settings. You stay signed in.")
                     }
                 }
 
@@ -96,11 +101,7 @@ struct SettingsView: View {
                 }
             }
             .task {
-                account = await connection.account()
-                if let held = try? await connection.run(Operations.problemCount) {
-                    problems = held.open
-                    administrator = held.administrator
-                }
+                await load()
             }
             .confirmationDialog("Sign out of xixo?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) {
@@ -110,6 +111,14 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func load() async {
+        account = await connection.account()
+        if let held = try? await connection.run(Operations.problemCount) {
+            problems = held.open
+            administrator = held.administrator
         }
     }
 

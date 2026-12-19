@@ -77,7 +77,7 @@ targets:
         NSBonjourServices:
           - _googlecast._tcp
           - _sonos._tcp
-        NSFaceIDUsageDescription: xixo uses Face ID to unlock when you turn on its lock.
+        NSFaceIDUsageDescription: xixo uses Face ID to approve new permissions, and to unlock when you turn on its lock.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
