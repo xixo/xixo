@@ -4,6 +4,7 @@ import XixoKit
 enum Filter: Identifiable, Hashable {
     case todos
     case music
+    case podcasts
     case kind(type: String, name: String)
     case family(keys: [String], name: String)
     case within(String)
@@ -21,6 +22,7 @@ enum Filter: Identifiable, Hashable {
         switch self {
         case .todos: "todos"
         case .music: "music"
+        case .podcasts: "podcasts"
         case .kind(let type, _): "kind:\(type)"
         case .family(let keys, _): "family:\(keys.joined(separator: ","))"
         case .within(let key): "within:\(key)"
@@ -31,7 +33,7 @@ enum Filter: Identifiable, Hashable {
 
     var group: Int {
         switch self {
-        case .todos, .music, .kind, .family: 0
+        case .todos, .music, .podcasts, .kind, .family: 0
         case .within: 1
         case .folder: 2
         case .analysis: 3
@@ -42,6 +44,7 @@ enum Filter: Identifiable, Hashable {
         switch self {
         case .todos: "To do"
         case .music: "Music"
+        case .podcasts: "Podcasts"
         case .kind(_, let name), .family(_, let name): name
         case .within(let key): Self.spans.first { $0.key == key }?.name ?? key
         case .analysis(let key): Self.states.first { $0.key == key }?.name ?? key
@@ -53,6 +56,7 @@ enum Filter: Identifiable, Hashable {
         switch self {
         case .todos: "checklist"
         case .music: "music.note"
+        case .podcasts: "mic"
         case .kind, .family: "square.grid.2x2"
         case .within: "calendar"
         case .analysis: "sparkles"

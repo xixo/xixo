@@ -1,0 +1,197 @@
+import Foundation
+
+public struct Podcast: Decodable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let author: String?
+    public let artUrl: String?
+    public let following: Bool
+    public let latestAt: Date?
+}
+
+public struct Episode: Decodable, Identifiable, Hashable, Sendable {
+    public struct Audio: Decodable, Hashable, Sendable {
+        public let id: String
+        public let filename: String
+        public let contentType: String
+        public let contentUrl: String
+    }
+
+    public enum State: String, Sendable {
+        case listed, saving, saved, failed
+    }
+
+    public let id: String
+    public let podcastId: String
+    public let title: String
+    public let description: String?
+    public let publishedAt: Date?
+    public let seconds: Double?
+    public let state: String
+    public let error: String?
+    public let place: Double
+    public let finished: Bool
+    public let audio: Audio?
+
+    public var standing: State { State(rawValue: state) ?? .listed }
+
+    public var media: Media? {
+        audio.map {
+            Media(id: $0.id, contentUrl: $0.contentUrl, thumbnailUrl: nil, hiresUrl: nil,
+                  filename: $0.filename, contentType: $0.contentType, gone: false)
+        }
+    }
+
+    public var listened: String? {
+        if finished { return "Finished" }
+        if place < 1 { return seconds.map(Self.spoken) }
+        if let seconds, seconds > place { return "\(Self.spoken(seconds - place)) left" }
+        return "\(Self.spoken(place)) in"
+    }
+
+    public static func spoken(_ seconds: Double) -> String {
+        let minutes = max(1, Int((seconds / 60).rounded()))
+        guard minutes >= 60 else { return "\(minutes) min" }
+        let rest = minutes % 60
+        return rest == 0 ? "\(minutes / 60) hr" : "\(minutes / 60) hr \(rest) min"
+    }
+}
+
+extension Operations {
+    static let podcast = """
+    fragment PodcastFields on Podcast { id title author artUrl following latestAt }
+    """
+
+    static let episode = """
+    fragment EpisodeFields on Episode {
+      id podcastId title description publishedAt seconds state error place finished
+      audio { id filename contentType contentUrl }
+    }
+    """
+
+    public struct PodcastsResult: Decodable, Sendable {
+        public let podcasts: [Podcast]
+    }
+
+    public static let podcasts = Operation<Empty, PodcastsResult>(name: "Podcasts", document: """
+    query Podcasts { podcasts { ...PodcastFields } }
+    \(podcast)
+    """)
+
+    public struct EpisodesVariables: Encodable, Sendable {
+        public var id: String
+        public var saved: Bool
+        public var limit: Int
+
+        public init(id: String, saved: Bool, limit: Int) {
+            self.id = id
+            self.saved = saved
+            self.limit = limit
+        }
+    }
+
+    public struct EpisodesResult: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public let following: Bool
+            public let description: String?
+            public let error: String?
+            public let episodes: [Episode]
+        }
+
+        public let podcast: Held?
+    }
+
+    public static let episodes = Operation<EpisodesVariables, EpisodesResult>(name: "Episodes", document: """
+    query Episodes($id: ID!, $saved: Boolean, $limit: Int) {
+      podcast(id: $id) { following description error episodes(saved: $saved, limit: $limit) { ...EpisodeFields } }
+    }
+    \(episode)
+    """)
+
+    public struct FollowVariables: Encodable, Sendable {
+        public var address: String?
+        public var id: String?
+
+        public init(address: String? = nil, id: String? = nil) {
+            self.address = address
+            self.id = id
+        }
+    }
+
+    public struct FollowResult: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public let podcast: Podcast
+        }
+
+        public let followPodcast: Held
+    }
+
+    public static let followPodcast = Operation<FollowVariables, FollowResult>(name: "FollowPodcast", document: """
+    mutation FollowPodcast($address: String, $id: ID) {
+      followPodcast(input: { address: $address, id: $id }) { podcast { ...PodcastFields } }
+    }
+    \(podcast)
+    """)
+
+    public struct UnfollowResult: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public struct Kept: Decodable, Sendable {
+                public let id: String
+            }
+
+            public let podcast: Kept?
+        }
+
+        public let unfollowPodcast: Held
+    }
+
+    public static let unfollowPodcast = Operation<IdVariables, UnfollowResult>(name: "UnfollowPodcast", document: """
+    mutation UnfollowPodcast($id: ID!) { unfollowPodcast(input: { id: $id }) { podcast { id } } }
+    """)
+
+    public struct SaveEpisodeResult: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public struct Saving: Decodable, Sendable {
+                public let state: String
+            }
+
+            public let episode: Saving
+        }
+
+        public let saveEpisode: Held
+    }
+
+    public static let saveEpisode = Operation<IdVariables, SaveEpisodeResult>(name: "SaveEpisode", document: """
+    mutation SaveEpisode($id: ID!) { saveEpisode(input: { id: $id }) { episode { state } } }
+    """)
+
+    public struct PlaceVariables: Encodable, Sendable {
+        public var episodeId: String
+        public var seconds: Double
+        public var finished: Bool
+
+        public init(episodeId: String, seconds: Double, finished: Bool) {
+            self.episodeId = episodeId
+            self.seconds = seconds
+            self.finished = finished
+        }
+    }
+
+    public struct PlaceResult: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public struct Kept: Decodable, Sendable {
+                public let place: Double
+            }
+
+            public let episode: Kept
+        }
+
+        public let keepPlace: Held
+    }
+
+    public static let keepPlace = Operation<PlaceVariables, PlaceResult>(name: "KeepPlace", document: """
+    mutation KeepPlace($episodeId: ID!, $seconds: Float!, $finished: Boolean) {
+      keepPlace(input: { episodeId: $episodeId, seconds: $seconds, finished: $finished }) { episode { place } }
+    }
+    """)
+}

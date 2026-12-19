@@ -133,6 +133,7 @@ struct AlbumCover: View {
     let connection: Connection
     var corner: CGFloat = 6
     var glyph: CGFloat = 40
+    var symbol = "music.note"
 
     @State private var image: Image?
 
@@ -145,7 +146,7 @@ struct AlbumCover: View {
                 } else {
                     ZStack {
                         Rectangle().fill(.quaternary)
-                        Image(systemName: "music.note")
+                        Image(systemName: symbol)
                             .font(.system(size: glyph, weight: .light))
                             .foregroundStyle(.secondary)
                     }

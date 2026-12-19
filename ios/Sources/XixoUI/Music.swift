@@ -12,12 +12,28 @@ import UIKit
 final class Music {
     static let shared = Music()
 
+    struct Spot: Equatable {
+        let episode: String
+        let place: Double
+    }
+
+    static let speeds = [1.0, 1.25, 1.5, 1.75, 2.0]
+    private static let keepEvery = 15.0
+
     struct Track: Equatable, Identifiable {
+        static func == (one: Track, other: Track) -> Bool {
+            one.media == other.media && one.title == other.title && one.artist == other.artist
+                && one.album == other.album && one.thumbnail == other.thumbnail && one.spot?.episode == other.spot?.episode
+        }
+
         let media: Media
         let title: String
         var artist: String?
         var album: String?
         let thumbnail: String?
+        var spot: Spot?
+
+        var symbol: String { spot == nil ? "music.note" : "mic" }
 
         var id: String { media.id }
 
@@ -34,6 +50,12 @@ final class Music {
             self.init(media: media, title: song.title, artist: song.artist, album: song.album,
                       thumbnail: art ?? song.feed.thumbnailUrl)
         }
+
+        init?(_ episode: Episode, of show: Podcast) {
+            guard let media = episode.media else { return nil }
+            self.init(media: media, title: episode.title, artist: show.title, thumbnail: show.artUrl)
+            spot = Spot(episode: episode.id, place: episode.place)
+        }
     }
 
     private(set) var track: Track?
@@ -46,6 +68,8 @@ final class Music {
     private(set) var artwork: Data?
     private(set) var tone: Tone?
 
+    private(set) var speed = Music.speeds.first { $0 == UserDefaults.standard.double(forKey: "podcastSpeed") } ?? 1.0
+    private var places: [String: Double] = [:]
     private var player: AVPlayer?
     private var timeObserver: Any?
     private var statusObserver: NSKeyValueObservation?
@@ -134,12 +158,35 @@ final class Music {
         jump(to: place)
     }
 
-    private func start(_ place: Int, from resumed: Double = 0) async {
+    func play(at rate: Double) {
+        speed = rate
+        UserDefaults.standard.set(rate, forKey: "podcastSpeed")
+        guard track?.spot != nil, let player else { return }
+        player.defaultRate = Float(rate)
+        if playing { player.rate = Float(rate) }
+        publish()
+    }
+
+    private func remember(finished: Bool = false) {
+        guard let episode = track?.spot?.episode, let connection else { return }
+        let reached = finished ? 0 : time
+        guard finished || (reached >= 1 && reached != places[episode]) else { return }
+        places[episode] = reached
+        Task { _ = try? await connection.run(Operations.keepPlace, .init(episodeId: episode, seconds: reached, finished: finished)) }
+    }
+
+    private func passed() {
+        guard let spot = track?.spot, !loading else { return }
+        if abs(time - (places[spot.episode] ?? spot.place)) >= Self.keepEvery { remember() }
+    }
+
+    private func start(_ place: Int, from asked: Double = 0) async {
         guard queue.indices.contains(place), let connection else { return }
         unload()
         lined.move(to: place)
         let mine = turn
         let chosen = queue[place]
+        let resumed = asked > 0 ? asked : chosen.spot.map { places[$0.episode] ?? $0.place } ?? 0
         let media = chosen.media
         track = chosen
         loading = true
@@ -162,8 +209,12 @@ final class Music {
             let item = AVPlayerItem(asset: asset)
             let made = AVPlayer(playerItem: item)
             player = made
+            if chosen.spot != nil {
+                made.defaultRate = Float(speed)
+                item.audioTimePitchAlgorithm = .timeDomain
+            }
             watch(made, item: item)
-            made.play()
+            if resumed == 0 { made.play() }
 
             while item.status == .unknown {
                 try? await Task.sleep(for: .milliseconds(150))
@@ -177,7 +228,10 @@ final class Music {
             }
             let known = (try? await item.asset.load(.duration).seconds) ?? 0
             if known.isFinite, known > 0 { duration = known }
-            if resumed > 0 { seek(to: resumed) }
+            if resumed > 0 {
+                seek(to: resumed)
+                made.play()
+            }
             publish()
         } catch {
             guard turn == mine else { return }
@@ -261,6 +315,7 @@ final class Music {
     }
 
     private func unload() {
+        if !loading { remember() }
         turn += 1
         player?.pause()
         if let timeObserver { player?.removeTimeObserver(timeObserver) }
@@ -298,7 +353,9 @@ final class Music {
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] now in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                guard !self.loading else { return }
                 self.time = now.seconds.isFinite ? now.seconds : 0
+                self.passed()
             }
         }
         statusObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
@@ -306,6 +363,7 @@ final class Music {
             Task { @MainActor in
                 guard let self, self.player === player else { return }
                 self.playing = now
+                if !now, !self.loading, self.duration == 0 || self.time < self.duration - 1 { self.remember() }
                 self.publish()
             }
         }
@@ -321,6 +379,14 @@ final class Music {
     }
 
     private func finished() {
+        if track?.spot != nil {
+            remember(finished: true)
+            playing = false
+            player?.seek(to: .zero)
+            time = 0
+            publish()
+            return
+        }
         if lined.repeats == .one {
             player?.seek(to: .zero)
             time = 0
@@ -350,7 +416,7 @@ final class Music {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: track.title,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: time,
-            MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: playing ? (track.spot != nil && cast == nil ? speed : 1.0) : 0.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
         if let artist = track.artist { info[MPMediaItemPropertyArtist] = artist }
@@ -417,7 +483,8 @@ final class Music {
     }
 
     private var castRepeat: CastRepeat {
-        switch lined.repeats {
+        if track?.spot != nil { return .off }
+        return switch lined.repeats {
         case .off: .off
         case .all: .all
         case .one: .one
@@ -517,9 +584,10 @@ final class Music {
         playing = status.state == .playing || loading
         if let known = status.duration, known > 0 { duration = known }
         if status.state == .idle {
-            if status.idleReason == "ERROR" { failure = "\(speaker?.name ?? "The speaker") could not play this song." }
+            if status.idleReason == "ERROR" { failure = "\(speaker?.name ?? "The speaker") could not play this." }
             if status.idleReason == "FINISHED" {
                 castDone = true
+                remember(finished: true)
                 time = 0
             }
         } else {
@@ -541,6 +609,7 @@ final class Music {
                 guard !Task.isCancelled, let self else { return }
                 let now = self.castMark.time + Date().timeIntervalSince(self.castMark.at)
                 self.time = self.duration > 0 ? min(now, self.duration) : now
+                self.passed()
             }
         }
     }
@@ -565,7 +634,7 @@ final class Music {
             let links = Dictionary(made.map { ($0.path, $0) }) { first, _ in first }
             guard let chosen = wanted.first, links[chosen.track.media.contentUrl] != nil else {
                 loading = false
-                failure = "xixo could not make a link to this song."
+                failure = "xixo could not make a link to play this."
                 return
             }
             var found: [String: Int] = [:]

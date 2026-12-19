@@ -6,6 +6,7 @@ enum CategoryCards {
         enum Opens: Equatable {
             case todos
             case music
+            case podcasts
             case family([String])
             case kind(String)
         }
@@ -20,6 +21,7 @@ enum CategoryCards {
             switch opens {
             case .todos: "todos"
             case .music: "music"
+            case .podcasts: "podcasts"
             case .family(let keys): "family:\(keys.joined(separator: ","))"
             case .kind(let type): "kind:\(type)"
             }
@@ -29,6 +31,7 @@ enum CategoryCards {
             switch opens {
             case .todos: return "checklist"
             case .music: return "music.note"
+            case .podcasts: return "mic"
             case .kind(let type):
                 switch Kind(type: type) {
                 case .note: return "note.text"
@@ -60,6 +63,7 @@ enum CategoryCards {
             switch opens {
             case .todos: .todos
             case .music: .music
+            case .podcasts: .podcasts
             case .family(let keys): .family(keys: keys, name: name)
             case .kind(let type): .kind(type: type, name: name)
             }
@@ -78,7 +82,7 @@ enum CategoryCards {
         return Todos(open: lists.reduce(0) { $0 + $1.openCount })
     }
 
-    static func cards(todos: Todos?, albums: Int = 0, families: [Operations.SliceCount], kinds: [Operations.TypesResult.Count]) -> [Card] {
+    static func cards(todos: Todos?, albums: Int = 0, podcasts: Int? = nil, families: [Operations.SliceCount], kinds: [Operations.TypesResult.Count]) -> [Card] {
         let counted = Dictionary(families.map { ($0.key, $0.count) }, uniquingKeysWith: +)
         let typed = Dictionary(kinds.map { (Kind(type: $0.type), $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -94,6 +98,7 @@ enum CategoryCards {
         let main: [Card?] = [
             todos.map { Card(opens: .todos, name: "To do", count: $0.open, main: true, featured: true) },
             albums > 0 ? Card(opens: .music, name: "Music", count: albums, main: true, featured: true) : nil,
+            podcasts.map { Card(opens: .podcasts, name: "Podcasts", count: $0, main: true, featured: true) },
             family("image", main: true, featured: true),
             family("video", main: true),
             family("audio", main: true),

@@ -32,6 +32,7 @@ struct CatalogView: View {
     @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
     @State private var albums: [Album] = []
+    @State private var podcasts: Int?
     @State private var person: Person?
 
     var body: some View {
@@ -41,6 +42,8 @@ struct CatalogView: View {
                     TodosView(connection: connection, embedded: true) { todos = .init(open: $0) }
                 } else if showsMusic {
                     AlbumsView(albums: albums, query: query, connection: connection)
+                } else if showsPodcasts {
+                    PodcastsView(query: query, connection: connection) { podcasts = $0 }
                 } else if showsTags {
                     List { TagsList(connection: connection) }
                         .listStyle(.plain)
@@ -58,7 +61,7 @@ struct CatalogView: View {
                         .padding(.bottom, 8)
                 }
             }
-            .opacity(loading && !query.isEmpty && !showsMusic ? 0.4 : 1)
+            .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts ? 0.4 : 1)
             .playerBar()
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
@@ -101,7 +104,10 @@ struct CatalogView: View {
                 if let counted = await CategoryCards.todos(connection) { todos = counted }
             }
             .task { await loadAlbums() }
-            .overlay { if !showsTodos && !showsTags && !showsMusic { empty } }
+            .task {
+                if let found = try? await connection.run(Operations.podcasts, Empty()).podcasts { podcasts = found.count }
+            }
+            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
             .refreshable { await load() }
             .task(id: narrowed) {
                 let wanted = narrowed
@@ -204,6 +210,10 @@ struct CatalogView: View {
         filters.contains(.music)
     }
 
+    private var showsPodcasts: Bool {
+        filters.contains(.podcasts)
+    }
+
     private func loadAlbums() async {
         if let found = try? await connection.run(Operations.albums, Empty()).albums { albums = found }
     }
@@ -228,7 +238,7 @@ struct CatalogView: View {
     }
 
     private var categories: [CategoryCards.Card] {
-        CategoryCards.cards(todos: todos, albums: albums.count, families: familyCounts, kinds: kinds)
+        CategoryCards.cards(todos: todos, albums: albums.count, podcasts: podcasts, families: familyCounts, kinds: kinds)
     }
 
     private func go(_ filter: Filter) {
@@ -237,7 +247,7 @@ struct CatalogView: View {
     }
 
     private func pick(_ filter: Filter) {
-        filters.removeAll { $0.group == filter.group || $0 == .todos || $0 == .music }
+        filters.removeAll { $0.group == filter.group || $0 == .todos || $0 == .music || $0 == .podcasts }
         filters.append(filter)
     }
 

@@ -75,7 +75,7 @@ struct MiniPlayer: View {
             HStack(spacing: 10) {
                 Button(action: open) {
                     HStack(spacing: 10) {
-                        Cover(data: music.artwork, size: 42, corner: 5)
+                        Cover(data: music.artwork, size: 42, corner: 5, symbol: track.symbol)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(track.title)
                                 .font(.subheadline.weight(.semibold))
@@ -257,7 +257,7 @@ struct NowPlaying: View {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    GeometryReader { space in Cover(data: music.artwork, size: space.size.width, corner: 8) }
+                    GeometryReader { space in Cover(data: music.artwork, size: space.size.width, corner: 8, symbol: music.track?.symbol ?? "music.note") }
                 }
                 .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
                 .layoutPriority(1)
@@ -351,9 +351,33 @@ struct NowPlaying: View {
                 glyph("goforward.30", "Forward 30 seconds") { music.skip(30) }
             }
             Spacer()
-            ToggleGlyph(symbol: music.repeats == .one ? "repeat.1" : "repeat", on: music.repeats != .off, label: repeatLabel) {
-                music.repeatNext()
+            if music.track?.spot != nil {
+                speeds
+            } else {
+                ToggleGlyph(symbol: music.repeats == .one ? "repeat.1" : "repeat", on: music.repeats != .off, label: repeatLabel) {
+                    music.repeatNext()
+                }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var speeds: some View {
+        if music.speaker == nil {
+            Menu {
+                Picker("Speed", selection: Binding(get: { music.speed }, set: { music.play(at: $0) })) {
+                    ForEach(Music.speeds, id: \.self) { Text("\($0.formatted())×").tag($0) }
+                }
+            } label: {
+                Text("\(music.speed.formatted())×")
+                    .font(.system(size: 17, weight: .semibold).monospacedDigit())
+                    .frame(width: 52, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Speed, \(music.speed.formatted()) times")
+        } else {
+            Color.clear.frame(width: 52, height: 44)
         }
     }
 
@@ -435,6 +459,7 @@ struct Cover: View {
     let data: Data?
     let size: CGFloat
     var corner: CGFloat = 8
+    var symbol = "music.note"
 
     var body: some View {
         Group {
@@ -443,7 +468,7 @@ struct Cover: View {
             } else {
                 ZStack {
                     Rectangle().fill(Color(white: 0.3))
-                    Image(systemName: "music.note")
+                    Image(systemName: symbol)
                         .font(.system(size: size * 0.4, weight: .light))
                         .foregroundStyle(.white.opacity(0.7))
                 }
