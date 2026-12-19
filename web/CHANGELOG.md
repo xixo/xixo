@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/xixo/xixo/compare/client-v0.16.0...client-v0.17.0) (2026-12-19)
+
+
+### Features
+
+* administrators see a list of problems xixo found in itself ([a2f4be3](https://github.com/xixo/xixo/commit/a2f4be3be9e1dd929e108a47af9aea9db47bbcfe))
+
 ## [0.16.0](https://github.com/xixo/xixo/compare/client-v0.15.0...client-v0.16.0) (2026-12-19)
 
 
