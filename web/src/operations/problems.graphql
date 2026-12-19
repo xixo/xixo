@@ -14,9 +14,50 @@ query Problems($closed: Boolean) {
     cause
     advice
     explainedBy
+    source
     errorClass
     message
     place
+    screen
+    platform
+    version
+    times
+    firstAt
+    lastAt
+    closedAt
+  }
+}
+
+query Health($days: Int!) {
+  administrator
+  health(days: $days) {
+    checks {
+      name
+      passing
+      detail
+    }
+    measures {
+      name
+      label
+      points {
+        at
+        value
+      }
+    }
+  }
+  problems {
+    id
+    kind
+    title
+    cause
+    advice
+    explainedBy
+    source
+    errorClass
+    message
+    place
+    screen
+    platform
     version
     times
     firstAt

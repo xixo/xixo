@@ -1,6 +1,7 @@
 import { Button, Code, Group, Text } from '@mantine/core'
 import { IconRefresh } from '@tabler/icons-react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { reporter } from '../xixo'
 
 interface Props {
   children: ReactNode
@@ -9,21 +10,23 @@ interface Props {
 
 interface State {
   fell: Error | null
+  sent: boolean
 }
 
 export class Fallen extends Component<Props, State> {
-  state: State = { fell: null }
+  state: State = { fell: null, sent: false }
 
   static getDerivedStateFromError(fell: Error): State {
-    return { fell }
+    return { fell, sent: false }
   }
 
   componentDidCatch(fell: Error, where: ErrorInfo) {
     console.error(fell, where.componentStack)
+    reporter.tell(fell).then((sent) => sent && this.setState({ sent }))
   }
 
   render() {
-    const { fell } = this.state
+    const { fell, sent } = this.state
 
     if (!fell) return this.props.children
 
@@ -34,8 +37,10 @@ export class Fallen extends Component<Props, State> {
         </div>
 
         <Text c="dimmed" size="sm" mt="var(--s3)" maw="52ch">
-          Your files and catalog are safe. Only this page failed. Try again. If
-          it keeps failing, share the message below when you report it.
+          Your files and catalog are safe. Only this page failed. Try again.{' '}
+          {sent
+            ? 'xixo sent a report of this error to your administrator.'
+            : 'If it keeps failing, share the message below when you report it.'}
         </Text>
 
         <Code block mt="var(--s4)" className="fallen-why">
@@ -46,7 +51,7 @@ export class Fallen extends Component<Props, State> {
           <Button
             color="brand"
             leftSection={<IconRefresh size={16} />}
-            onClick={() => this.setState({ fell: null })}
+            onClick={() => this.setState({ fell: null, sent: false })}
           >
             Try again
           </Button>

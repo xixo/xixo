@@ -8,10 +8,13 @@ import { BrowserRouter } from 'react-router-dom'
 import { XixoProvider } from 'xixo/react'
 import { App } from '../components/App'
 import { Fallen } from '../components/Fallen'
+import { watch } from '../report'
 import { theme } from '../theme'
-import { client } from '../xixo'
+import { client, reporter } from '../xixo'
 
 const root = document.getElementById('root')
+
+watch(reporter)
 
 if (root) {
   createRoot(root).render(

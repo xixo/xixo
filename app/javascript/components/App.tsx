@@ -21,6 +21,7 @@ import { Catalog } from './Catalog'
 import { Connection } from './Connection'
 import { Fallen } from './Fallen'
 import { Front } from './Front'
+import { Health } from './Health'
 import { ItemDetail } from './ItemDetail'
 import { LinkApproval } from './LinkApproval'
 import { Lost } from './Lost'
@@ -28,7 +29,6 @@ import { Mark } from './Mark'
 import { AlbumPage, Music } from './Music'
 import { PlayerBar, PlayerProvider } from './Player'
 import { PodcastPage, Podcasts } from './Podcasts'
-import { Problems } from './Problems'
 import { Resources } from './Resources'
 import { SayProvider } from './Say'
 import { Settings, SignedIn } from './Settings'
@@ -210,7 +210,11 @@ function Shell({
               <Route path="resources" element={<Resources />} />
               <Route path="resources/:id" element={<Resources />} />
               <Route path="activity" element={<Audit />} />
-              <Route path="problems" element={<Problems />} />
+              <Route path="health" element={<Health />} />
+              <Route
+                path="problems"
+                element={<Navigate to="/settings/health" replace />}
+              />
               <Route
                 path="updates"
                 element={<Navigate to="/settings/resources" replace />}

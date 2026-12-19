@@ -1901,6 +1901,186 @@ pre,
   max-width: 68ch;
 }
 
+.settings-page .problems,
+.health-link + .setting-note {
+  margin-top: var(--s3);
+}
+
+.health-now {
+  padding: var(--s5);
+}
+
+.health-said {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: 0;
+  font-size: var(--t-lead);
+  font-weight: 600;
+}
+
+.health-said svg {
+  flex: none;
+  color: var(--bad);
+}
+
+.health-said[data-well="true"] svg {
+  color: var(--ok);
+}
+
+.health-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: var(--s4);
+  margin: var(--s5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.health-checks li {
+  display: flex;
+  gap: var(--s2);
+  font-size: var(--t-small);
+}
+
+.health-checks svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--bad);
+}
+
+.health-checks [data-passing="true"] svg {
+  color: var(--ok);
+}
+
+.health-detail {
+  display: block;
+  color: var(--muted);
+}
+
+.health-link {
+  padding: var(--s1) 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-small);
+  cursor: pointer;
+}
+
+.health-over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+
+.health-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: var(--s4);
+}
+
+.chart {
+  min-width: 0;
+  margin: 0;
+  padding: var(--s4);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.chart figcaption {
+  display: grid;
+  margin-bottom: var(--s4);
+}
+
+.chart-title,
+.chart-note,
+.chart-ends {
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.chart-total {
+  color: var(--bright);
+  font-size: var(--t-title);
+  font-weight: 600;
+}
+
+.chart-bars {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+
+.chart-slot {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-width: 0;
+  padding-inline: 1px;
+}
+
+.chart-slot[data-over="true"] {
+  background: var(--fill);
+}
+
+.chart-bar {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+.chart-bar[data-none="true"] {
+  border-radius: 0;
+  background: var(--edge);
+}
+
+.chart-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--s1);
+}
+
+.chart table,
+.health-models {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart th,
+.health-models th {
+  color: var(--muted);
+  font-weight: 400;
+  text-align: start;
+}
+
+.chart td,
+.health-models td,
+.health-models thead th:not(:first-child) {
+  text-align: end;
+}
+
+.chart th,
+.chart td,
+.health-models th,
+.health-models td {
+  padding: var(--s1) 0;
+}
+
+.health-models {
+  margin-top: var(--s5);
+}
+
+.health-models tbody th {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .problem-more {
   color: var(--muted);
   font-size: var(--t-small);

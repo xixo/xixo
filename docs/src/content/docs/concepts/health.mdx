@@ -1,0 +1,53 @@
+---
+title: Health
+description: What the Health page checks, what xixo counts about its own work each hour, and how long it keeps the counts.
+---
+
+**Settings**, then **Health** says whether xixo is working now, what went wrong, and how it has done over
+time. Only an administrator sees it. The `health` query in the [GraphQL reference](/reference/graphql/)
+returns the checks and the counts. Nothing on the page leaves the server.
+
+## Now
+
+xixo checks these each time the page opens.
+
+| Check | Passes when |
+| --- | --- |
+| Database | Postgres answers |
+| Search | OpenSearch answers |
+| Background work | no job has waited more than ten minutes to start |
+| Worker | the worker has reported in the last five minutes |
+| Machines | one machine running xixo link is connected |
+| Model servers | one model server answered when xixo last checked it |
+
+A server with several tenants leaves out search, background work, and the worker, since its tenants share
+them. A xixo without machines or model servers leaves out those checks.
+The page names each machine and model server that is away, since a laptop that sleeps is part of normal
+use.
+
+## Problems
+
+The page lists the open [problems](/concepts/problems/), and the closed ones when asked.
+
+## Over time
+
+A job counts the last full hour, three minutes into the next one. It also counts hours it missed, up to
+two days back.
+
+| Measure | What it counts |
+| --- | --- |
+| `finished` | analyses that finished |
+| `failed` | analyses that failed |
+| `repeated` | times a file was analyzed again within the hour |
+| `queued` | analyses in line when the hour was counted |
+| `running` | analyses being read when the hour was counted |
+| `waiting` | analyses waiting for a machine or a model server when the hour was counted |
+| `typical_seconds` | the middle time from an analysis's start to its finish |
+| `slowest_seconds` | the longest time from an analysis's start to its finish |
+| `model_calls` | calls to each model |
+| `model_failures` | calls to each model that failed |
+| `model_seconds` | time for each call to a model |
+| `queue_wait_seconds` | the longest a background job has waited, left out with several tenants |
+
+One day shows each hour, 7 days show spans of six hours, and 30 days show each day. xixo keeps the counts
+for 13 months. A count names no person, file, or question.

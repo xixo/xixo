@@ -3,9 +3,9 @@ title: Problems
 description: How xixo records the errors it catches and the work that stands still, and how a problem opens and closes.
 ---
 
-**Settings**, then **Problems** lists what went wrong inside xixo. Only an administrator sees it, and
-only xixo changes it. The phone app lists them under **Account**, then **Problems**. The `problems` query in the [GraphQL reference](/reference/graphql/) returns the
-same list.
+**Settings**, then **Health** lists what went wrong inside xixo. Only an administrator sees it, and
+only xixo changes it. See [Health](/concepts/health/) for the rest of the page. The `problems` query in
+the [GraphQL reference](/reference/graphql/) returns the same list.
 
 ## Errors
 
@@ -24,6 +24,27 @@ most 200 reports waiting to be read, so an error that repeats does not fill the 
 
 Some errors are part of normal use and make no problem: a refused sign-in, a page that does not exist,
 a file that is gone, and a machine that is offline.
+
+## Errors in the apps
+
+The web app sends its own errors to xixo with the `reportProblems` mutation, and they join the same
+list. Each problem says whether it came from the server, the web app, or the phone app.
+
+Anyone signed in sends them, and only an administrator reads them. An error before sign-in is not sent.
+Being offline, a stopped request, and an error in a browser extension make no report.
+
+A report from an app holds the error's class and message, the build, the screen as a pattern such as
+`/podcasts/:id`, the system and browser with their major versions, a count, and the code that led to
+the error. A page's code is built into one file, so xixo looks up each place in the source maps of its
+own build. It does not serve those maps to browsers.
+
+xixo treats a report from an app as text from outside:
+
+- It works out for itself which problem a report belongs to.
+- It removes quoted text, paths, addresses, and credentials from the message.
+- It never opens a file an app's report names, and the model server reads the report without any code.
+- It takes 20 errors in a call and 100 an hour from each person.
+- It keeps 50 waiting reports and 50 open problems from apps, so they leave room for the server's own.
 
 ## Checks
 

@@ -2,9 +2,9 @@ import { Alert, Button, Group, Loader, Stack } from '@mantine/core'
 import type { Account } from '@masks/client'
 import {
   IconActivity,
-  IconAlertTriangle,
   IconArrowUpRight,
   IconDatabase,
+  IconHeartbeat,
   IconUser,
 } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
@@ -26,16 +26,16 @@ const TABS = [
   { to: '/settings/activity', label: 'Activity', icon: IconActivity },
 ]
 
-const PROBLEMS = {
-  to: '/settings/problems',
-  label: 'Problems',
-  icon: IconAlertTriangle,
+const HEALTH = {
+  to: '/settings/health',
+  label: 'Health',
+  icon: IconHeartbeat,
 }
 
 export function Settings() {
   const { pathname } = useLocation()
   const { data } = useQuery(OpenProblemsDocument)
-  const tabs = data?.administrator ? [...TABS, PROBLEMS] : TABS
+  const tabs = data?.administrator ? [...TABS, HEALTH] : TABS
   const open = data?.problems?.length ?? 0
 
   return (
@@ -50,8 +50,13 @@ export function Settings() {
           >
             <Icon size={16} />
             {label}
-            {to === PROBLEMS.to && open > 0 && (
-              <span className="subnav-count figure">{open}</span>
+            {to === HEALTH.to && open > 0 && (
+              <span className="subnav-count figure">
+                {open}
+                <span className="offscreen">
+                  {open === 1 ? ' open problem' : ' open problems'}
+                </span>
+              </span>
             )}
           </Link>
         ))}

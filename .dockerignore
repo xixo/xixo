@@ -49,3 +49,5 @@
 /Dockerfile*
 
 /link/macos/build
+
+/source-maps
