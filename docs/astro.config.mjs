@@ -76,6 +76,7 @@ export default defineConfig({
             { label: "Search", slug: "concepts/search" },
             { label: "Agents and MCP", slug: "concepts/agents" },
             { label: "Settings", slug: "concepts/settings" },
+            { label: "Problems", slug: "concepts/problems" },
             { label: "Security", slug: "concepts/security" },
           ],
         },

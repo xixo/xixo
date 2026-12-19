@@ -705,6 +705,58 @@ ALTER SEQUENCE public.passages_id_seq OWNED BY public.passages.id;
 
 
 --
+-- Name: problems; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.problems (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    signature character varying NOT NULL,
+    kind character varying NOT NULL,
+    error_class character varying,
+    message character varying,
+    place character varying,
+    source character varying,
+    version character varying,
+    ids jsonb DEFAULT '{}'::jsonb NOT NULL,
+    times integer DEFAULT 0 NOT NULL,
+    title character varying,
+    cause character varying,
+    advice character varying,
+    explained_by character varying,
+    explained_at timestamp(6) without time zone,
+    explain_tries integer DEFAULT 0 NOT NULL,
+    explain_tried_at timestamp(6) without time zone,
+    first_at timestamp(6) without time zone NOT NULL,
+    last_at timestamp(6) without time zone NOT NULL,
+    closed_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.problems FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: problems_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.problems_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: problems_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.problems_id_seq OWNED BY public.problems.id;
+
+
+--
 -- Name: proof_marks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1346,6 +1398,13 @@ ALTER TABLE ONLY public.passages ALTER COLUMN id SET DEFAULT nextval('public.pas
 
 
 --
+-- Name: problems id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.problems ALTER COLUMN id SET DEFAULT nextval('public.problems_id_seq'::regclass);
+
+
+--
 -- Name: proposals id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1563,6 +1622,14 @@ ALTER TABLE ONLY public.moves
 
 ALTER TABLE ONLY public.passages
     ADD CONSTRAINT passages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: problems problems_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.problems
+    ADD CONSTRAINT problems_pkey PRIMARY KEY (id);
 
 
 --
@@ -2214,6 +2281,20 @@ CREATE INDEX index_passages_on_tenant_id_and_embedded_at ON public.passages USIN
 --
 
 CREATE UNIQUE INDEX index_passages_on_tenant_id_and_feed_id_and_position ON public.passages USING btree (tenant_id, feed_id, "position");
+
+
+--
+-- Name: index_problems_on_tenant_id_and_closed_at_and_last_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_problems_on_tenant_id_and_closed_at_and_last_at ON public.problems USING btree (tenant_id, closed_at, last_at);
+
+
+--
+-- Name: index_problems_on_tenant_id_and_signature; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_problems_on_tenant_id_and_signature ON public.problems USING btree (tenant_id, signature);
 
 
 --
@@ -2926,6 +3007,14 @@ ALTER TABLE ONLY public.resource_blobs
 
 
 --
+-- Name: problems fk_rails_ce0d25da6f; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.problems
+    ADD CONSTRAINT fk_rails_ce0d25da6f FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: runs fk_rails_d4068a5e91; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3110,6 +3199,12 @@ ALTER TABLE public.moves ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.passages ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: problems; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.problems ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: proposals; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3264,6 +3359,13 @@ CREATE POLICY tenant_isolation ON public.passages USING ((tenant_id = (NULLIF(cu
 
 
 --
+-- Name: problems tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.problems USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: proposals tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3371,6 +3473,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261219170000'),
 ('20261219010000'),
 ('20261218040000'),
 ('20261218030000'),

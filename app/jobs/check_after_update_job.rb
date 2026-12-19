@@ -8,6 +8,7 @@ class CheckAfterUpdateJob < ApplicationJob
       Tenant.switch(tenant) { UpdateCheck.run! if UpdateCheck.due? }
     rescue StandardError => e
       Rails.logger.warn("CheckAfterUpdateJob: #{tenant.subdomain}: #{e.class}: #{e.message}")
+      Rails.error.report(e, handled: true)
     end
   end
 end

@@ -127,6 +127,7 @@ class Run < ApplicationRecord
       XixoSchema.subscriptions.trigger(:run_progressed, {}, self, scope: tenant_id)
     rescue StandardError => e
       Rails.logger.warn "run #{id} could not announce: #{e.message}"
+      Rails.error.report(e, handled: true)
     end
 
     def append(text)

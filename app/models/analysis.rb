@@ -380,6 +380,7 @@ class Analysis < ApplicationRecord
       XixoSchema.subscriptions.trigger(:analysis_progressed, {}, self, scope: tenant_id)
     rescue StandardError => e
       Rails.logger.warn "analysis #{id} could not announce: #{e.message}"
+      Rails.error.report(e, handled: true)
     end
 
     def append(text)

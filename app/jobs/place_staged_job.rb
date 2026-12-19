@@ -40,6 +40,7 @@ class PlaceStagedJob < ApplicationJob
       true
     rescue StandardError => e
       Rails.logger.warn("#{Current.tenant.subdomain} could not place feed #{feed.id}: #{e.class}: #{e.message.truncate(200)}")
+      Rails.error.report(e, handled: true, context: { feed_id: feed.id, names: -> { feed.names_held } })
       false
     end
 end

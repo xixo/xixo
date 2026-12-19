@@ -31,6 +31,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `linkUp` | [`LinkUp`](#linkup) | `xixo:resources:read` | What the command that links up a machine needs. Empty for anyone but an administrator, who alone approves machines. |
 | `linkUpdates` | [`LinkUpdates`](#linkupdates) | `xixo:settings:read` | How xixo link on each machine is kept on the release this xixo ships. Empty for anyone but an administrator. |
 | `organizers` | [`[Organizer!]!`](#organizer) | `xixo:resources:read` | Every folder xixo organizes, with its prompt, its schedule, and how many proposals wait. |
+| `problems`<br />`closed: Boolean` | [`[Problem!]`](#problem) | `xixo:settings:read` | What went wrong inside xixo, latest first. Empty for anyone but an administrator. |
 | `proposals`<br />`spaceId: ID!`<br />`status: String` | [`[Proposal!]!`](#proposal) | `xixo:resources:read` | The moves an organizer proposed, newest first, open ones and the last decided ones. |
 | `resourceTypes` | [`[Attaching!]!`](#attaching) | `xixo:resources:read` | Every type that can be attached, and what each of them needs. |
 | `resources`<br />`archived: Boolean` | [`[Resource!]!`](#resource) | `xixo:resources:read` |  |
@@ -823,6 +824,27 @@ One thing a machine does, as xixo plans it from the machine's description. The p
 | `possible` | `Boolean!` | Whether the machine can do it at all. A line that is not possible cannot be turned on. |
 | `says` | `String!` | The line in plain words, such as "Catalog Documents and Books." |
 | `why` | `String` | Why xixo plans it so, or what keeps it from happening. |
+
+### Problem
+
+Something that went wrong inside xixo: an error it caught, or a check that found work standing still. xixo opens and closes problems itself. Resolves only for a token carrying `xixo:settings:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `advice` | `String` | What to check or do. Empty until a model has explained an error. |
+| `cause` | `String` | The likely cause. Empty until a model has explained an error. |
+| `closedAt` | `String` | When xixo closed it: an error after a day without it, a check once it passes. |
+| `errorClass` | `String` | The class of the error. Empty for a check. |
+| `explainedBy` | `String` | The model that wrote the title, cause, and advice. Empty for a check. |
+| `firstAt` | `String!` | When it first happened. |
+| `id` | `ID!` |  |
+| `kind` | `String!` | error for one xixo caught, check for one a regular check found. |
+| `lastAt` | `String!` | When it last happened. |
+| `message` | `String` | The error's message, without quoted text, paths, and credentials. |
+| `place` | `String` | The file, line, and method in xixo that raised it. |
+| `times` | `Int!` | How many times an error was caught, or a check found the trouble again. |
+| `title` | `String!` | What went wrong, in a few words. The error's class and place until a model has explained it. |
+| `version` | `String` | The build it last happened on. |
 
 ### Proposal
 

@@ -28,6 +28,7 @@ import { Lost } from './Lost'
 import { Mark } from './Mark'
 import { AlbumPage, Music } from './Music'
 import { PlayerBar, PlayerProvider } from './Player'
+import { Problems } from './Problems'
 import { Resources } from './Resources'
 import { SayProvider } from './Say'
 import { Settings, SignedIn } from './Settings'
@@ -237,6 +238,7 @@ function Shell({
               <Route path="resources" element={<Resources />} />
               <Route path="resources/:id" element={<Resources />} />
               <Route path="activity" element={<Audit />} />
+              <Route path="problems" element={<Problems />} />
               <Route
                 path="updates"
                 element={<Navigate to="/settings/resources" replace />}

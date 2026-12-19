@@ -21,6 +21,7 @@ class GraphqlController < ApplicationController
   rescue StandardError => e
     raise e unless Rails.env.development?
 
+    Rails.error.report(e, handled: true)
     handle_error_in_development(e)
   end
 

@@ -123,6 +123,7 @@ class LinkExchange < ApplicationRecord
     settle!(LinkExchange.asked, status: "answered", result: storable(result))
   rescue ActiveRecord::StatementInvalid, JSON::GeneratorError => e
     Rails.logger.error("xixo could not keep the answer to #{verb} #{request}: #{e.message.truncate(300)}")
+    Rails.error.report(e, handled: true, context: { verb: verb })
     refuse!("xixo could not keep the answer")
   end
 

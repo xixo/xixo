@@ -1,0 +1,55 @@
+---
+title: Problems
+description: How xixo records the errors it catches and the work that stands still, and how a problem opens and closes.
+---
+
+**Settings**, then **Problems** lists what went wrong inside xixo. Only an administrator sees it, and
+only xixo changes it. The `problems` query in the [GraphQL reference](/reference/graphql/) returns the
+same list.
+
+## Errors
+
+An error in a web request, a background job, an analysis step, an agent's tool, or a machine's
+connection becomes a problem.
+
+1. xixo writes the error to a file in `storage/problems/`. It needs no database to do so.
+2. A job reads the files into the database each minute. The files wait while the database is down.
+3. The `smart` model server writes a title, the likely cause, and what to try. The problem is listed
+   with the error's class and place until then, or when no model server answers in three tries. The
+   model can be wrong.
+4. The problem closes after a day without the error, and opens again when the error comes back.
+
+Errors of the same class from the same method share one problem, which counts them. The folder holds at
+most 200 reports waiting to be read, so an error that repeats does not fill the disk.
+
+Some errors are part of normal use and make no problem: a refused sign-in, a page that does not exist,
+a file that is gone, and a machine that is offline.
+
+## Checks
+
+xixo checks every ten minutes for work that stands still without an error.
+
+| Problem | Opens when |
+| --- | --- |
+| Analysis has stopped moving | files wait in line and none has finished in 30 minutes |
+| A machine is not taking updates | a connected machine has let two releases pass, the first of them a day ago |
+| Background work is falling behind | a job has waited more than ten minutes to start |
+| Search is not answering | OpenSearch does not answer |
+
+A check's problem closes once the check passes. A server with several tenants leaves out the last two,
+since its tenants share them.
+
+## What a report holds
+
+A report holds the error's class, the first line of its message, the place in the code, the build, a
+count, and the ids of the item and its analysis. xixo removes the item's names, quoted text, file
+paths, and credentials from the message. The model server reads the report and the lines of xixo's own
+code around the place.
+
+Closed problems are deleted after 30 days. An error outside any tenant goes to the only tenant, and on
+a server with several tenants to the log.
+
+## What xixo cannot report
+
+A server that does not start, or whose disk is full, records nothing. Watch `/up` from another machine
+to catch both.

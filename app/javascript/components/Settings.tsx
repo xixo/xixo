@@ -2,13 +2,18 @@ import { Alert, Button, Group, Loader, Stack } from '@mantine/core'
 import type { Account } from '@masks/client'
 import {
   IconActivity,
+  IconAlertTriangle,
   IconArrowUpRight,
   IconDatabase,
   IconUser,
 } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { SetSettingDocument, SettingsDocument } from 'xixo'
+import {
+  OpenProblemsDocument,
+  SetSettingDocument,
+  SettingsDocument,
+} from 'xixo'
 import { useQuery } from 'xixo/react'
 import { useTitle } from '../hooks/useTitle'
 import { Face } from './Face'
@@ -21,13 +26,22 @@ const TABS = [
   { to: '/settings/activity', label: 'Activity', icon: IconActivity },
 ]
 
+const PROBLEMS = {
+  to: '/settings/problems',
+  label: 'Problems',
+  icon: IconAlertTriangle,
+}
+
 export function Settings() {
   const { pathname } = useLocation()
+  const { data } = useQuery(OpenProblemsDocument)
+  const tabs = data?.administrator ? [...TABS, PROBLEMS] : TABS
+  const open = data?.problems?.length ?? 0
 
   return (
     <div className="settings">
       <nav className="subnav" aria-label="Settings">
-        {TABS.map(({ to, label, icon: Icon }) => (
+        {tabs.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
             to={to}
@@ -36,6 +50,9 @@ export function Settings() {
           >
             <Icon size={16} />
             {label}
+            {to === PROBLEMS.to && open > 0 && (
+              <span className="subnav-count figure">{open}</span>
+            )}
           </Link>
         ))}
       </nav>

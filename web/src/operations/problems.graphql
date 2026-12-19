@@ -1,0 +1,26 @@
+query OpenProblems {
+  administrator
+  problems {
+    id
+  }
+}
+
+query Problems($closed: Boolean) {
+  administrator
+  problems(closed: $closed) {
+    id
+    kind
+    title
+    cause
+    advice
+    explainedBy
+    errorClass
+    message
+    place
+    version
+    times
+    firstAt
+    lastAt
+    closedAt
+  }
+}

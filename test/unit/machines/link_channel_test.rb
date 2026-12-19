@@ -1,9 +1,11 @@
 require "test_helper"
 require_relative "../../support/machines"
+require_relative "../../support/problems"
 
 class LinkChannelTest < ActionCable::Channel::TestCase
   include ActiveJob::TestHelper
   include Machines
+  include Problems
 
   tests LinkChannel
 
@@ -190,6 +192,16 @@ class LinkChannelTest < ActionCable::Channel::TestCase
 
     error = assert_raises(Resource::Failed) { Tenant.switch(@tenant) { machine.ask("read", {}) } }
     assert_match(/no such file/, error.message)
+  end
+
+  test "an error while a machine's message is read is reported" do
+    with_problems do
+      error = raised(RuntimeError.new("lost"))
+      connection = ApplicationCable::Connection.allocate
+      assert connection.rescue_with_handler(error)
+
+      assert_equal [ [ "RuntimeError", "application.action_cable" ] ], reports.map { |held| held.values_at("error_class", "source") }
+    end
   end
 
   test "a question nobody answers fails at its deadline" do

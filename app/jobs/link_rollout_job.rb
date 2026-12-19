@@ -8,6 +8,7 @@ class LinkRolloutJob < ApplicationJob
       Tenant.switch(tenant) { LinkRollout.tend! }
     rescue StandardError => e
       Rails.logger.warn("LinkRolloutJob: #{tenant.subdomain}: #{e.class}: #{e.message}")
+      Rails.error.report(e, handled: true)
     end
   end
 end

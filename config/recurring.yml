@@ -69,6 +69,16 @@ shared: &shared
     queue: sync
     schedule: every minute
 
+  collect_problems:
+    class: CollectProblemsJob
+    queue: sync
+    schedule: every minute
+
+  watch_progress:
+    class: WatchProgressJob
+    queue: sync
+    schedule: every 10 minutes
+
   sweep_parked:
     class: SweepParkedJob
     queue: sync

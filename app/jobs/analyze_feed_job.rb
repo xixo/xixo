@@ -82,6 +82,7 @@ class AnalyzeFeedJob < ApplicationJob
     return if analysis.nil?
     return unless analysis.reload.open?
 
+    Rails.error.report(error, handled: true, context: { feed_id: analysis.feed_id, analysis_id: analysis.id, names: -> { analysis.feed.names_held } })
     analysis.finished!(error: "#{error.class}: #{error.message}")
   end
 
@@ -159,6 +160,7 @@ class AnalyzeFeedJob < ApplicationJob
       original.fingerprint! if original.digest.nil?
     rescue StandardError => e
       analysis&.log_skip("fingerprint", "#{e.class}: #{e.message.truncate(200)}")
+      Rails.error.report(e, handled: true, context: { feed_id: original.feed_id, names: -> { original.feed.names_held } })
     end
 
     def hand_off(feed)

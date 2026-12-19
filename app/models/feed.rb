@@ -688,6 +688,10 @@ class Feed < ApplicationRecord
     held
   end
 
+  def names_held
+    [ title, key, *references.flat_map { |held| [ held.locator_key, held.filename ] } ].compact_blank
+  end
+
   def children_ready?
     children.all? { |child| child.analyzed_at.present? }
   end

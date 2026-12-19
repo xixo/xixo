@@ -205,5 +205,6 @@ class LinkRequest < ApplicationRecord
     XixoSchema.subscriptions.trigger(:link_request_changed, {}, self, scope: tenant_id)
   rescue StandardError => e
     Rails.logger.warn "link request #{id} could not announce: #{e.message}"
+    Rails.error.report(e, handled: true)
   end
 end

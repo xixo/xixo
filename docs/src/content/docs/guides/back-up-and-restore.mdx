@@ -12,7 +12,7 @@ assume the [example compose file](/guides/self-hosting/#example-composeyml).
 | `xixo_production_masks` | Yes | the built-in masks' accounts, clients, and keys. With `MASKS_ISSUER_TEMPLATE`, back up your masks server instead. |
 | `SECRET_KEY_BASE` and the three `ENCRYPTION_` keys | Yes, apart from the dumps | the keys to the credentials and to the built-in masks |
 | `files` volume | Yes | uploads placed in **Files** |
-| `storage` volume | Yes | staged uploads, and hosted git repositories under `repositories/` |
+| `storage` volume | Yes | staged uploads, hosted git repositories under `repositories/`, and error reports under `problems/` |
 | `_queue`, `_cache`, `_cable` databases | No | jobs not yet run, and data rebuilt as xixo runs |
 | OpenSearch | No | rebuilt from the catalog |
 | Files in other resources | Your own way | folders, buckets, and mail servers stay where they are |

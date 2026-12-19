@@ -347,6 +347,7 @@ class Resource
       XixoSchema.subscriptions.trigger(:machine_changed, {}, Resource.find(id), scope: tenant_id)
     rescue StandardError => e
       Rails.logger.warn "machine #{id} could not announce: #{e.message}"
+      Rails.error.report(e, handled: true)
     end
 
     def check!

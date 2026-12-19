@@ -42,6 +42,7 @@ class DigestReferencesJob < ApplicationJob
     rescue StandardError => e
       Reference.where(id: reference.id).update_all(updated_at: Time.current)
       Rails.logger.warn("#{Current.tenant.subdomain} could not fingerprint reference #{reference.id}: #{e.class}: #{e.message.truncate(200)}")
+      Rails.error.report(e, handled: true, context: { feed_id: reference.feed_id, names: -> { reference.feed.names_held } })
       false
     end
 end

@@ -30,6 +30,17 @@ module Types
       {} if context[:grant].administers?
     end
 
+    field :problems, [ Types::ProblemType ], grants: "xixo:settings:read",
+          description: "What went wrong inside xixo, latest first. Empty for anyone but an administrator." do
+      argument :closed, Boolean, required: false, description: "true lists the closed ones, kept for 30 days, instead of the open ones."
+    end
+
+    def problems(closed: false)
+      return unless context[:grant].administers?
+
+      (closed ? Problem.closed : Problem.open).newest_first.limit(Problem::MOST_SHOWN)
+    end
+
     field :link_updates, Types::LinkUpdatesType, grants: "xixo:settings:read",
           description: "How xixo link on each machine is kept on the release this xixo ships. Empty for anyone but an administrator."
 

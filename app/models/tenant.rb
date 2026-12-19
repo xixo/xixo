@@ -192,10 +192,20 @@ class Tenant < ApplicationRecord
 
       begin
         yield tenant
+      rescue StandardError => e
+        ProblemReport.belongs!(e, tenant)
+        raise
       ensure
         enter(held)
       end
     end
+
+    def lone
+      held = limit(2).to_a
+      held.first if held.one?
+    end
+
+    def lone? = lone.present?
 
     def clear!
       enter(nil)

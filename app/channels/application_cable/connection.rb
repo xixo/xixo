@@ -8,6 +8,8 @@ module ApplicationCable
 
     attr_reader :expires_at
 
+    rescue_from(StandardError) { |error| Rails.error.report(error, handled: true, source: "application.action_cable") }
+
     def connect
       self.tenant = Tenant.resolve(request.host) || reject_unauthorized_connection
 

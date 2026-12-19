@@ -410,6 +410,7 @@ module Analyzer
           "error" => { "class" => e.class.name, "message" => Redaction.scrub(e.message).truncate(500) }
         }.merge(about))
         analysis&.log_fail(log_context, name, e.class.name, e.message)
+        Rails.error.report(e, handled: true, context: { feed_id: feed.id, analysis_id: analysis&.id, names: -> { feed.names_held } })
         raise
       ensure
         @leaving = outer
