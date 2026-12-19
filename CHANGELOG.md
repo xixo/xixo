@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.30.0](https://github.com/xixo/xixo/compare/server-v0.29.0...server-v0.30.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** an administrator reads xixo's problems under Account ([4f13583](https://github.com/xixo/xixo/commit/4f135831d55b09c9d8c7576fd975db6f2e4a1926))
+* **ios:** the phone app follows podcasts, saves episodes, and plays them from where you stopped ([87dba31](https://github.com/xixo/xixo/commit/87dba31901131d4066b9edb4a8fefa0b4020c0a4))
+* **web:** podcasts have their own pages, and the player keeps your place, skips, and changes speed ([6d8dfaf](https://github.com/xixo/xixo/commit/6d8dfaf1e92c6a020b16688ff5a194d081dac8d9))
+* xixo follows podcasts, saves their new episodes to storage, and keeps each listener's place ([1dc8ed0](https://github.com/xixo/xixo/commit/1dc8ed000187d38a1dc17fbf3bee0b05138f6d5b))
+
+
+### Fixes
+
+* a podcast episode is saved whole, and your place in it is kept ([7c8395d](https://github.com/xixo/xixo/commit/7c8395d9abe4ce18329597a1d3d5e21cf8d3a613))
+* bin/jobs-healthy reads the database settings again, so a healthy worker is reported as healthy ([cec3991](https://github.com/xixo/xixo/commit/cec39910edd5405b4d1bbf174eb4d4fb0ad79739))
+* every episode of a long show can be reached, and the address of a show stays out of the logs ([55cf769](https://github.com/xixo/xixo/commit/55cf769e503d6ad75c62b13e4b34330ed887affd))
+* **ios:** a refused request shows xixo's own reason, and a show picks up its cover and your place ([fbd4c4b](https://github.com/xixo/xixo/commit/fbd4c4bbb014f852f8b5e2e7d814906c27c3ae09))
+* **ios:** a refused save or follow says so at once, and a late answer no longer replaces the list you chose ([435ca88](https://github.com/xixo/xixo/commit/435ca884d1d1b504d6c36fbb5f00658429fe45bb))
+* **ios:** album covers show again ([d1f4836](https://github.com/xixo/xixo/commit/d1f4836a556cea4b423dbab55ac79e16f04e40eb))
+* **web:** a show picks up its cover and your place without a reload, and the speed button fits its label ([7c83fae](https://github.com/xixo/xixo/commit/7c83faedf93a84b5b2dc6806dc37312b7502e80a))
+* **web:** Music opens under the tiles, the way Photos does ([e13387c](https://github.com/xixo/xixo/commit/e13387cee12263054627ac714a2f05ff43ef5bfa))
+* **web:** your place in an episode is kept when you close the tab ([e3c45a5](https://github.com/xixo/xixo/commit/e3c45a527be23ac576abe4e5048a440251cd7a91))
+
 ## [0.29.0](https://github.com/xixo/xixo/compare/server-v0.28.1...server-v0.29.0) (2026-12-19)
 
 
