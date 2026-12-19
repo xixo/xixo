@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0](https://github.com/xixo/xixo/compare/client-v0.20.0...client-v0.21.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** the phone app reports its crashes and errors, and shows the Health page ([a2b5bec](https://github.com/xixo/xixo/commit/a2b5bec69d8848aaf7eb30d146658f2f3c527d1d)), refs [#91](https://github.com/xixo/xixo/issues/91) [#93](https://github.com/xixo/xixo/issues/93)
+* one Health page shows whether xixo works, what went wrong, and how it does over time ([1763b92](https://github.com/xixo/xixo/commit/1763b9247fe22a5796472ec05b65fad59116ffc4)), refs [#90](https://github.com/xixo/xixo/issues/90) [#92](https://github.com/xixo/xixo/issues/92)
+
 ## [0.20.0](https://github.com/xixo/xixo/compare/client-v0.19.0...client-v0.20.0) (2026-12-19)
 
 
