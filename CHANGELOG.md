@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.26.1](https://github.com/xixo/xixo/compare/server-v0.26.0...server-v0.26.1) (2026-12-19)
+
+
+### Fixes
+
+* **ios:** a track with a cover plays without closing the app, and tapping a wide album cover opens its album ([5c775d9](https://github.com/xixo/xixo/commit/5c775d98ea943bcfb1b3535d4fc9cf192f867f24))
+* **ios:** Settings opens even when the server cannot describe its build ([1b7de1e](https://github.com/xixo/xixo/commit/1b7de1ea6b2ad722bd96705235edc7f9447dd5fa))
+* **server:** a file on an archived or offline machine plays from an identical copy on one that answers ([48ee129](https://github.com/xixo/xixo/commit/48ee129515cdf6a60d3b19c331bd13a08775c5b5))
+* **server:** a xixo link rollout waits for a healthy server, and waits again when a build comes back ([c8c8ba9](https://github.com/xixo/xixo/commit/c8c8ba9db6361ad1f7bb0f5f482b2c023dbed600))
+
+
+### Refactoring
+
+* **link:** a signature check answers with the commit CI signed ([7862297](https://github.com/xixo/xixo/commit/78622973fe92ede93e4a0419ba6d05b3174e1d72))
+
 ## [0.26.0](https://github.com/xixo/xixo/compare/server-v0.25.1...server-v0.26.0) (2026-12-19)
 
 
