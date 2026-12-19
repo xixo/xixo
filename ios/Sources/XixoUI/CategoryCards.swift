@@ -13,7 +13,7 @@ enum CategoryCards {
 
         let opens: Opens
         let name: String
-        let count: Int
+        let count: Int?
         var main = false
         var featured = false
 
@@ -96,9 +96,9 @@ enum CategoryCards {
 
         let documentCount = documents.reduce(0) { $0 + (counted[$1] ?? 0) }
         let main: [Card?] = [
-            todos.map { Card(opens: .todos, name: "To do", count: $0.open, main: true, featured: true) },
+            Card(opens: .todos, name: "To do", count: todos?.open, main: true, featured: true),
             albums > 0 ? Card(opens: .music, name: "Music", count: albums, main: true, featured: true) : nil,
-            podcasts.map { Card(opens: .podcasts, name: "Podcasts", count: $0, main: true, featured: true) },
+            Card(opens: .podcasts, name: "Podcasts", count: podcasts, main: true, featured: true),
             family("image", main: true, featured: true),
             family("video", main: true),
             family("audio", main: true),
@@ -110,6 +110,6 @@ enum CategoryCards {
         let shown = Set(["image", "video", "audio"] + documents)
         let rest = families.filter { !shown.contains($0.key) }.compactMap { family($0.key) } 
 
-        return main.compactMap { $0 } + rest.sorted { $0.count > $1.count }
+        return main.compactMap { $0 } + rest.sorted { ($0.count ?? 0) > ($1.count ?? 0) }
     }
 }

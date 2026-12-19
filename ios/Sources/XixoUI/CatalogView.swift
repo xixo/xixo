@@ -43,7 +43,7 @@ struct CatalogView: View {
                 } else if showsMusic {
                     AlbumsView(albums: albums, query: query, connection: connection)
                 } else if showsPodcasts {
-                    PodcastsView(query: query, connection: connection) { podcasts = $0 }
+                    PodcastsView(query: query, connection: connection, find: { searchOpen = true }) { podcasts = $0 }
                 } else if showsTags {
                     List { TagsList(connection: connection) }
                         .listStyle(.plain)
@@ -54,7 +54,7 @@ struct CatalogView: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if Prompt.reads(query) {
+                if asks {
                     askInstead
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .padding(.horizontal)
@@ -66,7 +66,7 @@ struct CatalogView: View {
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
-            .searchable(text: $query, isPresented: $searchOpen, prompt: "Search or ask")
+            .searchable(text: $query, isPresented: $searchOpen, prompt: showsPodcasts ? "Find a show, or paste its link" : "Search or ask")
             .modifier(HomeBar(
                 account: Button { showingSettings = true } label: { AccountBadge(person: person) }.buttonStyle(.plain),
                 filters: FilterButton(count: filtersOn) { showingFilters = true },
@@ -79,9 +79,9 @@ struct CatalogView: View {
                 FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick, go: go)
             }
             .onSubmit(of: .search) {
-                if Prompt.reads(query) { askQuery() }
+                if asks { askQuery() }
             }
-            .submitLabel(Prompt.reads(query) ? .send : .search)
+            .submitLabel(asks ? .send : .search)
             .plainTyping()
             .feedDestinations(connection: connection)
             .navigationDestination(item: $opened) { id in
@@ -108,6 +108,7 @@ struct CatalogView: View {
                 if let found = try? await connection.run(Operations.podcasts, Empty()).podcasts { podcasts = found.count }
             }
             .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
+            .modifier(Front(cards: categories.filter(\.featured), chosen: filters, shown: showsFront, searching: searchOpen, open: turn))
             .refreshable { await load() }
             .task(id: narrowed) {
                 let wanted = narrowed
@@ -210,6 +211,14 @@ struct CatalogView: View {
         filters.contains(.music)
     }
 
+    private var asks: Bool {
+        !showsPodcasts && Prompt.reads(query)
+    }
+
+    private var showsFront: Bool {
+        query.isEmpty || showsMusic || showsPodcasts
+    }
+
     private var showsPodcasts: Bool {
         filters.contains(.podcasts)
     }
@@ -244,6 +253,10 @@ struct CatalogView: View {
     private func go(_ filter: Filter) {
         query = ""
         filters = [filter]
+    }
+
+    private func turn(_ filter: Filter) {
+        if filters.contains(filter) { filters.removeAll { $0 == filter } } else { go(filter) }
     }
 
     private func pick(_ filter: Filter) {
@@ -316,7 +329,7 @@ struct CatalogView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
 
-            if !query.isEmpty && !Prompt.reads(query) {
+            if !query.isEmpty && !asks {
                 askInstead
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
@@ -355,7 +368,7 @@ struct CatalogView: View {
                     failed(failure).padding(.horizontal)
                 }
 
-                if !query.isEmpty && !Prompt.reads(query) {
+                if !query.isEmpty && !asks {
                     askInstead.padding(.horizontal)
                 }
                 #if os(iOS)

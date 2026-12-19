@@ -230,7 +230,7 @@ struct FeaturedTile: View {
                 .frame(height: 26)
             VStack(alignment: .leading, spacing: 1) {
                 Text(card.name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-                Text(Counts.short(card.count))
+                Text(card.count.map(Counts.short) ?? " ")
                     .font(.subheadline.monospacedDigit())
                     .opacity(0.6)
             }
