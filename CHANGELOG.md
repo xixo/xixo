@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.28.0](https://github.com/xixo/xixo/compare/server-v0.27.0...server-v0.28.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** play music on Sonos speakers ([4a7a710](https://github.com/xixo/xixo/commit/4a7a7106476721749d6502fa2cd1c2d826f2a87f))
+* **server:** every catalog starts with the same working defaults ([e37a2bb](https://github.com/xixo/xixo/commit/e37a2bb4663df71d422bdcd82a9c25d9322e6f97))
+* **web:** the browser looks like the phone app, with one Filters button ([dafedea](https://github.com/xixo/xixo/commit/dafedeafc8aa4ce5618dc45e96076794b00269a9))
+* **web:** To do, Music, and Photos lead the catalog, and albums play in the browser ([cd07c2e](https://github.com/xixo/xixo/commit/cd07c2ebbe8c51fa0cf9f12d4af68d436b10669e))
+
+
+### Fixes
+
+* **server:** album details are looked up when MusicBrainz is attached for one person ([09bc45a](https://github.com/xixo/xixo/commit/09bc45aec596cac3879bf29d9e6be89b574a3c6e))
+* **server:** an organizer is asked about an upload once xixo has read it ([b81785b](https://github.com/xixo/xixo/commit/b81785bdfa3e502eb1ba97c4438d968739e3e852))
+* **server:** an upload is stored before it is analyzed, so a model that is down cannot hold it back ([9a31c21](https://github.com/xixo/xixo/commit/9a31c2167c36023da6706c803b75f73322e61dc0))
+* **web:** the Filters panel stays open between choices, and Activity rows line up again ([ae6e878](https://github.com/xixo/xixo/commit/ae6e87848d1144bd62e8d83f1f3603c3ed641212))
+
+
+### Refactoring
+
+* **web:** paging, sorting, and shared styles each live in one place ([f78a91b](https://github.com/xixo/xixo/commit/f78a91b558ee97ecc6163d9ff8db5f5f3c4b21ee))
+
 ## [0.27.0](https://github.com/xixo/xixo/compare/server-v0.26.1...server-v0.27.0) (2026-12-19)
 
 
