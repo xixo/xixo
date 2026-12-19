@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.26.0](https://github.com/xixo/xixo/compare/server-v0.25.1...server-v0.26.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** resources can be attached, changed, scheduled, shared, and deleted, and machines approved ([0db89c4](https://github.com/xixo/xixo/commit/0db89c45699115839806063732d37fc5995c0265))
+* **ios:** search works inside Music, and a long search shows Ask above the search box ([6407db6](https://github.com/xixo/xixo/commit/6407db6cf4d1e626e727cfee454d28514a2b62a0))
+* **server:** tracks can be searched by words from their title, artist, or album ([c93ad74](https://github.com/xixo/xixo/commit/c93ad74ee1f144e294eba3879a5e478d0c229d4d))
+
+
+### Fixes
+
+* **server:** crass is 1.0.10, which closes two ways past the CSS sanitizer ([b9e83ab](https://github.com/xixo/xixo/commit/b9e83ab133423808687f7e674c14cad2dadc5fb4))
+
 ## [0.25.1](https://github.com/xixo/xixo/compare/server-v0.25.0...server-v0.25.1) (2026-12-18)
 
 
