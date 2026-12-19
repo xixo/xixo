@@ -118,11 +118,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       places.current.set(episode.id, keptAt(episode, seconds, finished, last))
       client
-        .mutation(KeepPlaceDocument, {
-          episodeId: episode.id,
-          seconds,
-          finished,
-        })
+        .mutation(
+          KeepPlaceDocument,
+          { episodeId: episode.id, seconds, finished },
+          { outlivesPage: true },
+        )
         .toPromise()
         .then(() => setKept((count) => count + 1))
     },

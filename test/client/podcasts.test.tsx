@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { createXixo, KeepPlaceDocument } from 'xixo'
 import {
   PlayerBar,
   PlayerProvider,
@@ -273,4 +274,31 @@ test('lengths and speeds read plainly', () => {
   expect(nextSpeed(2)).toBe(1)
   expect(listened(episode('1', { finished: true }))).toBe('Finished')
   expect(listened(episode('1', { seconds: null, place: 120 }))).toBe('2 min in')
+})
+
+test('a kept place is sent so that it outlives the page', async () => {
+  const fetched = vi.fn(
+    async (_url: string, _options: RequestInit) =>
+      new Response('{"data":{"keepPlace":null}}', {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  )
+  vi.stubGlobal('fetch', fetched)
+  const client = createXixo({ url: '/graphql', csrfToken: () => 'held' })
+  const place = { episodeId: '1', seconds: 90, finished: false }
+
+  try {
+    await client
+      .mutation(KeepPlaceDocument, place, { outlivesPage: true })
+      .toPromise()
+    await client.mutation(KeepPlaceDocument, place).toPromise()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+
+  const [lasting, plain] = fetched.mock.calls.map(([, options]) => options)
+  expect(lasting.keepalive).toBe(true)
+  expect(lasting.method).toBe('POST')
+  expect(new Headers(lasting.headers).get('X-CSRF-Token')).toBe('held')
+  expect(plain.keepalive).toBeUndefined()
 })

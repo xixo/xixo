@@ -3,6 +3,7 @@ import {
   cacheExchange,
   type Exchange,
   fetchExchange,
+  makeOperation,
   mapExchange,
 } from '@urql/core'
 
@@ -18,11 +19,27 @@ export type XixoClient = Client
 export function createXixo(options: XixoOptions): XixoClient {
   const { url, csrfToken, onUnauthorized, subscriptions } = options
 
+  const sent = () => ({
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrfToken?.() ?? '',
+    },
+  })
+
   return new Client({
     url,
     exchanges: [
       cacheExchange,
       mapExchange({
+        onOperation(operation) {
+          if (!operation.context.outlivesPage) return
+
+          return makeOperation(operation.kind, operation, {
+            ...operation.context,
+            fetchOptions: { ...sent(), keepalive: true },
+          })
+        },
         onError(error) {
           if (error.response?.status === 401) onUnauthorized?.()
         },
@@ -30,13 +47,7 @@ export function createXixo(options: XixoOptions): XixoClient {
       fetchExchange,
       ...(subscriptions ? [subscriptions] : []),
     ],
-    fetchOptions: () => ({
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken?.() ?? '',
-      },
-    }),
+    fetchOptions: sent,
   })
 }
 
