@@ -43,7 +43,6 @@ import {
   useSlice,
   useTokens,
 } from './Filters'
-import { Front } from './Front'
 import { Lost } from './Lost'
 import { Move, type Moving } from './Move'
 import { type Row, Rows, type View } from './Rows'
@@ -269,10 +268,6 @@ function Listing({
 
   return (
     <Stack gap="var(--s5)">
-      {!searching && !feed && !type && (
-        <Front on={slice.kind === 'image' ? 'photos' : undefined} />
-      )}
-
       {!searching && !feed && !type && !sliced && setup && (
         <Setup onHidden={onSetupHidden} />
       )}

@@ -22,6 +22,7 @@ import { Catalog } from './Catalog'
 import { Connection } from './Connection'
 import { Face } from './Face'
 import { Fallen } from './Fallen'
+import { Front } from './Front'
 import { ItemDetail } from './ItemDetail'
 import { LinkApproval } from './LinkApproval'
 import { Lost } from './Lost'
@@ -214,6 +215,7 @@ function Shell({
       <Shared />
 
       <main className="shell-main">
+        <Front />
         <Fallen key={location.pathname}>
           <Routes>
             <Route path="/" element={<Catalog />} />

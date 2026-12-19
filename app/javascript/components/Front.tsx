@@ -1,10 +1,28 @@
 import { IconListCheck, IconMusic, IconPhoto } from '@tabler/icons-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
-import { KEPT } from '../looks'
+import { KEPT, typeFrom } from '../looks'
 
-export function Front({ on }: { on?: 'photos' }) {
+export function Front() {
+  const { pathname } = useLocation()
+  const [params] = useSearchParams()
+
+  if (pathname === '/music') return <Tiles on="music" />
+  if (pathname.startsWith('/music/')) return <Tiles on="music" inside />
+  if (pathname !== '/') return null
+  if (params.get('q')?.trim() || typeFrom(params.get('type'))) return null
+
+  return <Tiles on={params.get('kind') === 'image' ? 'photos' : undefined} />
+}
+
+function Tiles({
+  on,
+  inside = false,
+}: {
+  on?: 'music' | 'photos'
+  inside?: boolean
+}) {
   const { data } = useQuery(FrontCountsDocument, { types: KEPT })
   const photos =
     data?.sliceCounts.kind.find((held) => held.key === 'image')?.count ?? 0
@@ -20,11 +38,11 @@ export function Front({ on }: { on?: 'photos' }) {
     },
     {
       key: 'music',
-      to: '/music',
+      to: on === 'music' && !inside ? '/' : '/music',
       name: 'Music',
       Icon: IconMusic,
       count: data?.albums.length,
-      shown: (data?.albums.length ?? 0) > 0,
+      shown: on === 'music' || (data?.albums.length ?? 0) > 0,
     },
     {
       key: 'photos',

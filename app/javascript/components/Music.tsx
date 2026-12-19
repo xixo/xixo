@@ -43,7 +43,14 @@ export function Music() {
   return (
     <Stack gap="var(--s5)">
       <header className="music-head">
-        <h1 className="page-title">Music</h1>
+        <div className="catalog-total">
+          {albums.data && (
+            <>
+              <span className="figure">{shown.length.toLocaleString()}</span>{' '}
+              {shown.length === 1 ? 'album' : 'albums'}
+            </>
+          )}
+        </div>
         <TextInput
           className="music-find"
           radius="xl"

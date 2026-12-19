@@ -263,4 +263,32 @@ describe('the front tiles', () => {
     ).toBe('/todos')
     expect(screen.queryByRole('link', { name: /Music/ })).toBeNull()
   })
+
+  test('stay in place on the music pages, with Music on', async () => {
+    const counts = {
+      FrontCounts: () => ({
+        todoLists: [],
+        albums: [{ key: 'kob' }],
+        sliceCounts: { kind: [{ key: 'image', count: 12 }] },
+      }),
+    }
+
+    const { client } = fakeClient(counts)
+    const { unmount } = show(<Front />, client, '/music')
+    const music = await screen.findByRole('link', { name: 'Music 1' })
+    expect(music.getAttribute('aria-current')).toBe('page')
+    expect(music.getAttribute('href')).toBe('/')
+    expect(screen.getByRole('link', { name: 'Photos 12' })).toBeTruthy()
+    unmount()
+
+    show(<Front />, fakeClient(counts).client, '/music/kob')
+    const back = await screen.findByRole('link', { name: 'Music 1' })
+    expect(back.getAttribute('href')).toBe('/music')
+  })
+
+  test('leave a search alone', () => {
+    const { client } = fakeClient({})
+    show(<Front />, client, '/?q=tea')
+    expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull()
+  })
 })

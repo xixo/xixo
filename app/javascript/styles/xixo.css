@@ -4647,6 +4647,7 @@ a.player-title:hover {
 
 .front {
   display: grid;
+  margin-bottom: var(--s5);
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s3);
 }
