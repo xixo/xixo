@@ -9,6 +9,20 @@ public struct Podcast: Decodable, Identifiable, Hashable, Sendable {
     public let latestAt: Date?
 }
 
+public struct FoundPodcast: Decodable, Identifiable, Hashable, Sendable {
+    public let title: String
+    public let author: String?
+    public let address: String
+    public let artUrl: String?
+    public let podcastId: String?
+
+    public var id: String { address }
+
+    public static func isLink(_ typed: String) -> Bool {
+        typed.wholeMatch(of: /\w+:\/\/\S+|[\w\-]+(\.[\w\-]+)+([\/?:]\S*)?/) != nil
+    }
+}
+
 public struct Episode: Decodable, Identifiable, Hashable, Sendable {
     public struct Audio: Decodable, Hashable, Sendable {
         public let id: String
@@ -76,6 +90,22 @@ extension Operations {
     public static let podcasts = Operation<Empty, PodcastsResult>(name: "Podcasts", document: """
     query Podcasts { podcasts { ...PodcastFields } }
     \(podcast)
+    """)
+
+    public struct TermVariables: Encodable, Sendable {
+        public var term: String
+
+        public init(term: String) {
+            self.term = term
+        }
+    }
+
+    public struct FoundPodcastsResult: Decodable, Sendable {
+        public let foundPodcasts: [FoundPodcast]
+    }
+
+    public static let foundPodcasts = Operation<TermVariables, FoundPodcastsResult>(name: "FoundPodcasts", document: """
+    query FoundPodcasts($term: String!) { foundPodcasts(term: $term) { title author address artUrl podcastId } }
     """)
 
     public struct EpisodesVariables: Encodable, Sendable {

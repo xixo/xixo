@@ -18,6 +18,7 @@ Rails.application.routes.draw do
   get "/feeds/:id/content", to: "content#staged", as: :feed_content
   get "/albums/:key/cover", to: "content#cover", as: :album_cover
   get "/podcasts/:id/cover", to: "content#podcast_cover", as: :podcast_cover, constraints: { id: /\d{1,18}/ }
+  get "/podcasts/found/:token/cover", to: "content#found_podcast_cover", as: :found_podcast_cover, constraints: { token: /[\w=-]{1,2000}/ }
   get "/cast(/:name)", to: "cast#show", as: :cast, format: false, constraints: { name: /(?:song|cover)(?:\.[a-z0-9]{1,5})?/ }
 
   get "/link/uploads/:request", to: "link_uploads#show", as: :link_upload

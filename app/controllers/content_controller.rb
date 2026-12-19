@@ -38,6 +38,12 @@ class ContentController < ApplicationController
     draw held.body, held.type
   end
 
+  def found_podcast_cover
+    held = Podcast::Directory.cover(params[:token]) or return head :not_found
+
+    draw held.body, held.type
+  end
+
   private
 
     def draw(body, type)

@@ -11,6 +11,7 @@ class PodcastsTest < ActionDispatch::IntegrationTest
     }
   GQL
   FOLLOW = "mutation($address: String!) { followPodcast(input: { address: $address }) { podcast { id title following } } }".freeze
+  FIND = "query($term: String!) { foundPodcasts(term: $term) { title author address artUrl podcastId } }".freeze
   UNFOLLOW = "mutation($id: ID!) { unfollowPodcast(input: { id: $id }) { podcast { id following } } }".freeze
   SAVE = "mutation($id: ID!) { saveEpisode(input: { id: $id }) { episode { state } } }".freeze
   KEEP = <<~GQL.freeze
@@ -155,6 +156,43 @@ class PodcastsTest < ActionDispatch::IntegrationTest
     Download.define_singleton_method(:of, real)
   end
 
+  test "a search lists shows to follow, marks the ones already here, and serves their covers" do
+    feed = publish(item("one"))
+    other = @web.url_for("/other.xml")
+    cover = @web.serve_body("/art/600x600bb.jpg", "", content_type: "image/jpeg")
+    @web.serve_body("/art/200x200bb.jpg", "a cover", content_type: "image/jpeg")
+    asked = []
+    listed = [ { collectionName: "Tea Time", artistName: "Ana Leaf", feedUrl: feed, artworkUrl600: cover },
+               { collectionName: "Other", feedUrl: other }, { collectionName: "No feed" }, { feedUrl: other } ]
+
+    answering(->(url) { url.include?("apple.com") && asked.push(url) && { results: listed }.to_json }) do
+      id = follow!(feed)
+      found = execute(FIND, variables: { term: "  tea   time #{@tenant.subdomain} " }).dig("data", "foundPodcasts")
+
+      assert_equal [ [ "Tea Time", "Ana Leaf", feed, id ], [ "Other", nil, other, nil ] ],
+                   found.map { |show| show.values_at("title", "author", "address", "podcastId") }
+      assert_nil found.last["artUrl"]
+      execute(FIND, variables: { term: "Tea time #{@tenant.subdomain}" })
+      assert_equal 1, asked.size
+      assert_includes asked.sole, "term=tea+time"
+
+      get found.first["artUrl"], headers: host.merge(bearer)
+      assert_equal [ 200, "image/jpeg", "a cover" ], [ response.status, response.media_type, response.body ]
+      get found.first["artUrl"], headers: host
+      assert_response :unauthorized
+      get found.first["artUrl"].sub("found/", "found/x"), headers: host.merge(bearer)
+      assert_response :not_found
+    end
+    assert_empty execute(FIND, variables: { term: " " }).dig("data", "foundPodcasts")
+  end
+
+  test "a search that gets no answer says so" do
+    answering(->(url) { raise Download::Failed, "#{url} answered 403" if url.include?("apple.com") }) do
+      said = execute(FIND, variables: { term: "quiet #{@tenant.subdomain}" })["errors"].sole["message"]
+      assert_equal "Podcast search did not answer. Try again in a minute.", said
+    end
+  end
+
   test "a failed check says why without the address, and the next good one clears it" do
     id = follow!(publish(item("one")))
     @web.reset!
@@ -257,6 +295,20 @@ class PodcastsTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+    def answering(answer)
+      real = Download.method(:of)
+      Download.define_singleton_method(:of) do |url, **given|
+        bytes = answer.call(url)
+        next real.call(url, **given) unless bytes
+
+        Download::Got.new(url: url, final_url: url, filename: "x", content_type: "text/javascript", bytes: bytes)
+      end
+      yield
+    ensure
+      Download.singleton_class.remove_method(:of)
+      Download.define_singleton_method(:of, real)
+    end
 
     def execute(query, variables: {}, as: bearer)
       post "/graphql", params: { query: query, variables: variables }.to_json,

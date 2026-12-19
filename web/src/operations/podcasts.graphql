@@ -32,6 +32,16 @@ query Podcasts {
   }
 }
 
+query FoundPodcasts($term: String!) {
+  foundPodcasts(term: $term) {
+    title
+    author
+    address
+    artUrl
+    podcastId
+  }
+}
+
 query Podcast($id: ID!, $saved: Boolean, $limit: Int) {
   podcast(id: $id) {
     ...PodcastCard

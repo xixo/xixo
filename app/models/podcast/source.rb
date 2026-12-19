@@ -35,21 +35,21 @@ class Podcast
         read(body_of(url), url)
       end
 
+      def settled(address)
+        said = address.to_s.strip
+        raise Unreadable, "Enter the address of a show." if said.empty?
+
+        plain = said.match?(SCHEMES) ? said.sub(SCHEMES, "") : said
+        plain = "https://#{plain}" unless plain.match?(%r{\Ahttps?://}i)
+        uri = URI.parse(plain)
+        raise Unreadable, "That is not a web address." unless uri.is_a?(URI::HTTP) && uri.host.to_s.include?(".")
+
+        uri.to_s
+      rescue URI::InvalidURIError
+        raise Unreadable, "That is not a web address."
+      end
+
       private
-
-        def settled(address)
-          said = address.to_s.strip
-          raise Unreadable, "Enter the address of a show." if said.empty?
-
-          plain = said.match?(SCHEMES) ? said.sub(SCHEMES, "") : said
-          plain = "https://#{plain}" unless plain.match?(%r{\Ahttps?://}i)
-          uri = URI.parse(plain)
-          raise Unreadable, "That is not a web address." unless uri.is_a?(URI::HTTP) && uri.host.to_s.include?(".")
-
-          uri.to_s
-        rescue URI::InvalidURIError
-          raise Unreadable, "That is not a web address."
-        end
 
         def listed_by_apple(url)
           id = URI.parse(url).path.to_s[APPLE_ID, 1]

@@ -1,16 +1,19 @@
 import { Button, Loader, Stack, Text, TextInput } from '@mantine/core'
+import { useDebouncedValue } from '@mantine/hooks'
 import {
   IconDownload,
   IconMicrophone,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   IconRefresh,
+  IconSearch,
 } from '@tabler/icons-react'
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   type EpisodeFieldsFragment,
   FollowPodcastDocument,
+  FoundPodcastsDocument,
   type PodcastCardFragment,
   PodcastDocument,
   PodcastsDocument,
@@ -19,7 +22,7 @@ import {
 } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { useTitle } from '../hooks/useTitle'
-import { listened, playableEpisode } from '../podcasts'
+import { isLink, listened, named, playableEpisode } from '../podcasts'
 import { dated } from '../when'
 import { Failed } from './Failed'
 import { Art, usePlayer } from './Player'
@@ -31,8 +34,36 @@ const COVER_LOOKS = 5
 
 export function Podcasts() {
   useTitle('Podcasts')
+  const navigate = useNavigate()
+  const [typed, setTyped] = useState('')
+  const wanted = typed.trim()
+  const link = isLink(wanted)
+  const [term] = useDebouncedValue(link ? '' : wanted, 400)
   const { data, loading, error, refetch } = useQuery(PodcastsDocument)
-  const shows = data?.podcasts ?? []
+  const found = useQuery(FoundPodcastsDocument, { term }, { skip: !term })
+  const follow = useAloud(
+    FollowPodcastDocument,
+    'That show could not be followed.',
+  )
+  const [asked, setAsked] = useState<string | null>(null)
+
+  const all = data?.podcasts ?? []
+  const shows = link ? all : named(all, wanted)
+  const searching = Boolean(wanted) && !link
+  const settled = searching && term === wanted && !found.loading
+  const here = new Set(shows.map((show) => show.id))
+  const matches = searching && term ? (found.data?.foundPodcasts ?? []) : []
+  const results = matches.filter(
+    (show) => !show.podcastId || !here.has(show.podcastId),
+  )
+
+  const start = async (address: string) => {
+    setAsked(address)
+    const answer = await follow.execute({ address })
+    setAsked(null)
+    const id = answer?.followPodcast?.podcast.id
+    if (id) navigate(`/podcasts/${id}`)
+  }
 
   return (
     <Stack gap="var(--s5)">
@@ -45,64 +76,110 @@ export function Podcasts() {
             </>
           )}
         </div>
-        <Follow />
+        <form
+          className="follow"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (link && !follow.loading) start(wanted)
+          }}
+        >
+          <TextInput
+            radius="xl"
+            aria-label="Find a show, or paste its link"
+            placeholder="Find a show, or paste its link"
+            leftSection={<IconSearch size={16} />}
+            value={typed}
+            onChange={(event) => setTyped(event.currentTarget.value)}
+          />
+          {link && (
+            <Button type="submit" loading={asked === wanted}>
+              Follow
+            </Button>
+          )}
+        </form>
       </header>
 
       {error && <Failed error={error} retry={refetch} />}
       {!data && loading && <Loader size="sm" color="var(--accent)" />}
 
       {shows.length > 0 && (
-        <div className="albums">
-          {shows.map((show) => (
-            <Link key={show.id} to={`/podcasts/${show.id}`} className="album">
-              <Art url={show.artUrl ?? null} blank={IconMicrophone} />
-              <span className="album-title">{show.title}</span>
-              <span className="album-by">
-                {show.latestAt ? dated(show.latestAt) : show.author}
-              </span>
-            </Link>
-          ))}
-        </div>
+        <section>
+          {searching && <h2 className="music-heading">Your shows</h2>}
+          <div className="albums">
+            {shows.map((show) => (
+              <Link key={show.id} to={`/podcasts/${show.id}`} className="album">
+                <Art url={show.artUrl ?? null} blank={IconMicrophone} />
+                <span className="album-title">{show.title}</span>
+                <span className="album-by">
+                  {show.latestAt ? dated(show.latestAt) : show.author}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
-      {data && shows.length === 0 && (
+      {searching && (
+        <section>
+          <h2 className="music-heading">Apple Podcasts</h2>
+          {found.error && settled && (
+            <Failed error={found.error} retry={found.refetch} />
+          )}
+          {!settled && results.length === 0 && (
+            <Loader size="sm" color="var(--accent)" />
+          )}
+          {settled && !found.error && results.length === 0 && (
+            <Text c="dimmed">
+              {matches.length > 0
+                ? 'No other show matches that.'
+                : 'No show matches that.'}
+            </Text>
+          )}
+          <ul className="found-shows">
+            {results.map((show) => (
+              <li key={show.address}>
+                <Art
+                  url={show.artUrl ?? null}
+                  size={56}
+                  blank={IconMicrophone}
+                />
+                <div className="found-names">
+                  <span className="episode-title">{show.title}</span>
+                  <span className="song-by">{show.author}</span>
+                </div>
+                {show.podcastId ? (
+                  <Button
+                    variant="default"
+                    component={Link}
+                    to={`/podcasts/${show.podcastId}`}
+                    aria-label={`Open ${show.title}`}
+                  >
+                    Open
+                  </Button>
+                ) : (
+                  <Button
+                    variant="default"
+                    loading={asked === show.address}
+                    disabled={follow.loading}
+                    aria-label={`Follow ${show.title}`}
+                    onClick={() => start(show.address)}
+                  >
+                    Follow
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {data && all.length === 0 && !wanted && (
         <Text c="dimmed">
-          No podcasts yet. Paste a show’s link from Apple Podcasts, its website,
-          or its feed. xixo saves each new episode to your storage.
+          No podcasts yet. Find a show by name, or paste its link. xixo saves
+          each new episode to your storage.
         </Text>
       )}
     </Stack>
-  )
-}
-
-function Follow() {
-  const navigate = useNavigate()
-  const [address, setAddress] = useState('')
-  const follow = useAloud(
-    FollowPodcastDocument,
-    'That show could not be followed.',
-  )
-
-  const send = async (event: FormEvent) => {
-    event.preventDefault()
-    const data = await follow.execute({ address: address.trim() })
-    const id = data?.followPodcast?.podcast.id
-    if (id) navigate(`/podcasts/${id}`)
-  }
-
-  return (
-    <form className="follow" onSubmit={send}>
-      <TextInput
-        radius="xl"
-        aria-label="Link to a show"
-        placeholder="Link to a show"
-        value={address}
-        onChange={(event) => setAddress(event.currentTarget.value)}
-      />
-      <Button type="submit" loading={follow.loading} disabled={!address.trim()}>
-        Follow
-      </Button>
-    </form>
   )
 }
 

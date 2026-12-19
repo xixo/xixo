@@ -8,6 +8,7 @@ import {
 } from '../../app/javascript/components/Player'
 import { PodcastPage, Podcasts } from '../../app/javascript/components/Podcasts'
 import {
+  isLink,
   keptAt,
   listened,
   nextSpeed,
@@ -81,6 +82,24 @@ describe('podcasts', () => {
   const open = (at: string, episodes = [episode('1')], following = true) => {
     const { client, asked } = fakeClient({
       Podcasts: () => ({ podcasts: [card] }),
+      FoundPodcasts: () => ({
+        foundPodcasts: [
+          {
+            title: 'Tea Time',
+            author: 'Ana Leaf',
+            address: 'https://tea.example/feed',
+            artUrl: null,
+            podcastId: '7',
+          },
+          {
+            title: 'Tea Talk',
+            author: null,
+            address: 'https://talk.example/feed',
+            artUrl: null,
+            podcastId: null,
+          },
+        ],
+      }),
       Podcast: () => ({
         podcast: {
           ...card,
@@ -130,9 +149,12 @@ describe('podcasts', () => {
 
   test('following a link opens the show', async () => {
     const { asked } = open('/podcasts')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Link to a show' }), {
-      target: { value: ' https://tea.example/feed ' },
-    })
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Find a show, or paste its link' }),
+      {
+        target: { value: ' https://tea.example/feed ' },
+      },
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Follow' }))
 
     expect(
@@ -141,6 +163,32 @@ describe('podcasts', () => {
     expect(
       asked.find((ask) => ask.name === 'FollowPodcast')?.variables.address,
     ).toBe('https://tea.example/feed')
+  })
+
+  test('a show is found by its name and followed', async () => {
+    const { asked } = open('/podcasts')
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Find a show, or paste its link' }),
+      { target: { value: 'tea t' } },
+    )
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull()
+
+    const follow = await screen.findByRole('button', {
+      name: 'Follow Tea Talk',
+    })
+    expect(screen.queryByRole('link', { name: 'Open Tea Time' })).toBeNull()
+    expect(screen.getAllByText('Tea Time')).toHaveLength(1)
+    expect(
+      asked
+        .filter((ask) => ask.name === 'FoundPodcasts')
+        .map(({ variables }) => variables.term),
+    ).toEqual(['tea t'])
+
+    fireEvent.click(follow)
+    await screen.findByRole('heading', { name: 'Tea Time', level: 1 })
+    expect(
+      asked.find((ask) => ask.name === 'FollowPodcast')?.variables.address,
+    ).toBe('https://talk.example/feed')
   })
 
   test('a show that was stopped is followed again by its id', async () => {
@@ -264,6 +312,18 @@ test('a place from another device wins over the one kept here', () => {
   expect(placeOf({ ...held, place: 600 }, kept)).toBe(600)
   expect(placeOf({ ...held, place: 3000 }, kept)).toBe(3000)
   expect(placeOf({ ...held, finished: true }, kept)).toBe(0)
+})
+
+test('a link is told apart from a name', () => {
+  for (const link of [
+    'https://tea.example/feed',
+    'tea.example/feed',
+    'feed://tea.example',
+    'podcasts.apple.com/us/podcast/id1',
+  ])
+    expect(isLink(link)).toBe(true)
+  for (const name of ['tea', 'tea time', 'Dr. Tea', '99% tea'])
+    expect(isLink(name)).toBe(false)
 })
 
 test('lengths and speeds read plainly', () => {

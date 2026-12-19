@@ -30,6 +30,22 @@ export function keptAt(
   return { seconds, seen }
 }
 
+export function isLink(typed: string): boolean {
+  return /^(?:\w+:\/\/\S+|[\w-]+(?:\.[\w-]+)+(?:[/?:]\S*)?)$/.test(typed)
+}
+
+export function named<Show extends { title: string; author?: string | null }>(
+  shows: Show[],
+  typed: string,
+): Show[] {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+
+  return shows.filter((show) => {
+    const held = `${show.title} ${show.author ?? ''}`.toLowerCase()
+    return words.every((word) => held.includes(word))
+  })
+}
+
 export const SPEEDS = [1, 1.25, 1.5, 1.75, 2]
 
 export function nextSpeed(now: number): number {

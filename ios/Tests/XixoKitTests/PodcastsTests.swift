@@ -10,6 +10,15 @@ import Testing
         return try JSONDecoder().decode(Episode.self, from: Data(body.utf8))
     }
 
+    @Test func aLinkIsToldApartFromAName() {
+        for link in ["https://tea.example/feed", "tea.example/feed", "feed://tea.example", "podcasts.apple.com/us/podcast/id1"] {
+            #expect(FoundPodcast.isLink(link))
+        }
+        for name in ["tea", "tea time", "Dr. Tea", "99% tea"] {
+            #expect(!FoundPodcast.isLink(name))
+        }
+    }
+
     @Test func aSavedEpisodePlaysItsFile() throws {
         let held = try episode("""
         "seconds":3600,"state":"saved","place":600,"finished":false,

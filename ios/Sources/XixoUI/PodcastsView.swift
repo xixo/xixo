@@ -4,92 +4,166 @@ import XixoKit
 struct PodcastsView: View {
     let query: String
     let connection: Connection
+    let find: () -> Void
     let counted: (Int) -> Void
 
     @State private var shows: [Podcast] = []
     @State private var loaded = false
-    @State private var address = ""
-    @State private var following = false
+    @State private var found: [FoundPodcast] = []
+    @State private var foundFor: String?
+    @State private var silent: String?
+    @State private var asked: String?
     @State private var failure: String?
+    @State private var refused: String?
     @State private var opened: Podcast?
 
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)]
 
+    private var said: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var link: Bool { FoundPodcast.isLink(said) }
+    private var searching: Bool { !said.isEmpty && !link }
+
     private var shown: [Podcast] {
-        let words = query.lowercased().split(separator: " ")
+        let words = said.lowercased().split(separator: " ")
         return shows.filter { show in
             let held = "\(show.title) \(show.author ?? "")".lowercased()
             return words.allSatisfy { held.contains($0) }
         }
     }
 
+    private var elsewhere: [FoundPodcast] {
+        let here = Set(shown.map(\.id))
+        return found.filter { $0.podcastId.map(here.contains) != true }
+    }
+
     var body: some View {
         ScrollView {
-            follow
-            if let failure {
-                Text(failure)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-            }
-            LazyVGrid(columns: columns, spacing: 20) {
-                ForEach(shown) { show in
-                    NavigationLink(value: show) { card(show) }
-                        .buttonStyle(.plain)
+            LazyVStack(alignment: .leading, spacing: 16) {
+                if link { linked }
+                if let failure { note(failure).foregroundStyle(.red) }
+                if searching {
+                    if !shown.isEmpty { heading("Your shows") }
+                    ForEach(shown) { show in
+                        line(show.title, by: show.author, art: show.artUrl) {
+                            pill("Open") { opened = show }.accessibilityLabel("Open \(show.title)")
+                        }
+                    }
+                    results
+                } else {
+                    LazyVGrid(columns: columns, spacing: 20) {
+                        ForEach(shows) { show in
+                            NavigationLink(value: show) { card(show) }
+                                .buttonStyle(.plain)
+                        }
+                    }
                 }
+                if loaded, said.isEmpty { start }
             }
             .padding(16)
-            if loaded, shows.isEmpty, failure == nil {
-                Text("No podcasts yet. Paste a show’s link from Apple Podcasts, its website, or its feed. xixo saves each new episode to your storage.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 16)
-            }
         }
         .overlay {
-            if !loaded {
-                ProgressView()
-            } else if !query.isEmpty, shown.isEmpty {
-                ContentUnavailableView.search(text: query)
-            }
+            if !loaded, !searching { ProgressView() }
+        }
+        .alert("That show could not be followed", isPresented: Binding(get: { refused != nil }, set: { if !$0 { refused = nil } }), presenting: refused) { _ in
+            Button("OK") {}
+        } message: { reason in
+            Text(reason)
         }
         .navigationDestination(item: $opened) { show in
             PodcastView(show: show, connection: connection).playerBar()
         }
         .onAppear { Task { await load() } }
         .refreshable { await load() }
+        .task(id: searching ? said : "") { await search() }
     }
 
-    private var follow: some View {
-        HStack(spacing: 8) {
-            TextField("Link to a show", text: $address)
-                .plainTyping()
-                .submitLabel(.go)
-                .onSubmit { Task { await send() } }
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .background(.quaternary.opacity(0.6), in: Capsule())
-            Button {
-                Task { await send() }
-            } label: {
-                Group {
-                    if following { ProgressView() } else { Text("Follow").fontWeight(.semibold) }
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .background(.quaternary.opacity(0.6), in: Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(following || said.isEmpty)
-            .opacity(said.isEmpty ? 0.4 : 1)
+    @ViewBuilder
+    private var start: some View {
+        if shows.isEmpty {
+            note("No podcasts yet. Find a show by name, or paste its link. xixo saves each new episode to your storage.")
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
+        pill("Find a show", symbol: "magnifyingglass", action: find)
     }
 
-    private var said: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var linked: some View {
+        HStack(spacing: 12) {
+            Text(said).font(.subheadline).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 0)
+            follow(said, name: "this link")
+        }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        heading("Apple Podcasts")
+        if foundFor != said {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if let silent {
+            note(silent)
+        } else if elsewhere.isEmpty {
+            note(found.isEmpty ? "No show matches that." : "No other show matches that.")
+        } else {
+            ForEach(elsewhere) { show in
+                line(show.title, by: show.author, art: show.artUrl) {
+                    if let held = shows.first(where: { $0.id == show.podcastId }) {
+                        pill("Open") { opened = held }.accessibilityLabel("Open \(show.title)")
+                    } else {
+                        follow(show.address, name: show.title)
+                    }
+                }
+            }
+        }
+    }
+
+    private func line(_ title: String, by author: String?, art: String?, @ViewBuilder action: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            AlbumCover(path: art, connection: connection, glyph: 22, symbol: "mic")
+                .frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold)).lineLimit(2)
+                if let author {
+                    Text(author).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            action()
+        }
+    }
+
+    private func follow(_ address: String, name: String) -> some View {
+        Group {
+            if asked == address {
+                ProgressView().frame(width: 72, height: 36)
+            } else {
+                pill("Follow") { Task { await follow(address) } }
+                    .disabled(asked != nil)
+                    .accessibilityLabel("Follow \(name)")
+            }
+        }
+    }
+
+    private func pill(_ name: String, symbol: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let symbol { Image(systemName: symbol) }
+                Text(name)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background(.quaternary, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func heading(_ name: String) -> some View {
+        Text(name).font(.headline)
+    }
+
+    private func note(_ said: String) -> some View {
+        Text(said).font(.subheadline).foregroundStyle(.secondary)
+    }
 
     private func card(_ show: Podcast) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -107,17 +181,33 @@ struct PodcastsView: View {
         .contentShape(Rectangle())
     }
 
-    private func send() async {
-        guard !said.isEmpty, !following else { return }
-        following = true
-        defer { following = false }
+    private func search() async {
+        guard searching else { return }
+        let term = said
+        guard foundFor != term || silent != nil else { return }
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
         do {
-            let show = try await connection.run(Operations.followPodcast, .init(address: said)).followPodcast.podcast
-            address = ""
-            failure = nil
-            opened = show
+            let answer = try await connection.run(Operations.foundPodcasts, .init(term: term)).foundPodcasts
+            guard !Task.isCancelled else { return }
+            found = answer
+            silent = nil
         } catch {
-            failure = error.localizedDescription
+            guard !Task.isCancelled else { return }
+            found = []
+            silent = error.localizedDescription
+        }
+        foundFor = term
+    }
+
+    private func follow(_ address: String) async {
+        guard asked == nil else { return }
+        asked = address
+        defer { asked = nil }
+        do {
+            opened = try await connection.run(Operations.followPodcast, .init(address: address)).followPodcast.podcast
+        } catch {
+            refused = error.localizedDescription
         }
     }
 

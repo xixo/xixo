@@ -218,6 +218,18 @@ module Types
       Podcast.listed.find_by(id: id)
     end
 
+    field :found_podcasts, [ Types::FoundPodcastType ], null: false, grants: "xixo:catalog:write",
+          description: "Shows in the Apple Podcasts directory that match a few words, #{Podcast::Directory::MOST} at most. " \
+                       "xixo sends the words to Apple." do
+      argument :term, String, required: true
+    end
+
+    def found_podcasts(term:)
+      Podcast::Directory.find(term)
+    rescue Podcast::Source::Unreadable, Download::Failed
+      raise GraphQL::ExecutionError, "Podcast search did not answer. Try again in a minute."
+    end
+
     field :cast_links, [ Types::CastLinkType ], null: false, grants: "xixo:catalog:read",
           description: "Links a speaker or a TV can open without signing in. Each opens one song or one cover, and " \
                        "lasts six hours. xixo checks that the person who asked can still read the file every time " \
