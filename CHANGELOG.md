@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.31.0](https://github.com/xixo/xixo/compare/server-v0.30.1...server-v0.31.0) (2026-12-19)
+
+
+### Features
+
+* a podcast is found by its name, on the web and on the phone ([ff97ccb](https://github.com/xixo/xixo/commit/ff97ccb500bb4cc558935c4ff021d0026174abbe))
+* **ios:** quick add fits one screen and opens what each action has added ([222ec38](https://github.com/xixo/xixo/commit/222ec38ac09aa3fc6cb238ed6c829955fc6528f1))
+* **ios:** the home screen has the desktop's cards, which shrink to one line on scroll ([79162b3](https://github.com/xixo/xixo/commit/79162b31f968a87bfc3d98e5d60797311d8e1adc))
+
+
+### Fixes
+
+* files that missed a summary get one, a few at a time ([b4b0399](https://github.com/xixo/xixo/commit/b4b03998fe5973a6823f22d443832c5533333a37))
+* **web:** a focused field keeps its round corners and shows focus by its fill ([5e61219](https://github.com/xixo/xixo/commit/5e61219401aa3ad30bd0b8681c28d073c1208d12))
+
 ## [0.30.1](https://github.com/xixo/xixo/compare/server-v0.30.0...server-v0.30.1) (2026-12-19)
 
 
