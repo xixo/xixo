@@ -52,9 +52,9 @@ final class Music {
                       thumbnail: art ?? song.feed.thumbnailUrl)
         }
 
-        init?(_ episode: Episode, of show: Podcast) {
+        init?(_ episode: Episode, of show: Podcast, art: String?) {
             guard let media = episode.media else { return nil }
-            self.init(media: media, title: episode.title, artist: show.title, thumbnail: show.artUrl)
+            self.init(media: media, title: episode.title, artist: show.title, thumbnail: art)
             spot = Spot(episode: episode.id, place: episode.place, finished: episode.finished)
         }
     }
@@ -70,6 +70,7 @@ final class Music {
     private(set) var tone: Tone?
 
     private(set) var speed = Music.speeds.first { $0 == UserDefaults.standard.double(forKey: "podcastSpeed") } ?? 1.0
+    private(set) var kept = 0
     private var places = EpisodePlaces()
     private var player: AVPlayer?
     private var timeObserver: Any?
@@ -174,7 +175,10 @@ final class Music {
         let reached = finished ? 0 : time
         guard finished || (reached >= 1 && reached != places.last(episode)) else { return }
         places.keep(episode, at: reached, finished: finished, told: spot.place, done: spot.finished)
-        Task { _ = try? await connection.run(Operations.keepPlace, .init(episodeId: episode, seconds: reached, finished: finished)) }
+        Task {
+            _ = try? await connection.run(Operations.keepPlace, .init(episodeId: episode, seconds: reached, finished: finished))
+            kept += 1
+        }
     }
 
     private func reached(_ spot: Spot) -> Double {

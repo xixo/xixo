@@ -92,6 +92,7 @@ extension Operations {
 
     public struct EpisodesResult: Decodable, Sendable {
         public struct Held: Decodable, Sendable {
+            public let artUrl: String?
             public let following: Bool
             public let description: String?
             public let error: String?
@@ -103,7 +104,7 @@ extension Operations {
 
     public static let episodes = Operation<EpisodesVariables, EpisodesResult>(name: "Episodes", document: """
     query Episodes($id: ID!, $saved: Boolean, $limit: Int) {
-      podcast(id: $id) { following description error episodes(saved: $saved, limit: $limit) { ...EpisodeFields } }
+      podcast(id: $id) { artUrl following description error episodes(saved: $saved, limit: $limit) { ...EpisodeFields } }
     }
     \(episode)
     """)

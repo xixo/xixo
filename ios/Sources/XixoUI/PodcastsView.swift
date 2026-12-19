@@ -142,6 +142,8 @@ struct PodcastView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var episodes: [Episode] = []
     @State private var about: String?
+    @State private var art: String?
+    @State private var looks = 0
     @State private var trouble: String?
     @State private var following = true
     @State private var changing = false
@@ -153,6 +155,7 @@ struct PodcastView: View {
     @State private var opened: Set<String> = []
 
     private static let page = 50
+    private static let coverLooks = 5
     private let music = Music.shared
 
     private struct Wanted: Hashable {
@@ -160,6 +163,8 @@ struct PodcastView: View {
         let limit: Int
         let saving: Bool
     }
+
+    private var cover: String? { art ?? show.artUrl }
 
     private var saving: Bool { episodes.contains { $0.standing == .saving } }
 
@@ -192,18 +197,20 @@ struct PodcastView: View {
         .inlineTitle()
         .task(id: Wanted(saved: saved, limit: limit, saving: saving)) {
             await load()
-            while saving, !Task.isCancelled {
+            while saving || (cover == nil && looks < Self.coverLooks), !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(4))
+                looks += 1
                 guard !Task.isCancelled else { return }
                 await load()
             }
         }
+        .onChange(of: music.kept) { Task { await load() } }
         .refreshable { await load() }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            AlbumCover(path: show.artUrl, connection: connection, glyph: 64, symbol: "mic")
+            AlbumCover(path: cover, connection: connection, glyph: 64, symbol: "mic")
                 .frame(width: 200, height: 200)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -282,7 +289,7 @@ struct PodcastView: View {
 
     @ViewBuilder
     private func key(_ episode: Episode) -> some View {
-        let track = Music.Track(episode, of: show)
+        let track = Music.Track(episode, of: show, art: cover)
         let here = track != nil && music.track?.id == track?.id
 
         if let track {
@@ -352,6 +359,7 @@ struct PodcastView: View {
             guard !Task.isCancelled else { return }
             episodes = held?.episodes ?? []
             about = held?.description
+            art = held?.artUrl
             trouble = held?.error
             following = held?.following ?? false
             failure = held == nil ? "This show is not here." : nil

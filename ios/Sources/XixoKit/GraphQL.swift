@@ -16,11 +16,14 @@ public struct Empty: Encodable, Sendable {
 }
 
 struct Envelope<Result: Decodable>: Decodable {
+    let data: Result?
+}
+
+struct Refusal: Decodable {
     struct Failure: Decodable {
         let message: String
     }
 
-    let data: Result?
     let errors: [Failure]?
 }
 
@@ -60,15 +63,15 @@ extension Connection {
             throw XixoError.unexpectedStatus(response.statusCode, String(decoding: data.prefix(200), as: UTF8.self))
         }
 
+        if let errors = try? GraphQLJSON.decoder.decode(Refusal.self, from: data).errors, !errors.isEmpty {
+            throw XixoError.graphQL(errors.map(\.message))
+        }
+
         let envelope: Envelope<R>
         do {
             envelope = try GraphQLJSON.decoder.decode(Envelope<R>.self, from: data)
         } catch {
             throw XixoError.decoding(String(describing: error))
-        }
-
-        if let errors = envelope.errors, !errors.isEmpty {
-            throw XixoError.graphQL(errors.map(\.message))
         }
 
         guard let result = envelope.data else { throw XixoError.noData }

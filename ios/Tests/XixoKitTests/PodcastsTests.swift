@@ -28,6 +28,17 @@ import Testing
         #expect(held.listened == "1 hr 5 min")
     }
 
+    @Test func aRefusedFollowSaysWhyInTheServersWords() async throws {
+        let fake = Fake()
+        fake.on("POST", "xixo.example.com/graphql") { _ in
+            (200, ["data": ["followPodcast": NSNull()], "errors": [["message": "That address is not a public one."]]])
+        }
+
+        await #expect(throws: XixoError.graphQL(["That address is not a public one."])) {
+            try await Connection.example(fake).run(Operations.followPodcast, .init(address: "http://10.0.0.1"))
+        }
+    }
+
     @Test func progressReadsPlainly() throws {
         #expect(try episode(#""seconds":60,"state":"saved","place":0,"finished":true,"audio":null"#).listened == "Finished")
         #expect(try episode(#""seconds":null,"state":"saved","place":120,"finished":false,"audio":null"#).listened == "2 min in")
