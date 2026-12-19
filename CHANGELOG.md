@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.32.0](https://github.com/xixo/xixo/compare/server-v0.31.0...server-v0.32.0) (2026-12-19)
+
+
+### Features
+
+* To do, Music, Podcasts, and Photos open from one star button, on the web and on the phone ([8bbea1d](https://github.com/xixo/xixo/commit/8bbea1d72c64ba4df76d2de3227c260c8614630b))
+
+
+### Fixes
+
+* the home cards are all there before their counts ([f897f53](https://github.com/xixo/xixo/commit/f897f53f436bddee6ca0d968441d4835ef5b6778))
+
 ## [0.31.0](https://github.com/xixo/xixo/compare/server-v0.30.1...server-v0.31.0) (2026-12-19)
 
 
