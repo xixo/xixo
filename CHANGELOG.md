@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/xixo/xixo/compare/server-v0.32.0...server-v0.33.0) (2026-12-19)
+
+
+### Features
+
+* the xixo logo opens every place and your account, on the web and on the phone ([9be476d](https://github.com/xixo/xixo/commit/9be476de35bcf113c4992c9f20d7dc69e3f59b82))
+
 ## [0.32.0](https://github.com/xixo/xixo/compare/server-v0.31.0...server-v0.32.0) (2026-12-19)
 
 
