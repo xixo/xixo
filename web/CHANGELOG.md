@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.16.0](https://github.com/xixo/xixo/compare/client-v0.15.0...client-v0.16.0) (2026-12-19)
+
+
+### Features
+
+* **server:** every catalog starts with the same working defaults ([e37a2bb](https://github.com/xixo/xixo/commit/e37a2bb4663df71d422bdcd82a9c25d9322e6f97))
+* **web:** the browser looks like the phone app, with one Filters button ([dafedea](https://github.com/xixo/xixo/commit/dafedeafc8aa4ce5618dc45e96076794b00269a9))
+* **web:** To do, Music, and Photos lead the catalog, and albums play in the browser ([cd07c2e](https://github.com/xixo/xixo/commit/cd07c2ebbe8c51fa0cf9f12d4af68d436b10669e))
+
+
+### Refactoring
+
+* **web:** paging, sorting, and shared styles each live in one place ([f78a91b](https://github.com/xixo/xixo/commit/f78a91b558ee97ecc6163d9ff8db5f5f3c4b21ee))
+
 ## [0.15.0](https://github.com/xixo/xixo/compare/client-v0.14.0...client-v0.15.0) (2026-12-18)
 
 
