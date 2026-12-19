@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/xixo/xixo/compare/server-v0.33.0...server-v0.34.0) (2026-12-19)
+
+
+### Features
+
+* an episode plays before it is saved, and a show opens before you follow it ([b5db2c0](https://github.com/xixo/xixo/commit/b5db2c0e9eae4fd7853bfae8bb5115572dadce31))
+
 ## [0.33.0](https://github.com/xixo/xixo/compare/server-v0.32.0...server-v0.33.0) (2026-12-19)
 
 
