@@ -40,6 +40,14 @@ module Mutations
         TodoList.visible_to(context[:grant]).find_by(id: id) || raise(GraphQL::ExecutionError, "no list with id #{id}")
       end
 
+      def podcast!(id)
+        Podcast.listed.find_by(id: id) || raise(GraphQL::ExecutionError, "no podcast with id #{id}")
+      end
+
+      def episode!(id)
+        Episode.find_by(id: id) || raise(GraphQL::ExecutionError, "no episode with id #{id}")
+      end
+
       def run!(id)
         Run.visible_to(context[:grant]).find_by(id: id) || raise(GraphQL::ExecutionError, "no run with id #{id}")
       end

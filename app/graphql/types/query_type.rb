@@ -203,12 +203,27 @@ module Types
       Album.find(key, context[:grant])
     end
 
+    field :podcasts, [ Types::PodcastType ], null: false, grants: "xixo:catalog:read",
+          description: "The shows this xixo follows, and the ones with saved episodes, by title."
+
+    def podcasts
+      Podcast.listed.by_title
+    end
+
+    field :podcast, Types::PodcastType, grants: "xixo:catalog:read" do
+      argument :id, ID, required: true
+    end
+
+    def podcast(id:)
+      Podcast.listed.find_by(id: id)
+    end
+
     field :cast_links, [ Types::CastLinkType ], null: false, grants: "xixo:catalog:read",
           description: "Links a speaker or a TV can open without signing in. Each opens one song or one cover, and " \
                        "lasts six hours. xixo checks that the person who asked can still read the file every time " \
                        "the link is opened. A path that is not a song or a cover they can read is left out." do
       argument :paths, [ String ], required: true,
-               description: "The contentUrl of a song, the thumbnailUrl of an item, or the artUrl of an album. " \
+               description: "The contentUrl of a song, the thumbnailUrl of an item, or the artUrl of an album or a podcast. " \
                             "Up to #{CastLink::MOST}."
     end
 

@@ -1,0 +1,268 @@
+require "test_helper"
+require_relative "../support/fake_feed_server"
+
+class PodcastsTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
+  SHOWS = "{ podcasts { id title author description website following error artUrl latestAt episodeCount } }".freeze
+  SHOW = <<~GQL.freeze
+    query($id: ID!, $saved: Boolean) {
+      podcast(id: $id) { title episodes(saved: $saved) { id title description state seconds place finished feedId audio { contentUrl contentType } } }
+    }
+  GQL
+  FOLLOW = "mutation($address: String!) { followPodcast(input: { address: $address }) { podcast { id title following } } }".freeze
+  UNFOLLOW = "mutation($id: ID!) { unfollowPodcast(input: { id: $id }) { podcast { id following } } }".freeze
+  SAVE = "mutation($id: ID!) { saveEpisode(input: { id: $id }) { episode { state } } }".freeze
+  KEEP = <<~GQL.freeze
+    mutation($id: ID!, $seconds: Float!, $finished: Boolean) {
+      keepPlace(input: { episodeId: $id, seconds: $seconds, finished: $finished }) { episode { place finished } }
+    }
+  GQL
+
+  setup do
+    SearchIndex.reset!
+    ENV["XIXO_ALLOW_PRIVATE_FETCH"] = "1"
+    WebMock.disable!
+
+    @web = FakeFeedServer.current
+    @web.reset!
+    @tenant = Tenant.create!(subdomain: "casts-#{SecureRandom.hex(4)}", name: "Casts")
+    Tenant.switch(@tenant) do
+      @storage = Resource::S3.create!(key: "home", default_storage: true, details: { "endpoint" => FakeS3::ENDPOINT, "bucket" => "home" },
+                                      credentials: { "access_key_id" => "k", "secret_access_key" => "s" })
+    end
+    connect!(@tenant)
+  end
+
+  teardown do
+    WebMock.enable!
+    ENV.delete("XIXO_ALLOW_PRIVATE_FETCH")
+  end
+
+  test "a show is followed, its older episodes are listed, and nothing is downloaded until someone asks" do
+    id = follow!(publish(item("one", days: 20), item("two", days: 3, title: "Two &amp; more")))
+
+    listed = execute(SHOWS).dig("data", "podcasts").sole
+    assert_equal [ "Tea Time", "Ana Leaf", "All about tea.", "https://tea.example/", true, 2 ],
+                 listed.values_at("title", "author", "description", "website", "following", "episodeCount")
+
+    episodes = episodes_of(id)
+    assert_equal [ "Two & more", "Episode one" ], episodes.pluck("title")
+    assert_equal %w[listed listed], episodes.pluck("state")
+    assert_equal 3723.0, episodes.first["seconds"]
+    assert_equal "Notes here\nwith a link", episodes.first["description"]
+    assert_no_enqueued_jobs only: SaveEpisodeJob
+  end
+
+  test "an episode is saved to storage, plays from there, and is never filed as music" do
+    id = follow!(publish(item("one")))
+    episode = episodes_of(id).sole
+
+    perform_enqueued_jobs(only: SaveEpisodeJob) do
+      assert_equal "saving", execute(SAVE, variables: { id: episode["id"] }).dig("data", "saveEpisode", "episode", "state")
+    end
+
+    saved = episodes_of(id).sole
+    assert_equal "saved", saved["state"]
+    assert_equal "audio/mpeg", saved.dig("audio", "contentType")
+
+    get saved.dig("audio", "contentUrl"), headers: host.merge(bearer)
+    assert_equal "sound of one", response.body
+
+    Tenant.switch(@tenant) do
+      feed = Feed.find(saved["feedId"])
+      assert_match %r{\APodcasts/tea-time/\d{4}-\d\d-\d\d-episode-one-\d+\.mp3\z}, feed.locator_key
+      assert_not_includes feed.locator.to_json, @web.origin
+
+      feed.analyses.last.write_step!("probe", { "result" => { "album" => "Tea Time", "artist" => "Ana", "streams" => [ { "type" => "audio" } ] } })
+      assert_nil Track.file!(feed, feed.analyses.last)
+    end
+  end
+
+  test "an episode waits to be played while storage is out of reach" do
+    Tenant.switch(@tenant) { @storage.update!(details: @storage.details.merge("endpoint" => "http://127.0.0.1:1")) }
+    id = follow!(publish(item("one")))
+    perform_enqueued_jobs(only: SaveEpisodeJob) { execute(SAVE, variables: { id: episodes_of(id).sole["id"] }) }
+
+    held = episodes_of(id).sole
+    assert_equal [ "saving", nil ], held.values_at("state", "audio")
+  end
+
+  test "a check saves what came out since, once, and leaves a late arrival from long ago alone" do
+    id = follow!(publish(item("one", days: 20)))
+    publish(item("one", days: 20), item("two"), item("ancient", days: 900))
+
+    perform_enqueued_jobs(only: [ CheckPodcastJob, SaveEpisodeJob ]) do
+      Tenant.switch(@tenant) { Podcast.update_all(next_check_at: 1.minute.ago) }
+      CheckPodcastsJob.perform_now
+      Tenant.switch(@tenant) { Podcast.sole.check! }
+    end
+
+    assert_equal({ "Episode two" => "saved", "Episode one" => "listed", "Episode ancient" => "listed" },
+                 episodes_of(id).to_h { |held| held.values_at("title", "state") })
+    assert_equal [ "Episode two" ], episodes_of(id, saved: true).pluck("title")
+    Tenant.switch(@tenant) { assert_operator Podcast.sole.next_check_at, :>, 50.minutes.from_now }
+  end
+
+  test "a page leads to the feed it links to, and a page without one is refused" do
+    feed = publish(item("one"))
+    page = @web.serve_body("/show", %(<!doctype html><html><head><link rel="alternate" type="application/rss+xml" href="#{feed}"></head></html>), content_type: "text/html")
+    assert follow!(page)
+
+    bare = @web.serve_body("/bare", "<html><body>hello</body></html>", content_type: "text/html")
+    assert_match(/does not link to a podcast feed/, refusal(bare))
+    assert_match(/not a podcast feed/, refusal(@web.serve_body("/news.xml", @web.rss([ { title: "a", id: "1" } ]))))
+    assert_match(/not a podcast feed/, refusal(@web.serve_body("/junk", "hello")))
+    assert_equal "The address answered with error 404.", refusal(@web.url_for("/gone?token=secret"))
+    assert_match(/not a web address/, refusal("hello there"))
+  end
+
+  test "a private address is refused" do
+    ENV.delete("XIXO_ALLOW_PRIVATE_FETCH")
+    assert_equal "That address is not a public one.", refusal(publish(item("one")))
+  end
+
+  test "an Apple Podcasts link leads to the feed Apple names" do
+    feed = publish(item("one"))
+    asked = []
+    real = Download.method(:of)
+    Download.define_singleton_method(:of) do |url, **given|
+      next real.call(url, **given) unless url.include?("apple.com")
+
+      asked << url
+      Download::Got.new(url: url, final_url: url, filename: "x", content_type: "text/javascript", bytes: { results: [ { feedUrl: feed } ] }.to_json)
+    end
+
+    assert follow!("https://podcasts.apple.com/us/podcast/tea-time/id123456?i=99")
+    assert_equal [ "https://itunes.apple.com/lookup?entity=podcast&id=123456" ], asked
+  ensure
+    Download.singleton_class.remove_method(:of)
+    Download.define_singleton_method(:of, real)
+  end
+
+  test "a failed check says why without the address, and the next good one clears it" do
+    id = follow!(publish(item("one")))
+    @web.reset!
+    Tenant.switch(@tenant) { Podcast.sole.check! }
+
+    said = execute(SHOWS).dig("data", "podcasts").sole["error"]
+    assert_equal "The address answered with error 404.", said
+    assert_equal 1, episodes_of(id).size
+
+    publish(item("one"))
+    Tenant.switch(@tenant) { Podcast.sole.check! }
+    assert_nil execute(SHOWS).dig("data", "podcasts").sole["error"]
+  end
+
+  test "audio that turns out to be a page is not kept" do
+    id = follow!(publish(item("one")))
+    @web.serve_body("/audio/one.mp3", "<html>", content_type: "text/html")
+
+    perform_enqueued_jobs(only: SaveEpisodeJob) { execute(SAVE, variables: { id: episodes_of(id).sole["id"] }) }
+
+    assert_equal "failed", episodes_of(id).sole["state"]
+    Tenant.switch(@tenant) { assert_equal "The address answered with something that is not audio.", Episode.sole.error }
+  end
+
+  test "each person keeps their own place, and finishing starts it over" do
+    id = follow!(publish(item("one")))
+    episode = episodes_of(id).sole["id"]
+
+    assert_equal({ "place" => 90.5, "finished" => false }, kept(episode, 90.5))
+    assert_equal 90.5, episodes_of(id).sole["place"]
+    assert_equal 0.0, episodes_of(id, as: bearer(subject: "someone-else")).sole["place"]
+    assert_equal({ "place" => 0.0, "finished" => true }, kept(episode, 3000, finished: true))
+    assert_equal({ "place" => 12.0, "finished" => false }, kept(episode, 12))
+    Tenant.switch(@tenant) { assert_equal 1, Listen.count }
+  end
+
+  test "unfollowing removes a show with nothing saved, and keeps one with saved episodes" do
+    id = follow!(publish(item("one")))
+    assert_nil execute(UNFOLLOW, variables: { id: id }).dig("data", "unfollowPodcast", "podcast")
+
+    id = follow!(publish(item("one")))
+    perform_enqueued_jobs(only: SaveEpisodeJob) { execute(SAVE, variables: { id: episodes_of(id).sole["id"] }) }
+    assert_equal false, execute(UNFOLLOW, variables: { id: id }).dig("data", "unfollowPodcast", "podcast", "following")
+
+    again = execute("mutation($id: ID!) { followPodcast(input: { id: $id }) { podcast { id following } } }", variables: { id: id })
+    assert_equal({ "id" => id, "following" => true }, again.dig("data", "followPodcast", "podcast"))
+    assert_equal id, follow!(publish(item("one")))
+  end
+
+  test "deleting the saved item lists the episode again" do
+    id = follow!(publish(item("one")))
+    perform_enqueued_jobs(only: SaveEpisodeJob) { execute(SAVE, variables: { id: episodes_of(id).sole["id"] }) }
+    Tenant.switch(@tenant) { Episode.sole.feed.destroy! }
+
+    assert_equal "listed", episodes_of(id).sole["state"]
+  end
+
+  test "a cover is drawn small and served to a signed-in reader only" do
+    picture = File.binread(Rails.root.glob("test/fixtures/files/*.{png,jpg}").first)
+    @web.serve_body("/cover.png", picture, content_type: "image/png")
+    perform_enqueued_jobs(only: DressPodcastJob) { follow!(publish(item("one"), art: @web.url_for("/cover.png"))) }
+
+    art = execute(SHOWS).dig("data", "podcasts").sole["artUrl"]
+    get art, headers: host.merge(bearer)
+    assert_response :success
+    assert_equal "image/jpeg", response.media_type
+
+    get art, headers: host
+    assert_response :unauthorized
+  end
+
+  test "another tenant sees none of it" do
+    follow!(publish(item("one")))
+    other = Tenant.create!(subdomain: "other-#{SecureRandom.hex(4)}", name: "Other")
+
+    Tenant.switch(other) { assert_equal [ 0, 0 ], [ Podcast.count, Episode.count ] }
+  end
+
+  private
+
+    def execute(query, variables: {}, as: bearer)
+      post "/graphql", params: { query: query, variables: variables }.to_json,
+                       headers: host.merge(as, "CONTENT_TYPE" => "application/json")
+      response.parsed_body
+    end
+
+    def bearer(subject: "owner")
+      token = issuer.mint(subdomain: @tenant.subdomain, subject: subject, scopes: Grant::SCOPES,
+                          audience: "http://#{@tenant.subdomain}.xixo.test/mcp")
+      { "Authorization" => "Bearer #{token}" }
+    end
+
+    def host = { "HOST" => "#{@tenant.subdomain}.xixo.test" }
+
+    def follow!(address)
+      execute(FOLLOW, variables: { address: address }).then { |said| said.dig("data", "followPodcast", "podcast", "id") || flunk(said.to_json) }
+    end
+
+    def refusal(address) = execute(FOLLOW, variables: { address: address })["errors"].sole["message"]
+
+    def kept(id, seconds, finished: false)
+      execute(KEEP, variables: { id: id, seconds: seconds, finished: finished }).dig("data", "keepPlace", "episode")
+    end
+
+    def episodes_of(id, saved: false, as: bearer)
+      execute(SHOW, variables: { id: id, saved: saved }, as: as).dig("data", "podcast", "episodes")
+    end
+
+    def item(name, days: 0, title: nil)
+      audio = @web.serve_body("/audio/#{name}.mp3", "sound of #{name}", content_type: "audio/mpeg")
+
+      <<~XML
+        <item><title>#{title || "Episode #{name}"}</title><guid>#{name}</guid><pubDate>#{days.days.ago.rfc2822}</pubDate>
+        <description><![CDATA[<p>Notes here</p><p>with <a href="javascript:x">a link</a></p><script>bad()</script>]]></description>
+        <itunes:duration>1:02:03</itunes:duration><enclosure url="#{audio}" type="audio/mpeg" length="5"/></item>
+      XML
+    end
+
+    def publish(*items, art: nil)
+      @web.serve_body("/tea.xml", <<~XML)
+        <?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+        <title>Tea Time</title><itunes:author>Ana Leaf</itunes:author><description>All about tea.</description><link>https://tea.example/</link>
+        #{%(<itunes:image href="#{art}"/>) if art}#{items.join}</channel></rss>
+      XML
+    end
+end

@@ -275,6 +275,50 @@ ALTER SEQUENCE public.audit_events_id_seq OWNED BY public.audit_events.id;
 
 
 --
+-- Name: episodes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.episodes (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    podcast_id bigint NOT NULL,
+    feed_id bigint,
+    guid_digest character varying NOT NULL,
+    title character varying NOT NULL,
+    description text,
+    audio_url text NOT NULL,
+    mime character varying,
+    seconds double precision,
+    published_at timestamp(6) without time zone,
+    requested_at timestamp(6) without time zone,
+    error character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.episodes FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: episodes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.episodes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: episodes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.episodes_id_seq OWNED BY public.episodes.id;
+
+
+--
 -- Name: feed_edges; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -621,6 +665,43 @@ ALTER SEQUENCE public.link_rollouts_id_seq OWNED BY public.link_rollouts.id;
 
 
 --
+-- Name: listens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.listens (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    episode_id bigint NOT NULL,
+    subject character varying NOT NULL,
+    seconds double precision DEFAULT 0.0 NOT NULL,
+    finished_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.listens FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: listens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.listens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: listens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.listens_id_seq OWNED BY public.listens.id;
+
+
+--
 -- Name: moves; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -702,6 +783,52 @@ CREATE SEQUENCE public.passages_id_seq
 --
 
 ALTER SEQUENCE public.passages_id_seq OWNED BY public.passages.id;
+
+
+--
+-- Name: podcasts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.podcasts (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    url text NOT NULL,
+    url_digest character varying NOT NULL,
+    title character varying NOT NULL,
+    author character varying,
+    description text,
+    website character varying,
+    art_source text,
+    art bytea,
+    art_at timestamp(6) without time zone,
+    followed_at timestamp(6) without time zone,
+    checked_at timestamp(6) without time zone,
+    next_check_at timestamp(6) without time zone,
+    error character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.podcasts FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: podcasts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.podcasts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: podcasts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.podcasts_id_seq OWNED BY public.podcasts.id;
 
 
 --
@@ -1328,6 +1455,13 @@ ALTER TABLE ONLY public.audit_events ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: episodes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episodes ALTER COLUMN id SET DEFAULT nextval('public.episodes_id_seq'::regclass);
+
+
+--
 -- Name: feed_edges id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1384,6 +1518,13 @@ ALTER TABLE ONLY public.link_rollouts ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
+-- Name: listens id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listens ALTER COLUMN id SET DEFAULT nextval('public.listens_id_seq'::regclass);
+
+
+--
 -- Name: moves id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1395,6 +1536,13 @@ ALTER TABLE ONLY public.moves ALTER COLUMN id SET DEFAULT nextval('public.moves_
 --
 
 ALTER TABLE ONLY public.passages ALTER COLUMN id SET DEFAULT nextval('public.passages_id_seq'::regclass);
+
+
+--
+-- Name: podcasts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.podcasts ALTER COLUMN id SET DEFAULT nextval('public.podcasts_id_seq'::regclass);
 
 
 --
@@ -1545,6 +1693,14 @@ ALTER TABLE ONLY public.audit_events
 
 
 --
+-- Name: episodes episodes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episodes
+    ADD CONSTRAINT episodes_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: feed_edges feed_edges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1609,6 +1765,14 @@ ALTER TABLE ONLY public.link_rollouts
 
 
 --
+-- Name: listens listens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listens
+    ADD CONSTRAINT listens_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: moves moves_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1622,6 +1786,14 @@ ALTER TABLE ONLY public.moves
 
 ALTER TABLE ONLY public.passages
     ADD CONSTRAINT passages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: podcasts podcasts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.podcasts
+    ADD CONSTRAINT podcasts_pkey PRIMARY KEY (id);
 
 
 --
@@ -1903,6 +2075,27 @@ CREATE INDEX index_audit_events_on_tenant_id_and_id ON public.audit_events USING
 --
 
 CREATE INDEX index_audit_events_on_tenant_id_and_status_and_id ON public.audit_events USING btree (tenant_id, status, id);
+
+
+--
+-- Name: index_episodes_on_feed_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_episodes_on_feed_id ON public.episodes USING btree (feed_id);
+
+
+--
+-- Name: index_episodes_on_podcast_id_and_guid_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_episodes_on_podcast_id_and_guid_digest ON public.episodes USING btree (podcast_id, guid_digest);
+
+
+--
+-- Name: index_episodes_on_podcast_id_and_published_at_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_episodes_on_podcast_id_and_published_at_and_id ON public.episodes USING btree (podcast_id, published_at, id);
 
 
 --
@@ -2207,6 +2400,13 @@ CREATE INDEX index_link_rollouts_on_tenant_id_and_started_at ON public.link_roll
 
 
 --
+-- Name: index_listens_on_episode_id_and_subject; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_listens_on_episode_id_and_subject ON public.listens USING btree (episode_id, subject);
+
+
+--
 -- Name: index_moves_on_destination_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2281,6 +2481,20 @@ CREATE INDEX index_passages_on_tenant_id_and_embedded_at ON public.passages USIN
 --
 
 CREATE UNIQUE INDEX index_passages_on_tenant_id_and_feed_id_and_position ON public.passages USING btree (tenant_id, feed_id, "position");
+
+
+--
+-- Name: index_podcasts_on_next_check_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_podcasts_on_next_check_at ON public.podcasts USING btree (next_check_at) WHERE (followed_at IS NOT NULL);
+
+
+--
+-- Name: index_podcasts_on_tenant_id_and_url_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_podcasts_on_tenant_id_and_url_digest ON public.podcasts USING btree (tenant_id, url_digest);
 
 
 --
@@ -2815,6 +3029,14 @@ ALTER TABLE ONLY public.proposals
 
 
 --
+-- Name: listens fk_rails_5f39333e59; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listens
+    ADD CONSTRAINT fk_rails_5f39333e59 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: feed_references fk_rails_610066d82a; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2847,6 +3069,14 @@ ALTER TABLE ONLY public.active_storage_blobs
 
 
 --
+-- Name: episodes fk_rails_77002f9ee3; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episodes
+    ADD CONSTRAINT fk_rails_77002f9ee3 FOREIGN KEY (podcast_id) REFERENCES public.podcasts(id) ON DELETE CASCADE;
+
+
+--
 -- Name: feeds fk_rails_7d054563df; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2868,6 +3098,14 @@ ALTER TABLE ONLY public.link_rollouts
 
 ALTER TABLE ONLY public.feed_edges
     ADD CONSTRAINT fk_rails_90f851ca9c FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: listens fk_rails_957a700e57; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listens
+    ADD CONSTRAINT fk_rails_957a700e57 FOREIGN KEY (episode_id) REFERENCES public.episodes(id) ON DELETE CASCADE;
 
 
 --
@@ -2911,6 +3149,14 @@ ALTER TABLE ONLY public.link_requests
 
 
 --
+-- Name: episodes fk_rails_a1bcdee559; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episodes
+    ADD CONSTRAINT fk_rails_a1bcdee559 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: proposals fk_rails_a508d65f4d; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2943,6 +3189,14 @@ ALTER TABLE ONLY public.link_exchanges
 
 
 --
+-- Name: episodes fk_rails_af7d76070c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episodes
+    ADD CONSTRAINT fk_rails_af7d76070c FOREIGN KEY (feed_id) REFERENCES public.feeds(id) ON DELETE SET NULL;
+
+
+--
 -- Name: tracks fk_rails_b495fb8f80; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2964,6 +3218,14 @@ ALTER TABLE ONLY public.feeds
 
 ALTER TABLE ONLY public.active_storage_attachments
     ADD CONSTRAINT fk_rails_c3b3935057 FOREIGN KEY (blob_id) REFERENCES public.active_storage_blobs(id);
+
+
+--
+-- Name: podcasts fk_rails_c62e1a80d7; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.podcasts
+    ADD CONSTRAINT fk_rails_c62e1a80d7 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
 
 
 --
@@ -3139,6 +3401,12 @@ ALTER TABLE public.analyses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: episodes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.episodes ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: feed_edges; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3187,6 +3455,12 @@ ALTER TABLE public.link_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.link_rollouts ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: listens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.listens ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: moves; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3197,6 +3471,12 @@ ALTER TABLE public.moves ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.passages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: podcasts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.podcasts ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: problems; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3289,6 +3569,13 @@ CREATE POLICY tenant_isolation ON public.audit_events USING ((tenant_id = (NULLI
 
 
 --
+-- Name: episodes tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.episodes USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: feed_edges tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3345,6 +3632,13 @@ CREATE POLICY tenant_isolation ON public.link_rollouts USING ((tenant_id = (NULL
 
 
 --
+-- Name: listens tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.listens USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: moves tenant_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3356,6 +3650,13 @@ CREATE POLICY tenant_isolation ON public.moves USING ((tenant_id = (NULLIF(curre
 --
 
 CREATE POLICY tenant_isolation ON public.passages USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
+-- Name: podcasts tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.podcasts USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
 
 
 --
@@ -3473,6 +3774,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261219200000'),
 ('20261219170000'),
 ('20261219010000'),
 ('20261218040000'),

@@ -56,6 +56,8 @@ class Track < ApplicationRecord
   end
 
   def self.read(feed, analysis)
+    return nil if Episode.exists?(feed_id: feed.id)
+
     probe = analysis&.step_result("probe")
     return nil unless probe.is_a?(Hash)
 
@@ -152,6 +154,7 @@ class Track < ApplicationRecord
             .where("NOT EXISTS (SELECT 1 FROM #{streams} WHERE stream->>'type' = 'video' AND coalesce(stream->>'codec', '') NOT IN (?))",
                    Analyzer::Media::STILLS)
             .where.not(feed_id: select(:feed_id))
+            .where.not(feed_id: Episode.saved.select(:feed_id))
             .order(:id).limit(CATCH_UP).includes(feed: { references: :resource })
   end
 end

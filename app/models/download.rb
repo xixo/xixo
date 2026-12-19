@@ -43,13 +43,19 @@ class Download
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => ".xlsx"
   }.freeze
 
-  def self.of(url, max_bytes: MAX_BYTES)
-    new(url, max_bytes: max_bytes).get
+  def self.of(url, max_bytes: MAX_BYTES, within: nil)
+    new(url, max_bytes: max_bytes, within: within).get
   end
 
-  def initialize(url, max_bytes: MAX_BYTES)
+  def self.into(file, url, max_bytes: MAX_BYTES, within: nil)
+    new(url, max_bytes: max_bytes, within: within, into: file).get
+  end
+
+  def initialize(url, max_bytes: MAX_BYTES, within: nil, into: nil)
     @url = url.to_s
     @max_bytes = max_bytes
+    @within = within
+    @into = into
   end
 
   def get
@@ -58,7 +64,7 @@ class Download
 
   private
 
-    attr_reader :url, :max_bytes
+    attr_reader :url, :max_bytes, :within, :into
 
     # Every hop is checked, not just the one we were handed. A public address
     # that answers with a redirect to 169.254.169.254 is the whole attack, and
@@ -127,12 +133,16 @@ class Download
     end
 
     def drain(response)
-      held = +"".b
+      held = into || +"".b
+      seen = 0
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       response.read_body do |chunk|
-        held << chunk
+        seen += chunk.bytesize
+        raise TooBig, "#{url} is more than #{max_bytes} bytes" if seen > max_bytes
+        raise Failed, "#{url} was still sending after #{within.to_i} seconds" if within && Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > within
 
-        raise TooBig, "#{url} is more than #{max_bytes} bytes" if held.bytesize > max_bytes
+        held << chunk
       end
 
       held

@@ -29,7 +29,7 @@ class Feed < ApplicationRecord
   RESERVED = %w[
     mcp graphql graphiql auth connect references feeds resources runs settings
     jobs up assets vite rails cable audit uploads share analyses link
-    recede resume refresh git albums cast music
+    recede resume refresh git albums cast music podcasts
   ].freeze
 
   ADDRESS_KEY = %r{\A/[a-z0-9][a-z0-9-]{0,62}\z}
@@ -492,6 +492,7 @@ class Feed < ApplicationRecord
       end
 
       Reference.where(id: ids).update_all(feed_id: id, updated_at: Time.current)
+      Episode.where(feed_id: other.id).update_all(feed_id: id) if other.references.originals.none?
       other.reload.destroy_if_empty!
     end
   end

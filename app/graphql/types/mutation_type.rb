@@ -19,6 +19,10 @@ module Types
     field :remove_todo, mutation: Mutations::RemoveTodo, grants: "xixo:catalog:write"
     field :save_todo_list, mutation: Mutations::SaveTodoList, grants: "xixo:catalog:write"
     field :remove_todo_list, mutation: Mutations::RemoveTodoList, grants: "xixo:catalog:write"
+    field :follow_podcast, mutation: Mutations::FollowPodcast, grants: "xixo:catalog:write"
+    field :unfollow_podcast, mutation: Mutations::UnfollowPodcast, grants: "xixo:catalog:write"
+    field :save_episode, mutation: Mutations::SaveEpisode, grants: "xixo:catalog:write"
+    field :keep_place, mutation: Mutations::KeepPlace, grants: "xixo:catalog:write"
     field :split_reference, mutation: Mutations::SplitReference, grants: "xixo:catalog:write"
 
     field :attach_resource, mutation: Mutations::AttachResource, grants: "xixo:resources:command"

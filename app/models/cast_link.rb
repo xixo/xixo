@@ -4,6 +4,8 @@ class CastLink
   REFERENCE = %r{\A/references/(\d{1,18})/content\z}
   COVER = %r{\A/albums/([A-Za-z0-9_-]{1,128})/cover(?:\?v=\d+)?\z}
 
+  SHOW = %r{\A/podcasts/(\d{1,18})/cover(?:\?v=\d+)?\z}
+
   ENDING = /\A\.[a-z0-9]{1,5}\z/
   SPOKEN = {
     "audio/mp3" => "audio/mpeg", "audio/x-mp3" => "audio/mpeg", "audio/x-mpeg" => "audio/mpeg",
@@ -11,6 +13,7 @@ class CastLink
     "audio/x-wav" => "audio/wav", "audio/vnd.wave" => "audio/wav", "audio/wave" => "audio/wav", "audio/x-aac" => "audio/aac"
   }.freeze
 
+  Cover = Data.define(:body, :type)
   Listener = Data.define(:speaks_for)
 
   attr_reader :path, :listener
@@ -48,7 +51,7 @@ class CastLink
   end
 
   def content_type
-    said = (reference ? reference.content_type : cover.cover_type).to_s
+    said = (reference ? reference.content_type : cover.type).to_s
 
     SPOKEN.fetch(Rack::MediaType.type(said), said)
   end
@@ -71,10 +74,15 @@ class CastLink
     return @cover if defined?(@cover)
 
     key = path[COVER, 1]
-    @cover = key && Album.cover(key, listener)
+    show = path[SHOW, 1]
+    @cover = key ? drawn(Album.cover(key, listener)) : show && Podcast.cover(show)
   end
 
   private
+
+    def drawn(detail)
+      Cover.new(body: detail.cover, type: detail.cover_type) if detail
+    end
 
     def song?(held)
       held.role == Reference::ORIGINAL && MimeType.audio?(held.content_type)

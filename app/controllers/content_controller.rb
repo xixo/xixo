@@ -29,13 +29,23 @@ class ContentController < ApplicationController
   def cover
     held = Album.cover(params[:key].to_s, grant) or return head :not_found
 
-    response.headers["Cache-Control"] = "private, max-age=86400"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Security-Policy"] = SANDBOX
-    send_data held.cover, type: held.cover_type, disposition: "inline"
+    draw held.cover, held.cover_type
+  end
+
+  def podcast_cover
+    held = Podcast.cover(params[:id]) or return head :not_found
+
+    draw held.body, held.type
   end
 
   private
+
+    def draw(body, type)
+      response.headers["Cache-Control"] = "private, max-age=86400"
+      response.headers["X-Content-Type-Options"] = "nosniff"
+      response.headers["Content-Security-Policy"] = SANDBOX
+      send_data body, type: type, disposition: "inline"
+    end
 
     def chunks(blob, span)
       span ||= 0..(blob.byte_size - 1)

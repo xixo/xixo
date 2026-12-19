@@ -31,6 +31,8 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `linkUp` | [`LinkUp`](#linkup) | `xixo:resources:read` | What the command that links up a machine needs. Empty for anyone but an administrator, who alone approves machines. |
 | `linkUpdates` | [`LinkUpdates`](#linkupdates) | `xixo:settings:read` | How xixo link on each machine is kept on the release this xixo ships. Empty for anyone but an administrator. |
 | `organizers` | [`[Organizer!]!`](#organizer) | `xixo:resources:read` | Every folder xixo organizes, with its prompt, its schedule, and how many proposals wait. |
+| `podcast`<br />`id: ID!` | [`Podcast`](#podcast) | `xixo:catalog:read` |  |
+| `podcasts` | [`[Podcast!]!`](#podcast) | `xixo:catalog:read` | The shows this xixo follows, and the ones with saved episodes, by title. |
 | `problems`<br />`closed: Boolean` | [`[Problem!]`](#problem) | `xixo:settings:read` | What went wrong inside xixo, latest first. Empty for anyone but an administrator. |
 | `proposals`<br />`spaceId: ID!`<br />`status: String` | [`[Proposal!]!`](#proposal) | `xixo:resources:read` | The moves an organizer proposed, newest first, open ones and the last decided ones. |
 | `resourceTypes` | [`[Attaching!]!`](#attaching) | `xixo:resources:read` | Every type that can be attached, and what each of them needs. |
@@ -73,7 +75,9 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `denyLinkRequest`<br />`input: DenyLinkRequestInput!` | [`DenyLinkRequestPayload`](#denylinkrequestpayload) | `xixo:resources:command` | Denies a machine asking to link up. xixo link on it stops waiting and says so. |
 | `exportFeeds`<br />`input: ExportFeedsInput!` | [`ExportFeedsPayload`](#exportfeedspayload) | `xixo:catalog:write` |  |
 | `fetchUrl`<br />`input: FetchUrlInput!` | [`FetchUrlPayload`](#fetchurlpayload) | `xixo:catalog:write` |  |
+| `followPodcast`<br />`input: FollowPodcastInput!` | [`FollowPodcastPayload`](#followpodcastpayload) | `xixo:catalog:write` | Follows a podcast, so xixo saves each new episode. Older episodes are listed, and saved when you ask. |
 | `forgetFeed`<br />`input: ForgetFeedInput!` | [`ForgetFeedPayload`](#forgetfeedpayload) | `xixo:catalog:write` |  |
+| `keepPlace`<br />`input: KeepPlaceInput!` | [`KeepPlacePayload`](#keepplacepayload) | `xixo:catalog:write` | Remembers how far the person signed in has listened to an episode. |
 | `moveFiles`<br />`input: MoveFilesInput!` | [`MoveFilesPayload`](#movefilespayload) | `xixo:resources:command` | Moves files from folders on machines running xixo link into another folder, on the same machine or another one. Each file is copied, both machines hash their copy, and the original is removed only when the hashes match. Name a folder with sourceId and path, or a selection of files with feedIds, query, type, and slice. |
 | `noteFeed`<br />`input: NoteFeedInput!` | [`NoteFeedPayload`](#notefeedpayload) | `xixo:catalog:write` |  |
 | `pauseFeed`<br />`input: PauseFeedInput!` | [`PauseFeedPayload`](#pausefeedpayload) | `xixo:catalog:write` |  |
@@ -83,6 +87,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `renameFeed`<br />`input: RenameFeedInput!` | [`RenameFeedPayload`](#renamefeedpayload) | `xixo:catalog:write` |  |
 | `requestMachineUpdate`<br />`input: RequestMachineUpdateInput!` | [`RequestMachineUpdatePayload`](#requestmachineupdatepayload) | `xixo:settings:write` | Steers how xixo link on the machines updates. With a machine: update_now offers it the release at once, ahead of the rollout; pause and resume turn its updates off and on; first makes it the machine that updates first on its platform; roll_back tells it to go back to the release before, which it still holds. Without a machine, pause and resume stop and continue the rollout for every machine. |
 | `runFeed`<br />`input: RunFeedInput!` | [`RunFeedPayload`](#runfeedpayload) | `xixo:catalog:write` |  |
+| `saveEpisode`<br />`input: SaveEpisodeInput!` | [`SaveEpisodePayload`](#saveepisodepayload) | `xixo:catalog:write` | Saves the audio of one episode to your storage. |
 | `saveFeed`<br />`input: SaveFeedInput!` | [`SaveFeedPayload`](#savefeedpayload) | `xixo:catalog:write` |  |
 | `saveOrganizer`<br />`input: SaveOrganizerInput!` | [`SaveOrganizerPayload`](#saveorganizerpayload) | `xixo:resources:command` | Sets up or changes the organizer of a folder a machine shares writable. Its prompt runs on a schedule, every hour unless interval says otherwise, and proposes moves into the folder. Only an administrator sets one up. |
 | `saveTodoList`<br />`input: SaveTodoListInput!` | [`SaveTodoListPayload`](#savetodolistpayload) | `xixo:catalog:write` | Makes a todo list for the person signed in, or renames one when given its id. |
@@ -102,6 +107,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `syncResource`<br />`input: SyncResourceInput!` | [`SyncResourcePayload`](#syncresourcepayload) | `xixo:resources:command` |  |
 | `tagFeeds`<br />`input: TagFeedsInput!` | [`TagFeedsPayload`](#tagfeedspayload) | `xixo:catalog:write` |  |
 | `undoProposal`<br />`input: UndoProposalInput!` | [`UndoProposalPayload`](#undoproposalpayload) | `xixo:resources:command` | Sends a file an approved proposal moved back to the folder it came from, within 30 days of the approval and while the file still lives in the organized folder. It starts a move run the other way. Needs xixo:resources:command and an operator of both machines. |
+| `unfollowPodcast`<br />`input: UnfollowPodcastInput!` | [`UnfollowPodcastPayload`](#unfollowpodcastpayload) | `xixo:catalog:write` | Stops following a podcast. Its saved episodes stay. A show with none is removed. |
 | `updateResource`<br />`input: UpdateResourceInput!` | [`UpdateResourcePayload`](#updateresourcepayload) | `xixo:resources:command` |  |
 
 ## Subscriptions
@@ -462,6 +468,25 @@ A well-known port that answered on a node a transport reaches. Resolves only for
 | `port` | `Int!` |  |
 | `type` | `String!` | The type of resource that reaches it. |
 
+### Episode
+
+One episode of a podcast, and how far the person signed in has listened. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `audio` | [`Reference`](#reference) | The file to play. Null until it is saved. |
+| `description` | `String` |  |
+| `error` | `String` | Why its audio could not be saved. |
+| `feedId` | `ID` | The catalog item that holds its audio. |
+| `finished` | `Boolean!` |  |
+| `id` | `ID!` |  |
+| `place` | `Float!` | How many seconds in to start again. |
+| `podcastId` | `ID!` |  |
+| `publishedAt` | `ISO8601DateTime` |  |
+| `seconds` | `Float` | How long it plays, when the feed says. |
+| `state` | `String!` | listed, saving, saved, or failed. A saved episode has its audio on your storage. |
+| `title` | `String!` |  |
+
 ### ExportFeedsPayload
 
 Autogenerated return type of ExportFeeds.
@@ -537,6 +562,15 @@ Autogenerated return type of FetchUrl.
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `run` | [`Run!`](#run) |  |
 
+### FollowPodcastPayload
+
+Autogenerated return type of FollowPodcast.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `podcast` | [`Podcast!`](#podcast) |  |
+
 ### ForgetFeedPayload
 
 Autogenerated return type of ForgetFeed.
@@ -546,6 +580,15 @@ Autogenerated return type of ForgetFeed.
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `forgotten` | `Boolean!` |  |
 | `places` | `Int!` | How many places it lived that xixo stopped pointing at. |
+
+### KeepPlacePayload
+
+Autogenerated return type of KeepPlace.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `episode` | [`Episode!`](#episode) |  |
 
 ### LinkFirstMachine
 
@@ -825,6 +868,25 @@ One thing a machine does, as xixo plans it from the machine's description. The p
 | `says` | `String!` | The line in plain words, such as "Catalog Documents and Books." |
 | `why` | `String` | Why xixo plans it so, or what keeps it from happening. |
 
+### Podcast
+
+A podcast. xixo checks each show it follows every hour, and saves the audio of new episodes to your storage. Everyone who uses this xixo shares the same shows. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `artUrl` | `String` | Its cover. |
+| `author` | `String` |  |
+| `checkedAt` | `ISO8601DateTime` | When xixo last read its feed. |
+| `description` | `String` |  |
+| `episodeCount` | `Int!` |  |
+| `episodes`<br />`saved: Boolean`<br />`offset: Int`<br />`limit: Int` | [`[Episode!]!`](#episode) | Its episodes, newest first. |
+| `error` | `String` | Why the last check failed. |
+| `following` | `Boolean!` | Whether xixo checks it for new episodes. A show you stopped following stays while it has saved episodes. |
+| `id` | `ID!` |  |
+| `latestAt` | `ISO8601DateTime` | When its newest episode came out. |
+| `title` | `String!` |  |
+| `website` | `String` |  |
+
 ### Problem
 
 Something that went wrong inside xixo: an error it caught, or a check that found work standing still. xixo opens and closes problems itself. Resolves only for a token carrying `xixo:settings:read`.
@@ -1050,6 +1112,15 @@ Autogenerated return type of RunProgressed.
 | Field | Type |
 | --- | --- |
 | `run` | [`Run!`](#run) |
+
+### SaveEpisodePayload
+
+Autogenerated return type of SaveEpisode.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `episode` | [`Episode!`](#episode) |  |
 
 ### SaveFeedPayload
 
@@ -1401,6 +1472,15 @@ Autogenerated return type of UndoProposal.
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `proposal` | [`Proposal!`](#proposal) |  |
 
+### UnfollowPodcastPayload
+
+Autogenerated return type of UnfollowPodcast.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `podcast` | [`Podcast`](#podcast) | Null when the show had no saved episodes. |
+
 ### UpdateCheck
 
 What xixo tried for real once a new build had run for five minutes: the database, search, the job queue, a test file read by Hub's xixo link, the default storage, and the default model server. Resolves only for a token carrying `xixo:settings:read`.
@@ -1664,6 +1744,16 @@ Autogenerated input type of FetchUrl
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `url` | `String!` |  |
 
+### FollowPodcastInput
+
+Autogenerated input type of FollowPodcast
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `address` | `String` | The address of its feed, its website, or its page on Apple Podcasts. |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID` | A show you stopped following, to follow it again. |
+
 ### ForgetFeedInput
 
 Autogenerated input type of ForgetFeed
@@ -1672,6 +1762,17 @@ Autogenerated input type of ForgetFeed
 | --- | --- | --- |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `id` | `ID!` |  |
+
+### KeepPlaceInput
+
+Autogenerated input type of KeepPlace
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `episodeId` | `ID!` |  |
+| `finished` | `Boolean` |  |
+| `seconds` | `Float!` |  |
 
 ### MoveFilesInput
 
@@ -1759,6 +1860,15 @@ Autogenerated input type of RequestMachineUpdate
 ### RunFeedInput
 
 Autogenerated input type of RunFeed
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
+
+### SaveEpisodeInput
+
+Autogenerated input type of SaveEpisode
 
 | Argument | Type | Description |
 | --- | --- | --- |
@@ -1972,6 +2082,15 @@ Autogenerated input type of TagFeeds
 ### UndoProposalInput
 
 Autogenerated input type of UndoProposal
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
+
+### UnfollowPodcastInput
+
+Autogenerated input type of UnfollowPodcast
 
 | Argument | Type | Description |
 | --- | --- | --- |

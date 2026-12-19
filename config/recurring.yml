@@ -44,6 +44,10 @@ shared: &shared
     class: FileTracksJob
     queue: sync
     schedule: every 10 minutes
+  check_podcasts:
+    class: CheckPodcastsJob
+    queue: sync
+    schedule: every 5 minutes
   look_up_albums:
     class: LookUpAlbumsJob
     queue: sync

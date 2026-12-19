@@ -23,9 +23,9 @@ class CastController < ActionController::Base
       end
     end
 
-    def draw(detail)
+    def draw(cover)
       response.headers["X-Content-Type-Options"] = "nosniff"
       response.headers["Content-Security-Policy"] = Serving::SANDBOX
-      send_data detail.cover, type: detail.cover_type, disposition: "inline"
+      send_data cover.body, type: cover.type, disposition: "inline"
     end
 end
