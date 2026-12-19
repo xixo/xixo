@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.1](https://github.com/xixo/xixo/compare/server-v0.34.0...server-v0.34.1) (2026-12-19)
+
+
+### Fixes
+
+* **ios:** the player reaches the bottom of the screen on pages without the bottom bar ([9900a91](https://github.com/xixo/xixo/commit/9900a91ae1a8a6ae8432979763278f3210765470))
+
 ## [0.34.0](https://github.com/xixo/xixo/compare/server-v0.33.0...server-v0.34.0) (2026-12-19)
 
 
