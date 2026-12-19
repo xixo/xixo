@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.1](https://github.com/xixo/xixo/compare/server-v0.30.0...server-v0.30.1) (2026-12-19)
+
+
+### Fixes
+
+* **server:** premailer and Trix move to the versions that close four security advisories ([ee630a3](https://github.com/xixo/xixo/commit/ee630a3cb000cc50299688000e7de482478b658b))
+
 ## [0.30.0](https://github.com/xixo/xixo/compare/server-v0.29.0...server-v0.30.0) (2026-12-19)
 
 
