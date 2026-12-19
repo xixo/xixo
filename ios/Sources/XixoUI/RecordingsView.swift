@@ -17,7 +17,7 @@ struct RecordingsView: View {
                 Section {
                     ForEach(day.rows) { row in
                         NavigationLink {
-                            RecordingView(id: row.id, connection: connection)
+                            RecordingView(id: row.id, connection: connection).playerBar()
                         } label: {
                             RecordingCell(row: row)
                         }

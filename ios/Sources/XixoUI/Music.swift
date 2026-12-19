@@ -37,14 +37,14 @@ final class Music {
     }
 
     private(set) var track: Track?
-    private(set) var queue: [Track] = []
-    private(set) var index = 0
+    private(set) var lined = PlayQueue<Track>()
     private(set) var time = 0.0
     private(set) var duration = 0.0
     private(set) var playing = false
     private(set) var loading = false
     private(set) var failure: String?
     private(set) var artwork: Data?
+    private(set) var tone: Tone?
 
     private var player: AVPlayer?
     private var timeObserver: Any?
@@ -55,43 +55,66 @@ final class Music {
     private var ended: Task<Void, Never>?
     private var commandsReady = false
     private var connection: Connection?
+    private var turn = 0
 
-    var hasNext: Bool { index + 1 < queue.count }
-    var hasPrevious: Bool { index > 0 }
+    var queue: [Track] { lined.items }
+    var index: Int { lined.index }
+    var hasNext: Bool { lined.next != nil }
+    var hasPrevious: Bool { lined.previous != nil }
+    var listed: Bool { lined.source.count > 1 }
+    var shuffled: Bool { lined.shuffled }
+    var repeats: PlayQueue<Track>.Repeats { lined.repeats }
+
+    func holds(_ tracks: [Track]) -> Bool { !tracks.isEmpty && lined.source == tracks }
+
+    func shuffle() {
+        lined.shuffle(!lined.shuffled)
+        publish()
+    }
+
+    func repeatNext() {
+        lined.repeats = lined.repeats.after
+        publish()
+    }
+
+    func jump(to place: Int) {
+        Task { await start(place) }
+    }
 
     func play(_ media: Media, title: String, thumbnail: String?, connection: Connection) async {
         await play([Track(media: media, title: title, thumbnail: thumbnail)], at: 0, connection: connection)
     }
 
-    func play(_ tracks: [Track], at place: Int, connection: Connection) async {
-        guard tracks.indices.contains(place) else { return }
-        if queue == tracks, index == place, player != nil {
+    func play(_ tracks: [Track], at place: Int?, connection: Connection) async {
+        guard !tracks.isEmpty, place.map(tracks.indices.contains) ?? true else { return }
+        if holds(tracks), player != nil, failure == nil, place.map({ tracks[$0] == track }) ?? true {
             resume()
             return
         }
         stop()
-        queue = tracks
+        lined.load(tracks, at: place)
         self.connection = connection
-        await start(place)
+        await start(lined.index)
     }
 
     func next() {
-        guard hasNext else { return }
-        Task { await start(index + 1) }
+        guard let place = lined.next else { return }
+        jump(to: place)
     }
 
     func previous() {
-        if time > 3 || !hasPrevious {
+        guard time <= 3, let place = lined.previous else {
             seek(to: 0)
             return
         }
-        Task { await start(index - 1) }
+        jump(to: place)
     }
 
     private func start(_ place: Int, from resumed: Double = 0) async {
         guard queue.indices.contains(place), let connection else { return }
         unload()
-        index = place
+        lined.move(to: place)
+        let mine = turn
         let chosen = queue[place]
         let media = chosen.media
         let thumbnail = chosen.thumbnail
@@ -102,7 +125,7 @@ final class Music {
 
         do {
             let token = try await connection.bearer()
-            guard index == place, track == chosen, player == nil else { return }
+            guard turn == mine else { return }
             listening()
             let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
                                    options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
@@ -118,6 +141,10 @@ final class Music {
                     guard let self, self.player === made else { return }
                     self.artwork = found
                     self.publish()
+                    if let found {
+                        let tone = await Task.detached { Tone(found) }.value
+                        if self.player === made { self.tone = tone }
+                    }
                 }
             }
 
@@ -136,6 +163,7 @@ final class Music {
             if resumed > 0 { seek(to: resumed) }
             publish()
         } catch {
+            guard turn == mine else { return }
             loading = false
             failure = error.localizedDescription
         }
@@ -184,6 +212,7 @@ final class Music {
     }
 
     private func unload() {
+        turn += 1
         player?.pause()
         if let timeObserver { player?.removeTimeObserver(timeObserver) }
         timeObserver = nil
@@ -200,13 +229,13 @@ final class Music {
         loading = false
         failure = nil
         artwork = nil
+        tone = nil
     }
 
     func stop() {
         unload()
         track = nil
-        queue = []
-        index = 0
+        lined.load([])
         connection = nil
         #if os(iOS)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -241,6 +270,13 @@ final class Music {
     }
 
     private func finished() {
+        if lined.repeats == .one {
+            player?.seek(to: .zero)
+            time = 0
+            player?.play()
+            publish()
+            return
+        }
         if hasNext {
             next()
             return
@@ -279,7 +315,6 @@ final class Music {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
 
         let center = MPRemoteCommandCenter.shared()
-        let listed = queue.count > 1
         center.nextTrackCommand.isEnabled = listed && hasNext
         center.previousTrackCommand.isEnabled = listed
         center.skipBackwardCommand.isEnabled = !listed
@@ -329,213 +364,4 @@ final class Music {
         }
         #endif
     }
-}
-
-struct MiniPlayer: View {
-    let music: Music
-    let open: () -> Void
-
-    var body: some View {
-        if let track = music.track {
-            HStack(spacing: 12) {
-                Button(action: open) {
-                    HStack(spacing: 12) {
-                        Cover(data: music.artwork, size: 40)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(track.title)
-                                .font(.subheadline.weight(.medium))
-                                .lineLimit(1)
-                            if let artist = track.artist, music.failure == nil {
-                                Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            if let failure = music.failure {
-                                Text(failure).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            } else if music.duration > 0 {
-                                ProgressView(value: min(music.time, music.duration), total: music.duration)
-                                    .tint(.primary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Now playing, \(track.title)")
-                .accessibilityHint("Opens the player")
-
-                if music.loading {
-                    ProgressView().frame(width: 36, height: 36)
-                } else {
-                    Button { music.toggle() } label: {
-                        Image(systemName: music.playing ? "pause.fill" : "play.fill")
-                            .font(.title3)
-                            .frame(width: 36, height: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(music.playing ? "Pause" : "Play")
-                }
-
-                Button { music.stop() } label: {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 32, height: 36)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Stop")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .padding(.horizontal, 12)
-            .padding(.bottom, 4)
-        }
-    }
-}
-
-struct NowPlaying: View {
-    let music: Music
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var scrubbing: Double?
-
-    var body: some View {
-        VStack(spacing: 28) {
-            Capsule().fill(.quaternary).frame(width: 36, height: 5).padding(.top, 8)
-
-            Spacer(minLength: 0)
-
-            Cover(data: music.artwork, size: 280)
-
-            if let track = music.track {
-                Text(track.title)
-                    .font(.title3.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .padding(.horizontal, 24)
-                if let by = [track.artist, track.album].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
-                    Text(by)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .padding(.horizontal, 24)
-                        .padding(.top, -20)
-                }
-            }
-
-            if let failure = music.failure {
-                Text(failure).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
-            }
-
-            VStack(spacing: 6) {
-                Slider(value: Binding(get: { scrubbing ?? music.time },
-                                      set: { scrubbing = $0 }),
-                       in: 0...max(music.duration, 1)) { editing in
-                    if !editing, let scrubbing {
-                        music.seek(to: scrubbing)
-                        self.scrubbing = nil
-                    }
-                }
-                .tint(.primary)
-                HStack {
-                    Text(Self.clock(scrubbing ?? music.time))
-                    Spacer()
-                    Text("-" + Self.clock(max(0, music.duration - (scrubbing ?? music.time))))
-                }
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 28)
-            .disabled(music.duration == 0)
-
-            HStack(spacing: 48) {
-                if music.queue.count > 1 {
-                    Button { music.previous() } label: {
-                        Image(systemName: "backward.fill").font(.title)
-                    }
-                    .accessibilityLabel("Previous track")
-                } else {
-                    Button { music.skip(-15) } label: {
-                        Image(systemName: "gobackward.15").font(.title)
-                    }
-                    .accessibilityLabel("Back 15 seconds")
-                }
-                Button { music.toggle() } label: {
-                    Image(systemName: music.playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 44))
-                        .frame(width: 64, height: 64)
-                }
-                .accessibilityLabel(music.playing ? "Pause" : "Play")
-                if music.queue.count > 1 {
-                    Button { music.next() } label: {
-                        Image(systemName: "forward.fill").font(.title)
-                    }
-                    .disabled(!music.hasNext)
-                    .opacity(music.hasNext ? 1 : 0.3)
-                    .accessibilityLabel("Next track")
-                } else {
-                    Button { music.skip(30) } label: {
-                        Image(systemName: "goforward.30").font(.title)
-                    }
-                    .accessibilityLabel("Forward 30 seconds")
-                }
-            }
-            .buttonStyle(.plain)
-
-            #if os(iOS)
-            RouteButton().frame(width: 44, height: 44)
-            #endif
-
-            Spacer(minLength: 0)
-        }
-        .padding(.bottom, 24)
-        .onChange(of: music.track == nil) { _, gone in if gone { dismiss() } }
-    }
-
-    static func clock(_ seconds: Double) -> String {
-        let total = Int(seconds.isFinite ? seconds : 0)
-        let hours = total / 3600, minutes = (total % 3600) / 60, rest = total % 60
-        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
-    }
-}
-
-struct Cover: View {
-    let data: Data?
-    let size: CGFloat
-
-    var body: some View {
-        Group {
-            if let data, let image = Image(data: data) {
-                image.resizable().scaledToFill()
-            } else {
-                ZStack {
-                    Rectangle().fill(.quaternary)
-                    Image(systemName: "waveform")
-                        .font(.system(size: size * 0.4, weight: .light))
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size > 100 ? 16 : 8, style: .continuous))
-        .accessibilityHidden(true)
-    }
-}
-
-#if os(iOS)
-private struct RouteButton: UIViewRepresentable {
-    func makeUIView(context: Context) -> AVRoutePickerView {
-        let view = AVRoutePickerView()
-        view.tintColor = .label
-        view.activeTintColor = .label
-        return view
-    }
-
-    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
-}
-#endif
-
-private extension String {
-    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

@@ -112,7 +112,7 @@ struct FeedView: View {
             } cancel: { renaming = false }
         }
         .navigationDestination(item: $openedTag) { tag in
-            FeedView(id: tag, connection: connection)
+            FeedView(id: tag, connection: connection).playerBar()
         }
         .task(id: id) { await load() }
         .quickLookPreview($previewing)
@@ -474,13 +474,13 @@ struct Editor: View {
 extension View {
     func feedDestinations(connection: Connection) -> some View {
         navigationDestination(for: String.self) { id in
-            FeedView(id: id, connection: connection)
+            FeedView(id: id, connection: connection).playerBar()
         }
         .navigationDestination(for: Album.self) { album in
-            AlbumView(album: album, connection: connection)
+            AlbumView(album: album, connection: connection).playerBar()
         }
         .navigationDestination(for: ConnectedRoute.self) { route in
-            ConnectedView(route: route, connection: connection)
+            ConnectedView(route: route, connection: connection).playerBar()
         }
     }
 }

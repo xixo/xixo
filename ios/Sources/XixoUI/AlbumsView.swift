@@ -29,7 +29,6 @@ struct AlbumsView: View {
                     heading("Songs")
                     ForEach(songs) { song in
                         found(song)
-                        Divider().padding(.leading, 16)
                     }
                     if !shown.isEmpty { heading("Albums").padding(.top, 12) }
                 }
@@ -65,6 +64,8 @@ struct AlbumsView: View {
             Task { await listen(to: song) }
         } label: {
             HStack(spacing: 12) {
+                AlbumCover(path: song.feed.thumbnailUrl, connection: connection, corner: 4, glyph: 18)
+                    .frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(song.title)
                         .fontWeight(music.track?.id == track?.id && track != nil ? .semibold : .regular)
@@ -75,12 +76,9 @@ struct AlbumsView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text(Song.clock(song.seconds))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -133,6 +131,8 @@ struct AlbumsView: View {
 struct AlbumCover: View {
     let path: String?
     let connection: Connection
+    var corner: CGFloat = 6
+    var glyph: CGFloat = 40
 
     @State private var image: Image?
 
@@ -146,14 +146,14 @@ struct AlbumCover: View {
                     ZStack {
                         Rectangle().fill(.quaternary)
                         Image(systemName: "music.note")
-                            .font(.system(size: 40, weight: .light))
+                            .font(.system(size: glyph, weight: .light))
                             .foregroundStyle(.secondary)
                     }
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
             .contentShape(Rectangle())
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.quaternary, lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.quaternary, lineWidth: 0.5))
             .task(id: path) { image = await Remote.image(path, connection) }
             .accessibilityHidden(true)
     }
@@ -166,59 +166,118 @@ struct AlbumView: View {
     @State private var songs: [Song] = []
     @State private var failure: String?
     @State private var loaded = false
+    @State private var tone: Tone?
+    @State private var passed = false
     private let music = Music.shared
 
     private var tracks: [Music.Track] { songs.compactMap { Music.Track($0, art: album.artUrl) } }
-    private var discs: Bool { Set(songs.map { $0.disc ?? 1 }).count > 1 }
+    private var discs: [Int] { Set(songs.map { $0.disc ?? 1 }).sorted() }
+    private var here: Bool { music.holds(tracks) }
+
+    private var length: String {
+        let minutes = Int((songs.compactMap(\.seconds).reduce(0, +) / 60).rounded())
+        let count = songs.count == 1 ? "1 song" : "\(songs.count) songs"
+        guard minutes > 0 else { return count }
+        return count + " · " + (minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(minutes) min")
+    }
 
     var body: some View {
-        List {
-            Section {
-                VStack(spacing: 12) {
-                    AlbumCover(path: album.art, connection: connection)
-                        .frame(maxWidth: 240)
-                    Text(album.title)
-                        .font(.title3.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                    if !album.byline.isEmpty {
-                        Text(album.byline)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    Button {
-                        Task { await music.play(tracks, at: 0, connection: connection) }
-                    } label: {
-                        Label("Play", systemImage: "play.fill")
-                            .font(.headline)
-                            .frame(maxWidth: 200)
-                            .padding(.vertical, 10)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.primary)
-                    .disabled(tracks.isEmpty)
-                }
-                .frame(maxWidth: .infinity)
-                .listRowSeparator(.hidden)
-            }
-
-            Section {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                header
                 ForEach(songs) { song in
+                    if discs.count > 1, songs.first(where: { ($0.disc ?? 1) == (song.disc ?? 1) })?.id == song.id {
+                        Text("Disc \(song.disc ?? 1)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 16)
+                            .padding(.bottom, 6)
+                    }
                     row(song)
                 }
-            } footer: {
                 if let failure {
-                    Text(failure)
+                    note(failure)
                 } else if loaded, songs.isEmpty {
-                    Text("This album has no tracks you can play.")
+                    note("This album has no tracks you can play.")
+                } else if !loaded {
+                    ProgressView().frame(maxWidth: .infinity).padding(32)
                 }
             }
+            .padding(.bottom, 24)
         }
-        .listStyle(.plain)
-        .navigationTitle(album.title)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 300 } action: { _, now in
+            withAnimation(.easeInOut(duration: 0.15)) { passed = now }
+        }
+        .navigationTitle(passed ? album.title : "")
         .inlineTitle()
-        .overlay { if !loaded { ProgressView() } }
         .task { await load() }
+        .task {
+            guard let art = album.art, let data = try? await Images.shared.data(at: art, from: connection) else { return }
+            let found = await Task.detached { Tone(data) }.value
+            withAnimation(.easeOut(duration: 0.3)) { tone = found }
+        }
         .refreshable { await load() }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            AlbumCover(path: album.art, connection: connection, glyph: 64)
+                .frame(width: 240, height: 240)
+                .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+                .padding(.bottom, 20)
+
+            Text(album.title).font(.title2.bold())
+            if let artist = album.artist {
+                Text(artist).font(.subheadline.weight(.semibold)).padding(.top, 6)
+            }
+            Text(["Album", album.year.map(String.init)].compactMap { $0 }.joined(separator: " · "))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+
+            HStack(spacing: 12) {
+                Text(songs.isEmpty ? " " : length)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                ToggleGlyph(symbol: "shuffle", on: music.shuffled, label: "Shuffle") { music.shuffle() }
+                PlayButton(playing: here && music.playing, loading: here && music.loading, size: 54, glyph: Self.paper) {
+                    if here, music.failure == nil {
+                        music.toggle()
+                    } else {
+                        Task { await music.play(tracks, at: nil, connection: connection) }
+                    }
+                }
+                .disabled(tracks.isEmpty)
+                .opacity(tracks.isEmpty ? 0.4 : 1)
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+        }
+        .padding(.horizontal, 16)
+        .background {
+            if let tone {
+                LinearGradient(colors: [Color(tone).opacity(0.6), Color(tone).opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .overlay(alignment: .top) {
+                        Color(tone).opacity(0.6).frame(height: 800).offset(y: -800)
+                    }
+            }
+        }
+    }
+
+    private static var paper: Color {
+        #if os(iOS)
+        Color(uiColor: .systemBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
+    }
+
+    private func note(_ said: String) -> some View {
+        Text(said).font(.footnote).foregroundStyle(.secondary).padding(16)
     }
 
     private func row(_ song: Song) -> some View {
@@ -230,41 +289,28 @@ struct AlbumView: View {
             Task { await music.play(tracks, at: place, connection: connection) }
         } label: {
             HStack(spacing: 12) {
-                Group {
-                    if on {
-                        Image(systemName: music.playing ? "speaker.wave.2.fill" : "speaker.fill")
-                    } else {
-                        Text(place(of: song))
-                    }
-                }
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 34, alignment: .trailing)
-
                 VStack(alignment: .leading, spacing: 2) {
                     Text(song.title)
-                        .fontWeight(on ? .semibold : .regular)
+                        .fontWeight(on ? .bold : .regular)
                         .lineLimit(1)
-                    if let artist = song.artist, artist != album.artist {
-                        Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if let artist = song.artist ?? album.artist {
+                        Text(artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
-                Text(Song.clock(song.seconds))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                if on {
+                    Image(systemName: "waveform")
+                        .symbolEffect(.variableColor.iterative, isActive: music.playing)
+                        .accessibilityLabel(music.playing ? "Playing" : "Paused")
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(track == nil)
         .opacity(track == nil ? 0.4 : 1)
-    }
-
-    private func place(of song: Song) -> String {
-        guard let number = song.number else { return "" }
-
-        return discs ? "\(song.disc ?? 1)-\(number)" : "\(number)"
     }
 
     private func load() async {

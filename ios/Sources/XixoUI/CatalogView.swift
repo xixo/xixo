@@ -59,6 +59,7 @@ struct CatalogView: View {
                 }
             }
             .opacity(loading && !query.isEmpty && !showsMusic ? 0.4 : 1)
+            .playerBar()
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
@@ -81,10 +82,10 @@ struct CatalogView: View {
             .plainTyping()
             .feedDestinations(connection: connection)
             .navigationDestination(item: $opened) { id in
-                FeedView(id: id, connection: connection)
+                FeedView(id: id, connection: connection).playerBar()
             }
             .navigationDestination(isPresented: $showingRecordings) {
-                RecordingsView(connection: connection)
+                RecordingsView(connection: connection).playerBar()
             }
             .onChange(of: store.pending, initial: true) { _, route in
                 if case .item(let id) = route, store.take(route!) { opened = id }

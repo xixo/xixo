@@ -31,9 +31,7 @@ public struct XixoRoot: View {
     let store: Store
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var nowPlaying = false
     private let lock = AppLock.shared
-    private let music = Music.shared
 
     public init(store: Store) {
         self.store = store
@@ -57,13 +55,6 @@ public struct XixoRoot: View {
             case .signedIn(let connection):
                 CatalogView(connection: connection)
                     .id(ObjectIdentifier(connection))
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        MiniPlayer(music: music) { nowPlaying = true }
-                    }
-                    .sheet(isPresented: $nowPlaying) {
-                        NowPlaying(music: music)
-                            .presentationDragIndicator(.hidden)
-                    }
             }
         }
         #if !os(iOS)

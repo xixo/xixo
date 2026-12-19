@@ -1,0 +1,460 @@
+import SwiftUI
+import XixoKit
+#if os(iOS)
+import AVKit
+#endif
+
+extension Color {
+    init(_ tone: Tone?) {
+        self = tone.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } ?? Color(white: 0.22)
+    }
+}
+
+struct PlayButton: View {
+    let playing: Bool
+    var loading = false
+    var size: CGFloat = 56
+    var circle: Color = .primary
+    var glyph: Color = .white
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(circle)
+                .frame(width: size, height: size)
+                .overlay {
+                    if loading {
+                        ProgressView().tint(glyph)
+                    } else {
+                        Image(systemName: playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: size * 0.4))
+                            .foregroundStyle(glyph)
+                            .offset(x: playing ? 0 : size * 0.035)
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(playing ? "Pause" : "Play")
+    }
+}
+
+struct ToggleGlyph: View {
+    let symbol: String
+    let on: Bool
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .semibold))
+                .opacity(on ? 1 : 0.55)
+                .frame(width: 44, height: 44)
+                .overlay(alignment: .bottom) {
+                    if on { Circle().frame(width: 4, height: 4).padding(.bottom, 3) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+struct MiniPlayer: View {
+    let music: Music
+    let open: () -> Void
+
+    @State private var pulled: CGFloat = 0
+
+    var body: some View {
+        if let track = music.track {
+            HStack(spacing: 10) {
+                Button(action: open) {
+                    HStack(spacing: 10) {
+                        Cover(data: music.artwork, size: 42, corner: 5)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(track.title)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            if let line = music.failure ?? track.artist {
+                                Text(line)
+                                    .font(.footnote)
+                                    .opacity(0.75)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Now playing, \(track.title)")
+                .accessibilityHint("Opens the player")
+                .accessibilityAction(named: "Stop") { music.stop() }
+
+                #if os(iOS)
+                RouteButton().frame(width: 36, height: 44)
+                #endif
+
+                Button { music.toggle() } label: {
+                    Group {
+                        if music.loading {
+                            ProgressView().tint(.white)
+                        } else {
+                            Image(systemName: music.playing ? "pause.fill" : "play.fill")
+                                .font(.system(size: 22))
+                        }
+                    }
+                    .frame(width: 40, height: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(music.playing ? "Pause" : "Play")
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 8)
+            .padding(.trailing, 6)
+            .frame(height: 58)
+            .background(Color(music.tone))
+            .overlay(alignment: .bottom) {
+                Progress(share: music.duration > 0 ? music.time / music.duration : 0, height: 2)
+                    .padding(.horizontal, 8)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .offset(y: pulled)
+            .opacity(1 - min(pulled / 80, 0.8))
+            .padding(.horizontal, 8)
+            .padding(.bottom, 6)
+            .animation(.easeInOut(duration: 0.3), value: music.tone)
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 16)
+                    .onChanged { pulled = abs($0.translation.height) > abs($0.translation.width) ? max(0, $0.translation.height) : 0 }
+                    .onEnded { drag in
+                        let across = drag.translation.width, down = drag.translation.height
+                        if abs(across) > abs(down), abs(across) > 60, music.listed {
+                            across < 0 ? music.next() : music.previous()
+                        } else if down > 40 {
+                            music.stop()
+                        } else if down < -30 {
+                            open()
+                        }
+                        withAnimation(.snappy) { pulled = 0 }
+                    }
+            )
+        }
+    }
+}
+
+private struct PlayerBar: ViewModifier {
+    @State private var open = false
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                MiniPlayer(music: Music.shared) { open = true }
+            }
+            .sheet(isPresented: $open) {
+                NowPlaying(music: Music.shared)
+                    .presentationDragIndicator(.hidden)
+            }
+    }
+}
+
+extension View {
+    func playerBar() -> some View { modifier(PlayerBar()) }
+}
+
+struct Progress: View {
+    let share: Double
+    var height: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { space in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.3))
+                Capsule().fill(.white).frame(width: space.size.width * min(max(share, 0), 1))
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+struct Scrubber: View {
+    let music: Music
+
+    @State private var held: Double?
+
+    private var length: Double { max(music.duration, 1) }
+    private var now: Double { held ?? music.time }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            GeometryReader { space in
+                let share = min(max(now / length, 0), 1)
+                Progress(share: share)
+                    .frame(maxHeight: .infinity)
+                    .overlay(alignment: .leading) {
+                        Circle()
+                            .fill(.white)
+                            .frame(width: held == nil ? 12 : 18)
+                            .offset(x: space.size.width * share - (held == nil ? 6 : 9))
+                    }
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { held = min(max($0.location.x / space.size.width, 0), 1) * length }
+                            .onEnded { _ in
+                                if let held { music.seek(to: held) }
+                                held = nil
+                            }
+                    )
+            }
+            .frame(height: 28)
+            HStack {
+                Text(Self.clock(now))
+                Spacer()
+                Text(Self.clock(music.duration))
+            }
+            .font(.caption.monospacedDigit())
+            .opacity(0.7)
+        }
+        .disabled(music.duration == 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Position")
+        .accessibilityValue("\(Self.clock(now)) of \(Self.clock(music.duration))")
+        .accessibilityAdjustableAction { music.skip($0 == .increment ? 15 : -15) }
+    }
+
+    static func clock(_ seconds: Double) -> String {
+        let total = Int(seconds.isFinite ? seconds : 0)
+        let hours = total / 3600, minutes = (total % 3600) / 60, rest = total % 60
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
+    }
+}
+
+struct NowPlaying: View {
+    let music: Music
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var showingQueue = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            top
+
+            Spacer(minLength: 16)
+
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    GeometryReader { space in Cover(data: music.artwork, size: space.size.width, corner: 8) }
+                }
+                .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
+                .layoutPriority(1)
+
+            Spacer(minLength: 16)
+
+            if let track = music.track {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(track.title).font(.title2.bold()).lineLimit(2)
+                    if let line = music.failure ?? track.artist {
+                        Text(line).opacity(0.75).lineLimit(2)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Scrubber(music: music).padding(.top, 14)
+
+            controls.padding(.top, 8).padding(.horizontal, -10)
+
+            bottom.padding(.top, 14).padding(.horizontal, -10)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+        .foregroundStyle(.white)
+        .background {
+            ZStack {
+                Color(white: 0.07)
+                LinearGradient(colors: [Color(music.tone), Color(music.tone).opacity(0.25)], startPoint: .top, endPoint: .bottom)
+            }
+            .ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.3), value: music.tone)
+        }
+        .environment(\.colorScheme, .dark)
+        .sheet(isPresented: $showingQueue) { QueueView(music: music) }
+        .onChange(of: music.track == nil) { _, gone in if gone { dismiss() } }
+    }
+
+    private var top: some View {
+        HStack {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(width: 44, height: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Close")
+
+            Spacer()
+            if let album = music.track?.album {
+                Text(album).font(.footnote.weight(.semibold)).lineLimit(1)
+            }
+            Spacer()
+
+            Menu {
+                Button("Stop playing", systemImage: "stop.fill") { music.stop() }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(width: 44, height: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("More")
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var controls: some View {
+        HStack {
+            if music.listed {
+                ToggleGlyph(symbol: "shuffle", on: music.shuffled, label: "Shuffle") { music.shuffle() }
+                Spacer()
+                glyph("backward.end.fill", "Previous track") { music.previous() }
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+                Spacer()
+                glyph("gobackward.15", "Back 15 seconds") { music.skip(-15) }
+            }
+            Spacer()
+            PlayButton(playing: music.playing, loading: music.loading, size: 66, circle: .white, glyph: .black) { music.toggle() }
+            Spacer()
+            if music.listed {
+                glyph("forward.end.fill", "Next track") { music.next() }
+                    .disabled(!music.hasNext)
+                    .opacity(music.hasNext ? 1 : 0.3)
+            } else {
+                glyph("goforward.30", "Forward 30 seconds") { music.skip(30) }
+            }
+            Spacer()
+            ToggleGlyph(symbol: music.repeats == .one ? "repeat.1" : "repeat", on: music.repeats != .off, label: repeatLabel) {
+                music.repeatNext()
+            }
+        }
+    }
+
+    private var repeatLabel: String {
+        switch music.repeats {
+        case .off: "Repeat, off"
+        case .all: "Repeat, all"
+        case .one: "Repeat, one track"
+        }
+    }
+
+    private var bottom: some View {
+        HStack {
+            #if os(iOS)
+            RouteButton().frame(width: 44, height: 44)
+            #endif
+            Spacer()
+            if music.listed {
+                glyph("list.bullet", "Queue", size: 20) { showingQueue = true }
+            }
+        }
+        .frame(height: 44)
+    }
+
+    private func glyph(_ symbol: String, _ label: String, size: CGFloat = 28, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+struct QueueView: View {
+    let music: Music
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let track = music.track {
+                    Section("Now playing") { row(track) }
+                }
+                let coming = Array(music.queue.enumerated().dropFirst(music.index + 1))
+                if !coming.isEmpty {
+                    Section("Next") {
+                        ForEach(coming, id: \.offset) { place, track in
+                            Button { music.jump(to: place) } label: { row(track).contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle("Queue")
+            .inlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+
+    private func row(_ track: Music.Track) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(track.title).lineLimit(1)
+            if let artist = track.artist {
+                Text(artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct Cover: View {
+    let data: Data?
+    let size: CGFloat
+    var corner: CGFloat = 8
+
+    var body: some View {
+        Group {
+            if let data, let image = Image(data: data) {
+                image.resizable().scaledToFill().allowsHitTesting(false)
+            } else {
+                ZStack {
+                    Rectangle().fill(Color(white: 0.3))
+                    Image(systemName: "music.note")
+                        .font(.system(size: size * 0.4, weight: .light))
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+#if os(iOS)
+struct RouteButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.tintColor = .white
+        view.activeTintColor = .white
+        return view
+    }
+
+    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
+}
+#endif
