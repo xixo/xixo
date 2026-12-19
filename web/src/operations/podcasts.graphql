@@ -1,0 +1,84 @@
+fragment PodcastCard on Podcast {
+  id
+  title
+  author
+  artUrl
+  following
+  latestAt
+  episodeCount
+}
+
+fragment EpisodeFields on Episode {
+  id
+  podcastId
+  title
+  description
+  publishedAt
+  seconds
+  state
+  error
+  feedId
+  place
+  finished
+  audio {
+    id
+    contentUrl
+  }
+}
+
+query Podcasts {
+  podcasts {
+    ...PodcastCard
+  }
+}
+
+query Podcast($id: ID!, $saved: Boolean, $limit: Int) {
+  podcast(id: $id) {
+    ...PodcastCard
+    description
+    website
+    error
+    checkedAt
+    episodes(saved: $saved, limit: $limit) {
+      ...EpisodeFields
+    }
+  }
+}
+
+mutation FollowPodcast($address: String, $id: ID) {
+  followPodcast(input: { address: $address, id: $id }) {
+    podcast {
+      ...PodcastCard
+    }
+  }
+}
+
+mutation UnfollowPodcast($id: ID!) {
+  unfollowPodcast(input: { id: $id }) {
+    podcast {
+      id
+      following
+    }
+  }
+}
+
+mutation SaveEpisode($id: ID!) {
+  saveEpisode(input: { id: $id }) {
+    episode {
+      id
+      state
+    }
+  }
+}
+
+mutation KeepPlace($episodeId: ID!, $seconds: Float!, $finished: Boolean) {
+  keepPlace(
+    input: { episodeId: $episodeId, seconds: $seconds, finished: $finished }
+  ) {
+    episode {
+      id
+      place
+      finished
+    }
+  }
+}

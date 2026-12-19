@@ -1,4 +1,9 @@
-import { IconListCheck, IconMusic, IconPhoto } from '@tabler/icons-react'
+import {
+  IconListCheck,
+  IconMicrophone,
+  IconMusic,
+  IconPhoto,
+} from '@tabler/icons-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
@@ -8,8 +13,10 @@ export function Front() {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
 
-  if (pathname === '/music') return <Tiles on="music" />
-  if (pathname.startsWith('/music/')) return <Tiles on="music" inside />
+  for (const on of ['music', 'podcasts'] as const) {
+    if (pathname === `/${on}`) return <Tiles on={on} />
+    if (pathname.startsWith(`/${on}/`)) return <Tiles on={on} inside />
+  }
   if (pathname !== '/') return null
   if (params.get('q')?.trim() || typeFrom(params.get('type'))) return null
 
@@ -20,7 +27,7 @@ function Tiles({
   on,
   inside = false,
 }: {
-  on?: 'music' | 'photos'
+  on?: 'music' | 'podcasts' | 'photos'
   inside?: boolean
 }) {
   const { data } = useQuery(FrontCountsDocument, { types: KEPT })
@@ -43,6 +50,14 @@ function Tiles({
       Icon: IconMusic,
       count: data?.albums.length,
       shown: on === 'music' || (data?.albums.length ?? 0) > 0,
+    },
+    {
+      key: 'podcasts',
+      to: on === 'podcasts' && !inside ? '/' : '/podcasts',
+      name: 'Podcasts',
+      Icon: IconMicrophone,
+      count: data?.podcasts.length,
+      shown: true,
     },
     {
       key: 'photos',

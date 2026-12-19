@@ -146,6 +146,7 @@ describe('the player', () => {
       Album: () => ({ album: { ...album, tracks: held } }),
       Songs: () => ({ tracks: [held[1]] }),
       FrontCounts: () => ({
+        podcasts: [],
         todoLists: [{ id: '1', openCount: 4 }],
         albums: [{ key: 'kob' }],
         sliceCounts: { kind: [{ key: 'image', count: 12 }] },
@@ -245,6 +246,7 @@ describe('the front tiles', () => {
   test('go straight to what they name, and leave out what is empty', async () => {
     const { client } = fakeClient({
       FrontCounts: () => ({
+        podcasts: [],
         todoLists: [
           { id: '1', openCount: 4 },
           { id: '2', openCount: 3 },
@@ -267,6 +269,7 @@ describe('the front tiles', () => {
   test('stay in place on the music pages, with Music on', async () => {
     const counts = {
       FrontCounts: () => ({
+        podcasts: [],
         todoLists: [],
         albums: [{ key: 'kob' }],
         sliceCounts: { kind: [{ key: 'image', count: 12 }] },

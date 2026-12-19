@@ -29,6 +29,7 @@ import { Lost } from './Lost'
 import { Mark } from './Mark'
 import { AlbumPage, Music } from './Music'
 import { PlayerBar, PlayerProvider } from './Player'
+import { PodcastPage, Podcasts } from './Podcasts'
 import { Problems } from './Problems'
 import { Resources } from './Resources'
 import { SayProvider } from './Say'
@@ -223,6 +224,8 @@ function Shell({
             <Route path="/todos" element={<Todos />} />
             <Route path="/music" element={<Music />} />
             <Route path="/music/:key" element={<AlbumPage />} />
+            <Route path="/podcasts" element={<Podcasts />} />
+            <Route path="/podcasts/:id" element={<PodcastPage />} />
             <Route path="/settings" element={<Settings />}>
               <Route index element={<Navigate to="account" replace />} />
               <Route

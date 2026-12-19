@@ -1,0 +1,223 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  PlayerBar,
+  PlayerProvider,
+} from '../../app/javascript/components/Player'
+import { PodcastPage, Podcasts } from '../../app/javascript/components/Podcasts'
+import { listened, nextSpeed, spoken } from '../../app/javascript/podcasts'
+import { fakeClient, show } from './support/screen'
+
+const card = {
+  __typename: 'Podcast' as const,
+  id: '7',
+  title: 'Tea Time',
+  author: 'Ana Leaf',
+  artUrl: null,
+  following: true,
+  latestAt: '2026-12-01T00:00:00Z',
+  episodeCount: 2,
+}
+
+const episode = (id: string, more: object = {}) => ({
+  __typename: 'Episode' as const,
+  id,
+  podcastId: '7',
+  title: `Episode ${id}`,
+  description: 'Notes',
+  publishedAt: '2026-12-01T00:00:00Z',
+  seconds: 3600,
+  state: 'saved',
+  error: null,
+  feedId: '1',
+  place: 0,
+  finished: false,
+  audio: { id, contentUrl: `/references/${id}/content` },
+  ...more,
+})
+
+const listed = (id: string, more: object = {}) =>
+  episode(id, { state: 'listed', audio: null, feedId: null, ...more })
+
+describe('podcasts', () => {
+  let audio: HTMLAudioElement
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    audio = document.createElement('audio')
+    let paused = true
+    Object.defineProperty(audio, 'paused', { get: () => paused })
+    audio.play = vi.fn(async () => {
+      paused = false
+      audio.dispatchEvent(new Event('play'))
+    })
+    audio.pause = vi.fn(() => {
+      if (paused) return
+      paused = true
+      audio.dispatchEvent(new Event('pause'))
+    })
+    audio.load = vi.fn()
+    vi.stubGlobal(
+      'Audio',
+      vi.fn(function Audio() {
+        return audio
+      }),
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const open = (at: string, episodes = [episode('1')], following = true) => {
+    const { client, asked } = fakeClient({
+      Podcasts: () => ({ podcasts: [card] }),
+      Podcast: () => ({
+        podcast: {
+          ...card,
+          following,
+          description: 'About tea',
+          website: null,
+          error: null,
+          checkedAt: null,
+          episodes,
+        },
+      }),
+      KeepPlace: () => ({
+        keepPlace: {
+          episode: {
+            __typename: 'Episode',
+            id: '1',
+            place: 0,
+            finished: false,
+          },
+        },
+      }),
+      SaveEpisode: () => ({
+        saveEpisode: {
+          episode: { __typename: 'Episode', id: '2', state: 'saving' },
+        },
+      }),
+      FollowPodcast: () => ({ followPodcast: { podcast: card } }),
+    })
+    show(
+      <PlayerProvider>
+        <Routes>
+          <Route path="/podcasts" element={<Podcasts />} />
+          <Route path="/podcasts/:id" element={<PodcastPage />} />
+        </Routes>
+        <PlayerBar />
+      </PlayerProvider>,
+      client,
+      at,
+    )
+    const kept = () =>
+      asked
+        .filter((ask) => ask.name === 'KeepPlace')
+        .map(({ variables }) => variables)
+
+    return { asked, kept }
+  }
+
+  test('following a link opens the show', async () => {
+    const { asked } = open('/podcasts')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Link to a show' }), {
+      target: { value: ' https://tea.example/feed ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Follow' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Tea Time' }),
+    ).toBeTruthy()
+    expect(
+      asked.find((ask) => ask.name === 'FollowPodcast')?.variables.address,
+    ).toBe('https://tea.example/feed')
+  })
+
+  test('a show that was stopped is followed again by its id', async () => {
+    const { asked } = open('/podcasts/7', [episode('1')], false)
+    fireEvent.click(await screen.findByRole('button', { name: 'Follow' }))
+
+    await waitFor(() =>
+      expect(
+        asked.find((ask) => ask.name === 'FollowPodcast')?.variables.id,
+      ).toBe('7'),
+    )
+  })
+
+  test('an episode starts where it was left, keeps its place, and ends without repeating', async () => {
+    const { kept } = open('/podcasts/7', [episode('1', { place: 600 })])
+    expect(await screen.findByText(/50 min left/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play Episode 1' }))
+    expect(audio.src).toContain('/references/1/content')
+    expect(kept()).toEqual([])
+
+    act(() => void audio.dispatchEvent(new Event('loadedmetadata')))
+    expect(audio.currentTime).toBe(600)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Forward 30 seconds' }))
+    expect(audio.currentTime).toBe(630)
+    act(() => void audio.dispatchEvent(new Event('timeupdate')))
+    expect(kept()).toEqual([{ episodeId: '1', seconds: 630, finished: false }])
+
+    audio.currentTime = 640
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    expect(kept().at(-1)).toEqual({
+      episodeId: '1',
+      seconds: 640,
+      finished: false,
+    })
+
+    act(() => void audio.dispatchEvent(new Event('ended')))
+    expect(kept().at(-1)).toEqual({
+      episodeId: '1',
+      seconds: 0,
+      finished: true,
+    })
+    expect(screen.queryByRole('button', { name: 'Next song' })).toBeNull()
+  })
+
+  test('the speed is kept for the next episode', async () => {
+    open('/podcasts/7')
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Play Episode 1' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Speed, 1 times' }))
+
+    expect(audio.playbackRate).toBe(1.25)
+    expect(window.localStorage.getItem('xixo.speed')).toBe('1.25')
+  })
+
+  test('an episode that is not saved can be saved, and a failed one says why', async () => {
+    const { asked } = open('/podcasts/7', [
+      listed('2'),
+      listed('3', { state: 'failed', error: 'The address did not answer.' }),
+    ])
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save Episode 2' }),
+    )
+
+    await waitFor(() =>
+      expect(
+        asked.find((ask) => ask.name === 'SaveEpisode')?.variables.id,
+      ).toBe('2'),
+    )
+    expect(screen.getByText(/The address did not answer/)).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Try again to save Episode 3' }),
+    ).toBeTruthy()
+  })
+})
+
+test('lengths and speeds read plainly', () => {
+  expect(spoken(20)).toBe('1 min')
+  expect(spoken(3600)).toBe('1 hr')
+  expect(spoken(3900)).toBe('1 hr 5 min')
+  expect(nextSpeed(1)).toBe(1.25)
+  expect(nextSpeed(2)).toBe(1)
+  expect(listened(episode('1', { finished: true }))).toBe('Finished')
+  expect(listened(episode('1', { seconds: null, place: 120 }))).toBe('2 min in')
+})

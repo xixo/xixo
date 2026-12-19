@@ -55,6 +55,9 @@ query Songs($query: String!) {
 }
 
 query FrontCounts($types: [String!]) {
+  podcasts {
+    id
+  }
   todoLists {
     id
     openCount

@@ -8,6 +8,7 @@ export interface Playable {
   albumKey: string | null
   art: string | null
   url: string
+  episode?: { id: string; podcastId: string; place: number }
 }
 
 export function artOf(album: AlbumCardFragment): string | null {

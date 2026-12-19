@@ -4420,6 +4420,115 @@ a.tag:hover {
   color: var(--accent);
 }
 
+.follow {
+  display: flex;
+  flex: 0 1 440px;
+  gap: var(--s2);
+}
+
+.follow > :first-child {
+  flex: 1;
+}
+
+.show-about {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-line;
+}
+
+.show-pick {
+  display: flex;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.episodes {
+  display: grid;
+  gap: var(--s5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.episode {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--s4);
+}
+
+.episode-key {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--quick);
+}
+
+.episode-key:not([data-on="true"]):hover:enabled {
+  background: var(--lifted);
+}
+
+.episode-key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.episode-key[data-on="true"] {
+  background: var(--text);
+  color: var(--base);
+}
+
+.episode-body {
+  display: grid;
+  justify-items: start;
+  max-width: 75ch;
+}
+
+.episode-title {
+  font-weight: 600;
+}
+
+.episode-error {
+  color: var(--bad);
+  font-size: var(--t-small);
+}
+
+.episode-about {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: var(--s1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--t-small);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.episode-about[data-open="true"] {
+  display: block;
+  white-space: pre-line;
+}
+
+.player-speed {
+  font-size: var(--t-small);
+  font-weight: 600;
+}
+
 .songs {
   margin: 0;
   padding: 0;
@@ -4648,7 +4757,8 @@ a.player-title:hover {
 .front {
   display: grid;
   margin-bottom: var(--s5);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--s3);
 }
 
@@ -5259,17 +5369,18 @@ a.entry:hover + .entry::before {
 
 @media (max-width: 640px) {
   .front {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s2);
   }
 
   .front-tile {
-    grid-template-columns: 1fr;
-    padding: 14px;
+    gap: 0 var(--s3);
+    padding: var(--s3) 14px;
   }
 
-  .front-tile svg {
-    grid-row: auto;
-    margin-bottom: var(--s3);
+  .front-tile:last-child:nth-child(odd) {
+    grid-column: span 2;
   }
 
   .catalog-bar {

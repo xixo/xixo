@@ -27,6 +27,7 @@ function showCatalog(
     }),
     Feeds: () => ({ feeds: page([]) }),
     FrontCounts: () => ({
+      podcasts: [],
       todoLists: [],
       albums: [],
       sliceCounts: { kind: [] },

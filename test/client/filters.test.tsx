@@ -97,6 +97,7 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
     Search: () => ({ search: page([row]) }),
     Types: () => ({ types: [{ type: 'xixo:note', count: 2 }] }),
     FrontCounts: () => ({
+      podcasts: [],
       todoLists: [],
       albums: [],
       sliceCounts: { kind: [] },
