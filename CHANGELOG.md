@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/xixo/xixo/compare/server-v0.28.1...server-v0.29.0) (2026-12-19)
+
+
+### Features
+
+* administrators see a list of problems xixo found in itself ([a2f4be3](https://github.com/xixo/xixo/commit/a2f4be3be9e1dd929e108a47af9aea9db47bbcfe))
+
 ## [0.28.1](https://github.com/xixo/xixo/compare/server-v0.28.0...server-v0.28.1) (2026-12-19)
 
 
