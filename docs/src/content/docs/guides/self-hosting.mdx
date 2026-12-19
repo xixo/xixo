@@ -15,7 +15,8 @@ xixo runs from one container image, migrates itself on boot, and serves its own
 | OpenSearch | the search index |
 
 On the web command, `bin/docker-entrypoint` runs `bin/rails db:prepare`, `bin/rails xixo:tenants`,
-and `bin/rails xixo:resources` before the server starts. Any other command skips them.
+`bin/rails xixo:defaults`, and `bin/rails xixo:resources` before the server starts. Any other command
+skips them.
 
 ## Image tags
 
@@ -264,6 +265,10 @@ docker compose logs xixo | grep "masks:"
 2. Open xixo and click **Get started…**.
 3. Enter the setup token and create the first account.
 4. Approve **xixo** when masks asks.
+
+**Getting set up** lists what is left to do, and a switch for each resource that xixo
+[attached for everyone](/concepts/resources/#attached-for-you). Some of them send album titles or
+photo locations to other services, so check the list before you add files.
 
 The first account owns the masks tenant and becomes xixo's administrator. Invite everyone else at
 `/id/manage`.

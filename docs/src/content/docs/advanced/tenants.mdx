@@ -27,7 +27,8 @@ shared. This page lists what changes from the [self-hosting guide](/guides/self-
 
 Setting both stops `xixo:tenants` with `Tenant::TenancyConflict`, and the container exits.
 
-- On boot, `xixo:tenants` creates each missing tenant in xixo and the built-in masks, and
+- On boot, `xixo:tenants` creates each missing tenant in xixo and the built-in masks,
+  `xixo:defaults` attaches [the defaults](/concepts/resources/#attached-for-you), and
   `xixo:resources` declares `config/resources.yml` in each one.
 - To add a tenant, add it to `XIXO_TENANTS` and recreate the web container.
 - Removing a name from `XIXO_TENANTS` neither deletes that tenant nor stops serving it.

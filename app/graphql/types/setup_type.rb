@@ -13,6 +13,14 @@ module Types
     field :connected_client, Types::SetupClientType,
           description: "The MCP client that called a tool most recently. Empty until one has."
 
+    field :defaults, [ Types::SetupDefaultType ], null: false,
+          description: "The resources xixo attaches for everyone on its own, and whether each one works."
+    field :may_switch_defaults, Boolean, null: false,
+          description: "Whether you can turn a default on or off, which takes an administrator."
+
+    def defaults = Resource::Defaults::ALL
+    def may_switch_defaults = context[:grant]&.administers? || false
+
     def storage
       storage_resource.present?
     end

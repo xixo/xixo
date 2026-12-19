@@ -89,6 +89,10 @@ script/rollback-rehearsal <last release image> <this build's image>
 CI also runs this. It starts the last release, migrates with this build, and starts the last release
 again. It fails when `/up` fails or a table or column the last release has is gone.
 
+Then it starts this build with an empty database. It fails when one of the
+[default resources](/concepts/resources/#attached-for-you) is missing, when nothing takes an upload,
+or when a restart brings back a default that was put away or deleted.
+
 ## ENV vars
 
 A deployed server ignores these. The ports are under [ports](#ports).

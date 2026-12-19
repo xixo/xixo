@@ -70,14 +70,48 @@ class SetupTest < ActionDispatch::IntegrationTest
     assert_nil held["connectedClient"]
   end
 
+  test "an administrator turns a default off and on, and each one says what it does" do
+    Tenant.switch(@tenant) { Resource::Defaults.offer! }
+    stub_request(:get, /musicbrainz/).to_return(status: 200, body: "{}")
+
+    assert_equal Resource::Defaults::ALL.map { |default| [ default.key, "waiting" ] }, defaults
+
+    assert_equal "off", switched("musicbrainz", false).dig("data", "switchDefault", "default", "state")
+    assert_includes defaults, [ "musicbrainz", "off" ]
+
+    assert_not_equal "off", switched("musicbrainz", true).dig("data", "switchDefault", "default", "state")
+    assert_equal 1, Tenant.switch(@tenant) { Resource::Musicbrainz.count }
+  end
+
+  test "only an administrator turns a default on or off" do
+    Tenant.switch(@tenant) { Resource::Defaults.offer! }
+
+    said = switched("weather", false, scopes: Grant::SIGN_IN)
+
+    assert_match(/only an administrator/, said.dig("errors", 0, "message"))
+    assert_includes defaults, [ "weather", "waiting" ]
+  end
+
   private
 
+    def defaults
+      asked("{ setup { defaults { key state } } }")["defaults"].map(&:values)
+    end
+
+    def switched(key, on, scopes: Grant::SCOPES)
+      told(%(mutation { switchDefault(input: { key: "#{key}", on: #{on} }) { default { state } } }), scopes: scopes)
+    end
+
     def asked(query = SETUP)
-      token = issuer.mint(subdomain: @tenant.subdomain, subject: "ada", scopes: Grant::SCOPES,
+      told(query).dig("data", "setup")
+    end
+
+    def told(query, scopes: Grant::SCOPES)
+      token = issuer.mint(subdomain: @tenant.subdomain, subject: "ada", scopes: scopes,
                           audience: "http://#{@tenant.subdomain}.xixo.test/mcp")
       post "/graphql", params: { query: query }, headers: { "HOST" => "#{@tenant.subdomain}.xixo.test", "Authorization" => "Bearer #{token}" }
 
-      response.parsed_body.dig("data", "setup")
+      response.parsed_body
     end
 
     def grant_for(subject)

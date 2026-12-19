@@ -3,7 +3,7 @@ TENANTS = [
   { subdomain: "acme",  name: "Acme" }
 ]
 
-seeded = Tenant.declare!.presence || TENANTS.map do |attrs|
+seeded = Tenant.declare!.presence || (Rails.env.production? ? [] : TENANTS).map do |attrs|
   Tenant.find_or_create_by!(subdomain: attrs[:subdomain]) { |t| t.name = attrs[:name] }
 end
 
@@ -37,20 +37,7 @@ seeded.each do |tenant|
       end
     end
 
-    Resource::Web.find_or_create_by!(key: "web") do |resource|
-      resource.name = "Snapshots"
-      resource.details = {}
-    end
-
-    Resource::Places.find_or_create_by!(key: "places") do |places|
-      places.name = "Places"
-      places.details = { "provider" => "openstreetmap", "photos" => "true" }
-    end
-
-    Resource::Weather.find_or_create_by!(key: "weather") do |weather|
-      weather.name = "Weather"
-      weather.details = { "provider" => "open-meteo", "units" => "metric" }
-    end
+    Resource::Defaults.offer!(tenant)
 
     if (endpoint = ENV["OLLAMA_URL"]).present?
       brain = Resource::OpenaiCompatible.find_or_initialize_by(key: "ollama")

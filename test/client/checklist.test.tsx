@@ -19,6 +19,8 @@ const setup =
       storageResource: null,
       inferenceResource: null,
       connectedClient: null,
+      defaults: [],
+      maySwitchDefaults: true,
       ...held,
     },
   })
@@ -84,6 +86,39 @@ describe('Setup', () => {
     expect(
       screen.queryByRole('link', { name: 'Attach a model server' }),
     ).toBeNull()
+  })
+
+  test('lists each default with what it sends, and turns one off', async () => {
+    const music = {
+      key: 'musicbrainz',
+      name: 'Music details',
+      does: 'Adds missing covers to your albums.',
+      sends: 'Sends album titles and artists to MusicBrainz.',
+      state: 'failing',
+      checkError: 'MusicBrainz answered 500',
+      resourceId: '12',
+    }
+    const { client, asked } = fakeClient({
+      Setup: setup(false, false, false, { defaults: [music] }),
+      SwitchDefault: () => ({
+        switchDefault: { default: { ...music, state: 'off' } },
+      }),
+    })
+
+    show(<Setup onHidden={() => {}} />, client)
+
+    const held = await screen.findByRole('switch', { name: 'Music details' })
+    expect(screen.getByText(/Sends album titles/)).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Not working' }).getAttribute('href'),
+    ).toBe('/settings/resources/12')
+
+    await userEvent.click(held)
+    await waitFor(() =>
+      expect(
+        asked.find(({ name }) => name === 'SwitchDefault')?.variables,
+      ).toEqual({ key: 'musicbrainz', on: false }),
+    )
   })
 
   test('points at a model server that stopped answering', async () => {

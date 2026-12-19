@@ -33,6 +33,21 @@ say() {
   printf '\n== %s\n' "$*"
 }
 
+databases() {
+  docker rm -f "$name-postgres" "$name-opensearch" >/dev/null 2>&1 || true
+  docker run -d --name "$name-postgres" --network "$name" -e POSTGRES_PASSWORD=rehearsal \
+    -v "$root/db/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d:ro" postgres:17-alpine >/dev/null
+  docker run -d --name "$name-opensearch" --network "$name" -e discovery.type=single-node \
+    -e DISABLE_SECURITY_PLUGIN=true -e OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" \
+    -e cluster.routing.allocation.disk.threshold_enabled=false opensearchproject/opensearch:2.19.1 >/dev/null
+  await Postgres "$name-postgres" docker exec "$name-postgres" pg_isready -h localhost -U postgres
+  await OpenSearch "$name-opensearch" docker exec "$name-opensearch" curl -fs localhost:9200/_cluster/health
+}
+
+probe() {
+  docker exec -i -e "PROBE=$1" "$name-xixo" ./bin/rails runner - <"$root/script/clean-install-probe.rb"
+}
+
 clean() {
   docker rm -f "$name-xixo" "$name-postgres" "$name-opensearch" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
@@ -70,13 +85,7 @@ serve() {
 
 say "starting Postgres and OpenSearch"
 docker network create "$name" >/dev/null
-docker run -d --name "$name-postgres" --network "$name" -e POSTGRES_PASSWORD=rehearsal \
-  -v "$root/db/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d:ro" postgres:17-alpine >/dev/null
-docker run -d --name "$name-opensearch" --network "$name" -e discovery.type=single-node \
-  -e DISABLE_SECURITY_PLUGIN=true -e OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m" \
-  -e cluster.routing.allocation.disk.threshold_enabled=false opensearchproject/opensearch:2.19.1 >/dev/null
-await Postgres "$name-postgres" docker exec "$name-postgres" pg_isready -h localhost -U postgres
-await OpenSearch "$name-opensearch" docker exec "$name-opensearch" curl -fs localhost:9200/_cluster/health
+databases
 
 say "the last release, $old, sets up the database"
 serve "$old" ${old_platform[@]+"${old_platform[@]}"}
@@ -90,3 +99,13 @@ serve "$old" ${old_platform[@]+"${old_platform[@]}"}
 say "every table and column the last release has must still be there"
 docker run --rm "${settings[@]}" ${old_platform[@]+"${old_platform[@]}"} \
   -v "$root/script/rollback-rehearsal-probe.rb:/probe.rb:ro" "$old" ./bin/rails runner /probe.rb
+
+say "this build, $new, starts with nothing"
+docker rm -f "$name-xixo" >/dev/null 2>&1 || true
+databases
+serve "$new"
+probe first
+
+say "a restart keeps what somebody turned off"
+serve "$new"
+probe again

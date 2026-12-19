@@ -17,6 +17,7 @@ rm -f tmp/pids/server.pid
 if [ "${*: -2:1}" == "./bin/rails" ] && [ "${*: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
   ./bin/rails xixo:tenants
+  ./bin/rails xixo:defaults
 fi
 
 exec "${@}"

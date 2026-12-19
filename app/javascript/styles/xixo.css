@@ -3883,6 +3883,26 @@ a.tag:hover {
   color: var(--muted);
 }
 
+.setup-defaults {
+  display: grid;
+  gap: var(--s3);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.setup-defaults ul {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-failing {
+  padding-left: 50px;
+  overflow-wrap: anywhere;
+}
+
 .setup-command {
   display: flex;
   flex-wrap: wrap;

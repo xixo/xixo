@@ -36,7 +36,29 @@ query Setup {
       person
       at
     }
+    defaults {
+      ...SetupDefault
+    }
+    maySwitchDefaults
   }
+}
+
+mutation SwitchDefault($key: String!, $on: Boolean!) {
+  switchDefault(input: { key: $key, on: $on }) {
+    default {
+      ...SetupDefault
+    }
+  }
+}
+
+fragment SetupDefault on SetupDefault {
+  key
+  name
+  does
+  sends
+  state
+  checkError
+  resourceId
 }
 
 fragment SetupResource on SetupResource {

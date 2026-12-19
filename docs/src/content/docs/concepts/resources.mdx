@@ -32,6 +32,25 @@ it needs connecting again. Embeddings never move, because vectors from another m
 
 ## Where they come from
 
+### Attached for you
+
+xixo attaches these for everyone the first time a catalog starts. Each one works without a key.
+
+| Resource | What it does | What leaves the server |
+| --- | --- | --- |
+| **Snapshots** | keeps a copy of each web page you save | a request to the page |
+| **Fetch a page** | lets an agent read a web page | a request to the page |
+| **Places** | finds places and names where photos were taken | place searches and photo locations, to OpenStreetMap |
+| **Weather** | answers questions about the weather | the place asked about, to Open-Meteo |
+| **Music details** | adds missing years, track numbers, and covers to albums | album titles and artists, to MusicBrainz and the Cover Art Archive |
+
+An administrator turns each one on or off under **Getting set up**, or puts it away on **Resources**.
+Each boot runs `bin/rails xixo:defaults`, which attaches a default once in each catalog. A default
+that someone put away or deleted stays gone, and a resource of the same type that is already shared
+takes its place. A default that a later release adds arrives with the first boot on that release.
+
+### Declared by the deployment
+
 ```yaml
 production:
   files:

@@ -30,6 +30,7 @@ module Types
     field :request_machine_update, mutation: Mutations::RequestMachineUpdate, grants: "xixo:settings:write"
     field :update_resource, mutation: Mutations::UpdateResource, grants: "xixo:resources:command"
     field :archive_resource, mutation: Mutations::ArchiveResource, grants: "xixo:resources:command"
+    field :switch_default, mutation: Mutations::SwitchDefault, grants: "xixo:resources:command"
     field :delete_resource, mutation: Mutations::DeleteResource, grants: "xixo:resources:command"
     field :sync_resource, mutation: Mutations::SyncResource, grants: "xixo:resources:command"
     field :check_resource, mutation: Mutations::CheckResource, grants: "xixo:resources:command"

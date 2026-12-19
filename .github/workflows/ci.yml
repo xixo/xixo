@@ -394,7 +394,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Start the last release, migrate with this build, and start the last release again
+      - name: Migrate the last release and go back to it, then start this build with nothing
         run: script/rollback-rehearsal "ghcr.io/${{ github.repository }}:${{ steps.last.outputs.version }}" xixo-rehearsal:this
 
   image:

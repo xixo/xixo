@@ -17,7 +17,13 @@ function showCatalog(
       ],
     }),
     Setup: () => ({
-      setup: { storage: false, inference: false, client: false },
+      setup: {
+        storage: false,
+        inference: false,
+        client: false,
+        defaults: [],
+        maySwitchDefaults: true,
+      },
     }),
     Feeds: () => ({ feeds: page([]) }),
     Catalog: () => ({ feeds }),
