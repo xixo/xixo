@@ -2,11 +2,14 @@ import { Loader, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
   IconArrowsShuffle,
+  IconArrowsSort,
+  IconMicrophone2,
   IconMusic,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   IconVolume,
 } from '@tabler/icons-react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   type AlbumCardFragment,
@@ -17,6 +20,22 @@ import {
 } from 'xixo'
 import { useQuery, useXixo } from 'xixo/react'
 import { useTitle } from '../hooks/useTitle'
+import {
+  type Artist,
+  albumLetter,
+  albumsBy,
+  artistPath,
+  artistsIn,
+  folded,
+  letterOf,
+  ORDERS,
+  type Order,
+  once,
+  type Shelf,
+  shelved,
+  songsBy,
+  sorted,
+} from '../library'
 import {
   artOf,
   bylineOf,
@@ -30,62 +49,163 @@ import { Failed } from './Failed'
 import { Nothing } from './Grouped'
 import { Art, usePlayer } from './Player'
 
+const ORDER = 'xixo.music.order'
+const LONG = 24
+const FEW = 5
+
+function keptOrder(): Order {
+  const held = window.localStorage.getItem(ORDER) ?? ''
+  return held in ORDERS ? (held as Order) : 'artist'
+}
+
 export function Music() {
   useTitle('Music')
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const typed = params.get('q') ?? ''
   const [term] = useDebouncedValue(typed.trim(), 250)
-  const albums = useQuery(AlbumsDocument)
+  const [order, setOrder] = useState(keptOrder)
+  const held = useQuery(AlbumsDocument)
   const found = useQuery(SongsDocument, { query: term }, { skip: !term })
 
-  const shown = matching(albums.data?.albums ?? [], typed)
-  const songs = term && typed.trim() ? (found.data?.tracks ?? []) : []
+  const albums = held.data?.albums ?? []
+  const searching = typed.trim() !== ''
+  const byArtist = params.get('by') === 'artist'
+  const artists = useMemo(() => artistsIn(albums), [albums])
+  const shelves = useMemo(
+    () => shelved(sorted(albums, order), albumLetter(order)),
+    [albums, order],
+  )
+  const artistShelves = useMemo(
+    () => shelved(artists, (artist) => letterOf(artist.name)),
+    [artists],
+  )
+
+  const shown = matching(albums, typed)
+  const songs = term && searching ? once(found.data?.tracks ?? []) : []
+  const people = searching
+    ? artists
+        .filter((artist) =>
+          folded(typed)
+            .split(/\s+/)
+            .every((word) => artist.id.includes(word)),
+        )
+        .slice(0, FEW)
+    : []
+
+  const show = (by: 'album' | 'artist') =>
+    setParams(
+      (now) => {
+        if (by === 'artist') now.set('by', by)
+        else now.delete('by')
+        return now
+      },
+      { replace: true },
+    )
 
   return (
     <Stack gap="var(--s5)">
-      {albums.error && <Failed error={albums.error} retry={albums.refetch} />}
+      {held.error && <Failed error={held.error} retry={held.refetch} />}
       {found.error && <Failed error={found.error} retry={found.refetch} />}
-      {!albums.data && albums.loading && (
-        <Loader size="sm" color="var(--accent)" />
+      {!held.data && held.loading && <Loader size="sm" color="var(--accent)" />}
+
+      {!searching && albums.length > 0 && (
+        <>
+          <div className="music-sort">
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={!byArtist}
+              data-on={!byArtist}
+              onClick={() => show('album')}
+            >
+              Albums
+            </button>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={byArtist}
+              data-on={byArtist}
+              onClick={() => show('artist')}
+            >
+              Artists
+            </button>
+            {!byArtist && (
+              <label className="music-order">
+                <IconArrowsSort size={18} aria-hidden />
+                <select
+                  aria-label="Sort by"
+                  value={order}
+                  onChange={(event) => {
+                    const chosen = event.target.value as Order
+                    window.localStorage.setItem(ORDER, chosen)
+                    setOrder(chosen)
+                  }}
+                >
+                  {Object.entries(ORDERS).map(([key, name]) => (
+                    <option key={key} value={key}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+
+          {byArtist ? (
+            <Shelves
+              shelves={artistShelves}
+              className="artists"
+              draw={(artist) => <ArtistRow key={artist.id} artist={artist} />}
+            />
+          ) : (
+            <Shelves
+              shelves={shelves}
+              className="albums"
+              draw={(album) => <AlbumTile key={album.key} album={album} />}
+            />
+          )}
+        </>
       )}
 
-      {songs.length > 0 && (
+      {people.length > 0 && (
         <section>
-          <h2 className="music-heading">Songs</h2>
-          <Found songs={songs} />
-        </section>
-      )}
-
-      {shown.length > 0 && (
-        <section>
-          {songs.length > 0 && <h2 className="music-heading">Albums</h2>}
-          <div className="albums">
-            {shown.map((album) => (
-              <Link
-                key={album.key}
-                to={`/music/${album.key}`}
-                className="album"
-              >
-                <Art url={artOf(album)} />
-                <span className="album-title">{album.title}</span>
-                <span className="album-by">{bylineOf(album)}</span>
-              </Link>
+          <h2 className="music-heading">Artists</h2>
+          <div className="artists">
+            {people.map((artist) => (
+              <ArtistRow key={artist.id} artist={artist} />
             ))}
           </div>
         </section>
       )}
 
-      {albums.data &&
+      {songs.length > 0 && (
+        <section>
+          <h2 className="music-heading">Songs</h2>
+          <Found songs={songs} albums={albums} />
+        </section>
+      )}
+
+      {searching && shown.length > 0 && (
+        <section>
+          <h2 className="music-heading">Albums</h2>
+          <div className="albums">
+            {shown.map((album) => (
+              <AlbumTile key={album.key} album={album} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {held.data &&
         shown.length === 0 &&
         songs.length === 0 &&
+        people.length === 0 &&
         !found.loading && (
           <Nothing
             icon={IconMusic}
-            title={
-              typed.trim() ? 'No song or album matches that' : 'No music yet'
-            }
+            title={searching ? 'No song or album matches that' : 'No music yet'}
           >
-            {typed.trim()
+            {searching
               ? null
               : 'Songs with an album or artist tag show up here.'}
           </Nothing>
@@ -94,7 +214,281 @@ export function Music() {
   )
 }
 
-function Found({ songs }: { songs: SongFragment[] }) {
+function Shelves<Item>({
+  shelves,
+  className,
+  draw,
+}: {
+  shelves: Shelf<Item>[]
+  className: string
+  draw: (item: Item) => ReactNode
+}) {
+  const starts = useRef(new Map<string, HTMLElement>())
+  const count = shelves.reduce((sum, shelf) => sum + shelf.items.length, 0)
+  const railed = shelves.length > 3 && count >= LONG
+
+  const jump = (letter: string) =>
+    starts.current.get(letter)?.scrollIntoView({ block: 'start' })
+
+  return (
+    <div className="shelves" data-railed={railed}>
+      <div className={className}>
+        {shelves.map((shelf) =>
+          shelf.items.map((item, place) =>
+            place === 0 ? (
+              <div
+                key={shelf.letter}
+                className="shelf-start"
+                ref={(element) => {
+                  if (element) starts.current.set(shelf.letter, element)
+                  else starts.current.delete(shelf.letter)
+                }}
+              >
+                {draw(item)}
+              </div>
+            ) : (
+              draw(item)
+            ),
+          ),
+        )}
+      </div>
+      {railed && (
+        <nav
+          className="rail"
+          aria-label="Jump to"
+          onPointerMove={(event) => {
+            if (event.buttons !== 1) return
+            const under = document.elementFromPoint(
+              event.clientX,
+              event.clientY,
+            )
+            const letter = under?.closest<HTMLElement>('[data-letter]')
+            if (letter?.dataset.letter) jump(letter.dataset.letter)
+          }}
+        >
+          {shelves.map(({ letter }) => (
+            <button
+              key={letter}
+              type="button"
+              data-letter={letter}
+              aria-label={letter}
+              onPointerDown={(event) =>
+                event.currentTarget.releasePointerCapture?.(event.pointerId)
+              }
+              onClick={() => jump(letter)}
+            >
+              {letter.length === 4 ? `’${letter.slice(2)}` : letter}
+            </button>
+          ))}
+        </nav>
+      )}
+    </div>
+  )
+}
+
+function AlbumTile({
+  album,
+  by = bylineOf(album),
+}: {
+  album: AlbumCardFragment
+  by?: string
+}) {
+  return (
+    <Link to={`/music/${album.key}`} className="album">
+      <Art url={artOf(album)} />
+      <span className="album-title">{album.title}</span>
+      <span className="album-by">{by}</span>
+    </Link>
+  )
+}
+
+function ArtistRow({ artist }: { artist: Artist }) {
+  return (
+    <Link to={artistPath(artist.name)} className="artist">
+      <Art url={artist.art} size={56} blank={IconMicrophone2} />
+      <span className="song-names">
+        <span className="song-title">{artist.name}</span>
+        <span className="song-by">{counted(artist.albums.length)}</span>
+      </span>
+    </Link>
+  )
+}
+
+function counted(albums: number): string {
+  return albums === 1 ? '1 album' : `${albums} albums`
+}
+
+function useAllSongs() {
+  const client = useXixo()
+
+  return async (albums: AlbumCardFragment[]): Promise<Playable[]> => {
+    const tracks: Playable[] = []
+    for (const { key } of albums) {
+      const { data } = await client.query(AlbumDocument, { key }).toPromise()
+      tracks.push(...playables(data?.album))
+    }
+
+    return tracks
+  }
+}
+
+export function ArtistPage() {
+  const { name = '' } = useParams()
+  const held = useQuery(AlbumsDocument)
+  const found = useQuery(SongsDocument, { query: name }, { skip: !name })
+  const player = usePlayer()
+  const gather = useAllSongs()
+  const [every, setEvery] = useState(false)
+  const [gathering, setGathering] = useState(false)
+  const [tracks, setTracks] = useState<Playable[]>([])
+
+  const albums = albumsBy(name, held.data?.albums ?? [])
+  const songs = once(songsBy(name, found.data?.tracks ?? []))
+  const shown = albums[0]?.artist ?? songs[0]?.artist ?? name
+  const here = tracks.some((track) => track.id === player.track?.id)
+  const error = held.error ?? found.error
+
+  useTitle(shown)
+
+  if (error) {
+    return (
+      <Failed
+        error={error}
+        retry={() => {
+          held.refetch()
+          found.refetch()
+        }}
+      />
+    )
+  }
+  if (!held.data || !found.data) {
+    return <Loader size="sm" color="var(--accent)" />
+  }
+  if (albums.length === 0 && songs.length === 0) {
+    return (
+      <Text>
+        xixo has no music by this artist.{' '}
+        <Link to="/music">See all your music</Link>
+      </Text>
+    )
+  }
+
+  const listen = async () => {
+    if (here) return player.toggle()
+
+    setGathering(true)
+    const all = await gather(albums)
+    setGathering(false)
+    const chosen =
+      all.length > 0
+        ? all
+        : songs.map((song) => playable(song)).filter((track) => track !== null)
+    setTracks(chosen)
+    if (chosen.length > 0) player.play(chosen, null)
+  }
+
+  return (
+    <Stack gap="var(--s5)" className="reading">
+      <header className="show-head artist-head">
+        <Art
+          url={albums.map(artOf).find(Boolean) ?? null}
+          blank={IconMicrophone2}
+        />
+        <h1>{shown}</h1>
+        <Keys
+          said={albums.length > 0 ? counted(albums.length) : lasting(songs)}
+          here={here}
+          disabled={gathering}
+          onPlay={listen}
+        />
+      </header>
+
+      {songs.length > 0 && (
+        <section>
+          <h2 className="music-heading">Songs</h2>
+          <Found songs={every ? songs : songs.slice(0, FEW)} albums={albums} />
+          {songs.length > FEW && (
+            <button
+              type="button"
+              className="chip"
+              onClick={() => setEvery(!every)}
+            >
+              {every ? 'Show fewer songs' : 'Show more songs'}
+            </button>
+          )}
+        </section>
+      )}
+
+      {albums.length > 0 && (
+        <section>
+          <h2 className="music-heading">Albums</h2>
+          <div className="albums">
+            {albums.map((album) => (
+              <AlbumTile
+                key={album.key}
+                album={album}
+                by={album.year ? String(album.year) : 'Album'}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+    </Stack>
+  )
+}
+
+function Keys({
+  said,
+  here,
+  disabled,
+  onPlay,
+}: {
+  said: string
+  here: boolean
+  disabled: boolean
+  onPlay: () => void
+}) {
+  const player = usePlayer()
+  const playing = here && player.playing
+
+  return (
+    <div className="album-keys">
+      <span className="song-by">{said}</span>
+      <button
+        type="button"
+        className="album-shuffle"
+        aria-label="Shuffle"
+        aria-pressed={player.queue.shuffled}
+        data-on={player.queue.shuffled}
+        onClick={player.shuffle}
+      >
+        <IconArrowsShuffle size={24} />
+      </button>
+      <button
+        type="button"
+        className="player-play album-play"
+        aria-label={playing ? 'Pause' : 'Play'}
+        disabled={disabled}
+        onClick={onPlay}
+      >
+        {playing ? (
+          <IconPlayerPauseFilled size={24} />
+        ) : (
+          <IconPlayerPlayFilled size={24} />
+        )}
+      </button>
+    </div>
+  )
+}
+
+function Found({
+  songs,
+  albums,
+}: {
+  songs: SongFragment[]
+  albums: AlbumCardFragment[]
+}) {
+  const covers = new Map(albums.map((album) => [album.key, artOf(album)]))
   const client = useXixo()
   const { play } = usePlayer()
 
@@ -103,7 +497,7 @@ function Found({ songs }: { songs: SongFragment[] }) {
       const { data } = await client
         .query(AlbumDocument, { key: song.albumKey })
         .toPromise()
-      const tracks = playables(data?.album)
+      const tracks = playables(data?.album, song.id)
       const place = tracks.findIndex((track) => track.id === song.id)
 
       if (place >= 0) return play(tracks, place)
@@ -120,6 +514,9 @@ function Found({ songs }: { songs: SongFragment[] }) {
           song={song}
           under={[song.artist, song.album].filter(Boolean).join(' · ')}
           track={playable(song)}
+          cover={
+            covers.get(song.albumKey ?? '') ?? song.feed.thumbnailUrl ?? null
+          }
           onPlay={(track) => listen(song, track)}
         />
       ))}
@@ -129,10 +526,11 @@ function Found({ songs }: { songs: SongFragment[] }) {
 
 function playables(
   album: (AlbumCardFragment & { tracks: SongFragment[] }) | null | undefined,
+  wanted?: string,
 ): Playable[] {
   if (!album) return []
 
-  return album.tracks
+  return once(album.tracks, wanted)
     .map((song) => playable(song, album.artUrl))
     .filter((track) => track !== null)
 }
@@ -140,6 +538,7 @@ function playables(
 export function AlbumPage() {
   const { key = '' } = useParams()
   const { data, loading, error, refetch } = useQuery(AlbumDocument, { key })
+  const everything = useQuery(AlbumsDocument)
   const player = usePlayer()
   const album = data?.album
 
@@ -155,53 +554,43 @@ export function AlbumPage() {
     )
   }
 
+  const songs = once(album.tracks)
   const tracks = playables(album)
+  const more = album.artist
+    ? albumsBy(album.artist, everything.data?.albums ?? []).filter(
+        (other) => other.key !== album.key,
+      )
+    : []
   const here = tracks.some((track) => track.id === player.track?.id)
-  const discs = new Set(album.tracks.map((song) => song.disc ?? 1))
+  const discs = new Set(songs.map((song) => song.disc ?? 1))
 
   return (
     <Stack gap="var(--s5)" className="reading">
       <header className="show-head">
         <Art url={artOf(album)} />
         <h1>{album.title}</h1>
-        {album.artist && <p className="show-by">{album.artist}</p>}
+        {album.artist && (
+          <Link className="show-by" to={artistPath(album.artist)}>
+            {album.artist}
+          </Link>
+        )}
         <p className="song-by">
           {['Album', album.year].filter(Boolean).join(' · ')}
         </p>
-        <div className="album-keys">
-          <span className="song-by">{lasting(album.tracks)}</span>
-          <button
-            type="button"
-            className="album-shuffle"
-            aria-label="Shuffle"
-            aria-pressed={player.queue.shuffled}
-            data-on={player.queue.shuffled}
-            onClick={player.shuffle}
-          >
-            <IconArrowsShuffle size={24} />
-          </button>
-          <button
-            type="button"
-            className="player-play album-play"
-            aria-label={here && player.playing ? 'Pause' : 'Play'}
-            disabled={tracks.length === 0}
-            onClick={() => (here ? player.toggle() : player.play(tracks, null))}
-          >
-            {here && player.playing ? (
-              <IconPlayerPauseFilled size={24} />
-            ) : (
-              <IconPlayerPlayFilled size={24} />
-            )}
-          </button>
-        </div>
+        <Keys
+          said={lasting(songs)}
+          here={here}
+          disabled={tracks.length === 0}
+          onPlay={() => (here ? player.toggle() : player.play(tracks, null))}
+        />
       </header>
 
       <ol className="songs">
-        {album.tracks.map((song, place) => {
+        {songs.map((song, place) => {
           const disc = song.disc ?? 1
           const opens =
             discs.size > 1 &&
-            (place === 0 || (album.tracks[place - 1].disc ?? 1) !== disc)
+            (place === 0 || (songs[place - 1].disc ?? 1) !== disc)
 
           return (
             <SongRow
@@ -221,6 +610,21 @@ export function AlbumPage() {
           )
         })}
       </ol>
+
+      {more.length > 0 && (
+        <section>
+          <h2 className="music-heading">More by {album.artist}</h2>
+          <div className="album-row">
+            {more.map((other) => (
+              <AlbumTile
+                key={other.key}
+                album={other}
+                by={other.year ? String(other.year) : 'Album'}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </Stack>
   )
 }
@@ -231,6 +635,7 @@ function SongRow({
   under,
   above,
   number,
+  cover,
   onPlay,
 }: {
   song: SongFragment
@@ -238,6 +643,7 @@ function SongRow({
   under: string
   above?: string
   number?: number
+  cover?: string | null
   onPlay: (track: Playable) => void
 }) {
   const player = usePlayer()
@@ -249,6 +655,7 @@ function SongRow({
       <button
         type="button"
         className="song"
+        data-covered={cover !== undefined}
         data-on={on}
         disabled={!track}
         title={track ? undefined : 'This file is not available right now.'}
@@ -263,6 +670,8 @@ function SongRow({
               size={16}
               aria-label={player.playing ? 'Playing' : 'Paused'}
             />
+          ) : cover !== undefined ? (
+            <Art url={cover} size={48} />
           ) : (
             number
           )}

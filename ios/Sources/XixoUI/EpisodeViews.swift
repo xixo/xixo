@@ -254,7 +254,7 @@ struct EpisodeView: View {
                 }
                 if !moments.isEmpty {
                     NavigationLink {
-                        TranscriptView(moments: moments, page: page, connection: connection).playerBar(in: .podcasts)
+                        TranscriptView(moments: moments, page: page, connection: connection).playerBar()
                     } label: {
                         HStack {
                             Text("Transcript").font(.headline)
@@ -527,7 +527,7 @@ struct EpisodeTools: View {
 
 extension View {
     func podcastDestinations(_ connection: Connection) -> some View {
-        navigationDestination(for: EpisodePage.self) { EpisodeView(page: $0, connection: connection).playerBar(in: .podcasts) }
-            .navigationDestination(for: Podcast.self) { PodcastView(show: $0, connection: connection).playerBar(in: .podcasts) }
+        navigationDestination(for: EpisodePage.self) { EpisodeView(page: $0, connection: connection).playerBar() }
+            .navigationDestination(for: Podcast.self) { PodcastView(show: $0, connection: connection).playerBar(on: "show:\($0.id)") }
     }
 }

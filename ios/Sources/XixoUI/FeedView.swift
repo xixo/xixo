@@ -388,7 +388,7 @@ struct FeedView: View {
         let song = try? await connection.run(Operations.songOf, .init(id: id)).feed?.track
         if let key = song?.albumKey,
            let album = try? await connection.run(Operations.album, .init(key: key)).album {
-            let tracks = album.tracks.compactMap { Music.Track($0, art: album.artUrl) }
+            let tracks = MusicLibrary.once(album.tracks, keeping: song?.id).compactMap { Music.Track($0, art: album.artUrl) }
             if let place = tracks.firstIndex(where: { $0.media.id == media.id }) {
                 await Music.shared.play(tracks, at: place, connection: connection)
                 return
@@ -477,7 +477,10 @@ extension View {
             FeedView(id: id, connection: connection).playerBar()
         }
         .navigationDestination(for: Album.self) { album in
-            AlbumView(album: album, connection: connection).playerBar(in: .music)
+            MusicPageView(page: .album(album), connection: connection)
+        }
+        .navigationDestination(for: Artist.self) { artist in
+            MusicPageView(page: .artist(artist), connection: connection)
         }
         .podcastDestinations(connection)
         .navigationDestination(for: ConnectedRoute.self) { route in

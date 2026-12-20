@@ -14,16 +14,6 @@ struct FrontButton: View {
                 .frame(width: 20, height: 20 * Mark.box.height / Mark.box.width)
                 .frame(width: 32, height: 32)
                 .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(alignment: .topTrailing) {
-                    if filtersOn > 0 {
-                        Text("\(filtersOn)")
-                            .font(.caption2.weight(.bold).monospacedDigit())
-                            .foregroundStyle(.white)
-                            .frame(minWidth: 17, minHeight: 17)
-                            .background(.orange, in: Circle())
-                            .offset(x: 6, y: -6)
-                    }
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

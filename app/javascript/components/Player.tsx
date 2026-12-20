@@ -30,6 +30,7 @@ import {
 import { Link } from 'react-router-dom'
 import { EpisodeTimesDocument, KeepPlaceDocument, UpNextDocument } from 'xixo'
 import { useXixo } from 'xixo/react'
+import { artistPath } from '../library'
 import { clock, type Playable } from '../music'
 import {
   type Kept,
@@ -624,9 +625,18 @@ export function PlayerBar() {
                 >
                   Skipped an ad. Play it
                 </button>
-              ) : (
-                track.artist
-              ))}
+              ) : track.artist ? (
+                <Link
+                  className="player-by"
+                  to={
+                    track.episode
+                      ? `/podcasts/${track.episode.podcastId}`
+                      : artistPath(track.artist)
+                  }
+                >
+                  {track.artist}
+                </Link>
+              ) : null)}
           </span>
         </div>
       </div>

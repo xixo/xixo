@@ -131,7 +131,6 @@ export function Front({ account, who }: { account: Account; who: string }) {
           onClick={() => setPage(page === null ? 'places' : null)}
         >
           <Mark size={32} />
-          {lit > 0 && <span className="front-badge">{lit}</span>}
         </button>
       </Popover.Target>
       <Popover.Dropdown p={page === 'filters' ? 0 : 'var(--s3)'}>

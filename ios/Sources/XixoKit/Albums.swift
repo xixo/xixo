@@ -14,6 +14,17 @@ public struct Album: Decodable, Identifiable, Hashable, Sendable {
     public let artUrl: String?
     public let cover: Cover?
 
+    public init(key: String, title: String, artist: String? = nil, year: Int? = nil, trackCount: Int = 0,
+                artUrl: String? = nil, cover: Cover? = nil) {
+        self.key = key
+        self.title = title
+        self.artist = artist
+        self.year = year
+        self.trackCount = trackCount
+        self.artUrl = artUrl
+        self.cover = cover
+    }
+
     public var id: String { key }
 
     public var art: String? { artUrl ?? cover?.thumbnailUrl }
@@ -74,12 +85,17 @@ extension Operations {
     }
     """
 
+    static let card = """
+    fragment AlbumFields on Album { key title artist year trackCount artUrl cover { id thumbnailUrl } }
+    """
+
     public struct AlbumsResult: Decodable, Sendable {
         public let albums: [Album]
     }
 
     public static let albums = Operation<Empty, AlbumsResult>(name: "Albums", document: """
-    query Albums { albums { key title artist year trackCount artUrl cover { id thumbnailUrl } } }
+    query Albums { albums { ...AlbumFields } }
+    \(card)
     """)
 
     public struct KeyVariables: Encodable, Sendable {
@@ -92,15 +108,27 @@ extension Operations {
 
     public struct AlbumResult: Decodable, Sendable {
         public struct Held: Decodable, Sendable {
-            public let artUrl: String?
+            public let album: Album
             public let tracks: [Song]
+
+            public var artUrl: String? { album.artUrl }
+
+            private enum Keys: String, CodingKey {
+                case tracks
+            }
+
+            public init(from decoder: any Decoder) throws {
+                album = try Album(from: decoder)
+                tracks = try decoder.container(keyedBy: Keys.self).decode([Song].self, forKey: .tracks)
+            }
         }
 
         public let album: Held?
     }
 
     public static let album = Operation<KeyVariables, AlbumResult>(name: "AlbumTracks", document: """
-    query AlbumTracks($key: ID!) { album(key: $key) { artUrl tracks { ...SongFields } } }
+    query AlbumTracks($key: ID!) { album(key: $key) { ...AlbumFields tracks { ...SongFields } } }
+    \(card)
     \(song)
     """)
 

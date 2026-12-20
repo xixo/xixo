@@ -39,8 +39,8 @@ final class Music {
         var album: String?
         let thumbnail: String?
         var spot: Spot?
-
-        var section: PlayerSection { spot == nil ? .music : .podcasts }
+        var albumKey: String?
+        var show: Podcast?
 
         var symbol: String { spot == nil ? "music.note" : "mic" }
 
@@ -58,11 +58,13 @@ final class Music {
             guard let media = song.media, !media.gone else { return nil }
             self.init(media: media, title: song.title, artist: song.artist, album: song.album,
                       thumbnail: art ?? song.feed.thumbnailUrl)
+            albumKey = song.albumKey
         }
 
         init(_ episode: Episode, of show: Podcast, art: String?) {
             self.init(media: episode.media, title: episode.title, artist: show.title, thumbnail: art)
             spot = Spot(episode: episode.id, place: episode.place, finished: episode.finished)
+            self.show = show
         }
     }
 
@@ -222,7 +224,12 @@ final class Music {
         if abs(time - reached(spot)) >= Self.keepEvery { remember() }
     }
 
-    private func start(_ place: Int, from asked: Double = 0) async {
+    private static func dropped(_ error: (any Error)?) -> Bool {
+        guard let error = error as NSError? else { return false }
+        return error.domain == NSURLErrorDomain || (error.userInfo[NSUnderlyingErrorKey] as? NSError)?.domain == NSURLErrorDomain
+    }
+
+    private func start(_ place: Int, from asked: Double = 0, again: Bool = false) async {
         guard queue.indices.contains(place), let connection else { return }
         unload()
         lined.move(to: place)
@@ -275,6 +282,10 @@ final class Music {
             }
             loading = false
             if item.status == .failed {
+                if !again, Self.dropped(item.error) {
+                    await start(place, from: resumed, again: true)
+                    return
+                }
                 if let error = item.error { Reports.shared.caught(error, doing: "Playback", screen: "/player") }
                 failure = item.error?.localizedDescription ?? "xixo did not hand over the file."
                 playing = false

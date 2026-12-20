@@ -156,26 +156,15 @@ struct MiniPlayer: View {
     }
 }
 
-enum PlayerSection {
-    case music, podcasts
-}
-
-extension Music {
-    func full(in section: PlayerSection?) -> Bool {
-        failure != nil || track?.section == section
-    }
-}
-
 struct PlayerKey: View {
     let music: Music
     var size: CGFloat = 32
     var corner: CGFloat = 8
-
-    @State private var open = false
+    let open: () -> Void
 
     var body: some View {
         if let track = music.track {
-            Button { open = true } label: {
+            Button(action: open) {
                 Cover(data: music.artwork, size: size, corner: corner, symbol: track.symbol)
                     .opacity(music.playing || music.loading ? 1 : 0.5)
                     .contentShape(Rectangle())
@@ -190,20 +179,18 @@ struct PlayerKey: View {
                 }
                 Button { music.stop() } label: { Label("Stop", systemImage: "stop") }
             }
-            .sheet(isPresented: $open) {
-                NowPlaying(music: music)
-                    .presentationDragIndicator(.hidden)
-            }
         }
     }
 }
 
-private struct PlayerBar: ViewModifier {
-    let section: PlayerSection?
+struct PlayerBar: ViewModifier {
+    let place: String?
     let overToolbar: Bool
+    @Binding var open: Bool
 
-    @State private var open = false
     @State private var choosing = false
+    @State private var wanted: MusicPage?
+    @State private var visiting: MusicPage?
 
     private let music = Music.shared
 
@@ -219,10 +206,10 @@ private struct PlayerBar: ViewModifier {
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                if music.full(in: section) {
+                if music.failure != nil {
                     MiniPlayer(music: music, docked: docked) { open = true } choose: { choosing = true }
                 } else if !overToolbar {
-                    PlayerKey(music: music, size: 48, corner: 12)
+                    PlayerKey(music: music, size: 48, corner: 12) { open = true }
                         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
                         .padding(.trailing, 20)
                         .padding(.bottom, 8)
@@ -231,16 +218,34 @@ private struct PlayerBar: ViewModifier {
             #if os(iOS)
             .sheet(isPresented: $choosing) { SpeakersView(music: music) }
             #endif
-            .sheet(isPresented: $open) {
-                NowPlaying(music: music)
-                    .presentationDragIndicator(.hidden)
+            .sheet(isPresented: $open, onDismiss: {
+                visiting = wanted
+                wanted = nil
+            }) {
+                NowPlaying(music: music) { page in
+                    wanted = page.id == place ? nil : page
+                    open = false
+                }
+                .presentationDragIndicator(.hidden)
+            }
+            .navigationDestination(item: $visiting) { page in
+                if let connection = music.connection { MusicPageView(page: page, connection: connection) }
             }
     }
 }
 
+private struct OwnPlayerBar: ViewModifier {
+    let place: String?
+    @State private var open = false
+
+    func body(content: Content) -> some View {
+        content.modifier(PlayerBar(place: place, overToolbar: false, open: $open))
+    }
+}
+
 extension View {
-    func playerBar(in section: PlayerSection? = nil, overToolbar: Bool = false) -> some View {
-        modifier(PlayerBar(section: section, overToolbar: overToolbar))
+    func playerBar(on place: String? = nil) -> some View {
+        modifier(OwnPlayerBar(place: place))
     }
 }
 
@@ -315,10 +320,12 @@ struct Scrubber: View {
 
 struct NowPlaying: View {
     let music: Music
+    let visit: (MusicPage) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var showingQueue = false
     @State private var showingSpeakers = false
+    @State private var pulled: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -332,15 +339,21 @@ struct NowPlaying: View {
                     GeometryReader { space in Cover(data: music.artwork, size: space.size.width, corner: 8, symbol: music.track?.symbol ?? "music.note") }
                 }
                 .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
+                .offset(x: pulled)
+                .opacity(1 - min(abs(pulled) / 400, 0.5))
+                .contentShape(Rectangle())
+                .simultaneousGesture(turning)
                 .layoutPriority(1)
 
             Spacer(minLength: 16)
 
             if let track = music.track {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(track.title).font(.title2.bold()).lineLimit(2)
-                    if let line = music.failure ?? track.artist {
-                        Text(line).opacity(0.75).lineLimit(2)
+                    link(track.source) { Text(track.title).font(.title2.bold()).lineLimit(2) }
+                    if let failure = music.failure {
+                        Text(failure).opacity(0.75).lineLimit(2)
+                    } else if let artist = track.artist {
+                        link(track.maker) { Text(artist).opacity(0.75).lineLimit(1) }
                     }
                     if let chapter = music.detail?.chapter(at: music.time) {
                         Text(chapter.title).font(.subheadline).opacity(0.75).lineLimit(1)
@@ -388,8 +401,14 @@ struct NowPlaying: View {
             .accessibilityLabel("Close")
 
             Spacer()
-            if let album = music.track?.album {
-                Text(album).font(.footnote.weight(.semibold)).lineLimit(1)
+            if let track = music.track, let from = track.show?.title ?? track.album {
+                link(track.source) {
+                    VStack(spacing: 1) {
+                        Text(track.show == nil ? "Playing from album" : "Playing from podcast").font(.caption2).opacity(0.75)
+                        Text(from).font(.footnote.weight(.semibold)).lineLimit(1)
+                    }
+                    .frame(minHeight: 44)
+                }
             }
             Spacer()
 
@@ -399,6 +418,12 @@ struct NowPlaying: View {
                     if music.speaker == nil {
                         Toggle("Skip silence", isOn: Binding(get: { music.skipsSilence }, set: { music.skipSilence($0) }))
                     }
+                }
+                if let source = music.track?.source {
+                    Button(music.track?.show == nil ? "Go to album" : "Go to podcast", systemImage: music.track?.symbol ?? "music.note") { visit(source) }
+                }
+                if music.track?.show == nil, let maker = music.track?.maker {
+                    Button("Go to artist", systemImage: "music.microphone") { visit(maker) }
                 }
                 Button("Stop playing", systemImage: "stop.fill") { music.stop() }
             } label: {
@@ -410,6 +435,31 @@ struct NowPlaying: View {
             .accessibilityLabel("More")
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func link(_ page: MusicPage?, @ViewBuilder label: () -> some View) -> some View {
+        if let page {
+            Button { visit(page) } label: { label().contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .multilineTextAlignment(.leading)
+        } else {
+            label()
+        }
+    }
+
+    private var turning: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onChanged { drag in
+                guard music.listed, abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                pulled = drag.translation.width
+            }
+            .onEnded { drag in
+                let far = pulled
+                withAnimation(.spring(duration: 0.3)) { pulled = 0 }
+                guard abs(far) > 80 else { return }
+                if far < 0 { music.next() } else { music.previous() }
+            }
     }
 
     private var controls: some View {

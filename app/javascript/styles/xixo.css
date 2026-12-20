@@ -3854,6 +3854,116 @@ a.tag:hover {
   opacity: 0.85;
 }
 
+.album-row {
+  display: grid;
+  grid-auto-columns: 150px;
+  grid-auto-flow: column;
+  gap: var(--s4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.artists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--s1) var(--s4);
+}
+
+.artist {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  padding: var(--s2);
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--quick);
+}
+
+.artist:hover {
+  background: var(--fill);
+}
+
+.artist .art,
+.show-head.artist-head > .art {
+  border-radius: 999px;
+}
+
+.music-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.music-order {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-left: auto;
+  padding-left: var(--s3);
+  border-radius: 999px;
+}
+
+.music-order:hover,
+.music-order:focus-within {
+  background: var(--fill);
+}
+
+.music-order select {
+  height: 36px;
+  padding: 0 var(--s3) 0 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-small);
+  font-weight: 600;
+  appearance: none;
+  cursor: pointer;
+}
+
+.shelves[data-railed="true"] {
+  padding-right: var(--s5);
+}
+
+.shelf-start {
+  min-width: 0;
+  scroll-margin-top: var(--s5);
+}
+
+.rail {
+  position: fixed;
+  top: 50%;
+  right: max(var(--s1), env(safe-area-inset-right));
+  z-index: 5;
+  display: grid;
+  transform: translateY(-50%);
+  touch-action: none;
+  user-select: none;
+}
+
+.rail button {
+  width: 28px;
+  height: clamp(13px, 2.2vh, 20px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rail button:hover,
+.rail button:focus-visible {
+  color: var(--accent);
+}
+
 .album-title,
 .album-by,
 .player-title,
@@ -4272,6 +4382,19 @@ a.episode-open {
   text-align: right;
 }
 
+.song[data-covered="true"] {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+}
+
+.song[data-covered="true"] .song-number {
+  display: grid;
+  place-items: center;
+}
+
+.song-number .art {
+  border-radius: 6px;
+}
+
 .song-names,
 .player-names {
   display: grid;
@@ -4336,6 +4459,19 @@ a.episode-open {
   text-decoration: none;
 }
 
+a.show-by {
+  justify-self: start;
+  color: inherit;
+  text-decoration: none;
+}
+
+.player-by {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.show-by:hover,
+.player-by:hover,
 a.player-title:hover {
   text-decoration: underline;
 }
@@ -4667,16 +4803,6 @@ a.player-title:hover {
   font-size: var(--t-micro);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.mark-link {
-  position: relative;
-}
-
-.mark-link > .front-badge {
-  position: absolute;
-  top: -6px;
-  right: -8px;
 }
 
 button.front-row {

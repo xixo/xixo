@@ -1,6 +1,17 @@
 import SwiftUI
 import XixoKit
 
+extension AlbumOrder {
+    var name: String {
+        switch self {
+        case .artist: "Artist"
+        case .title: "Title"
+        case .newest: "Newest"
+        case .oldest: "Oldest"
+        }
+    }
+}
+
 struct AlbumsView: View {
     let albums: [Album]?
     var failure: String?
@@ -8,52 +19,39 @@ struct AlbumsView: View {
     let connection: Connection
     let reload: () async -> Void
 
+    @AppStorage("musicByArtist") private var byArtist = false
+    @AppStorage("musicOrder") private var order = AlbumOrder.artist
     @State private var songs: [Song] = []
+
+    private static let long = 24
     private let music = Music.shared
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)]
 
     private var said: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var words: [Substring] { said.lowercased().split(separator: " ") }
 
-    private var shown: [Album] {
-        let albums = albums ?? []
-        let words = said.lowercased().split(separator: " ")
-        guard !words.isEmpty else { return albums }
-
-        return albums.filter { album in
-            let held = "\(album.title) \(album.artist ?? "")".lowercased()
-            return words.allSatisfy { held.contains($0) }
-        }
+    private func matching(_ held: String) -> Bool {
+        words.allSatisfy { held.lowercased().contains($0) }
     }
 
     var body: some View {
-        ScrollView {
-            if !said.isEmpty, !songs.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    heading("Songs")
-                    ForEach(songs) { song in
-                        found(song)
+        let letters = said.isEmpty ? shelves : []
+        let railed = letters.count > 3
+
+        return ScrollViewReader { page in
+            ScrollView {
+                if said.isEmpty { browse.padding(.trailing, railed ? 14 : 0) } else { results }
+            }
+            .overlay(alignment: .trailing) {
+                if railed {
+                    LetterRail(letters: letters.map(\.letter)) { letter in
+                        guard let first = letters.first(where: { $0.letter == letter })?.first else { return }
+                        page.scrollTo(first, anchor: .top)
                     }
-                    if !shown.isEmpty { heading("Albums").padding(.top, 12) }
                 }
             }
-            grid
         }
-        .overlay {
-            if albums == nil, let failure {
-                ContentUnavailableView {
-                    Label("Nothing loaded", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(failure)
-                } actions: {
-                    Button("Try again") { Task { await reload() } }
-                }
-            } else if albums == nil {
-                ProgressView()
-            } else if albums?.isEmpty == true, said.isEmpty {
-                ContentUnavailableView("No music yet", systemImage: "music.note",
-                                       description: Text("Songs with an album or artist tag show up here."))
-            } else if !said.isEmpty, songs.isEmpty, shown.isEmpty { ContentUnavailableView.search(text: said) }
-        }
+        .overlay { empty }
         .task(id: said) {
             guard !said.isEmpty else {
                 songs = []
@@ -61,7 +59,102 @@ struct AlbumsView: View {
             }
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            if let held = try? await connection.run(Operations.songs, .init(query: said)).tracks { songs = held }
+            if let held = try? await connection.run(Operations.songs, .init(query: said)).tracks { songs = MusicLibrary.once(held) }
+        }
+    }
+
+    private var shelves: [(letter: String, first: String)] {
+        guard let albums, albums.count >= Self.long else { return [] }
+        if byArtist {
+            let artists = MusicLibrary.artists(albums)
+            guard artists.count >= Self.long else { return [] }
+            return MusicLibrary.shelves(artists).compactMap { shelf in shelf.items.first.map { (shelf.id, $0.id) } }
+        }
+        return MusicLibrary.shelves(albums, by: order).compactMap { shelf in shelf.items.first.map { (shelf.id, $0.id) } }
+    }
+
+    @ViewBuilder
+    private var browse: some View {
+        if let albums, !albums.isEmpty {
+            HStack(spacing: 8) {
+                Choice(name: "Albums", on: !byArtist) { byArtist = false }
+                Choice(name: "Artists", on: byArtist) { byArtist = true }
+                Spacer()
+                if !byArtist {
+                    Menu {
+                        Picker("Sort by", selection: $order) {
+                            ForEach(AlbumOrder.allCases, id: \.self) { Text($0.name).tag($0) }
+                        }
+                    } label: {
+                        Label(order.name, systemImage: "arrow.up.arrow.down")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Sort by \(order.name)")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+
+            if byArtist {
+                LazyVStack(spacing: 0) {
+                    ForEach(MusicLibrary.artists(albums)) { ArtistRow(artist: $0, connection: connection) }
+                }
+                .padding(.vertical, 8)
+            } else {
+                grid(MusicLibrary.sorted(albums, by: order))
+            }
+        }
+    }
+
+    private var results: some View {
+        let held = albums ?? []
+        let artists = MusicLibrary.artists(held).filter { matching($0.name) }
+        let covers = Dictionary(held.map { ($0.key, $0.art) }) { first, _ in first }.compactMapValues { $0 }
+        let found = held.filter { matching("\($0.title) \($0.artist ?? "")") }
+
+        return VStack(alignment: .leading, spacing: 0) {
+            if !artists.isEmpty {
+                heading("Artists")
+                ForEach(artists.prefix(5)) { ArtistRow(artist: $0, connection: connection) }
+            }
+            if !songs.isEmpty {
+                heading("Songs")
+                ForEach(songs) { song in
+                    let track = Music.Track(song)
+                    SongRow(title: song.title, under: [song.artist, song.album].compactMap { $0 }.joined(separator: " · "),
+                            on: track != nil && music.track?.id == track?.id, gone: track == nil,
+                            cover: covers[song.albumKey ?? ""] ?? song.feed.thumbnailUrl, connection: connection) {
+                        Task { await music.listen(to: song, connection: connection) }
+                    }
+                }
+            }
+            if !found.isEmpty {
+                heading("Albums")
+                grid(found)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var empty: some View {
+        if albums == nil, let failure {
+            ContentUnavailableView {
+                Label("Nothing loaded", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(failure)
+            } actions: {
+                Button("Try again") { Task { await reload() } }
+            }
+        } else if albums == nil {
+            ProgressView()
+        } else if albums?.isEmpty == true, said.isEmpty {
+            ContentUnavailableView("No music yet", systemImage: "music.note",
+                                   description: Text("Songs with an album or artist tag show up here."))
+        } else if !said.isEmpty, songs.isEmpty, albums?.contains(where: { matching("\($0.title) \($0.artist ?? "")") }) != true {
+            ContentUnavailableView.search(text: said)
         }
     }
 
@@ -71,76 +164,39 @@ struct AlbumsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
+            .accessibilityAddTraits(.isHeader)
     }
 
-    private func found(_ song: Song) -> some View {
-        let track = Music.Track(song)
-
-        return Button {
-            Task { await listen(to: song) }
-        } label: {
-            HStack(spacing: 12) {
-                AlbumCover(path: song.feed.thumbnailUrl, connection: connection, corner: 4, glyph: 18)
-                    .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(song.title)
-                        .fontWeight(music.track?.id == track?.id && track != nil ? .semibold : .regular)
-                        .lineLimit(1)
-                    Text([song.artist, song.album].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 8)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(track == nil)
-        .opacity(track == nil ? 0.4 : 1)
-    }
-
-    private func listen(to song: Song) async {
-        guard let chosen = Music.Track(song) else { return }
-
-        if let key = song.albumKey,
-           let album = try? await connection.run(Operations.album, .init(key: key)).album {
-            let tracks = album.tracks.compactMap { Music.Track($0, art: album.artUrl) }
-            if let place = tracks.firstIndex(where: { $0.id == chosen.id }) {
-                await music.play(tracks, at: place, connection: connection)
-                return
-            }
-        }
-
-        await music.play([chosen], at: 0, connection: connection)
-    }
-
-    private var grid: some View {
-        Group {
-            LazyVGrid(columns: columns, spacing: 20) {
-                ForEach(shown) { album in
-                    NavigationLink(value: album) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            AlbumCover(path: album.art, connection: connection)
-                            Text(album.title)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Text(album.byline)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        .contentShape(Rectangle())
-                    }
+    private func grid(_ shown: [Album]) -> some View {
+        LazyVGrid(columns: columns, spacing: 20) {
+            ForEach(shown) { album in
+                NavigationLink(value: album) { AlbumTile(album: album, connection: connection) }
                     .buttonStyle(.plain)
                     .accessibilityLabel([album.title, album.artist].compactMap { $0 }.joined(separator: ", "))
-                }
             }
-            .padding(16)
         }
+        .padding(16)
+    }
+}
+
+struct AlbumTile: View {
+    let album: Album
+    let connection: Connection
+    var byline: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            AlbumCover(path: album.art, connection: connection)
+            Text(album.title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Text(byline ?? album.byline)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -177,8 +233,12 @@ struct AlbumCover: View {
 }
 
 struct AlbumView: View {
-    let album: Album
-    let connection: Connection
+    private let asked: Album
+    private let connection: Connection
+
+    @Environment(\.albums) private var library
+    @State private var told: Album?
+    @State private var more: [Album] = []
 
     @State private var songs: [Song] = []
     @State private var failure: String?
@@ -187,6 +247,12 @@ struct AlbumView: View {
     @State private var passed = false
     private let music = Music.shared
 
+    init(album: Album, connection: Connection) {
+        asked = album
+        self.connection = connection
+    }
+
+    private var album: Album { told ?? asked }
     private var tracks: [Music.Track] { songs.compactMap { Music.Track($0, art: album.artUrl) } }
     private var discs: [Int] { Set(songs.map { $0.disc ?? 1 }).sorted() }
     private var here: Bool { music.holds(tracks) }
@@ -220,6 +286,7 @@ struct AlbumView: View {
                 } else if !loaded {
                     ProgressView().frame(maxWidth: .infinity).padding(32)
                 }
+                if !more.isEmpty, let artist = album.artist { others(by: artist) }
             }
             .padding(.bottom, 24)
         }
@@ -229,7 +296,7 @@ struct AlbumView: View {
         .navigationTitle(passed ? album.title : "")
         .inlineTitle()
         .task { await load() }
-        .task {
+        .task(id: album.art) {
             guard let art = album.art, let data = try? await Images.shared.data(at: art, from: connection) else { return }
             let found = await Task.detached { Tone(data) }.value
             withAnimation(.easeOut(duration: 0.3)) { tone = found }
@@ -248,7 +315,11 @@ struct AlbumView: View {
 
             Text(album.title).font(.title2.bold())
             if let artist = album.artist {
-                Text(artist).font(.subheadline.weight(.semibold)).padding(.top, 6)
+                NavigationLink(value: Artist(name: artist)) {
+                    Text(artist).font(.subheadline.weight(.semibold)).padding(.vertical, 6).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the artist")
             }
             Text(["Album", album.year.map(String.init)].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote)
@@ -261,7 +332,7 @@ struct AlbumView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 ToggleGlyph(symbol: "shuffle", on: music.shuffled, label: "Shuffle") { music.shuffle() }
-                PlayButton(playing: here && music.playing, loading: here && music.loading, size: 54, glyph: Self.paper) {
+                PlayButton(playing: here && music.playing, loading: here && music.loading, size: 54, glyph: .paper) {
                     if here, music.failure == nil {
                         music.toggle()
                     } else {
@@ -275,22 +346,25 @@ struct AlbumView: View {
             .padding(.bottom, 10)
         }
         .padding(.horizontal, 16)
-        .background {
-            if let tone {
-                LinearGradient(colors: [Color(tone).opacity(0.6), Color(tone).opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .overlay(alignment: .top) {
-                        Color(tone).opacity(0.6).frame(height: 800).offset(y: -800)
-                    }
-            }
-        }
+        .background { ToneWash(tone: tone) }
     }
 
-    private static var paper: Color {
-        #if os(iOS)
-        Color(uiColor: .systemBackground)
-        #else
-        Color(nsColor: .windowBackgroundColor)
-        #endif
+    private func others(by artist: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("More by \(artist)").font(.title3.bold()).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 14) {
+                    ForEach(more) { other in
+                        NavigationLink(value: other) {
+                            AlbumTile(album: other, connection: connection, byline: other.year.map(String.init) ?? "Album").frame(width: 140)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+        .padding(.top, 28)
     }
 
     private func note(_ said: String) -> some View {
@@ -301,42 +375,26 @@ struct AlbumView: View {
         let track = Music.Track(song, art: album.artUrl)
         let on = track != nil && music.track?.id == track?.id
 
-        return Button {
+        return SongRow(title: song.title, under: song.artist ?? album.artist, on: on, gone: track == nil) {
             guard let track, let place = tracks.firstIndex(of: track) else { return }
             Task { await music.play(tracks, at: place, connection: connection) }
-        } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(song.title)
-                        .fontWeight(on ? .bold : .regular)
-                        .lineLimit(1)
-                    if let artist = song.artist ?? album.artist {
-                        Text(artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 8)
-                if on {
-                    Image(systemName: "waveform")
-                        .symbolEffect(.variableColor.iterative, isActive: music.playing)
-                        .accessibilityLabel(music.playing ? "Playing" : "Paused")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 9)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .disabled(track == nil)
-        .opacity(track == nil ? 0.4 : 1)
     }
 
     private func load() async {
         do {
-            songs = try await connection.run(Operations.album, .init(key: album.key)).album?.tracks ?? []
+            let held = try await connection.run(Operations.album, .init(key: asked.key)).album
+            if let held { told = held.album }
+            songs = MusicLibrary.once(held?.tracks ?? [])
             failure = nil
+        } catch where error.isCancellation {
+            return
         } catch {
             failure = error.localizedDescription
         }
         loaded = true
+        guard let artist = album.artist else { return }
+        let every = library.isEmpty ? try? await connection.run(Operations.albums, Empty()).albums : library
+        more = MusicLibrary.albums(of: artist, in: every ?? []).filter { $0.key != asked.key }
     }
 }

@@ -29,6 +29,7 @@ struct CatalogView: View {
     @State private var showingAsks = false
     @State private var searchOpen = false
     @State private var showingFront = false
+    @State private var showingPlayer = false
     @State private var visitNext: AccountPage?
     @State private var filters: [Filter] = []
     @State private var oldest = false
@@ -68,14 +69,14 @@ struct CatalogView: View {
             }
             .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts ? 0.4 : 1)
             .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
-            .playerBar(in: section, overToolbar: true)
+            .modifier(PlayerBar(place: nil, overToolbar: true, open: $showingPlayer))
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
             .searchable(text: $query, isPresented: $searchOpen, prompt: prompt)
             .modifier(HomeBar(
                 front: FrontButton(filtersOn: filtersOn) { showingFront = true },
-                section: section,
+                play: { showingPlayer = true },
                 add: AddMenu(connection: connection, see: see) { landed in
                     await load()
                     if let landed { opened = landed }
@@ -180,6 +181,7 @@ struct CatalogView: View {
                 }
             }
         }
+        .environment(\.albums, albums ?? [])
     }
 
     private var narrowed: String {
@@ -227,10 +229,6 @@ struct CatalogView: View {
 
     private var showsTodos: Bool {
         filters.contains(.todos) && query.isEmpty
-    }
-
-    private var section: PlayerSection? {
-        showsMusic ? .music : showsPodcasts ? .podcasts : nil
     }
 
     private var showsMusic: Bool {

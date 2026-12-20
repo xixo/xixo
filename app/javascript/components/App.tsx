@@ -21,7 +21,7 @@ import { ItemDetail } from './ItemDetail'
 import { LinkApproval } from './LinkApproval'
 import { Lost } from './Lost'
 import { Mark } from './Mark'
-import { AlbumPage, Music } from './Music'
+import { AlbumPage, ArtistPage, Music } from './Music'
 import { Art, PlayerBar, PlayerProvider, usePlayer } from './Player'
 import { PodcastPage, Podcasts } from './Podcasts'
 import { Resources } from './Resources'
@@ -182,6 +182,7 @@ function Shell({
               <Route path="/todos" element={<Todos />} />
               <Route path="/music" element={<Music />} />
               <Route path="/music/:key" element={<AlbumPage />} />
+              <Route path="/music/artist/:name" element={<ArtistPage />} />
               <Route path="/podcasts" element={<Podcasts />} />
               <Route path="/podcasts/:id" element={<PodcastPage />} />
               <Route path="/podcasts/:id/:episode" element={<EpisodePage />} />
@@ -230,17 +231,15 @@ export function Dock({ account, who }: { account: Account; who: string }) {
   const { pathname } = useLocation()
   const { track, playing, failure } = usePlayer()
   const [openedOn, setOpenedOn] = useState<string | null>(null)
-  const section = track?.episode ? '/podcasts' : '/music'
-  const inside = pathname === section || pathname.startsWith(`${section}/`)
   const opened = openedOn === pathname
 
   return (
     <div className="dock">
-      {(inside || opened || failure) && <PlayerBar />}
+      {(opened || failure) && <PlayerBar />}
       <header className="bar">
         <Front account={account} who={who} />
         {pathname === '/ask' ? <AskWith /> : <Hunt />}
-        {track && !inside && (
+        {track && (
           <button
             type="button"
             className="bar-key bar-playing"

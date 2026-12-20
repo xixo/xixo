@@ -76,7 +76,7 @@ struct PodcastsView: View {
             Text(reason)
         }
         .navigationDestination(item: $opened) { show in
-            PodcastView(show: show, connection: connection).playerBar(in: .podcasts)
+            PodcastView(show: show, connection: connection).playerBar(on: "show:\(show.id)")
         }
         .modifier(ShowImporter(shown: $importing, connection: connection, done: load))
         .onAppear { Task { await load() } }
@@ -102,7 +102,7 @@ struct PodcastsView: View {
                 heading("Up next")
                 Spacer()
                 NavigationLink {
-                    UpNextView(connection: connection).playerBar(in: .podcasts)
+                    UpNextView(connection: connection).playerBar()
                 } label: {
                     Text("See all").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(height: 36).contentShape(Rectangle())
                 }
@@ -115,7 +115,7 @@ struct PodcastsView: View {
             }
             if !CatchUpView.told(coming).isEmpty {
                 NavigationLink {
-                    CatchUpView(episodes: coming, connection: connection).playerBar(in: .podcasts)
+                    CatchUpView(episodes: coming, connection: connection).playerBar()
                 } label: {
                     label("Catch me up", symbol: "text.alignleft")
                 }
@@ -426,8 +426,8 @@ struct PodcastView: View {
                 Text("xixo could not check this show for new episodes. \(trouble)").font(.footnote).foregroundStyle(.red)
             }
             HStack(spacing: 8) {
-                chip("All episodes", on: !saved) { saved = false }
-                chip("Saved", on: saved) { saved = true }
+                Choice(name: "All episodes", on: !saved) { saved = false }
+                Choice(name: "Saved", on: saved) { saved = true }
                 Spacer()
                 if loaded {
                     Button(following ? "Stop following" : "Follow") { Task { await change() } }
@@ -439,20 +439,6 @@ struct PodcastView: View {
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
-    }
-
-    private func chip(_ name: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(on ? .primary : .secondary)
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .background { if on { Capsule().fill(.quaternary) } }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func note(_ said: String) -> some View {

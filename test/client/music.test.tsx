@@ -1,5 +1,5 @@
 import type { Account } from '@masks/client'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -8,7 +8,11 @@ import { Dock } from '../../app/javascript/components/App'
 import { Front, shortCount } from '../../app/javascript/components/Front'
 import { FrontDoorProvider } from '../../app/javascript/components/FrontDoor'
 import { Hunt } from '../../app/javascript/components/Hunt'
-import { AlbumPage, Music } from '../../app/javascript/components/Music'
+import {
+  AlbumPage,
+  ArtistPage,
+  Music,
+} from '../../app/javascript/components/Music'
 import {
   PlayerBar,
   PlayerProvider,
@@ -164,6 +168,7 @@ describe('the player', () => {
         <Routes>
           <Route path="/music" element={<Music />} />
           <Route path="/music/:key" element={<AlbumPage />} />
+          <Route path="/music/artist/:name" element={<ArtistPage />} />
         </Routes>
         <PlayerBar />
         <UploadsProvider>
@@ -198,8 +203,9 @@ describe('the player', () => {
     ).toBe(true)
   })
 
-  test('outside Music, the player is a button on the bar that opens it', async () => {
+  test('the player is a button on the bar, in Music and everywhere else, and it links to the album and the artist', async () => {
     const { client } = fakeClient({
+      Albums: () => ({ albums: [album] }),
       Album: () => ({ album: { ...album, tracks: songs } }),
       FrontCounts: () => ({
         podcasts: [],
@@ -231,19 +237,46 @@ describe('the player', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: /Freddie Freeloader/ }),
     )
-    expect(screen.getByLabelText('Music player')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Playing:/ })).toBeNull()
+    expect(screen.queryByLabelText('Music player')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Playing: Freddie Freeloader' }),
+    ).toBeTruthy()
 
     await userEvent.click(screen.getByRole('link', { name: 'Leave' }))
-    expect(screen.queryByLabelText('Music player')).toBeNull()
 
     const key = screen.getByRole('button', {
       name: 'Playing: Freddie Freeloader',
     })
     await userEvent.click(key)
-    expect(screen.getByLabelText('Music player')).toBeTruthy()
+    const player = within(screen.getByLabelText('Music player'))
+    expect(
+      player
+        .getByRole('link', { name: 'Freddie Freeloader' })
+        .getAttribute('href'),
+    ).toBe('/music/kob')
+    expect(
+      player.getByRole('link', { name: 'Miles Davis' }).getAttribute('href'),
+    ).toBe('/music/artist/Miles%20Davis')
     await userEvent.click(key)
     expect(screen.queryByLabelText('Music player')).toBeNull()
+  })
+
+  test('an artist has songs, albums, and one key that plays them all', async () => {
+    open('/music')
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Artists' }),
+    )
+    await userEvent.click(
+      screen.getByRole('link', { name: /Miles Davis\s*1 album/ }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Miles Davis' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Kind of Blue/ })).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }))
+    await waitFor(() => expect(audio.src).toContain('/references/1/content'))
   })
 
   test('says so when the browser cannot play a file, and closes cleanly', async () => {
