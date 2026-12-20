@@ -24,6 +24,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `auditEvents`<br />`status: String`<br />`actor: String`<br />`feed: ID`<br />`after: ID`<br />`limit: Int` | [`AuditEventPage!`](#auditeventpage) | `xixo:catalog:read` |  |
 | `castLinks`<br />`paths: [String!]!` | [`[CastLink!]!`](#castlink) | `xixo:catalog:read` | Links a speaker or a TV can open without signing in. Each opens one song or one cover, and lasts six hours. xixo checks that the person who asked can still read the file every time the link is opened. A path that is not a song or a cover they can read is left out. |
 | `discovered`<br />`via: String!` | [`[DiscoveredNode!]!`](#discoverednode) | `xixo:resources:read` | What a transport reaches, offered as resources to attach: the folders a machine running xixo link shares. |
+| `episode`<br />`id: ID!` | [`Episode`](#episode) | `xixo:catalog:read` |  |
 | `feed`<br />`id: ID`<br />`key: String` | [`Feed`](#feed) | `xixo:catalog:read` |  |
 | `feeds`<br />`type: String`<br />`types: [String!]`<br />`mime: String`<br />`resourceId: ID`<br />`tag: String`<br />`connectedTo: ID`<br />`topLevel: Boolean`<br />`asked: Boolean`<br />`slice: SliceInput`<br />`order: String`<br />`after: ID`<br />`limit: Int` | [`FeedPage!`](#feedpage) | `xixo:catalog:read` |  |
 | `foundPodcasts`<br />`term: String!` | [`[FoundPodcast!]!`](#foundpodcast) | `xixo:catalog:write` | Shows in the Apple Podcasts directory that match a few words, 15 at most. xixo sends the words to Apple. |
@@ -41,6 +42,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `resources`<br />`archived: Boolean` | [`[Resource!]!`](#resource) | `xixo:resources:read` |  |
 | `run`<br />`id: ID!` | [`Run`](#run) | `xixo:catalog:read` |  |
 | `runs`<br />`kind: String`<br />`resourceId: ID`<br />`status: String`<br />`after: ID`<br />`limit: Int` | [`RunPage!`](#runpage) | `xixo:catalog:read` |  |
+| `saidInEpisodes`<br />`term: String!`<br />`podcastId: ID` | [`[EpisodeMoment!]!`](#episodemoment) | `xixo:catalog:read` | Where these words were said in an episode that has a transcript. 30 at most, newest episodes first. |
 | `search`<br />`query: String`<br />`type: String`<br />`types: [String!]`<br />`slice: SliceInput`<br />`after: ID`<br />`limit: Int` | [`FeedPage!`](#feedpage) | `xixo:catalog:read` |  |
 | `serverBuild` | [`ServerBuild`](#serverbuild) | `xixo:settings:read` | The build this server runs, and what xixo checked once it had run for five minutes. Empty for anyone but an administrator. |
 | `settings` | [`[Setting!]!`](#setting) | `xixo:settings:read` |  |
@@ -50,6 +52,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `todoLists` | [`[TodoList!]!`](#todolist) | `xixo:catalog:read` | The todo lists of the person signed in, "To do" first, then by title. |
 | `tracks`<br />`query: String!`<br />`limit: Int` | [`[Track!]!`](#track) | `xixo:catalog:read` | The tracks whose title, artist, or album holds every word of the query, by artist, then by album. |
 | `types` | [`[TypeCount!]!`](#typecount) | `xixo:catalog:read` |  |
+| `upNext` | [`[Episode!]!`](#episode) | `xixo:catalog:read` | What the person signed in can play next: what they put there, what they started, then new episodes of every show this xixo follows, newest first. 50 at most. |
 | `usage`<br />`days: Int` | [`Usage!`](#usage) | `xixo:settings:read` | How the catalog has been used over the last 7 or 30 days. |
 | `waitingForMachines` | [`[WaitingFiles!]!`](#waitingfiles) | `xixo:resources:read` | Files from no machine in particular, or from one that lends them, whose reading waits for a connected machine that reads for others and has their program, by kind. |
 
@@ -79,11 +82,13 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `fetchUrl`<br />`input: FetchUrlInput!` | [`FetchUrlPayload`](#fetchurlpayload) | `xixo:catalog:write` |  |
 | `followPodcast`<br />`input: FollowPodcastInput!` | [`FollowPodcastPayload`](#followpodcastpayload) | `xixo:catalog:write` | Follows a podcast, so xixo saves each new episode. Older episodes are listed, and saved when you ask. |
 | `forgetFeed`<br />`input: ForgetFeedInput!` | [`ForgetFeedPayload`](#forgetfeedpayload) | `xixo:catalog:write` |  |
+| `importPodcasts`<br />`input: ImportPodcastsInput!` | [`ImportPodcastsPayload`](#importpodcastspayload) | `xixo:catalog:write` | Follows every show in an OPML file, which is how podcast apps export the shows you follow. |
 | `keepPlace`<br />`input: KeepPlaceInput!` | [`KeepPlacePayload`](#keepplacepayload) | `xixo:catalog:write` | Remembers how far the person signed in has listened to an episode. |
 | `moveFiles`<br />`input: MoveFilesInput!` | [`MoveFilesPayload`](#movefilespayload) | `xixo:resources:command` | Moves files from folders on machines running xixo link into another folder, on the same machine or another one. Each file is copied, both machines hash their copy, and the original is removed only when the hashes match. Name a folder with sourceId and path, or a selection of files with feedIds, query, type, and slice. |
 | `noteFeed`<br />`input: NoteFeedInput!` | [`NoteFeedPayload`](#notefeedpayload) | `xixo:catalog:write` |  |
 | `openPodcast`<br />`input: OpenPodcastInput!` | [`OpenPodcastPayload`](#openpodcastpayload) | `xixo:catalog:write` | Reads a show and lists its episodes, so you can play them before you follow it. xixo forgets a show that nobody follows or opens for 30 days, unless it has saved episodes. |
 | `pauseFeed`<br />`input: PauseFeedInput!` | [`PauseFeedPayload`](#pausefeedpayload) | `xixo:catalog:write` |  |
+| `playNext`<br />`input: PlayNextInput!` | [`PlayNextPayload`](#playnextpayload) | `xixo:catalog:write` | Puts an episode at the top of the list of what plays next. |
 | `removeOrganizer`<br />`input: RemoveOrganizerInput!` | [`RemoveOrganizerPayload`](#removeorganizerpayload) | `xixo:resources:command` | Stops organizing a folder. The prompt and its runs are deleted, and the proposals still waiting are declined. Files it already moved stay where they are. Only an administrator removes one. |
 | `removeTodo`<br />`input: RemoveTodoInput!` | [`RemoveTodoPayload`](#removetodopayload) | `xixo:catalog:write` | Deletes a todo. |
 | `removeTodoList`<br />`input: RemoveTodoListInput!` | [`RemoveTodoListPayload`](#removetodolistpayload) | `xixo:catalog:write` | Deletes a todo list and every todo on it. |
@@ -377,6 +382,15 @@ Autogenerated return type of ChangeTodo.
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `todo` | [`Todo!`](#todo) |  |
 
+### Chapter
+
+A named part of an episode. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `at` | `Float!` | How many seconds in it starts. |
+| `title` | `String!` |  |
+
 ### CheckResourcePayload
 
 Autogenerated return type of CheckResource.
@@ -478,19 +492,37 @@ One episode of a podcast, and how far the person signed in has listened. Resolve
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `ads` | [`[Stretch!]!`](#stretch) | Where a model heard advertising in the saved audio. Some can be missed or cut wrong. |
 | `audio` | [`Reference`](#reference) | The file to play. Null until it is saved. |
+| `chapters` | [`[Chapter!]!`](#chapter) | Its parts, from the show or from its notes. |
 | `description` | `String` |  |
 | `error` | `String` | Why its audio could not be saved. |
 | `feedId` | `ID` | The catalog item that holds its audio. |
 | `finished` | `Boolean!` |  |
+| `gist` | `String` | What it says, for someone who has one minute. Null until a model has read it. |
 | `id` | `ID!` |  |
+| `moments` | [`[EpisodeMoment!]!`](#episodemoment) | Its transcript, in order. Empty until it has one. |
 | `place` | `Float!` | How many seconds in to start again. |
 | `playUrl` | `String!` | Where to play it from. xixo streams an episode from its show until the audio is saved. |
+| `podcast` | [`Podcast!`](#podcast) |  |
 | `podcastId` | `ID!` |  |
 | `publishedAt` | `ISO8601DateTime` |  |
 | `seconds` | `Float` | How long it plays, when the feed says. |
+| `silences` | [`[Stretch!]!`](#stretch) | Where the saved audio is silent for a second or more. |
 | `state` | `String!` | listed, saving, saved, or failed. A saved episode has its audio on your storage. |
 | `title` | `String!` |  |
+
+### EpisodeMoment
+
+A few words said in an episode, and when. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `at` | `Float!` | How many seconds in they start. |
+| `episode` | [`Episode!`](#episode) |  |
+| `id` | `ID!` |  |
+| `till` | `Float!` |  |
+| `words` | `String!` |  |
 
 ### ExportFeedsPayload
 
@@ -616,6 +648,15 @@ One thing xixo needs to work, and whether it works now. Resolves only for a toke
 | `detail` | `String` | Which machines or model servers are away. Empty when none is. |
 | `name` | `String!` | database, search, queue, worker, machines, or models. A server with several tenants leaves out search, queue, and worker, since its tenants share them. machines and models are left out when there are none. |
 | `passing` | `Boolean!` | Whether it works now. machines and models pass while one of them answers. |
+
+### ImportPodcastsPayload
+
+Autogenerated return type of ImportPodcasts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `count` | `Int!` | How many shows the file lists that this xixo did not follow yet. |
 
 ### KeepPlacePayload
 
@@ -931,6 +972,15 @@ One thing a machine does, as xixo plans it from the machine's description. The p
 | `possible` | `Boolean!` | Whether the machine can do it at all. A line that is not possible cannot be turned on. |
 | `says` | `String!` | The line in plain words, such as "Catalog Documents and Books." |
 | `why` | `String` | Why xixo plans it so, or what keeps it from happening. |
+
+### PlayNextPayload
+
+Autogenerated return type of PlayNext.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `episode` | [`Episode!`](#episode) |  |
 
 ### Podcast
 
@@ -1450,6 +1500,15 @@ Autogenerated return type of SplitReference.
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `feed` | [`Feed!`](#feed) |  |
 
+### Stretch
+
+A stretch of a recording, in seconds from its start. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type |
+| --- | --- |
+| `from` | `Float!` |
+| `to` | `Float!` |
+
 ### SwitchDefaultPayload
 
 Autogenerated return type of SwitchDefault.
@@ -1857,6 +1916,15 @@ Autogenerated input type of ForgetFeed
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `id` | `ID!` |  |
 
+### ImportPodcastsInput
+
+Autogenerated input type of ImportPodcasts
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `opml` | `String!` | The text of the file. |
+
 ### KeepPlaceInput
 
 Autogenerated input type of KeepPlace
@@ -1912,6 +1980,15 @@ Autogenerated input type of PauseFeed
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
 | `id` | `ID!` |  |
 | `paused` | `Boolean!` |  |
+
+### PlayNextInput
+
+Autogenerated input type of PlayNext
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `id` | `ID!` |  |
 
 ### RemoveOrganizerInput
 

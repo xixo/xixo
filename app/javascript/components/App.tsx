@@ -19,6 +19,7 @@ import { AddProvider, useAdd } from './Add'
 import { Audit } from './Audit'
 import { Catalog } from './Catalog'
 import { Connection } from './Connection'
+import { EpisodePage } from './EpisodePage'
 import { Fallen } from './Fallen'
 import { Front } from './Front'
 import { Health } from './Health'
@@ -193,6 +194,7 @@ function Shell({
             <Route path="/music/:key" element={<AlbumPage />} />
             <Route path="/podcasts" element={<Podcasts />} />
             <Route path="/podcasts/:id" element={<PodcastPage />} />
+            <Route path="/podcasts/:id/:episode" element={<EpisodePage />} />
             <Route path="/settings" element={<Settings />}>
               <Route index element={<Navigate to="account" replace />} />
               <Route

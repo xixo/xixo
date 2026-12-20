@@ -27,10 +27,17 @@ import {
   useState,
 } from 'react'
 import { Link } from 'react-router-dom'
-import { KeepPlaceDocument } from 'xixo'
+import { EpisodeTimesDocument, KeepPlaceDocument, UpNextDocument } from 'xixo'
 import { useXixo } from 'xixo/react'
 import { clock, type Playable } from '../music'
-import { type Kept, keptAt, nextSpeed, placeOf, SPEEDS } from '../podcasts'
+import {
+  type Kept,
+  keptAt,
+  nextSpeed,
+  placeOf,
+  playableEpisode,
+  SPEEDS,
+} from '../podcasts'
 import {
   AFTER,
   currentOf,
@@ -42,13 +49,24 @@ import {
   type Queue,
   shuffled,
 } from '../queue'
+import { type Jump, jumpAt, jumpsIn, type Times, timedFor } from '../skips'
+import { Listening } from './Listening'
 
 const VOLUME = 'xixo.volume'
 const SPEED = 'xixo.speed'
+const SKIPS = 'xixo.skips'
+const NOTE_FOR = 8000
 const RESTART_AFTER = 3
 const KEEP_EVERY = 15
 const BACK = 15
 const FORWARD = 30
+
+export type Nap = number | 'end' | null
+
+export interface Wants {
+  ads: boolean
+  silences: boolean
+}
 
 interface Player {
   audio: HTMLAudioElement
@@ -64,6 +82,14 @@ interface Player {
   speed: number
   faster: () => void
   kept: number
+  playFrom: (track: Playable, seconds: number) => void
+  times: Times | null
+  skips: Wants
+  setSkips: (wants: Wants) => void
+  skipped: Jump | null
+  playSkipped: () => void
+  sleep: Nap
+  nap: (chosen: Nap) => void
   shuffle: () => void
   repeat: () => void
   close: () => void
@@ -93,6 +119,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const begin = useRef<number | null>(null)
   const [speed, setSpeed] = useState(keptSpeed)
   const [kept, setKept] = useState(0)
+  const [times, setTimes] = useState<Times | null>(null)
+  const [skips, setWants] = useState(keptSkips)
+  const [skipped, setSkipped] = useState<Jump | null>(null)
+  const [sleep, setSleep] = useState<Nap>(null)
+  const spared = useRef(new Set<number>())
+  const turn = useRef(0)
+  const jumps = useMemo(() => jumpsIn(times, skips), [times, skips])
+
+  const setSkips = useCallback((wants: Wants) => {
+    setWants(wants)
+    window.localStorage.setItem(SKIPS, JSON.stringify(wants))
+  }, [])
 
   const keep = useCallback((next: Queue<Playable>) => {
     held.current = next
@@ -129,8 +167,29 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [audio, client],
   )
 
+  const learn = useCallback(
+    async (track: Playable) => {
+      const mine = ++turn.current
+      setTimes(null)
+      setSkipped(null)
+      spared.current = new Set()
+      if (!track.episode) return
+
+      const { data } = await client
+        .query(
+          EpisodeTimesDocument,
+          { id: track.episode.id },
+          { requestPolicy: 'network-only' },
+        )
+        .toPromise()
+      if (mine === turn.current && data?.episode)
+        setTimes(timedFor(data.episode, track.url))
+    },
+    [client],
+  )
+
   const start = useCallback(
-    (next: Queue<Playable>) => {
+    (next: Queue<Playable>, from?: number) => {
       const track = currentOf(next)
       if (!track) return
 
@@ -139,15 +198,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setFailure(null)
       const { episode } = track
       begin.current = episode
-        ? placeOf(episode, places.current.get(episode.id))
+        ? (from ?? placeOf(episode, places.current.get(episode.id)))
         : null
+      learn(track).catch(() => setTimes(null))
       const rate = episode ? speed : 1
       audio.defaultPlaybackRate = rate
       audio.src = track.url
       audio.playbackRate = rate
       resume()
     },
-    [audio, keep, resume, remember, speed],
+    [audio, keep, resume, remember, speed, learn],
   )
 
   const skip = useCallback(
@@ -198,7 +258,89 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [audio, resume, start])
 
+  const playFrom = useCallback(
+    (track: Playable, seconds: number) => {
+      if (currentOf(held.current)?.id !== track.id || audio.error) {
+        start(loaded(held.current, [track], 0), seconds)
+        return
+      }
+
+      if (begin.current === null) audio.currentTime = seconds
+      else begin.current = seconds
+      resume()
+    },
+    [audio, resume, start],
+  )
+
+  const playSkipped = useCallback(() => {
+    if (!skipped) return
+
+    spared.current.add(skipped.from)
+    audio.currentTime = skipped.from
+    setSkipped(null)
+  }, [audio, skipped])
+
+  const follow = useCallback(async () => {
+    const done = currentOf(held.current)?.episode?.id
+    if (sleep === 'end') {
+      setSleep(null)
+      return
+    }
+
+    const { data } = await client
+      .query(UpNextDocument, {}, { requestPolicy: 'network-only' })
+      .toPromise()
+    const next = data?.upNext.find((episode) => episode.id !== done)
+    if (!next || currentOf(held.current)?.episode?.id !== done) return
+    if (!audio.paused && !audio.ended) return
+
+    start(loaded(held.current, [playableEpisode(next, next.podcast)], 0))
+  }, [audio, client, sleep, start])
+
+  useEffect(() => {
+    if (typeof sleep !== 'number') return
+
+    const timer = window.setTimeout(() => {
+      audio.pause()
+      setSleep(null)
+    }, sleep * 60_000)
+    return () => window.clearTimeout(timer)
+  }, [audio, sleep])
+
+  useEffect(() => {
+    if (!skipped) return
+
+    const timer = window.setTimeout(() => setSkipped(null), NOTE_FOR)
+    return () => window.clearTimeout(timer)
+  }, [skipped])
+
+  useEffect(() => {
+    if (jumps.length === 0) return
+
+    const look = () => {
+      if (audio.paused || begin.current !== null) return
+
+      const jump = jumpAt(jumps, audio.currentTime, spared.current)
+      if (!jump) return
+
+      audio.currentTime = Number.isFinite(audio.duration)
+        ? Math.min(jump.to, audio.duration - 1)
+        : jump.to
+      if (jump.kind === 'ad') setSkipped(jump)
+    }
+    const timer = window.setInterval(look, 200)
+    audio.addEventListener('timeupdate', look)
+    return () => {
+      window.clearInterval(timer)
+      audio.removeEventListener('timeupdate', look)
+    }
+  }, [audio, jumps])
+
   const close = useCallback(() => {
+    turn.current += 1
+    setTimes(null)
+    setSkipped(null)
+    setSleep(null)
     remember()
     audio.pause()
     audio.removeAttribute('src')
@@ -241,6 +383,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const ended = () => {
       if (currentOf(held.current)?.episode) {
         remember(true)
+        follow().catch(() => setPlaying(false))
         return
       }
 
@@ -270,7 +413,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('timeupdate', passed)
       window.removeEventListener('pagehide', leaving)
     }
-  }, [audio, move, resume, remember])
+  }, [audio, move, resume, remember, follow])
 
   useEffect(() => () => audio.pause(), [audio])
 
@@ -295,6 +438,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       speed,
       faster,
       kept,
+      playFrom,
+      times,
+      skips,
+      setSkips,
+      skipped,
+      playSkipped,
+      sleep,
+      nap: setSleep,
       shuffle: () => keep(shuffled(held.current)),
       repeat: () =>
         keep({ ...held.current, repeats: AFTER[held.current.repeats] }),
@@ -313,6 +464,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       speed,
       faster,
       kept,
+      playFrom,
+      times,
+      skips,
+      setSkips,
+      skipped,
+      playSkipped,
+      sleep,
       keep,
       close,
     ],
@@ -327,6 +485,15 @@ function keptVolume(): number {
   const held = Number(window.localStorage.getItem(VOLUME) ?? 1)
 
   return held >= 0 && held <= 1 ? held : 1
+}
+
+function keptSkips(): Wants {
+  try {
+    const held = JSON.parse(window.localStorage.getItem(SKIPS) ?? '{}')
+    return { ads: held.ads !== false, silences: held.silences === true }
+  } catch {
+    return { ads: true, silences: false }
+  }
 }
 
 function keptSpeed(): number {
@@ -434,7 +601,7 @@ export function PlayerBar() {
             className="player-title"
             to={
               track.episode
-                ? `/podcasts/${track.episode.podcastId}`
+                ? `/podcasts/${track.episode.podcastId}/${track.episode.id}`
                 : `/music/${track.albumKey ?? 'singles'}`
             }
           >
@@ -444,7 +611,18 @@ export function PlayerBar() {
             className="player-artist"
             role={player.failure ? 'alert' : undefined}
           >
-            {player.failure ?? track.artist}
+            {player.failure ??
+              (player.skipped ? (
+                <button
+                  type="button"
+                  className="player-skipped"
+                  onClick={player.playSkipped}
+                >
+                  Skipped an ad. Play it
+                </button>
+              ) : (
+                track.artist
+              ))}
           </span>
         </div>
       </div>
@@ -522,7 +700,7 @@ export function PlayerBar() {
       </div>
 
       <div className="player-end">
-        {!track.episode && <Upcoming />}
+        {track.episode ? <Listening /> : <Upcoming />}
         <Volume audio={player.audio} />
         <Key label="Close the player" onClick={player.close}>
           <IconX size={18} />

@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { createXixo, KeepPlaceDocument } from 'xixo'
+import { createXixo, KeepPlaceDocument, UpNextDocument } from 'xixo'
+import { EpisodePage } from '../../app/javascript/components/EpisodePage'
 import {
   PlayerBar,
   PlayerProvider,
@@ -15,6 +16,13 @@ import {
   placeOf,
   spoken,
 } from '../../app/javascript/podcasts'
+import {
+  chapterAt,
+  jumpAt,
+  jumpsIn,
+  timedFor,
+  toldThisWeek,
+} from '../../app/javascript/skips'
 import { fakeClient, show } from './support/screen'
 
 const card = {
@@ -52,6 +60,26 @@ const listed = (id: string, more: object = {}) =>
     audio: null,
     feedId: null,
     playUrl: `/episodes/${id}/audio`,
+    ...more,
+  })
+
+const times = {
+  chapters: [
+    { at: 0, title: 'Leaves' },
+    { at: 300, title: 'Water' },
+  ],
+  ads: [{ from: 100, to: 160 }],
+  silences: [
+    { from: 10, to: 12 },
+    { from: 110, to: 115 },
+  ],
+}
+
+const coming = (id: string, more: object = {}) =>
+  episode(id, {
+    gist: 'Steep it less.',
+    podcast: card,
+    publishedAt: new Date().toISOString(),
     ...more,
   })
 
@@ -118,6 +146,25 @@ describe('podcasts', () => {
           episodes,
         },
       }),
+      UpNext: () => ({ upNext: [coming('1'), coming('5')] }),
+      EpisodeTimes: () => ({ episode: { id: '1', ...times } }),
+      EpisodePage: () => ({
+        episode: {
+          ...coming('1'),
+          chapters: times.chapters,
+          moments: [
+            { id: '11', at: 4, words: 'Green tea goes bitter.' },
+            { id: '12', at: 320, words: 'Boil it less.' },
+          ],
+        },
+      }),
+      SaidInEpisodes: () => ({
+        saidInEpisodes: [
+          { id: '12', at: 320, words: 'Boil it less.', episode: coming('1') },
+        ],
+      }),
+      PlayNext: () => ({ playNext: { episode: { id: '1' } } }),
+      ImportPodcasts: () => ({ importPodcasts: { count: 2 } }),
       KeepPlace: () => ({
         keepPlace: {
           episode: {
@@ -141,6 +188,7 @@ describe('podcasts', () => {
         <Routes>
           <Route path="/podcasts" element={<Podcasts />} />
           <Route path="/podcasts/:id" element={<PodcastPage />} />
+          <Route path="/podcasts/:id/:episode" element={<EpisodePage />} />
         </Routes>
         <PlayerBar />
       </PlayerProvider>,
@@ -315,9 +363,128 @@ describe('podcasts', () => {
     )
     expect(audio.src).toContain('/episodes/2/audio')
 
-    const body = screen.getByRole('button', { name: /^Episode 2/ })
-    fireEvent.click(body)
-    expect(body.getAttribute('aria-expanded')).toBe('true')
+    expect(
+      screen
+        .getAllByRole('link', { name: /^Episode 2/ })[0]
+        .getAttribute('href'),
+    ).toBe('/podcasts/7/2')
+  })
+
+  const playing = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Play Episode 1' }),
+    )
+    act(() => void audio.dispatchEvent(new Event('loadedmetadata')))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Chapters and sleep timer' }),
+    )
+    await screen.findByRole('button', { name: /Water/ })
+  }
+
+  test('an ad is skipped once, and can be played', async () => {
+    open('/podcasts/7')
+    await playing()
+    audio.currentTime = 100.1
+    act(() => void audio.dispatchEvent(new Event('timeupdate')))
+    expect(audio.currentTime).toBe(160)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Skipped an ad. Play it' }),
+    )
+    act(() => void audio.dispatchEvent(new Event('timeupdate')))
+    expect(audio.currentTime).toBe(100)
+  })
+
+  test('ads play when skipping is off, and that choice is kept', async () => {
+    open('/podcasts/7')
+    await playing()
+    fireEvent.click(screen.getByRole('switch', { name: 'Skip ads' }))
+    audio.currentTime = 100.1
+    act(() => void audio.dispatchEvent(new Event('timeupdate')))
+
+    expect(audio.currentTime).toBe(100.1)
+    expect(window.localStorage.getItem('xixo.skips')).toBe(
+      '{"ads":false,"silences":false}',
+    )
+  })
+
+  test('the next episode plays when one ends, unless it is the last for tonight', async () => {
+    open('/podcasts/7')
+    await playing()
+    act(() => void audio.dispatchEvent(new Event('pause')))
+    Object.defineProperty(audio, 'ended', { value: true, configurable: true })
+    act(() => void audio.dispatchEvent(new Event('ended')))
+    await waitFor(() => expect(audio.src).toContain('/references/5/content'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'End of episode' }))
+    act(() => void audio.dispatchEvent(new Event('loadedmetadata')))
+    act(() => void audio.dispatchEvent(new Event('ended')))
+    await act(async () => {})
+    expect(audio.src).toContain('/references/5/content')
+  })
+
+  test('the sleep timer pauses the episode', async () => {
+    open('/podcasts/7')
+    await playing()
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: '15 min' }))
+      act(() => void vi.advanceTimersByTime(14 * 60_000))
+      expect(audio.paused).toBe(false)
+      act(() => void vi.advanceTimersByTime(60_000))
+      expect(audio.paused).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('an episode page plays from a moment in its transcript', async () => {
+    const { asked } = open('/podcasts/7/1')
+    expect(await screen.findByText('Steep it less.')).toBeTruthy()
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Find in this episode' }),
+      { target: { value: 'boil' } },
+    )
+    expect(screen.queryByText('Green tea goes bitter.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Boil it less/ }))
+    act(() => void audio.dispatchEvent(new Event('loadedmetadata')))
+    expect(audio.currentTime).toBe(320)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play next' }))
+    await waitFor(() =>
+      expect(asked.find((ask) => ask.name === 'PlayNext')?.variables.id).toBe(
+        '1',
+      ),
+    )
+  })
+
+  test('the Podcasts page has what is next, the week in short, and what was said', async () => {
+    open('/podcasts')
+    expect(await screen.findByRole('heading', { name: 'Up next' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Catch me up' }))
+    expect(screen.getAllByText('Steep it less.')).toHaveLength(2)
+
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Find a show, or paste its link' }),
+      { target: { value: 'boil' } },
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /Boil it less/ }))
+    act(() => void audio.dispatchEvent(new Event('loadedmetadata')))
+    expect(audio.currentTime).toBe(320)
+  })
+
+  test('shows from another app are imported', async () => {
+    const { asked } = open('/podcasts')
+    fireEvent.change(await screen.findByLabelText('File of shows'), {
+      target: { files: [new File(['<opml/>'], 'shows.opml')] },
+    })
+
+    expect(
+      await screen.findByText('xixo now follows 2 more shows.'),
+    ).toBeTruthy()
+    expect(
+      asked.find((ask) => ask.name === 'ImportPodcasts')?.variables.opml,
+    ).toBe('<opml/>')
   })
 
   test('an episode that is not saved can be saved, and a failed one says why', async () => {
@@ -349,6 +516,27 @@ test('a place from another device wins over the one kept here', () => {
   expect(placeOf({ ...held, place: 600 }, kept)).toBe(600)
   expect(placeOf({ ...held, place: 3000 }, kept)).toBe(3000)
   expect(placeOf({ ...held, finished: true }, kept)).toBe(0)
+})
+
+test('only the audio that xixo heard is skipped through', () => {
+  const jumps = jumpsIn(times, { ads: true, silences: true })
+  expect(jumps.map((jump) => jump.from)).toEqual([10, 100])
+  expect(jumpAt(jumps, 130, new Set())).toBeUndefined()
+  expect(jumpAt(jumps, 100, new Set([100]))).toBeUndefined()
+
+  const streamed = timedFor(times, '/episodes/1/audio')
+  expect(jumpsIn(streamed, { ads: true, silences: true })).toEqual([])
+  expect(chapterAt(streamed.chapters, 299.6)?.title).toBe('Water')
+})
+
+test('Catch me up has this week only', () => {
+  const now = Date.parse('2026-12-20T00:00:00Z')
+  const held = [
+    { gist: 'New', publishedAt: '2026-12-19T00:00:00Z' },
+    { gist: 'Old', publishedAt: '2026-12-01T00:00:00Z' },
+    { gist: null, publishedAt: '2026-12-19T00:00:00Z' },
+  ]
+  expect(toldThisWeek(held, now).map((one) => one.gist)).toEqual(['New'])
 })
 
 test('a link is told apart from a name', () => {
@@ -398,4 +586,24 @@ test('a kept place is sent so that it outlives the page', async () => {
   expect(lasting.method).toBe('POST')
   expect(new Headers(lasting.headers).get('X-CSRF-Token')).toBe('held')
   expect(plain.keepalive).toBeUndefined()
+})
+
+test('a query is posted, because the server answers nothing else', async () => {
+  const fetched = vi.fn(
+    async (_url: string, _options: RequestInit) =>
+      new Response('{"data":{"upNext":[]}}', {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  )
+  vi.stubGlobal('fetch', fetched)
+
+  try {
+    await createXixo({ url: '/graphql' }).query(UpNextDocument, {}).toPromise()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+
+  const [url, options] = fetched.mock.calls[0]
+  expect(url).toBe('/graphql')
+  expect(options.method).toBe('POST')
 })

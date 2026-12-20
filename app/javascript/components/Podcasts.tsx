@@ -3,8 +3,6 @@ import { useDebouncedValue } from '@mantine/hooks'
 import {
   IconDownload,
   IconMicrophone,
-  IconPlayerPauseFilled,
-  IconPlayerPlayFilled,
   IconRefresh,
   IconSearch,
 } from '@tabler/icons-react'
@@ -23,11 +21,13 @@ import {
 } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { useTitle } from '../hooks/useTitle'
-import { isLink, listened, named, playableEpisode } from '../podcasts'
+import { isLink, listened, named } from '../podcasts'
 import { dated } from '../when'
 import { Failed } from './Failed'
 import { Art, usePlayer } from './Player'
+import { PlayKey } from './PlayKey'
 import { useAloud } from './Say'
+import { ImportShows, Said, UpNext } from './UpNext'
 
 const PAGE = 50
 const LOOK_AGAIN = 4000
@@ -113,9 +113,11 @@ export function Podcasts() {
       {error && <Failed error={error} retry={refetch} />}
       {!data && loading && <Loader size="sm" color="var(--accent)" />}
 
+      {searching ? <Said term={wanted} /> : <UpNext />}
+
       {shows.length > 0 && (
         <section>
-          {searching && <h2 className="music-heading">Your shows</h2>}
+          <h2 className="music-heading">Your shows</h2>
           <div className="albums">
             {shows.map((show) => (
               <Link key={show.id} to={`/podcasts/${show.id}`} className="album">
@@ -196,6 +198,12 @@ export function Podcasts() {
           No podcasts yet. Find a show by name, or paste its link. xixo saves
           each new episode to your storage.
         </Text>
+      )}
+
+      {data && !wanted && (
+        <div>
+          <ImportShows onDone={refetch} />
+        </div>
       )}
     </Stack>
   )
@@ -348,7 +356,6 @@ function EpisodeRow({
   show: PodcastCardFragment
   onChanged: () => void
 }) {
-  const [open, setOpen] = useState(false)
   const about = [
     episode.publishedAt && dated(episode.publishedAt),
     listened(episode),
@@ -358,19 +365,16 @@ function EpisodeRow({
     <li className="episode">
       <PlayKey episode={episode} show={show} />
       <div className="episode-body">
-        <button
-          type="button"
+        <Link
           className="episode-open"
-          data-open={open}
-          aria-expanded={open}
-          onClick={() => setOpen((was) => !was)}
+          to={`/podcasts/${show.id}/${episode.id}`}
         >
           <span className="episode-title">{episode.title}</span>
           <span className="song-by">{about.filter(Boolean).join(' · ')}</span>
           {episode.description && (
             <span className="episode-about">{episode.description}</span>
           )}
-        </button>
+        </Link>
         {episode.state === 'failed' && (
           <span className="episode-error">
             This episode was not saved. {episode.error}
@@ -379,35 +383,6 @@ function EpisodeRow({
       </div>
       <SaveKey episode={episode} onChanged={onChanged} />
     </li>
-  )
-}
-
-function PlayKey({
-  episode,
-  show,
-}: {
-  episode: EpisodeFieldsFragment
-  show: PodcastCardFragment
-}) {
-  const player = usePlayer()
-  const track = playableEpisode(episode, show)
-  const here = player.track?.id === track.id
-  const playing = here && player.playing
-
-  return (
-    <button
-      type="button"
-      className="episode-key"
-      data-on={here}
-      aria-label={`${playing ? 'Pause' : 'Play'} ${episode.title}`}
-      onClick={() => (here ? player.toggle() : player.play([track], 0))}
-    >
-      {playing ? (
-        <IconPlayerPauseFilled size={18} />
-      ) : (
-        <IconPlayerPlayFilled size={18} />
-      )}
-    </button>
   )
 }
 

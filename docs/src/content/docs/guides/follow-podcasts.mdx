@@ -23,6 +23,14 @@ xixo sends the words you search for to Apple. It loads the covers itself, so you
 phone do not contact Apple.
 :::
 
+## Bring your shows from another app
+
+1. In the other app, export your shows as an OPML file.
+2. In xixo, open **Podcasts** and choose **Import shows**.
+3. Choose the file.
+
+xixo follows up to 500 shows from one file. Their episodes appear over the next few minutes.
+
 ## Save an older episode
 
 xixo saves the episodes that come out after you follow a show. Choose the download button beside an
@@ -46,9 +54,46 @@ An episode plays before it is saved. xixo streams it from the show through your 
 browser and your phone do not contact the show's host. Some hosts do not support streaming. Save the
 episode to play it.
 
-Choose the name of an episode to read its notes.
+Choose the name of an episode to read its notes, chapters, and transcript. Choose a chapter or a line
+of the transcript to play from there.
 
-The player goes back 15 seconds, goes forward 30 seconds, and plays at up to twice the speed.
+The player goes back 15 seconds, goes forward 30 seconds, and plays at up to twice the speed. It can
+also stop after a set time or at the end of the episode.
+
+## Play one episode after another
+
+**Up next** lists what to play, in this order:
+
+1. Episodes you chose **Play next** for.
+2. Episodes you started.
+3. Episodes from the last 30 days of the shows you follow.
+
+When an episode ends, the first one in **Up next** plays.
+
+The phone app keeps the next five episodes on your phone, so they play with no connection. It
+downloads them over Wi-Fi and removes each one when you finish it. Turn this off at the end of the
+**Up next** list. To keep any other episode, touch and hold it and choose **Download**.
+
+## Skip ads, find words, and catch up
+
+xixo does this once it has the words of an episode. It uses the transcript the show publishes. For an
+episode in your storage, it listens itself, which needs a resource with the
+[`transcription`](/concepts/analysis/#the-analyzer) role. Summaries and ad times also need a model for
+the `smart` role.
+
+| Feature | What it does |
+| --- | --- |
+| Skip ads | Jumps over advertising in a saved episode. **Skipped an ad** appears, with a button to play it. |
+| Skip silence | Jumps over pauses longer than a second in a saved episode. It is off until you turn it on. |
+| Search | The search box in **Podcasts** also finds words said in episodes and plays from that moment. |
+| Catch me up | Shows this week's new episodes as short summaries. |
+
+Ads are skipped only in saved episodes, because a show can put different ads in each download.
+
+:::note
+A model finds the ads, and it can be wrong. Turn off **Skip ads** in the player if it skips something
+you want to hear.
+:::
 
 ## Stop following a show
 

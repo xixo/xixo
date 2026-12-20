@@ -101,3 +101,75 @@ mutation KeepPlace($episodeId: ID!, $seconds: Float!, $finished: Boolean) {
     }
   }
 }
+
+fragment UpNextFields on Episode {
+  ...EpisodeFields
+  gist
+  podcast {
+    ...PodcastCard
+  }
+}
+
+query UpNext {
+  upNext {
+    ...UpNextFields
+  }
+}
+
+query EpisodeTimes($id: ID!) {
+  episode(id: $id) {
+    id
+    chapters {
+      at
+      title
+    }
+    ads {
+      from
+      to
+    }
+    silences {
+      from
+      to
+    }
+  }
+}
+
+query EpisodePage($id: ID!) {
+  episode(id: $id) {
+    ...UpNextFields
+    chapters {
+      at
+      title
+    }
+    moments {
+      id
+      at
+      words
+    }
+  }
+}
+
+query SaidInEpisodes($term: String!) {
+  saidInEpisodes(term: $term) {
+    id
+    at
+    words
+    episode {
+      ...UpNextFields
+    }
+  }
+}
+
+mutation PlayNext($id: ID!) {
+  playNext(input: { id: $id }) {
+    episode {
+      id
+    }
+  }
+}
+
+mutation ImportPodcasts($opml: String!) {
+  importPodcasts(input: { opml: $opml }) {
+    count
+  }
+}

@@ -4708,9 +4708,116 @@ a.tag:hover {
   -webkit-line-clamp: 2;
 }
 
-.episode-open[data-open="true"] .episode-about {
+a.episode-open {
+  text-decoration: none;
+}
+
+.coming {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
+  gap: var(--s4);
+  align-items: start;
+  max-width: 860px;
+}
+
+.episode-gist {
+  max-width: 75ch;
+  margin-top: var(--s2);
+}
+
+.up-next-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+
+.episode-head {
+  display: flex;
+  gap: var(--s5);
+  align-items: flex-start;
+}
+
+.episode-head h1 {
+  margin: var(--s1) 0;
+  line-height: 1.2;
+}
+
+.episode-part {
+  max-width: 75ch;
+}
+
+.episode-part p {
+  margin: 0;
+}
+
+.moments {
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moments button {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s2) 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moments button:hover {
+  background: var(--raised);
+}
+
+.moments .figure {
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.moments .song-by {
   display: block;
-  white-space: pre-line;
+}
+
+.player-skipped {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.listening {
+  display: grid;
+  gap: var(--s4);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.listening h3 {
+  margin: 0 0 var(--s2);
+  font-size: var(--t-small);
+}
+
+.listening-naps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.listening-naps .chip:not([data-on="true"]) {
+  background: var(--lifted);
+}
+
+.listening-naps .chip[data-on="true"] {
+  background: var(--text);
+  color: var(--base);
 }
 
 .player button:has(.player-speed) {

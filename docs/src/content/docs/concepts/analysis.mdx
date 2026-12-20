@@ -99,7 +99,8 @@ lists every extractor. A few results:
      was taken.
    - The `transcription` resource transcribes audio and video, with a moment such as `[00:03:12]` on
      each line. Up to an hour (`XIXO_TRANSCRIBE_SECONDS`) is heard whole. A longer recording is heard
-     as six ten-minute parts spread across it.
+     as six ten-minute parts spread across it. A podcast episode is heard whole, up to four hours. A
+     song is not transcribed.
    - The `vision` model captions video frames.
 4. **Summarize** with the model for the role: `vision` for images and pages, `fast` for email and
    files with no analyzer of their own, `agent` for an asked note, and `smart` for the rest. The model
