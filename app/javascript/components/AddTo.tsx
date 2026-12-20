@@ -1,7 +1,6 @@
 import { Modal } from '@mantine/core'
 import { IconCpu } from '@tabler/icons-react'
-import { type CSSProperties, useState } from 'react'
-import { GROUPS } from './Attach'
+import type { CSSProperties } from 'react'
 
 export interface Place {
   id: string | null
@@ -31,7 +30,6 @@ export interface Form {
   via?: string | null
   key?: string
   settings?: Record<string, string>
-  shelf?: string | null
 }
 
 export const SERVERS: Record<string, string> = {
@@ -57,60 +55,34 @@ export function addedAs(place: Place, service: Service, held: Held[]) {
 }
 
 export function AddTo({
-  places,
-  start,
-  choosing,
+  place,
   held,
   administrator,
   onForm,
   onClose,
 }: {
-  places: Place[]
-  start: Place
-  choosing: boolean
+  place: Place
   held: Held[]
   administrator: boolean
   onForm: (form: Form) => void
   onClose: () => void
 }) {
-  const [chosen, setChosen] = useState(start.key)
-  const place = places.find((held) => held.key === chosen) ?? start
-
   return (
     <Modal
       opened
       onClose={onClose}
-      title={choosing ? 'Add a resource' : `Add to ${place.name}`}
+      title={`Add to ${place.name}`}
       size="lg"
       padding="var(--s5)"
     >
       <div className="addto">
-        {choosing && places.length > 1 && (
-          <div className="addto-places">
-            {places.map((held) => (
-              <button
-                key={held.key}
-                type="button"
-                aria-pressed={held.key === place.key}
-                className="chip"
-                data-on={held.key === place.key}
-                onClick={() => setChosen(held.key)}
-              >
-                {held.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {!place.local && (
-          <p className="addto-quiet">
-            {place.folders.length > 0
-              ? `Every folder ${place.name} shares joins the catalog by itself.`
-              : `${place.name} shares no folders yet. The link-up command names them.`}
-            {place.services.length === 0 &&
-              ` xixo found no model server on ${place.name}.`}
-          </p>
-        )}
+        <p className="addto-quiet">
+          {place.folders.length > 0
+            ? `Every folder ${place.name} shares joins the catalog by itself.`
+            : `${place.name} shares no folders yet. The link-up command names them.`}
+          {place.services.length === 0 &&
+            ` xixo found no model server on ${place.name}.`}
+        </p>
 
         {place.services.length > 0 && (
           <section className="addto-part">
@@ -140,7 +112,7 @@ export function AddTo({
           </section>
         )}
 
-        {!place.local && place.git && administrator && (
+        {place.git && administrator && (
           <section className="addto-part">
             <h3 className="label addto-label">Kept on {place.name}</h3>
             <div className="addto-kinds">
@@ -156,36 +128,7 @@ export function AddTo({
           </section>
         )}
 
-        {place.local && (
-          <section className="addto-part">
-            <h3 className="label addto-label">Reached from here</h3>
-            <div className="addto-kinds">
-              {GROUPS.map((group) => (
-                <button
-                  key={group.short}
-                  type="button"
-                  className="addto-kind"
-                  style={{ '--tone': group.tone } as CSSProperties}
-                  onClick={() => onForm({ shelf: group.short })}
-                >
-                  <span className="attach-dot" />
-                  {group.title}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="addto-kind"
-                style={{ '--tone': 'var(--k-file)' } as CSSProperties}
-                onClick={() => onForm({ shelf: null })}
-              >
-                <span className="attach-dot" />
-                Everything
-              </button>
-            </div>
-          </section>
-        )}
-
-        {!place.local && !administrator && (
+        {!administrator && (
           <p className="addto-quiet">
             An administrator adds what lives on {place.name}.
           </p>

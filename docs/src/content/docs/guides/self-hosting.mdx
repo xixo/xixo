@@ -294,7 +294,7 @@ xixo opens no file itself. This container reads and writes every file, and runs 
 documents, images, and recordings. After the first sign-in, the worker leaves it a single-use
 enrollment token in the handoff folder.
 
-It shows on **Resources** as **Hub**. Deleting `link-state` makes it enroll again. A folder the
+It shows on **Resources** as **xixo server**. Deleting `link-state` makes it enroll again. A folder the
 deployment declares, such as `files`, is everyone's. Any other folder goes to the first
 administrator who signs in.
 
@@ -303,10 +303,10 @@ administrator who signs in.
 | | Where | Setting |
 | --- | --- | --- |
 | Staged uploads | `/rails/storage`, shared by web and worker | `XIXO_STAGING_SERVICE=s3` and the [staging variables](/reference/environment/#storage) stage in a bucket |
-| Placed files | **Files**, at `/data/files/<XIXO_TENANT>` on Hub | must be in `XIXO_LINK_WRITABLE`, on a volume mounted into `link` |
+| Placed files | **Files**, at `/data/files/<XIXO_TENANT>` on the xixo server | must be in `XIXO_LINK_WRITABLE`, on a volume mounted into `link` |
 | Hosted git repositories | `/rails/storage/repositories` | `XIXO_REPOSITORY_ROOT` |
 
-A placed upload waits until Hub connects. To keep files elsewhere, see
+A placed upload waits until the xixo server's link connects. To keep files elsewhere, see
 [attach a resource](/guides/attach-a-resource/).
 
 ## Private networks
@@ -393,7 +393,7 @@ docker compose up -d
 xixo does not update itself. Whoever runs the server chooses when it takes a new build.
 
 Five minutes after a new build starts, xixo checks the database, search, the queue, a test file read
-by Hub, the default storage, and the analysis model server. Hub's card on **Resources** shows the
+by the xixo server, the default storage, and the analysis model server. The xixo server's card on **Resources** shows the
 build and the result.
 
 To go back one release, change the image tags back, then pull and start. The release before runs on

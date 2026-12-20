@@ -26,16 +26,15 @@ class Resource
     def self.attaching
       {
         label: "Slack",
-        blurb: "Threads from the channels the app has been invited to, each one an item. A bot " \
-               "token reads what it was invited to and nothing else.",
+        blurb: "Threads from the Slack channels you invite xixo's app to, and nothing else.",
         names: "A name for it",
         fields: [
-          token_field("Bot token",
-                      help: "Needs channels:read, channels:history and users:read. A bot still " \
-                            "has to be invited to each channel.",
+          token_field("A bot token",
+                      help: "At api.slack.com/apps, make an app with the scopes channels:read, channels:history, and " \
+                            "users:read. Install it, copy its bot token, and invite the app to each channel.",
                       placeholder: "xoxb-…"),
           field("channels", "Only these channels",
-                help: "One name per line. Left empty, every channel the bot is in is catalogued.")
+                help: "One name per line. Leave it empty to read every channel the app is in.")
         ]
       }
     end

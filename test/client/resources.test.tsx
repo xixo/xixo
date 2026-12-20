@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import { Resources } from '../../app/javascript/components/Resources'
@@ -9,7 +9,21 @@ const QUIET = {
   LinkUpdates: () => ({ administrator: true, linkUpdates: null }),
   ServerBuild: () => ({ serverBuild: null }),
   Organizers: () => ({ organizers: [] }),
+  Setup: () => ({ setup: { defaults: [], maySwitchDefaults: true } }),
 }
+
+const kind = (overrides: Record<string, unknown>) => ({
+  type: 'weather',
+  label: 'Weather',
+  blurb: 'The forecast.',
+  names: 'A name for it',
+  delegated: false,
+  syncs: false,
+  routable: false,
+  addressedBy: null,
+  fields: [{ name: 'units', label: 'Units', kind: 'string', required: false }],
+  ...overrides,
+})
 
 const resource = (overrides: Record<string, unknown>) => ({
   id: '1',
@@ -101,7 +115,7 @@ const local = resource({
   id: '9',
   type: 'machine',
   key: 'local',
-  name: 'Hub',
+  name: 'xixo server',
   capabilities: ['transport'],
   defaultStorage: false,
   changeable: false,
@@ -176,7 +190,7 @@ describe('Resources', () => {
       ),
     ).toBeTruthy()
 
-    await open('Hub')
+    await open('xixo server')
     await userEvent.click(
       screen.getByRole('button', { name: 'More for household' }),
     )
@@ -208,7 +222,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    await open('Hub')
+    await open('xixo server')
     expect(
       await screen.findByText(/found nothing here, so its items stay/),
     ).toBeTruthy()
@@ -217,7 +231,7 @@ describe('Resources', () => {
   test('an administrator sees no such notice', async () => {
     show(<Resources />, resources(true).client, '/settings/resources')
 
-    await open('Hub')
+    await open('xixo server')
     expect(
       await screen.findByRole('heading', { name: 'Household' }),
     ).toBeTruthy()
@@ -233,7 +247,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    await open('Hub')
+    await open('xixo server')
     await userEvent.click(
       await screen.findByRole('button', { name: 'More for household' }),
     )
@@ -278,18 +292,18 @@ describe('Resources', () => {
     const headings = (await screen.findAllByRole('heading', { level: 2 })).map(
       (heading) => heading.textContent,
     )
-    expect(headings).toEqual(['Hub', 'Studio', 'Organizers'])
+    expect(headings).toEqual(['xixo server', 'Studio', 'Organizers'])
 
-    const tile = screen.getByRole('region', { name: 'Hub' })
+    const tile = screen.getByRole('region', { name: 'xixo server' })
     expect(within(tile).getByText('Where xixo runs')).toBeTruthy()
     expect(within(tile).getByText('xixo link 0.4.0, up to date')).toBeTruthy()
     expect(within(tile).getByText('1 folder · Household')).toBeTruthy()
     expect(within(tile).queryByText('/data/files')).toBeNull()
     expect(screen.getByText(/Drops land in/).textContent).toBe(
-      'Drops land in Household on Hub',
+      'Drops land in Household on xixo server',
     )
 
-    const server = await open('Hub')
+    const server = await open('xixo server')
     expect(
       within(server).getByText(
         'Reads every kind of file · xixo link 0.4.0, up to date',
@@ -302,7 +316,7 @@ describe('Resources', () => {
     expect(within(server).getByText('Household')).toBeTruthy()
     expect(within(server).getByText('drops land here')).toBeTruthy()
     expect(
-      within(server).getByRole('button', { name: /Add to Hub/ }),
+      within(server).getByRole('button', { name: /Add to xixo server/ }),
     ).toBeTruthy()
   })
 
@@ -351,7 +365,7 @@ describe('Resources', () => {
     expect(within(machine).queryByText(/Found Ollama/)).toBeNull()
     await close('Studio')
 
-    const server = await open('Hub')
+    const server = await open('xixo server')
     expect(within(server).getByText('A model server')).toBeTruthy()
     expect(screen.getByText(/Questions go to/).textContent).toBe(
       'Questions go to Ollama on Studio',
@@ -409,37 +423,222 @@ describe('Resources', () => {
     expect(asked.find((ask) => ask.name === 'AttachResource')).toBeUndefined()
   })
 
-  test('the Add button asks where first, starting at this server', async () => {
+  test('Add lists the kinds, marks what is already added, and starts linking up a machine', async () => {
+    const weather = resource({
+      id: '31',
+      type: 'weather',
+      key: 'weather',
+      name: 'Weather',
+      capabilities: ['weather'],
+      defaultStorage: false,
+    })
+    const feedback = resource({ ...weather, id: '32', type: 'feedback' })
     const { client } = fakeClient({
       ...QUIET,
       Resources: () => ({
         administrator: true,
-        resources: [local, studio],
+        resources: [local, weather, { ...weather, id: '33' }, feedback],
+        linkUp: { xixo: 'https://xixo.example.com', systems: ['linux'] },
+      }),
+      ResourceTypes: () => ({
+        resourceTypes: [
+          kind({}),
+          kind({ type: 'feedback', label: 'Feedback', fields: [] }),
+          kind({ type: 's3', label: 'A bucket' }),
+        ],
       }),
     })
 
     show(<Resources />, client, '/settings/resources')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add' }))
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Add a resource',
-    })
-    expect(
-      within(dialog)
-        .getByRole('button', { name: 'Hub' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true')
-    expect(within(dialog).getByText('Reached from here')).toBeTruthy()
+    const dialog = await screen.findByRole('dialog', { name: 'Add a resource' })
+    const card = (name: RegExp) =>
+      within(dialog).findByRole('button', {
+        name,
+      }) as Promise<HTMLButtonElement>
 
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Studio' }),
-    )
-    expect(within(dialog).queryByText('Reached from here')).toBeNull()
+    expect(within(await card(/Weather/)).getByText('2 added')).toBeTruthy()
+    expect((await card(/Weather/)).disabled).toBe(false)
+    expect(within(await card(/Feedback/)).getByText('Added')).toBeTruthy()
+    expect((await card(/Feedback/)).disabled).toBe(true)
+    expect(within(await card(/A bucket/)).queryByText('Added')).toBeNull()
+
+    await userEvent.click(await card(/Link up a machine/))
     expect(
-      within(dialog).getByText(
-        'Every folder Studio shares joins the catalog by itself.',
-      ),
+      await screen.findByRole('dialog', { name: 'Link up a machine' }),
     ).toBeTruthy()
+  })
+
+  test('adding asks one question at a time, hides the rest under Advanced, and can try again', async () => {
+    const field = (overrides: Record<string, unknown>) => ({
+      name: 'host',
+      label: 'Your mail server',
+      kind: 'string',
+      required: true,
+      secret: false,
+      asked: true,
+      value: null,
+      help: null,
+      placeholder: null,
+      options: null,
+      shownWhen: null,
+      ...overrides,
+    })
+    const { client, asked } = fakeClient({
+      ...QUIET,
+      Resources: () => ({ administrator: true, resources: [local] }),
+      ResourceTypes: () => ({
+        resourceTypes: [
+          kind({
+            type: 'imap',
+            label: 'A mailbox',
+            fields: [
+              field({}),
+              field({
+                name: 'port',
+                label: 'Port',
+                required: false,
+                asked: false,
+              }),
+              field({
+                name: 'password',
+                label: 'An app password',
+                secret: true,
+              }),
+            ],
+          }),
+        ],
+      }),
+      AttachResource: () => ({
+        attachResource: {
+          resource: { id: '40', type: 'imap', key: 'imap', name: 'Mailbox' },
+          checkError: 'The password was refused.',
+          connectUrl: null,
+        },
+      }),
+      UpdateResource: () => ({
+        updateResource: {
+          resource: { id: '40', type: 'imap', key: 'imap', name: 'Mailbox' },
+          checkError: null,
+        },
+      }),
+    })
+
+    show(<Resources />, client, '/settings/resources?attach=1')
+    await userEvent.click(
+      await screen.findByRole('button', { name: /A mailbox/ }),
+    )
+
+    const button = (name: string) =>
+      screen.getByRole('button', { name }) as HTMLButtonElement
+    expect(button('Continue').disabled).toBe(true)
+    expect(screen.queryByLabelText(/An app password/)).toBeNull()
+
+    await userEvent.type(
+      screen.getByLabelText(/Your mail server/),
+      'imap.example.com{Enter}',
+    )
+    await userEvent.type(screen.getByLabelText(/An app password/), 'wrong')
+    expect(screen.queryByLabelText('Port')).toBeNull()
+    await userEvent.click(button('Continue'))
+
+    expect(screen.getByText('Who can use it?')).toBeTruthy()
+    expect(screen.getByText('Advanced')).toBeTruthy()
+    expect(screen.getByLabelText('Port')).toBeTruthy()
+    await userEvent.click(button('Add it'))
+
+    expect(await screen.findByText(/The password was refused/)).toBeTruthy()
+    expect(
+      asked.find((ask) => ask.name === 'AttachResource')?.variables,
+    ).toMatchObject({
+      type: 'imap',
+      key: null,
+      personal: false,
+      settings: { host: 'imap.example.com', password: 'wrong' },
+    })
+
+    await userEvent.click(button('Back'))
+    await userEvent.type(screen.getByLabelText(/An app password/), '2')
+    await userEvent.click(button('Continue'))
+    await userEvent.click(button('Try again'))
+
+    await waitFor(() =>
+      expect(
+        asked.find((ask) => ask.name === 'UpdateResource')?.variables,
+      ).toMatchObject({ id: '40', settings: { password: 'wrong2' } }),
+    )
+    expect(asked.filter((ask) => ask.name === 'AttachResource')).toHaveLength(1)
+  })
+
+  test('the built-in tools are switches on the hub, listed once, and a member cannot change them', async () => {
+    const weather = resource({
+      id: '31',
+      type: 'weather',
+      key: 'weather',
+      name: 'Forecasts',
+      capabilities: ['weather'],
+      defaultStorage: false,
+    })
+    const tool = (overrides: Record<string, unknown>) => ({
+      key: 'weather',
+      name: 'Weather',
+      does: 'Answers questions about the weather.',
+      sends: 'Sends the place.',
+      state: 'working',
+      checkError: null,
+      resourceId: '31',
+      ...overrides,
+    })
+    const answers = (administrator: boolean) => ({
+      ...QUIET,
+      Setup: () => ({
+        setup: {
+          maySwitchDefaults: administrator,
+          defaults: [
+            tool({}),
+            tool({
+              key: 'curl',
+              name: 'Fetch a page',
+              state: 'off',
+              resourceId: null,
+            }),
+          ],
+        },
+      }),
+      Resources: () => ({ administrator, resources: [local, weather] }),
+      SwitchDefault: () => ({ switchDefault: { default: tool({}) } }),
+    })
+    const { client, asked } = fakeClient(answers(true))
+    const shown = show(<Resources />, client, '/settings/resources')
+
+    const hub = await open('xixo server')
+    expect(within(hub).queryByText('Forecasts')).toBeNull()
+    const weatherSwitch = await within(hub).findByRole('switch', {
+      name: 'Weather',
+    })
+    expect((weatherSwitch as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(
+      within(hub).getByRole('switch', { name: 'Fetch a page' }),
+    )
+    expect(
+      asked.find((ask) => ask.name === 'SwitchDefault')?.variables,
+    ).toEqual({ key: 'curl', on: true })
+    shown.unmount()
+
+    show(
+      <Resources />,
+      fakeClient(answers(false)).client,
+      '/settings/resources',
+    )
+    const theirs = within(await open('xixo server'))
+    expect(
+      (
+        (await theirs.findByRole('switch', {
+          name: 'Weather',
+        })) as HTMLInputElement
+      ).disabled,
+    ).toBe(true)
   })
 
   test('a machine that went offline stays calm and says when it was last seen', async () => {
@@ -504,7 +703,7 @@ describe('Resources', () => {
     expect(
       within(studioCard).getByText(/2 files wait for it to come back/),
     ).toBeTruthy()
-    const server = screen.getByRole('region', { name: 'Hub' })
+    const server = screen.getByRole('region', { name: 'xixo server' })
     expect(
       within(server).getByText(
         /12 files wait for it to read PDFs or audio and video/,
@@ -761,7 +960,7 @@ describe('Resources', () => {
       within(tile).getByText(/xixo link 0\.3\.0, updating to 0\.4\.0/),
     ).toBeTruthy()
 
-    const server = await screen.findByRole('region', { name: 'Hub' })
+    const server = await screen.findByRole('region', { name: 'xixo server' })
     expect(within(server).queryByText(/updating to/)).toBeNull()
 
     const card = await open('Studio')

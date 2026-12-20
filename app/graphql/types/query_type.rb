@@ -379,6 +379,7 @@ module Types
       Resource.attachable.map do |klass|
         klass.attaching.merge(
           type: klass.sti_name,
+          keyed: klass.attaching[:keyed] == true,
           capabilities: klass.capabilities.map(&:to_s),
           syncs: klass.method_defined?(:each_page),
           delegated: klass.delegated?,

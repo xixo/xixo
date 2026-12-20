@@ -31,7 +31,7 @@ class UpdateCheckTest < ActiveSupport::TestCase
     end
   end
 
-  test "each check says what happened, and a missing Hub or default is a failure" do
+  test "each check says what happened, and a missing link on the server or default is a failure" do
     held = Tenant.switch(@tenant) { UpdateCheck.run! }
 
     assert held.finished_at.present?
@@ -39,7 +39,7 @@ class UpdateCheckTest < ActiveSupport::TestCase
     assert_equal %w[database search queue hub storage models], held.checks.pluck("key")
     assert_equal [ true, true, false, false, false, false ], held.checks.pluck("ok")
     assert_equal [ "The database answered.", "Search answered.", "A job has waited more than ten minutes.",
-                   "Hub's xixo link has not enrolled.", "No storage takes drops.", "No model server takes questions." ],
+                   "The xixo server's xixo link has not enrolled.", "No storage takes drops.", "No model server takes questions." ],
                  held.checks.pluck("says")
   end
 

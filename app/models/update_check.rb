@@ -55,12 +55,12 @@ class UpdateCheck < ApplicationRecord
 
     def hub
       machine = Resource::Machine.local
-      return [ false, "Hub's xixo link has not enrolled." ] if machine.nil?
-      return [ false, "Hub's xixo link is not connected." ] unless machine.connected?
-      return [ false, "Hub has no readers, so it read no file." ] if machine.extractors.empty?
+      return [ false, "The xixo server's xixo link has not enrolled." ] if machine.nil?
+      return [ false, "The xixo server's xixo link is not connected." ] unless machine.connected?
+      return [ false, "The xixo server has no readers, so it read no file." ] if machine.extractors.empty?
 
       told = Resource::Machine::Proof.read(machine)
-      told["ok"] ? [ true, "Hub read a test file." ] : [ false, "Hub could not read a test file: #{told['error']}" ]
+      told["ok"] ? [ true, "The xixo server read a test file." ] : [ false, "The xixo server could not read a test file: #{told['error']}" ]
     end
 
     def storage

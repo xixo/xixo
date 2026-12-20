@@ -55,16 +55,19 @@ class Resource
     def self.attaching
       {
         label: "Object storage",
-        blurb: "One bucket over the S3 API. AWS, R2, B2, Wasabi, MinIO and Garage all answer it.",
-        names: "The bucket's name",
+        blurb: "Files in one bucket at Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO, or Garage.",
+        names: "The bucket's name", keyed: true,
         fields: [
-          field("endpoint", "Endpoint", required: true, placeholder: "https://s3.amazonaws.com"),
-          field("region", "Region", value: "us-east-1"),
-          field("prefix", "Prefix", help: "Left off, the whole bucket is walked."),
+          field("endpoint", "Where the bucket is", required: true, placeholder: "https://s3.amazonaws.com",
+                help: "The S3 address your storage provider shows beside the bucket. Providers call it the endpoint."),
+          field("region", "Region", value: "us-east-1", help: "The region your provider lists for the bucket. Cloudflare R2 uses auto."),
+          field("prefix", "Only this folder", help: "Leave it empty to read the whole bucket."),
           field("force_path_style", "Address the bucket by path", kind: "boolean", value: "true",
                 help: "On for MinIO and Garage. Off for AWS' own endpoints."),
-          field("access_key_id", "Access key", required: true, held: :credentials),
-          field("secret_access_key", "Secret key", required: true, secret: true)
+          field("access_key_id", "Access key", required: true, held: :credentials,
+                help: "Make a key for xixo in your provider's settings, with access to this bucket only."),
+          field("secret_access_key", "Secret key", required: true, secret: true,
+                help: "Your provider shows it once, when you make the access key. xixo stores it encrypted.")
         ]
       }
     end

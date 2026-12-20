@@ -100,7 +100,7 @@ const resource = (overrides: Record<string, unknown>) => ({
 const hub = resource({
   id: '1',
   key: 'local',
-  name: 'Hub',
+  name: 'xixo server',
   machine: machine({
     hostname: 'xixo',
     os: 'linux',
@@ -190,6 +190,7 @@ function updates(serverBuild: unknown, linkUpdates: unknown = null) {
     ServerBuild: () => ({ serverBuild }),
     LinkUpdates: () => ({ administrator: true, linkUpdates }),
     Organizers: () => ({ organizers: [] }),
+    Setup: () => ({ setup: { defaults: [], maySwitchDefaults: true } }),
     RequestMachineUpdate: () => ({
       requestMachineUpdate: { linkUpdates: { protocol: 1 } },
     }),
@@ -208,7 +209,7 @@ const open = async (name: string) => {
 const close = (name: string) =>
   userEvent.click(screen.getByRole('button', { name: `Close ${name}` }))
 
-const server = () => open('Hub')
+const server = () => open('xixo server')
 
 describe('the build in the server dialog', () => {
   test('the card names the build the server runs and who updates it', async () => {
@@ -337,7 +338,7 @@ describe('machine updates on the machine tiles', () => {
       { id: undefined, action: 'pause' },
     ])
 
-    await open('Hub')
+    await open('xixo server')
     await userEvent.click(
       screen.getByRole('button', { name: 'More for local' }),
     )
@@ -385,7 +386,7 @@ describe('machine updates on the machine tiles', () => {
   test('someone who is not an administrator sees no fleet line', async () => {
     updates(null, null)
 
-    await screen.findByRole('region', { name: 'Hub' })
+    await screen.findByRole('region', { name: 'xixo server' })
     expect(screen.queryByRole('region', { name: 'Machine updates' })).toBeNull()
   })
 })

@@ -10,6 +10,8 @@ module Types
     field :label, String, null: false
     field :blurb, String, null: false
     field :names, String, null: false, description: "What the key means for this type."
+    field :keyed, Boolean, null: false,
+          description: "Whether the key has to be asked for, such as a bucket's name. Otherwise xixo picks one."
     field :capabilities, [ String ], null: false
     field :syncs, Boolean, null: false
     field :delegated, Boolean, null: false,

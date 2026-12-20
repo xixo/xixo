@@ -100,4 +100,4 @@ block `/jobs` at the proxy.
 | `404 Unknown tenant` | Set `XIXO_TENANT` or `XIXO_TENANTS`, or fix the host's first label. |
 | `Tenant::TenancyConflict` | Remove `XIXO_TENANT` or `XIXO_TENANTS`. |
 | A token works at one tenant and is refused at another | This is expected. Each session and MCP client belongs to the tenant that issued its token. |
-| Only one tenant's xixo link shows as **Hub** | Give each tenant a `link` container with its own `XIXO_LINK_HANDOFF` folder and state volume. |
+| Only one tenant's xixo link shows as **xixo server** | Give each tenant a `link` container with its own `XIXO_LINK_HANDOFF` folder and state volume. |

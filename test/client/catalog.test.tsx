@@ -1,9 +1,12 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import type { Account } from '@masks/client'
+import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { AddProvider } from '../../app/javascript/components/Add'
 import { Catalog } from '../../app/javascript/components/Catalog'
+import { Front } from '../../app/javascript/components/Front'
+import { FrontDoorProvider } from '../../app/javascript/components/FrontDoor'
 import { UploadsProvider } from '../../app/javascript/components/Uploads'
-import { fakeClient, page, show } from './support/screen'
+import { fakeClient, openFilters, page, show } from './support/screen'
 
 function showCatalog(
   rows: unknown[],
@@ -43,7 +46,10 @@ function showCatalog(
   show(
     <UploadsProvider>
       <AddProvider>
-        <Catalog />
+        <FrontDoorProvider>
+          <Front account={{ subject: '1' } as Account} who="Ana" />
+          <Catalog />
+        </FrontDoorProvider>
       </AddProvider>
     </UploadsProvider>,
     fake.client,
@@ -103,7 +109,7 @@ describe('Catalog', () => {
       total: 4321,
     })
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    await openFilters()
     expect(await screen.findByText('4,321 items')).toBeTruthy()
     expect(screen.queryByText(/so far/)).toBeNull()
   })

@@ -173,19 +173,34 @@ export function LinkUpDialog({
 
         {offered.length > 0 &&
           (editing ? (
-            <TextInput
-              size="sm"
-              label="Folders it shares"
-              description="Separate them with spaces. End one with :rw to let xixo write into it."
-              placeholder={system === 'darwin' ? '~/Documents' : '/srv/media'}
-              spellCheck={false}
-              autoFocus
-              value={shared.join(' ')}
-              onChange={(event) =>
-                setFolders(folderList(event.currentTarget.value))
-              }
-              onBlur={() => setEditing(false)}
-            />
+            <div className="linkup-sharing">
+              <TextInput
+                size="sm"
+                label="Folders it shares"
+                description="Separate them with spaces. End one with :rw to let xixo write into it."
+                placeholder={system === 'darwin' ? '~/Documents' : '/srv/media'}
+                spellCheck={false}
+                autoFocus
+                value={shared.join(' ')}
+                onChange={(event) =>
+                  setFolders(folderList(event.currentTarget.value))
+                }
+              />
+              {system === 'darwin' && (
+                <Switch
+                  size="xs"
+                  className="linkup-memos"
+                  label="Keep my Voice Memos"
+                  description="Shares the Voice Memos app's recordings on this Mac, iPhone memos included when iCloud syncs them. macOS asks for Full Disk Access."
+                  checked={keepsVoiceMemos(shared)}
+                  onChange={(event) =>
+                    setFolders(
+                      withVoiceMemos(shared, event.currentTarget.checked),
+                    )
+                  }
+                />
+              )}
+            </div>
           ) : (
             <p className="linkup-quiet">
               {sharing(shared)}{' '}
@@ -198,19 +213,6 @@ export function LinkUpDialog({
               </button>
             </p>
           ))}
-
-        {system === 'darwin' && (
-          <Switch
-            size="xs"
-            className="linkup-memos"
-            label="Keep my Voice Memos"
-            description="Shares the Voice Memos app's recordings on this Mac, iPhone memos included when iCloud syncs them. macOS asks for Full Disk Access."
-            checked={keepsVoiceMemos(shared)}
-            onChange={(event) =>
-              setFolders(withVoiceMemos(shared, event.currentTarget.checked))
-            }
-          />
-        )}
 
         <Requests requests={requests} onChanged={onChanged} />
       </div>

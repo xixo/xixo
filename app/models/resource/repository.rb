@@ -16,7 +16,7 @@ class Resource
         label: "A git repository xixo hosts",
         blurb: "Push to it and clone from it with git, using your sign-in to xixo. Every file at the tip " \
                "of its default branch is an item.",
-        names: "A name for the repository",
+        names: "A name for the repository", keyed: true,
         fields: []
       }
     end

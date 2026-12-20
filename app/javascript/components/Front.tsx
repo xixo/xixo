@@ -1,23 +1,27 @@
 import { Popover } from '@mantine/core'
 import type { Account } from '@masks/client'
 import {
+  IconArrowLeft,
+  IconChevronRight,
   IconDatabase,
+  IconFilter2,
   IconLayoutGrid,
   IconListCheck,
+  IconMail,
   IconMicrophone,
   IconMusic,
   IconPhoto,
   IconSettings,
 } from '@tabler/icons-react'
-import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { KEPT, toned } from '../looks'
 import { Face } from './Face'
+import { useFrontDoor } from './FrontDoor'
 import { Mark } from './Mark'
 
-type Place = 'todos' | 'music' | 'podcasts' | 'photos'
+type Place = 'todos' | 'music' | 'podcasts' | 'photos' | 'email'
 
 function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
   for (const place of ['todos', 'music', 'podcasts'] as const) {
@@ -25,10 +29,10 @@ function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
       return place
   }
   if (pathname === '/' && params.get('kind') === 'image') return 'photos'
+  if (pathname === '/' && params.get('kind') === 'email') return 'email'
 }
 
 const rows = [
-  { to: '/', name: 'Everything', Icon: IconLayoutGrid },
   { to: '/settings/resources', name: 'Resources', Icon: IconDatabase },
   { to: '/settings/preferences', name: 'Settings', Icon: IconSettings },
 ]
@@ -46,11 +50,14 @@ function scaled(value: number, unit: string) {
 export function Front({ account, who }: { account: Account; who: string }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
-  const [open, setOpen] = useState(false)
+  const { page, setPage, filtersOn, setSlot } = useFrontDoor()
+  const close = () => setPage(null)
+  const lit = filtersOn ?? 0
   const { data } = useQuery(FrontCountsDocument, { types: KEPT })
   const on = placeAt(pathname, params)
-  const photos =
-    data?.sliceCounts.kind.find((held) => held.key === 'image')?.count ?? 0
+  const counted = (kind: string) =>
+    data?.sliceCounts.kind.find((held) => held.key === kind)?.count ?? 0
+  const email = counted('email')
 
   const places = [
     {
@@ -83,18 +90,30 @@ export function Front({ account, who }: { account: Account; who: string }) {
       to: '/?kind=image',
       name: 'Photos',
       Icon: IconPhoto,
-      count: data ? photos : undefined,
+      count: data ? counted('image') : undefined,
     },
+    ...(email > 0 || on === 'email'
+      ? [
+          {
+            key: 'email',
+            tone: 'var(--k-email)',
+            to: '/?kind=email',
+            name: 'Email',
+            Icon: IconMail,
+            count: email,
+          },
+        ]
+      : []),
   ]
 
   return (
     <Popover
-      opened={open}
-      onChange={setOpen}
+      opened={page !== null}
+      onChange={(opened) => !opened && close()}
       position="top-start"
       offset={14}
       radius={18}
-      width="min(420px, calc(100vw - 24px))"
+      width={`min(${page === 'filters' ? 820 : 420}px, calc(100vw - 24px))`}
       trapFocus
       returnFocus
     >
@@ -102,58 +121,99 @@ export function Front({ account, who }: { account: Account; who: string }) {
         <button
           type="button"
           className="mark-link"
-          aria-label="Go to"
-          onClick={() => setOpen((was) => !was)}
+          aria-label={
+            lit > 0
+              ? `Go to, ${lit} ${lit === 1 ? 'filter' : 'filters'} on`
+              : 'Go to'
+          }
+          onClick={() => setPage(page === null ? 'places' : null)}
         >
           <Mark size={32} />
+          {lit > 0 && <span className="front-badge">{lit}</span>}
         </button>
       </Popover.Target>
-      <Popover.Dropdown p="var(--s3)">
-        <nav className="front" aria-label="Go to">
-          {places.map(({ key, tone, to, name, Icon, count }) => (
-            <Link
-              key={key}
-              to={to}
-              className="front-tile"
-              style={toned(tone)}
-              data-on={key === on}
-              onClick={() => setOpen(false)}
-              aria-current={key === on ? 'page' : undefined}
-            >
-              <Icon size={20} />
-              <span className="front-count">
-                {count === undefined || count === null ? '' : shortCount(count)}
-              </span>
-              <span className="front-name">{name}</span>
+      <Popover.Dropdown p={page === 'filters' ? 0 : 'var(--s3)'}>
+        {page === 'filters' ? (
+          <section className="filter-panel" aria-label="Filters">
+            <header className="filter-head">
+              <button
+                type="button"
+                className="bar-key"
+                aria-label="Back"
+                onClick={() => setPage('places')}
+              >
+                <IconArrowLeft size={20} />
+              </button>
+              <h2>Filters</h2>
+            </header>
+            <div ref={setSlot} />
+          </section>
+        ) : (
+          <nav className="front" aria-label="Go to">
+            <div className="front-tiles">
+              {places.map(({ key, tone, to, name, Icon, count }) => (
+                <Link
+                  key={key}
+                  to={to}
+                  className="front-tile"
+                  style={toned(tone)}
+                  data-on={key === on}
+                  onClick={close}
+                  aria-current={key === on ? 'page' : undefined}
+                >
+                  <Icon size={20} />
+                  <span className="front-count">
+                    {count === undefined || count === null
+                      ? ''
+                      : shortCount(count)}
+                  </span>
+                  <span className="front-name">{name}</span>
+                </Link>
+              ))}
+            </div>
+            <Link to="/" className="front-row" onClick={close}>
+              <IconLayoutGrid size={24} />
+              <span>Everything</span>
             </Link>
-          ))}
-          {rows.map(({ to, name, Icon }) => (
+            {filtersOn !== null && (
+              <button
+                type="button"
+                className="front-row"
+                aria-label={lit > 0 ? `Filters, ${lit} on` : 'Filters'}
+                onClick={() => setPage('filters')}
+              >
+                <IconFilter2 size={24} />
+                <span className="front-who">Filters</span>
+                {lit > 0 && <span className="front-badge">{lit}</span>}
+                <IconChevronRight size={18} className="front-onward" />
+              </button>
+            )}
+            {rows.map(({ to, name, Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                className="front-row"
+                aria-current={pathname.startsWith(to) ? 'page' : undefined}
+                onClick={close}
+              >
+                <Icon size={24} />
+                <span>{name}</span>
+              </Link>
+            ))}
             <Link
-              key={to}
-              to={to}
+              to="/settings/account"
               className="front-row"
+              aria-label={`${who}, account`}
               aria-current={
-                to !== '/' && pathname.startsWith(to) ? 'page' : undefined
+                pathname.startsWith('/settings/account') ? 'page' : undefined
               }
-              onClick={() => setOpen(false)}
+              onClick={close}
             >
-              <Icon size={24} />
-              <span>{name}</span>
+              <Face account={account} size={24} />
+              <span className="front-who">{who}</span>
             </Link>
-          ))}
-          <Link
-            to="/settings/account"
-            className="front-row"
-            aria-label={`${who}, account`}
-            aria-current={
-              pathname.startsWith('/settings/account') ? 'page' : undefined
-            }
-            onClick={() => setOpen(false)}
-          >
-            <Face account={account} size={24} />
-            <span className="front-who">{who}</span>
-          </Link>
-        </nav>
+          </nav>
+        )}
       </Popover.Dropdown>
     </Popover>
   )

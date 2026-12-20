@@ -456,6 +456,7 @@ query ResourceTypes {
     label
     blurb
     names
+    keyed
     capabilities
     syncs
     delegated
@@ -467,6 +468,7 @@ query ResourceTypes {
       kind
       required
       secret
+      asked
       value
       help
       placeholder
@@ -484,7 +486,7 @@ query ResourceTypes {
 
 mutation AttachResource(
   $type: String!
-  $key: String!
+  $key: String
   $name: String
   $settings: JSON
   $personal: Boolean

@@ -12,18 +12,19 @@ Attach a bucket, a mailbox, a model backend, or another [resource](/concepts/res
 
 ## Attach it
 
-1. Choose your avatar in the top right corner, then **Resources**.
-2. Choose **Add**, then **Hub**.
-3. Under **Reached from here**, choose a group or **Everything**, then a type.
-4. Under **Name it**, fill in the first field, such as the bucket's name. This key cannot be
-   changed later. **Called** is an optional name for lists.
-5. Under **Who can use it**, choose **Everyone here** or **Only me**.
-6. Fill in the fields under **Connection**, listed for each type in the
-   [resource reference](/reference/resources/).
-7. Choose **Attach it**.
+1. Choose the **xx** logo, then **Resources**.
+2. Choose **Add**, the **+** button in the phone app, then a type. A type you already have shows
+   **Added**.
+3. Answer one question at a time. **Skip** passes over a question you can leave empty.
+4. Under **Who can use it?**, choose **Everyone here** or **Only me**.
+5. Choose **Add it**.
+
+**Advanced**, on the last step, holds the settings most people leave alone, such as the name and the
+key. A key cannot be changed later. The [resource reference](/reference/resources/) lists every field.
 
 When the check passes, the dialog closes. When it fails, the resource stays attached and the dialog
-shows **Attached, but it did not answer** with the error.
+shows **It is added, but it did not answer** with the error. Choose **Back** to correct an answer,
+then **Try again**.
 
 :::note
 **Places** with **Name where photos were taken** turned on sends each photo's coordinates to its
@@ -40,10 +41,10 @@ tries an album it could not match again after 30 days.
 
 ## Connect an account through masks
 
-**Google Drive**, **OneDrive**, and **An MCP server** with **Authentication** set to **Your own
+**Google Drive**, **OneDrive**, and **An MCP server** with **Sign-in method** set to **Your own
 account, through masks** use your own account. Nobody enters a secret into xixo.
 
-1. Attach it as above. The button reads **Attach and connect**.
+1. Attach it as above. The button reads **Add and connect**.
 2. Approve the connection in masks, and sign in to the provider if it asks.
 
 A row that shows **not connected** or **needs reconnecting** has a **Connect** or **Reconnect**
@@ -52,8 +53,8 @@ button. See [resources connected through masks](/concepts/resources/#resources-c
 ## A resource on a machine
 
 A folder a [linked machine](/guides/add-a-machine/) shares joins the catalog by itself, and so does
-a model server its plan runs. To attach a model server by hand, set **Reached through** to the
-machine and enter the address it answers at on that machine, such as `http://127.0.0.1:11434/v1`.
+a model server its plan runs. To attach a model server by hand, set **Reached through** under
+**Advanced** to the machine, and enter the address it answers at on that machine, such as `http://127.0.0.1:11434/v1`.
 
 On a machine with git, an administrator adds **A git repository xixo hosts** from the machine's
 **Add to** button.
@@ -88,7 +89,7 @@ a default.
 ## Change it
 
 1. Choose **Change** from the **⋯** menu.
-2. Edit **Called** or the fields under **Connection**. A secret left empty keeps its value.
+2. Edit the name or the other fields. A secret left empty keeps its value.
 3. Choose **Save it**.
 
 The type and the key cannot be changed. xixo checks the resource again after saving.
@@ -105,7 +106,7 @@ marked gone after the next sync.
 
 ## A personal resource
 
-Choose **Only me** under **Who can use it**. It cannot be changed later.
+Choose **Only me** under **Who can use it?** It cannot be changed later.
 
 - Nobody else sees the resource or what it syncs. An agent uses it only in a run you started.
 - **Google Drive** and **OneDrive** start as **Only me**. Without an administrator, it is the only
@@ -163,7 +164,7 @@ It refuses any field that holds a credential.
 
 | You see | Do this |
 | --- | --- |
-| `no inference origins are permitted — set XIXO_INFERENCE_ORIGINS` or `... is not one of XIXO_INFERENCE_ORIGINS` | List the **Base URL**'s origin in `XIXO_INFERENCE_ORIGINS`, restart xixo, and choose **Check**. |
+| `no inference origins are permitted — set XIXO_INFERENCE_ORIGINS` or `... is not one of XIXO_INFERENCE_ORIGINS` | List the origin of the model server's address in `XIXO_INFERENCE_ORIGINS`, restart xixo, and choose **Check**. |
 | `... does not serve ...` | Pull the model into the backend, or fix its name with **Change**. |
 | `... resolves to ..., which is not a public address` | For object storage on a private network, list its origin in `XIXO_S3_ORIGINS`. See the [environment reference](/reference/environment/). |
 | `... which is not an address its transport reaches` | Use the address the server answers at on the machine, such as `127.0.0.1`. |

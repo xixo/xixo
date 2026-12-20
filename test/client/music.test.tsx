@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { AddProvider } from '../../app/javascript/components/Add'
 import { Front, shortCount } from '../../app/javascript/components/Front'
+import { FrontDoorProvider } from '../../app/javascript/components/FrontDoor'
 import { Hunt } from '../../app/javascript/components/Hunt'
 import { AlbumPage, Music } from '../../app/javascript/components/Music'
 import {
@@ -276,7 +277,12 @@ describe('the logo menu', () => {
       }),
     })
 
-    show(<Front account={{ subject: '1' } as Account} who="Ana" />, client)
+    show(
+      <FrontDoorProvider>
+        <Front account={{ subject: '1' } as Account} who="Ana" />
+      </FrontDoorProvider>,
+      client,
+    )
     expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
 
@@ -312,7 +318,9 @@ describe('the logo menu', () => {
     })
 
     show(
-      <Front account={{ subject: '1' } as Account} who="Ana" />,
+      <FrontDoorProvider>
+        <Front account={{ subject: '1' } as Account} who="Ana" />
+      </FrontDoorProvider>,
       client,
       '/music/kob',
     )

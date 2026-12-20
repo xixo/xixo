@@ -57,6 +57,7 @@ import {
   SetFolderWritableDocument,
   SetMachinePlanDocument,
   SetSyncIntervalDocument,
+  SetupDocument,
   SyncResourceDocument,
 } from 'xixo'
 import { useQuery } from 'xixo/react'
@@ -80,7 +81,9 @@ import {
 import { unraised } from '../shared'
 import { ago, dated } from '../when'
 import { AddTo, type Form, type Place, SERVERS } from './AddTo'
-import { Attach, type Editing, glyphFor } from './Attach'
+import { Attach } from './Attach'
+import { type Editing, glyphFor } from './attaching'
+import { BuiltIn, type BuiltInTool } from './BuiltIn'
 import { Failed } from './Failed'
 import {
   AskingLine,
@@ -231,7 +234,12 @@ function sharedAs(folders: string[], rows: Resource[]) {
 const MACHINE = 'machine'
 const LOCAL = 'local'
 const REPOSITORY = 'repository'
-const THIS_SERVER = 'Hub'
+function reachable(resource: Resource) {
+  if (!resource.machine?.connected) return 0
+  return resource.key === LOCAL ? 2 : 1
+}
+
+const THIS_SERVER = 'xixo server'
 
 const CHECKING_POLL = 2000
 
@@ -644,12 +652,13 @@ export function Resources() {
         : `${resource.key} is back in use.`,
     })
     refetch()
+    builtIn.refetch()
   }
   const [params, setParams] = useSearchParams()
-  const [adding, setAdding] = useState<{
-    place: string
-    choosing: boolean
-  } | null>(params.has('attach') ? { place: LOCAL, choosing: true } : null)
+  const [adding, setAdding] = useState<string | null>(
+    params.has('attach') ? LOCAL : null,
+  )
+  const builtIn = useQuery(SetupDocument)
   const [form, setForm] = useState<Form | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [linkingUp, setLinkingUp] = useState(false)
@@ -692,12 +701,16 @@ export function Resources() {
   const linkUp = (data?.linkUp ?? null) as LinkUpInfo | null
   const transports = resources
     .filter((resource) => resource.capabilities.includes('transport'))
+    .sort((one, other) => reachable(other) - reachable(one))
     .map((resource) => resource.key)
   const groups = shelved ? [] : grouped(resources)
   const pooled = shelved
     ? null
     : waitingForAny((data?.waitingForMachines ?? []) as Waiting[])
-  const places = groups.map((group) => group.place)
+  const tools = (builtIn.data?.setup?.defaults ?? []) as BuiltInTool[]
+  const addingTo = groups.find(
+    (group) => group.place.key === adding && !group.place.local,
+  )?.place
   const placeNamed = (id?: string | null) =>
     groups.find((group) => group.rows.some((row) => row.id === id))?.place
       .name ?? THIS_SERVER
@@ -928,7 +941,7 @@ export function Resources() {
           <Button
             variant="default"
             leftSection={<IconPlus size={16} />}
-            onClick={() => setAdding({ place: LOCAL, choosing: true })}
+            onClick={() => setAdding(LOCAL)}
           >
             Add
           </Button>
@@ -1003,13 +1016,9 @@ export function Resources() {
         />
       )}
 
-      {adding && places.length > 0 && (
+      {addingTo && (
         <AddTo
-          places={places}
-          start={
-            places.find((place) => place.key === adding.place) ?? places[0]
-          }
-          choosing={adding.choosing}
+          place={addingTo}
           held={resources}
           administrator={administrator}
           onForm={(next) => {
@@ -1017,6 +1026,28 @@ export function Resources() {
             setForm(next)
           }}
           onClose={closeAdding}
+        />
+      )}
+
+      {adding === LOCAL && (
+        <Attach
+          opened
+          administrator={administrator}
+          transports={transports}
+          held={resources}
+          onLinkUp={
+            administrator && linkUp
+              ? () => {
+                  closeAdding()
+                  setLinkingUp(true)
+                }
+              : undefined
+          }
+          onClose={closeAdding}
+          onAttached={() => {
+            refetch()
+            builtIn.refetch()
+          }}
         />
       )}
 
@@ -1029,7 +1060,7 @@ export function Resources() {
           initialVia={form.via}
           initialKey={form.key}
           initialSettings={form.settings}
-          initialShelf={form.shelf}
+          held={resources}
           onClose={() => setForm(null)}
           onAttached={refetch}
         />
@@ -1069,10 +1100,12 @@ export function Resources() {
           acts={acts}
           release={linked?.release}
           rollout={linked?.rollout}
-          onAdd={() =>
-            setAdding({ place: openGroup.place.key, choosing: false })
-          }
-          onChanged={refetch}
+          tools={openGroup.place.local ? tools : []}
+          onAdd={() => setAdding(openGroup.place.key)}
+          onChanged={() => {
+            refetch()
+            builtIn.refetch()
+          }}
           onClose={closeMachine}
           row={(resource, mode) => row(resource, openGroup, mode)}
         />
@@ -1282,6 +1315,7 @@ function MachineDialog({
   putting,
   administrator,
   acts,
+  tools,
   release,
   rollout,
   onAdd,
@@ -1293,6 +1327,7 @@ function MachineDialog({
   putting: boolean
   administrator: boolean
   acts: Acts
+  tools: BuiltInTool[]
   release?: string | null
   rollout?: Rollout | null
   onAdd: () => void
@@ -1316,6 +1351,13 @@ function MachineDialog({
   const shown = new Set(
     shared.flatMap(({ held }) => held.map((resource) => resource.id)),
   )
+  const toolOf = new Map(
+    tools.map((tool) => [
+      tool.key,
+      group.rows.find((resource) => resource.id === tool.resourceId),
+    ]),
+  )
+  for (const resource of toolOf.values()) if (resource) shown.add(resource.id)
   const rest = sorted(
     placed(group.rows.filter((resource) => !shown.has(resource.id))),
   )
@@ -1465,6 +1507,34 @@ function MachineDialog({
             </Grouping>
           )}
 
+          {tools.length > 0 && (
+            <Grouping label="Built in">
+              <ul className="machine-rows" aria-label="Built-in tools">
+                {tools.map((tool) => {
+                  const resource = toolOf.get(tool.key)
+
+                  return (
+                    <BuiltIn
+                      key={tool.key}
+                      tool={tool}
+                      locked={!administrator}
+                      onChanged={onChanged}
+                      more={
+                        resource && (
+                          <ToolMore
+                            resource={resource}
+                            administrator={administrator}
+                            acts={acts}
+                          />
+                        )
+                      }
+                    />
+                  )
+                })}
+              </ul>
+            </Grouping>
+          )}
+
           {rest.agents.length > 0 && (
             <Grouping label="For agents">
               <ul className="machine-rows">
@@ -1482,6 +1552,27 @@ function MachineDialog({
         </Modal.Body>
       </Modal.Content>
     </Modal.Root>
+  )
+}
+
+function ToolMore({
+  resource,
+  administrator,
+  acts,
+}: {
+  resource: Resource
+  administrator: boolean
+  acts: Acts
+}) {
+  return (
+    <More
+      resource={resource}
+      administrator={administrator}
+      putting={false}
+      compact
+      open={false}
+      acts={acts}
+    />
   )
 }
 
@@ -1823,7 +1914,7 @@ function More({
   putting: boolean
   compact?: boolean
   open: boolean
-  onDetails: () => void
+  onDetails?: () => void
   acts: Acts
   rollout?: Rollout | null
 }) {
@@ -1832,16 +1923,18 @@ function More({
 
   return (
     <>
-      <button
-        type="button"
-        className="rrow-more"
-        aria-expanded={open}
-        aria-label={`Details of ${resource.key}`}
-        onClick={onDetails}
-      >
-        {compact ? null : 'Details'}
-        <IconChevronDown size={14} data-open={open} />
-      </button>
+      {onDetails && (
+        <button
+          type="button"
+          className="rrow-more"
+          aria-expanded={open}
+          aria-label={`Details of ${resource.key}`}
+          onClick={onDetails}
+        >
+          {compact ? null : 'Details'}
+          <IconChevronDown size={14} data-open={open} />
+        </button>
+      )}
       <Menu position="bottom-end" width={220}>
         <Menu.Target>
           <ActionIcon

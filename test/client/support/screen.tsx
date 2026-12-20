@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core'
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { CombinedError } from '@urql/core'
 import { getOperationAST } from 'graphql'
 import type { ReactNode } from 'react'
@@ -73,4 +73,9 @@ export function show(ui: ReactNode, client: XixoClient, at = '/') {
       </XixoProvider>
     </MantineProvider>,
   )
+}
+
+export async function openFilters() {
+  fireEvent.click(await screen.findByRole('button', { name: /^Go to/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Filters/ }))
 }

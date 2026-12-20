@@ -1,10 +1,13 @@
+import type { Account } from '@masks/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { describe, expect, test } from 'vitest'
 import { AddProvider } from '../../app/javascript/components/Add'
 import { Catalog } from '../../app/javascript/components/Catalog'
+import { Front } from '../../app/javascript/components/Front'
+import { FrontDoorProvider } from '../../app/javascript/components/FrontDoor'
 import { UploadsProvider } from '../../app/javascript/components/Uploads'
-import { fakeClient, page, show } from './support/screen'
+import { fakeClient, openFilters, page, show } from './support/screen'
 
 const counts = {
   where: [
@@ -122,10 +125,13 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
   show(
     <UploadsProvider>
       <AddProvider>
-        <Routes>
-          <Route path="/" element={<Catalog />} />
-          <Route path="/:slug" element={<Catalog />} />
-        </Routes>
+        <FrontDoorProvider>
+          <Front account={{ subject: '1' } as Account} who="Ana" />
+          <Routes>
+            <Route path="/" element={<Catalog />} />
+            <Route path="/:slug" element={<Catalog />} />
+          </Routes>
+        </FrontDoorProvider>
       </AddProvider>
     </UploadsProvider>,
     fake.client,
@@ -136,10 +142,10 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
 }
 
 describe('Filters', () => {
-  test('the list opens unfiltered, newest first, behind one filter button', async () => {
+  test('the list opens unfiltered, newest first, with filters behind the logo', async () => {
     const { asked } = showFiltered()
 
-    expect(await screen.findByRole('button', { name: 'Filters' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Go to' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Save this view' })).toBeNull()
 
     await waitFor(() =>
@@ -154,7 +160,7 @@ describe('Filters', () => {
   test('the filters show how many each choice holds, and picking one filters the list', async () => {
     const { asked } = showFiltered()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    await openFilters()
     const media = await screen.findByRole('button', { name: 'Media' })
     expect(media.textContent).toContain('7')
     expect(screen.getByRole('button', { name: 'bucket' })).toBeTruthy()
@@ -177,9 +183,7 @@ describe('Filters', () => {
   test('a kind and a type replace each other', async () => {
     const { asked } = showFiltered('/?kind=image')
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Filters, 1 on' }),
-    )
+    await openFilters()
     fireEvent.click(await screen.findByRole('button', { name: 'Notes' }))
 
     await waitFor(() => {
@@ -192,7 +196,7 @@ describe('Filters', () => {
   test('the oldest items can come first', async () => {
     const { asked } = showFiltered()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    await openFilters()
     fireEvent.click(await screen.findByRole('button', { name: 'Oldest first' }))
 
     await waitFor(() =>
@@ -211,7 +215,9 @@ describe('Filters', () => {
       }),
     ).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Clear Past week' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Filters, 3 on' })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Go to, 3 filters on' }),
+    ).toBeTruthy()
     expect(
       await screen.findByText('Waiting for box, where it lives, to come back.'),
     ).toBeTruthy()
@@ -223,20 +229,20 @@ describe('Filters', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear Photos' }))
     expect(
-      await screen.findByRole('button', { name: 'Filters, 2 on' }),
+      await screen.findByRole('button', { name: 'Go to, 2 filters on' }),
     ).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
-    expect(await screen.findByRole('button', { name: 'Filters' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Go to' })).toBeTruthy()
   })
 
   test('the panel stays open while one filter after another is set', async () => {
     const { asked } = showFiltered()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    await openFilters()
     fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
     expect(
-      await screen.findByRole('button', { name: 'Filters, 1 on' }),
+      await screen.findByRole('button', { name: 'Go to, 1 filter on' }),
     ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Past week' }))
 
@@ -251,9 +257,7 @@ describe('Filters', () => {
   test('a search can be narrowed to a type, and shows no sort', async () => {
     const { asked } = showFiltered('/?q=tea&sort=oldest&added=week')
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Filters, 1 on' }),
-    )
+    await openFilters()
     expect(
       screen.queryByRole('button', { name: 'Clear Oldest first' }),
     ).toBeNull()
@@ -273,9 +277,7 @@ describe('Filters', () => {
   test('a feed keeps the sort that is on', async () => {
     showFiltered('/?kind=image&sort=oldest', [view])
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Filters, 2 on' }),
-    )
+    await openFilters()
     const feed = await screen.findByRole('link', { name: '/images' })
     expect(feed.getAttribute('href')).toBe('/images?kind=image&sort=oldest')
   })
@@ -283,9 +285,7 @@ describe('Filters', () => {
   test('a filtered list keeps its tools, and an export carries the filters', async () => {
     const { asked } = showFiltered('/?kind=image&machine=1')
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Filters, 2 on' }),
-    )
+    await openFilters()
     fireEvent.click(await screen.findByText('Export these…'))
 
     expect(

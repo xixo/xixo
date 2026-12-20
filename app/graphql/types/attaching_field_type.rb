@@ -10,6 +10,8 @@ module Types
                                                        "whitespace and a lines field as one entry per line, and both are read back as arrays. " \
                                                        "A text field holds several lines as they are."
     field :required, Boolean, null: false
+    field :asked, Boolean, null: false,
+          description: "Whether to ask for it when adding one. The rest are settings most people leave alone."
     field :secret, Boolean, null: false, description: "Masked here, encrypted there, never read back."
     field :value, String, description: "What it holds until something is typed."
     field :help, String

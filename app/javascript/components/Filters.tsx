@@ -1,14 +1,14 @@
-import { Popover, UnstyledButton } from '@mantine/core'
+import { UnstyledButton } from '@mantine/core'
 import {
   IconCheck,
-  IconFilter2,
   IconFolder,
   IconLayoutGrid,
   IconServer,
   IconWorld,
   IconX,
 } from '@tabler/icons-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import {
   KindCountsDocument,
@@ -18,6 +18,7 @@ import {
 } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { glyphOf, headingOf, KEPT, SHORTS, TYPE, typeFrom } from '../looks'
+import { useFilterPage } from './FrontDoor'
 
 const SLICE_PARAMS = [
   'machine',
@@ -308,57 +309,35 @@ export function Filters({
   total?: string
   tools?: (close: () => void) => ReactNode
 }) {
-  const [open, setOpen] = useState(false)
   const { tokens, clear } = held
   const on = tokens.length
+  const { slot, close } = useFilterPage(on)
 
-  return (
-    <Popover
-      opened={open}
-      onChange={setOpen}
-      position="top-start"
-      offset={14}
-      trapFocus
-      returnFocus
-      width="min(820px, calc(100vw - 32px))"
-    >
-      <Popover.Target>
+  if (!slot) return null
+
+  return createPortal(
+    <>
+      {views}
+      <div className="filter-groups">
+        <Groups {...scope} />
+      </div>
+      <div className="filter-foot">
         <button
           type="button"
-          className="bar-key"
-          data-on={on > 0}
-          aria-label={on > 0 ? `Filters, ${on} on` : 'Filters'}
-          onClick={() => setOpen((was) => !was)}
+          className="token-act"
+          disabled={on === 0}
+          onClick={clear}
         >
-          <IconFilter2 size={22} />
+          Reset
         </button>
-      </Popover.Target>
-      <Popover.Dropdown p={0} className="filter-panel" aria-label="Filters">
-        {views}
-        <div className="filter-groups">
-          <Groups {...scope} />
-        </div>
-        <div className="filter-foot">
-          <button
-            type="button"
-            className="token-act"
-            disabled={on === 0}
-            onClick={clear}
-          >
-            Reset
-          </button>
-          {total && <span className="filter-total">{total}</span>}
-          {tools?.(() => setOpen(false))}
-          <button
-            type="button"
-            className="filter-done"
-            onClick={() => setOpen(false)}
-          >
-            Done
-          </button>
-        </div>
-      </Popover.Dropdown>
-    </Popover>
+        {total && <span className="filter-total">{total}</span>}
+        {tools?.(close)}
+        <button type="button" className="filter-done" onClick={close}>
+          Done
+        </button>
+      </div>
+    </>,
+    slot,
   )
 }
 

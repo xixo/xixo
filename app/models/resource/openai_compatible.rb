@@ -75,14 +75,15 @@ class Resource
 
     def self.attaching
       {
-        label: "A model backend",
-        blurb: "Anything speaking the OpenAI chat API — ollama, LM Studio, llama.cpp, vLLM, " \
-               "or a hosted one. Name a model for each role you want it to serve.",
+        label: "A model server",
+        blurb: "Answers questions and describes your files, with Ollama, LM Studio, llama.cpp, vLLM, " \
+               "or a hosted service that offers the OpenAI API.",
         names: "A name for it",
         fields: [
-          field("base_url", "Base URL", required: true, placeholder: "http://127.0.0.1:11434/v1"),
-          field("models.default", "Model",
-                help: "The model for every role below that is left blank. Images go to it only when its " \
+          field("base_url", "Its address", required: true, placeholder: "http://127.0.0.1:11434/v1",
+                help: "Ollama answers on port 11434, and LM Studio on port 1234. The address usually ends in /v1."),
+          field("models.default", "Model", asked: true, placeholder: "gemma3:4b",
+                help: "The name of a model the server has. It does every job you give no other model under Advanced. Images go to it only when its " \
                       "server says it reads them."),
           field("models.fast", "Fast model", help: "Short summaries and titles."),
           field("models.smart", "Smart model", help: "Longer reasoning."),
@@ -118,7 +119,8 @@ class Resource
           field("time_allowed", "Time per ask", kind: "integer",
                 help: "Minutes an ask answered by this backend starts with when its item sets no timeout. " \
                       "An agent asks for more as it needs it. Left off, two minutes."),
-          field("api_key", "API key", secret: true, help: "Left off where the backend wants none.")
+          field("api_key", "API key", secret: true, asked: true,
+                help: "A hosted service gives you one. Leave it empty for a server of your own that asks for none.")
         ]
       }
     end

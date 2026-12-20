@@ -13,9 +13,9 @@ import { Connection } from './Connection'
 import { EpisodePage } from './EpisodePage'
 import { Fallen } from './Fallen'
 import { Front } from './Front'
+import { FrontDoorProvider } from './FrontDoor'
 import { Health } from './Health'
 import { Hunt } from './Hunt'
-import { BAR_FILTERS } from './InBar'
 import { ItemDetail } from './ItemDetail'
 import { LinkApproval } from './LinkApproval'
 import { Lost } from './Lost'
@@ -167,66 +167,67 @@ function Shell({
   const location = useLocation()
 
   return (
-    <div className="shell">
-      <Connection />
-      <Shared />
+    <FrontDoorProvider>
+      <div className="shell">
+        <Connection />
+        <Shared />
 
-      <main className="shell-main">
-        <Fallen key={location.pathname}>
-          <Routes>
-            <Route path="/" element={<Catalog />} />
-            <Route path="/items/:id" element={<ItemDetail />} />
-            <Route path="/todos" element={<Todos />} />
-            <Route path="/music" element={<Music />} />
-            <Route path="/music/:key" element={<AlbumPage />} />
-            <Route path="/podcasts" element={<Podcasts />} />
-            <Route path="/podcasts/:id" element={<PodcastPage />} />
-            <Route path="/podcasts/:id/:episode" element={<EpisodePage />} />
-            <Route path="/settings" element={<Settings />}>
-              <Route index element={<Navigate to="preferences" replace />} />
-              <Route path="preferences" element={<Preferences />} />
-              <Route
-                path="account"
-                element={
-                  <SignedIn
-                    account={account}
-                    who={who}
-                    tenant={tenant}
-                    logout={logout}
-                    logoutEverywhere={logoutEverywhere}
-                  />
-                }
-              />
-              <Route path="resources" element={<Resources />} />
-              <Route path="resources/:id" element={<Resources />} />
-              <Route path="activity" element={<Audit />} />
-              <Route path="health" element={<Health />} />
-              <Route
-                path="problems"
-                element={<Navigate to="/settings/health" replace />}
-              />
-              <Route
-                path="updates"
-                element={<Navigate to="/settings/resources" replace />}
-              />
-            </Route>
-            <Route path="/link/:code" element={<LinkApproval />} />
-            <Route path="/:slug" element={<Catalog />} />
-            <Route path="*" element={<Lost />} />
-          </Routes>
-        </Fallen>
-      </main>
+        <main className="shell-main">
+          <Fallen key={location.pathname}>
+            <Routes>
+              <Route path="/" element={<Catalog />} />
+              <Route path="/items/:id" element={<ItemDetail />} />
+              <Route path="/todos" element={<Todos />} />
+              <Route path="/music" element={<Music />} />
+              <Route path="/music/:key" element={<AlbumPage />} />
+              <Route path="/podcasts" element={<Podcasts />} />
+              <Route path="/podcasts/:id" element={<PodcastPage />} />
+              <Route path="/podcasts/:id/:episode" element={<EpisodePage />} />
+              <Route path="/settings" element={<Settings />}>
+                <Route index element={<Navigate to="preferences" replace />} />
+                <Route path="preferences" element={<Preferences />} />
+                <Route
+                  path="account"
+                  element={
+                    <SignedIn
+                      account={account}
+                      who={who}
+                      tenant={tenant}
+                      logout={logout}
+                      logoutEverywhere={logoutEverywhere}
+                    />
+                  }
+                />
+                <Route path="resources" element={<Resources />} />
+                <Route path="resources/:id" element={<Resources />} />
+                <Route path="activity" element={<Audit />} />
+                <Route path="health" element={<Health />} />
+                <Route
+                  path="problems"
+                  element={<Navigate to="/settings/health" replace />}
+                />
+                <Route
+                  path="updates"
+                  element={<Navigate to="/settings/resources" replace />}
+                />
+              </Route>
+              <Route path="/link/:code" element={<LinkApproval />} />
+              <Route path="/:slug" element={<Catalog />} />
+              <Route path="*" element={<Lost />} />
+            </Routes>
+          </Fallen>
+        </main>
 
-      <div className="dock">
-        <PlayerBar />
-        <header className="bar">
-          <Front account={account} who={who} />
-          <div id={BAR_FILTERS} className="bar-filters" />
-          <Hunt />
-          <AddKey />
-        </header>
+        <div className="dock">
+          <PlayerBar />
+          <header className="bar">
+            <Front account={account} who={who} />
+            <Hunt />
+            <AddKey />
+          </header>
+        </div>
       </div>
-    </div>
+    </FrontDoorProvider>
   )
 }
 

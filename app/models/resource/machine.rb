@@ -28,6 +28,7 @@ class Resource
       "contact" => "contacts", "data" => "data files", "text" => "text", "fallback" => "files of unknown kinds"
     }.freeze
     LOCAL = "local".freeze
+    SERVER = "xixo server".freeze
     MINTED = "minted_at".freeze
     CLIENT_ID = /\A[A-Za-z0-9._:-]{1,200}\z/
 
@@ -141,7 +142,9 @@ class Resource
       end
 
       def local!
-        find_by(key: LOCAL) || create!(key: LOCAL, name: "Hub", details: { "local" => true })
+        held = find_by(key: LOCAL) || create!(key: LOCAL, name: SERVER, details: { "local" => true })
+        held.update!(name: SERVER) if held.name == "Hub"
+        held
       end
 
       def adopted_by!(grant)

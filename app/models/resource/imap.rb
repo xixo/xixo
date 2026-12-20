@@ -28,16 +28,20 @@ class Resource
     def self.attaching
       {
         label: "A mailbox",
-        blurb: "One IMAP mailbox. Messages are catalogued, and their attachments become items " \
-               "of their own.",
+        blurb: "Reads the mail in one folder, so you can search it. Each attachment becomes an item of its own.",
         names: "A name for it",
         fields: [
-          field("host", "Server", required: true, placeholder: "imap.example.com"),
-          field("port", "Port", kind: "integer", help: "Left off, 993 with TLS and 143 without."),
-          field("ssl", "Over TLS", kind: "boolean", value: "true"),
-          field("mailbox", "Mailbox", value: "INBOX"),
-          field("username", "Username", required: true, held: :credentials),
-          field("password", "Password", required: true, secret: true)
+          field("host", "Your mail server", required: true, placeholder: "imap.example.com",
+                help: "Such as imap.gmail.com, imap.mail.me.com, or imap.fastmail.com. Look for IMAP in your " \
+                      "provider's help pages."),
+          field("port", "Port", kind: "integer", help: "Leave it empty for the usual one."),
+          field("ssl", "Use an encrypted connection", kind: "boolean", value: "true"),
+          field("mailbox", "Mail folder", value: "INBOX"),
+          field("username", "Your email address", required: true, held: :credentials,
+                help: "Or the username your provider gave you."),
+          field("password", "An app password", required: true, secret: true,
+                help: "Gmail, iCloud, and Fastmail refuse your own password here. Make an app password for xixo in " \
+                      "your account's security settings.")
         ]
       }
     end

@@ -32,8 +32,8 @@ class Resource
                "xixo a fresh one when it needs it, so no secret is ever typed into xixo.",
         names: "A name for it",
         fields: [
-          field("folder", "Only under this folder",
-                help: "A path within the drive. Left empty, the whole drive is catalogued.",
+          field("folder", "Only this folder",
+                help: "A path within the drive. Leave it empty to read the whole drive.",
                 placeholder: "Documents/Invoices")
         ]
       }

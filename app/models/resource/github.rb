@@ -17,17 +17,17 @@ class Resource
     def self.attaching
       {
         label: "GitHub",
-        blurb: "Issues and pull requests from the repositories you name, each one an item with " \
-               "its body and its discussion.",
+        blurb: "Issues and pull requests from the repositories you name, with their discussions.",
         names: "A name for it",
         fields: [
-          token_field("Access token",
-                      help: "A personal access token with read access to the repositories below.",
+          token_field("An access token",
+                      help: "On GitHub, open Settings, then Developer settings, then Personal access tokens. " \
+                            "Give it read access to the repositories you want.",
                       placeholder: "github_pat_…"),
           field("repos", "Repositories", required: true,
                 help: "One owner/name per line, or separated by commas.",
                 placeholder: "rails/rails"),
-          field("state", "Which ones", help: "open, closed, or all. all by default.",
+          field("state", "Open or closed", help: "Enter open, closed, or all. Leave it empty for all.",
                 placeholder: "all")
         ]
       }

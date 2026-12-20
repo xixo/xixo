@@ -103,7 +103,33 @@ class AttachingTest < ActionDispatch::IntegrationTest
     body = execute(ATTACH, variables: { type: "rss", key: "news", settings: { "url" => "  " } })
 
     assert_nil body.dig("data", "attachResource")
-    assert_match(/Feed URL is needed/, body.dig("errors", 0, "message"))
+    assert_match(/The feed's address is needed/, body.dig("errors", 0, "message"))
+  end
+
+  ADD = <<~GQL.freeze
+    mutation($type: String!, $settings: JSON) {
+      attachResource(input: { type: $type, settings: $settings }) { resource { key name } }
+    }
+  GQL
+
+  test "without a key xixo picks a free one, and names it after its kind" do
+    add = -> { execute(ADD, variables: { type: "rss", settings: { "url" => @feed } }).dig("data", "attachResource", "resource") }
+
+    assert_equal({ "key" => "rss", "name" => "Feed" }, add.call)
+    assert_equal({ "key" => "rss-2", "name" => "Feed" }, add.call)
+  end
+
+  test "a bucket still has to be named, since its key is the bucket" do
+    body = execute(ADD, variables: { type: "s3", settings: {} })
+
+    assert_nil body.dig("data", "attachResource")
+    assert_equal "The bucket's name is needed", body.dig("errors", 0, "message")
+
+    types = execute("{ resourceTypes { type keyed fields { name asked } } }").dig("data", "resourceTypes").index_by { |held| held["type"] }
+
+    assert types["s3"]["keyed"]
+    refute types["rss"]["keyed"]
+    assert_equal %w[endpoint access_key_id secret_access_key], types["s3"]["fields"].select { |field| field["asked"] }.pluck("name")
   end
 
   test "a nested model name lands where the type reads it" do
@@ -157,7 +183,7 @@ class AttachingTest < ActionDispatch::IntegrationTest
     })
 
     assert_nil body.dig("data", "attachResource")
-    assert_match(/Authentication is one of none, bearer, basic, header/, body.dig("errors", 0, "message"))
+    assert_match(/Sign-in method is one of none, bearer, basic, header/, body.dig("errors", 0, "message"))
   end
 
   test "a type nobody attaches by hand is refused" do

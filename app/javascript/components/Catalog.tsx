@@ -39,7 +39,6 @@ import {
   useSlice,
   useTokens,
 } from './Filters'
-import { InBar } from './InBar'
 import { Lost } from './Lost'
 import { Move, type Moving } from './Move'
 import { type Row, Rows, type View } from './Rows'
@@ -276,29 +275,27 @@ function Listing({
         </div>
       )}
 
-      <InBar>
-        <Filters
-          held={held}
-          query={searching ? term : null}
-          types={searching ? (type ? [type] : KEPT) : listed}
-          connectedTo={searching ? null : (feed?.id ?? null)}
-          topLevel={!searching && !feed}
-          views={feeds.length > 0 && <Shelf feeds={feeds} here={feed} />}
-          total={totalled(total, rows.length, searching)}
-          tools={(close) => (
-            <>
-              <Switcher view={view} onPick={onPick} />
-              <Tools
-                whole={Boolean(feed && !feed.view)}
-                onPick={(next) => {
-                  close()
-                  setDoing(next)
-                }}
-              />
-            </>
-          )}
-        />
-      </InBar>
+      <Filters
+        held={held}
+        query={searching ? term : null}
+        types={searching ? (type ? [type] : KEPT) : listed}
+        connectedTo={searching ? null : (feed?.id ?? null)}
+        topLevel={!searching && !feed}
+        views={feeds.length > 0 && <Shelf feeds={feeds} here={feed} />}
+        total={totalled(total, rows.length, searching)}
+        tools={(close) => (
+          <>
+            <Switcher view={view} onPick={onPick} />
+            <Tools
+              whole={Boolean(feed && !feed.view)}
+              onPick={(next) => {
+                close()
+                setDoing(next)
+              }}
+            />
+          </>
+        )}
+      />
       <Doing
         doing={doing}
         onClose={() => setDoing(null)}

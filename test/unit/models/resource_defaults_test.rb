@@ -30,7 +30,7 @@ class ResourceDefaultsTest < ActiveSupport::TestCase
       AuditEvent.record(channel: "graphql", action: "delete_resource", status: "ok",
                         arguments: { "type" => "web", "key" => "web" })
 
-      assert_equal %w[curl musicbrainz], offered.map(&:type).sort
+      assert_equal %w[curl feedback musicbrainz], offered.map(&:type).sort
       assert_equal "forecast", Resource::Weather.sole.key
     end
   end

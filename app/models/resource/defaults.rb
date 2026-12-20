@@ -39,7 +39,10 @@ class Resource
                   sends: "Sends the place you ask about to Open-Meteo."),
       Default.new(key: "musicbrainz", name: "Music details", details: { "provider" => "musicbrainz", "covers" => "true" },
                   does: "Adds missing years, track numbers, and covers to your albums.",
-                  sends: "Sends album titles and artists to MusicBrainz, and gets covers from the Cover Art Archive.")
+                  sends: "Sends album titles and artists to MusicBrainz, and gets covers from the Cover Art Archive."),
+      Default.new(key: "feedback", name: "Feedback", details: {},
+                  does: "Keeps a note of each question xixo could not answer, and reviews them every week.",
+                  sends: "Nothing leaves your server.")
     ].freeze
 
     class << self

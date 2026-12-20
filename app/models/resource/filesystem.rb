@@ -23,13 +23,12 @@ class Resource
       def attaching
         {
           label: "A folder",
-          blurb: "A folder on a machine running xixo link, the server's own included. xixo link reads " \
-                 "nothing outside the folders its config shares, and writes only to the ones it marks writable.",
+          blurb: "The files in a folder on one of your linked machines, or on the xixo server.",
           names: "A name for the folder",
           fields: [
             field("folder", "Folder", required: true, placeholder: "/data/files",
-                  help: "One of the folders xixo link on the machine shares."),
-            field("prefix", "Prefix", help: "Left off, the whole folder is walked."),
+                  help: "One of the folders the machine shares."),
+            field("prefix", "Only this folder inside it", help: "Leave it empty to read the whole folder."),
             field("skip", "Also skip", kind: "list", placeholder: "*.tmp",
                   help: "A name or a pattern such as build or *.tmp on each line. Folders and files with a " \
                         "matching name are never walked.")

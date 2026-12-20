@@ -22,10 +22,11 @@ class Resource
     def self.attaching
       {
         label: "A feed",
-        blurb: "An RSS or Atom feed. Each entry becomes an item.",
+        blurb: "Follows a blog or a news site through its RSS or Atom feed. Each post becomes an item.",
         names: "A name for it",
         fields: [
-          field("url", "Feed URL", required: true, placeholder: "https://example.com/feed.xml")
+          field("url", "The feed's address", required: true, placeholder: "https://example.com/feed.xml",
+                help: "Many sites link to it as RSS.")
         ]
       }
     end

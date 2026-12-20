@@ -6,9 +6,10 @@ class Resource
     def self.attaching
       super.merge(
         label: "Contacts",
-        blurb: "A CardDAV collection. Only the cards in it are catalogued.",
+        blurb: "The people in an address book on Nextcloud, Fastmail, or another server that offers CardDAV.",
         fields: super[:fields].map { |held|
-          held[:name] == "url" ? held.merge(placeholder: "https://cloud.example.com/remote.php/dav/addressbooks/users/you/") : held
+          held[:name] == "url" ? held.merge(label: "Its address book address", help: "Your contacts' settings list it as the CardDAV address.",
+                                           placeholder: "https://cloud.example.com/remote.php/dav/addressbooks/users/you/") : held
         }
       )
     end

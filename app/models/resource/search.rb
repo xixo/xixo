@@ -28,15 +28,15 @@ class Resource
     def self.attaching
       {
         label: "Web search",
-        blurb: "Somewhere to look when the answer is not in the catalog. Exa, Brave and " \
-               "Tavily each want the same three fields. Results are read and reasoned over; " \
-               "nothing found this way is kept.",
+        blurb: "Lets an agent search the web when the answer is not in xixo. You need a key from Exa, Brave, or " \
+               "Tavily.",
         names: "A name for it",
         fields: [
-          field("provider", "Provider", required: true, value: "exa",
-                help: "exa, brave or tavily."),
-          field("endpoint", "Endpoint", help: "Left off, the provider's own."),
-          field("api_key", "API key", required: true, secret: true)
+          field("provider", "Search provider", required: true, value: "exa",
+                help: "Enter exa, brave, or tavily."),
+          field("endpoint", "Its address", help: "Leave it empty to use the provider's own."),
+          field("api_key", "API key", required: true, secret: true,
+                help: "Make one in your account at the provider.")
         ]
       }
     end

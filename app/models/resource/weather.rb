@@ -52,11 +52,11 @@ class Resource
         fields: [
           field("provider", "Provider", kind: "choice", value: OPEN_METEO,
                 options: [ { value: OPEN_METEO, label: "Open-Meteo" } ]),
-          field("units", "Units", kind: "choice", value: "metric",
+          field("units", "Units", kind: "choice", value: "metric", asked: true,
                 options: [ { value: "metric", label: "Celsius, km/h, mm" },
                            { value: "imperial", label: "Fahrenheit, mph, inches" } ]),
           field("api_key", "API key", secret: true,
-                help: "Left off, the free service answers, which is for non-commercial use.")
+                help: "Leave it empty to use the free service, which is for non-commercial use.")
         ]
       }
     end

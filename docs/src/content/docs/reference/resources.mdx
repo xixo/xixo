@@ -40,7 +40,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 
 ## s3
 
-Object storage. One bucket over the S3 API. AWS, R2, B2, Wasabi, MinIO and Garage all answer it.
+Object storage. Files in one bucket at Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO, or Garage.
 
 |  |  |
 | --- | --- |
@@ -56,12 +56,12 @@ Object storage. One bucket over the S3 API. AWS, R2, B2, Wasabi, MinIO and Garag
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `endpoint` | Endpoint | string | yes |  |  |  |
-| `region` | Region | string |  |  |  |  |
-| `prefix` | Prefix | string |  |  |  | Left off, the whole bucket is walked. |
+| `endpoint` | Where the bucket is | string | yes |  |  | The S3 address your storage provider shows beside the bucket. Providers call it the endpoint. |
+| `region` | Region | string |  |  |  | The region your provider lists for the bucket. Cloudflare R2 uses auto. |
+| `prefix` | Only this folder | string |  |  |  | Leave it empty to read the whole bucket. |
 | `force_path_style` | Address the bucket by path | boolean |  |  |  | On for MinIO and Garage. Off for AWS' own endpoints. |
-| `access_key_id` | Access key | string | yes | encrypted |  |  |
-| `secret_access_key` | Secret key | string | yes | encrypted |  |  |
+| `access_key_id` | Access key | string | yes | encrypted |  | Make a key for xixo in your provider's settings, with access to this bucket only. |
+| `secret_access_key` | Secret key | string | yes | encrypted |  | Your provider shows it once, when you make the access key. xixo stores it encrypted. |
 
 ### Commands
 
@@ -74,7 +74,7 @@ Object storage. One bucket over the S3 API. AWS, R2, B2, Wasabi, MinIO and Garag
 
 ## filesystem
 
-A folder. A folder on a machine running xixo link, the server's own included. xixo link reads nothing outside the folders its config shares, and writes only to the ones it marks writable.
+A folder. The files in a folder on one of your linked machines, or on the xixo server.
 
 |  |  |
 | --- | --- |
@@ -90,8 +90,8 @@ A folder. A folder on a machine running xixo link, the server's own included. xi
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `folder` | Folder | string | yes |  |  | One of the folders xixo link on the machine shares. |
-| `prefix` | Prefix | string |  |  |  | Left off, the whole folder is walked. |
+| `folder` | Folder | string | yes |  |  | One of the folders the machine shares. |
+| `prefix` | Only this folder inside it | string |  |  |  | Leave it empty to read the whole folder. |
 | `skip` | Also skip | list |  |  |  | A name or a pattern such as build or *.tmp on each line. Folders and files with a matching name are never walked. |
 
 ### Commands
@@ -105,7 +105,7 @@ A folder. A folder on a machine running xixo link, the server's own included. xi
 
 ## webdav
 
-WebDAV. A WebDAV collection — Nextcloud, ownCloud, or anything else speaking it.
+WebDAV. Files on Nextcloud, ownCloud, or another server that offers WebDAV.
 
 |  |  |
 | --- | --- |
@@ -121,10 +121,10 @@ WebDAV. A WebDAV collection — Nextcloud, ownCloud, or anything else speaking i
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `url` | Collection URL | string | yes |  |  |  |
-| `prefix` | Prefix | string |  |  |  | Left off, the whole collection is walked. |
-| `username` | Username | string |  | encrypted |  |  |
-| `password` | Password | string |  | encrypted |  |  |
+| `url` | Its WebDAV address | string | yes |  |  | In Nextcloud, open Files, then Files settings, and copy the WebDAV address. |
+| `prefix` | Only this folder | string |  |  |  | Leave it empty to read everything. |
+| `username` | Username | string |  | encrypted |  | The name you sign in there with. |
+| `password` | Password | string |  | encrypted |  | An app password is safer than your own. Most servers make one under Security in your settings. |
 
 ### Commands
 
@@ -137,7 +137,7 @@ WebDAV. A WebDAV collection — Nextcloud, ownCloud, or anything else speaking i
 
 ## caldav
 
-Calendars. A CalDAV collection. Only the events in it are catalogued.
+Calendars. The events in a calendar on Nextcloud, Fastmail, or another server that offers CalDAV.
 
 |  |  |
 | --- | --- |
@@ -153,10 +153,10 @@ Calendars. A CalDAV collection. Only the events in it are catalogued.
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `url` | Collection URL | string | yes |  |  |  |
-| `prefix` | Prefix | string |  |  |  | Left off, the whole collection is walked. |
-| `username` | Username | string |  | encrypted |  |  |
-| `password` | Password | string |  | encrypted |  |  |
+| `url` | Its calendar address | string | yes |  |  | Your calendar's settings list it as the CalDAV address. |
+| `prefix` | Only this folder | string |  |  |  | Leave it empty to read everything. |
+| `username` | Username | string |  | encrypted |  | The name you sign in there with. |
+| `password` | Password | string |  | encrypted |  | An app password is safer than your own. Most servers make one under Security in your settings. |
 
 ### Commands
 
@@ -168,7 +168,7 @@ Calendars. A CalDAV collection. Only the events in it are catalogued.
 
 ## carddav
 
-Contacts. A CardDAV collection. Only the cards in it are catalogued.
+Contacts. The people in an address book on Nextcloud, Fastmail, or another server that offers CardDAV.
 
 |  |  |
 | --- | --- |
@@ -184,10 +184,10 @@ Contacts. A CardDAV collection. Only the cards in it are catalogued.
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `url` | Collection URL | string | yes |  |  |  |
-| `prefix` | Prefix | string |  |  |  | Left off, the whole collection is walked. |
-| `username` | Username | string |  | encrypted |  |  |
-| `password` | Password | string |  | encrypted |  |  |
+| `url` | Its address book address | string | yes |  |  | Your contacts' settings list it as the CardDAV address. |
+| `prefix` | Only this folder | string |  |  |  | Leave it empty to read everything. |
+| `username` | Username | string |  | encrypted |  | The name you sign in there with. |
+| `password` | Password | string |  | encrypted |  | An app password is safer than your own. Most servers make one under Security in your settings. |
 
 ### Commands
 
@@ -199,7 +199,7 @@ Contacts. A CardDAV collection. Only the cards in it are catalogued.
 
 ## imap
 
-A mailbox. One IMAP mailbox. Messages are catalogued, and their attachments become items of their own.
+A mailbox. Reads the mail in one folder, so you can search it. Each attachment becomes an item of its own.
 
 |  |  |
 | --- | --- |
@@ -215,12 +215,12 @@ A mailbox. One IMAP mailbox. Messages are catalogued, and their attachments beco
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `host` | Server | string | yes |  |  |  |
-| `port` | Port | integer |  |  |  | Left off, 993 with TLS and 143 without. |
-| `ssl` | Over TLS | boolean |  |  |  |  |
-| `mailbox` | Mailbox | string |  |  |  |  |
-| `username` | Username | string | yes | encrypted |  |  |
-| `password` | Password | string | yes | encrypted |  |  |
+| `host` | Your mail server | string | yes |  |  | Such as imap.gmail.com, imap.mail.me.com, or imap.fastmail.com. Look for IMAP in your provider's help pages. |
+| `port` | Port | integer |  |  |  | Leave it empty for the usual one. |
+| `ssl` | Use an encrypted connection | boolean |  |  |  |  |
+| `mailbox` | Mail folder | string |  |  |  |  |
+| `username` | Your email address | string | yes | encrypted |  | Or the username your provider gave you. |
+| `password` | An app password | string | yes | encrypted |  | Gmail, iCloud, and Fastmail refuse your own password here. Make an app password for xixo in your account's security settings. |
 
 ### Commands
 
@@ -232,7 +232,7 @@ A mailbox. One IMAP mailbox. Messages are catalogued, and their attachments beco
 
 ## rss
 
-A feed. An RSS or Atom feed. Each entry becomes an item.
+A feed. Follows a blog or a news site through its RSS or Atom feed. Each post becomes an item.
 
 |  |  |
 | --- | --- |
@@ -248,7 +248,7 @@ A feed. An RSS or Atom feed. Each entry becomes an item.
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `url` | Feed URL | string | yes |  |  |  |
+| `url` | The feed's address | string | yes |  |  | Many sites link to it as RSS. |
 
 ### Commands
 
@@ -259,7 +259,7 @@ A feed. An RSS or Atom feed. Each entry becomes an item.
 
 ## web
 
-The web. What renders an address into a page you keep. One is enough for a tenant — snapshots go to your default storage. Pages on its watchlist are taken again each sync.
+The web. Keeps a copy of each web page you save. Pages on its watchlist are saved again on every sync.
 
 |  |  |
 | --- | --- |
@@ -290,7 +290,7 @@ The web. What renders an address into a page you keep. One is enough for a tenan
 
 ## openai-compatible
 
-A model backend. Anything speaking the OpenAI chat API — ollama, LM Studio, llama.cpp, vLLM, or a hosted one. Name a model for each role you want it to serve.
+A model server. Answers questions and describes your files, with Ollama, LM Studio, llama.cpp, vLLM, or a hosted service that offers the OpenAI API.
 
 |  |  |
 | --- | --- |
@@ -306,8 +306,8 @@ A model backend. Anything speaking the OpenAI chat API — ollama, LM Studio, ll
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `base_url` | Base URL | string | yes |  |  |  |
-| `models.default` | Model | string |  |  |  | The model for every role below that is left blank. Images go to it only when its server says it reads them. |
+| `base_url` | Its address | string | yes |  |  | Ollama answers on port 11434, and LM Studio on port 1234. The address usually ends in /v1. |
+| `models.default` | Model | string |  |  |  | The name of a model the server has. It does every job you give no other model under Advanced. Images go to it only when its server says it reads them. |
 | `models.fast` | Fast model | string |  |  |  | Short summaries and titles. |
 | `models.smart` | Smart model | string |  |  |  | Longer reasoning. |
 | `models.vision` | Vision model | string |  |  |  | What describes an image. It has to read images, as gemma3:4b does. Left blank, xixo picks one the backend serves when its server says which can, or uses the Model above when its server says it reads them. |
@@ -319,7 +319,7 @@ A model backend. Anything speaking the OpenAI chat API — ollama, LM Studio, ll
 | `routine_effort` | Effort on routine work | choice of `` `minimal` `low` `medium` `high` `model` |  |  |  | How hard a reasoning model thinks while it summarizes and files what arrives. Sent as reasoning_effort. Left at none, a thinking model such as qwen3 writes its answer at once. A server that refuses the setting is asked again without it. |
 | `ask_effort` | Effort on questions | choice of `` `minimal` `low` `medium` `high` `model` |  |  |  | How hard a reasoning model thinks before it answers a question. Sent as reasoning_effort. Left at none, it answers without thinking, several times sooner. |
 | `time_allowed` | Time per ask | integer |  |  |  | Minutes an ask answered by this backend starts with when its item sets no timeout. An agent asks for more as it needs it. Left off, two minutes. |
-| `api_key` | API key | string |  | encrypted |  | Left off where the backend wants none. |
+| `api_key` | API key | string |  | encrypted |  | A hosted service gives you one. Leave it empty for a server of your own that asks for none. |
 
 ### Commands
 
@@ -374,7 +374,7 @@ None.
 
 ## search
 
-Web search. Somewhere to look when the answer is not in the catalog. Exa, Brave and Tavily each want the same three fields. Results are read and reasoned over; nothing found this way is kept.
+Web search. Lets an agent search the web when the answer is not in xixo. You need a key from Exa, Brave, or Tavily.
 
 |  |  |
 | --- | --- |
@@ -390,9 +390,9 @@ Web search. Somewhere to look when the answer is not in the catalog. Exa, Brave 
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `provider` | Provider | string | yes |  |  | exa, brave or tavily. |
-| `endpoint` | Endpoint | string |  |  |  | Left off, the provider's own. |
-| `api_key` | API key | string | yes | encrypted |  |  |
+| `provider` | Search provider | string | yes |  |  | Enter exa, brave, or tavily. |
+| `endpoint` | Its address | string |  |  |  | Leave it empty to use the provider's own. |
+| `api_key` | API key | string | yes | encrypted |  | Make one in your account at the provider. |
 
 ### Commands
 
@@ -402,7 +402,7 @@ Web search. Somewhere to look when the answer is not in the catalog. Exa, Brave 
 
 ## curl
 
-Fetch a page. Reads one address over HTTP, the way curl would, so an agent can read a page a search turned up. Private and local addresses are refused, and nothing it reads is kept unless something chooses to keep it.
+Fetch a page. Lets an agent read a web page. It refuses private and local addresses, and keeps nothing it reads.
 
 |  |  |
 | --- | --- |
@@ -426,7 +426,7 @@ None.
 
 ## mcp
 
-An MCP server. Somebody else's tools, offered beside the catalog's own. Checking it asks what it can do; its tools then answer under this resource's key, so two servers can both have a search without colliding.
+An MCP server. More tools for your agents, from any service that offers an MCP server.
 
 |  |  |
 | --- | --- |
@@ -442,10 +442,10 @@ An MCP server. Somebody else's tools, offered beside the catalog's own. Checking
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `url` | Address | string | yes |  |  |  |
-| `auth` | Authentication | choice of `none` `bearer` `basic` `header` `masks` |  |  |  |  |
+| `url` | Its address | string | yes |  |  | The service lists it in its MCP or integrations help page. |
+| `auth` | Sign-in method | choice of `none` `bearer` `basic` `header` `masks` |  |  |  |  |
 | `provider` | Provider in masks | string | yes |  | `auth` is `masks` | The key masks knows this server's authorization server by. Attaching sends you to masks to connect your account, and xixo never sees a password or a pasted token. |
-| `token` | Bearer token | string | yes | encrypted | `auth` is `bearer` | Sent as Authorization: Bearer. |
+| `token` | Token | string | yes | encrypted | `auth` is `bearer` | Copy it from the service's settings. It is sent as Authorization: Bearer. |
 | `username` | Username | string | yes | encrypted | `auth` is `basic` |  |
 | `password` | Password | string | yes | encrypted | `auth` is `basic` |  |
 | `header_name` | Header | string | yes |  | `auth` is `header` |  |
@@ -460,7 +460,7 @@ An MCP server. Somebody else's tools, offered beside the catalog's own. Checking
 
 ## github
 
-GitHub. Issues and pull requests from the repositories you name, each one an item with its body and its discussion.
+GitHub. Issues and pull requests from the repositories you name, with their discussions.
 
 |  |  |
 | --- | --- |
@@ -476,9 +476,9 @@ GitHub. Issues and pull requests from the repositories you name, each one an ite
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `token` | Access token | string | yes | encrypted |  | A personal access token with read access to the repositories below. |
+| `token` | An access token | string | yes | encrypted |  | On GitHub, open Settings, then Developer settings, then Personal access tokens. Give it read access to the repositories you want. |
 | `repos` | Repositories | string | yes |  |  | One owner/name per line, or separated by commas. |
-| `state` | Which ones | string |  |  |  | open, closed, or all. all by default. |
+| `state` | Open or closed | string |  |  |  | Enter open, closed, or all. Leave it empty for all. |
 
 ### Commands
 
@@ -490,7 +490,7 @@ GitHub. Issues and pull requests from the repositories you name, each one an ite
 
 ## notion
 
-Notion. Every page the integration has been shared with, each one an item carrying its text. Pages are shared with an integration from Notion, not from here.
+Notion. The Notion pages you choose to share with xixo, so you can search them.
 
 |  |  |
 | --- | --- |
@@ -506,8 +506,8 @@ Notion. Every page the integration has been shared with, each one an item carryi
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `token` | Internal integration secret | string | yes | encrypted |  | From the integration's page under Notion's settings. |
-| `query` | Only pages matching | string |  |  |  | Left empty, every shared page is catalogued. |
+| `token` | An integration secret | string | yes | encrypted |  | In Notion, open Settings, then Integrations, and make an internal integration. Copy its secret here. Then connect the integration to each page you want xixo to read. |
+| `query` | Only pages matching | string |  |  |  | Leave it empty to read every shared page. |
 
 ### Commands
 
@@ -519,7 +519,7 @@ Notion. Every page the integration has been shared with, each one an item carryi
 
 ## slack
 
-Slack. Threads from the channels the app has been invited to, each one an item. A bot token reads what it was invited to and nothing else.
+Slack. Threads from the Slack channels you invite xixo's app to, and nothing else.
 
 |  |  |
 | --- | --- |
@@ -535,8 +535,8 @@ Slack. Threads from the channels the app has been invited to, each one an item. 
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `token` | Bot token | string | yes | encrypted |  | Needs channels:read, channels:history and users:read. A bot still has to be invited to each channel. |
-| `channels` | Only these channels | string |  |  |  | One name per line. Left empty, every channel the bot is in is catalogued. |
+| `token` | A bot token | string | yes | encrypted |  | At api.slack.com/apps, make an app with the scopes channels:read, channels:history, and users:read. Install it, copy its bot token, and invite the app to each channel. |
+| `channels` | Only these channels | string |  |  |  | One name per line. Leave it empty to read every channel the app is in. |
 
 ### Commands
 
@@ -564,7 +564,7 @@ OneDrive. Connected through masks with your Microsoft account. masks keeps the t
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `folder` | Only under this folder | string |  |  |  | A path within the drive. Left empty, the whole drive is catalogued. |
+| `folder` | Only this folder | string |  |  |  | A path within the drive. Leave it empty to read the whole drive. |
 
 ### Commands
 
@@ -576,7 +576,7 @@ OneDrive. Connected through masks with your Microsoft account. masks keeps the t
 
 ## git
 
-A git repository. Every file at the tip of one branch, each one an item. The clone is shallow and bare — the history is not the catalogue.
+A git repository. The files in a repository hosted somewhere else, such as GitHub or GitLab.
 
 |  |  |
 | --- | --- |
@@ -592,9 +592,9 @@ A git repository. Every file at the tip of one branch, each one an item. The clo
 
 | Field | Label | Kind | Required | Held | Asked when | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `url` | Repository URL | string | yes |  |  |  |
+| `url` | The repository's address | string | yes |  |  | The HTTPS address you clone it from. |
 | `ref` | Branch | string |  |  |  | The default branch unless you name another. |
-| `token` | Access token | string |  | encrypted |  | Only for a private repository. It travels through an askpass helper, never in the URL or the command line. |
+| `token` | An access token | string |  | encrypted |  | Only a private repository needs one. Skip this for a public one. It travels through an askpass helper, never in the URL or the command line. |
 
 ### Commands
 
@@ -650,7 +650,7 @@ Weather. Current conditions and the forecast for any place, looked up when asked
 | --- | --- | --- | --- | --- | --- | --- |
 | `provider` | Provider | choice of `open-meteo` |  |  |  |  |
 | `units` | Units | choice of `metric` `imperial` |  |  |  |  |
-| `api_key` | API key | string |  | encrypted |  | Left off, the free service answers, which is for non-commercial use. |
+| `api_key` | API key | string |  | encrypted |  | Leave it empty to use the free service, which is for non-commercial use. |
 
 ### Commands
 

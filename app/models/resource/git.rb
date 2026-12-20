@@ -14,16 +14,16 @@ class Resource
     def self.attaching
       {
         label: "A git repository",
-        blurb: "Every file at the tip of one branch, each one an item. The clone is shallow " \
-               "and bare — the history is not the catalogue.",
+        blurb: "The files in a repository hosted somewhere else, such as GitHub or GitLab.",
         names: "A name for it",
         fields: [
-          field("url", "Repository URL", required: true,
+          field("url", "The repository's address", required: true,
+                help: "The HTTPS address you clone it from.",
                 placeholder: "https://github.com/acme/widgets.git"),
           field("ref", "Branch", help: "The default branch unless you name another.",
                 placeholder: "main"),
-          field("token", "Access token", secret: true,
-                help: "Only for a private repository. It travels through an askpass helper, " \
+          field("token", "An access token", secret: true, asked: true,
+                help: "Only a private repository needs one. Skip this for a public one. It travels through an askpass helper, " \
                       "never in the URL or the command line.")
         ]
       }

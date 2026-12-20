@@ -24,9 +24,7 @@ class Resource
     def self.attaching
       {
         label: "Fetch a page",
-        blurb: "Reads one address over HTTP, the way curl would, so an agent can read a page a " \
-               "search turned up. Private and local addresses are refused, and nothing it reads " \
-               "is kept unless something chooses to keep it.",
+        blurb: "Lets an agent read a web page. It refuses private and local addresses, and keeps nothing it reads.",
         names: "A name for it",
         fields: []
       }

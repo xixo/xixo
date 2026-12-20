@@ -3,7 +3,9 @@
 module Mutations
   class AttachResource < BaseMutation
     argument :type, String, required: true
-    argument :key, String, required: true
+    argument :key, String, required: false,
+             description: "What it is called in addresses and by tools. Left off, xixo picks one from the type, " \
+                          "except where the type says its key is asked for."
     argument :name, String, required: false
     argument :settings, GraphQL::Types::JSON, required: false,
              description: "One entry per field the type declares. Anything else is dropped."
@@ -18,7 +20,7 @@ module Mutations
           description: "Where to send the browser to connect it through masks, for a type that connects " \
                        "that way. Nothing is reachable until somebody does."
 
-    def resolve(type:, key:, name: nil, settings: nil, personal: false, via: nil)
+    def resolve(type:, key: nil, name: nil, settings: nil, personal: false, via: nil)
       attaching = Resource::Attaching.new(type, grant: context[:grant])
       resource = attaching.attach!(key: key, name: name, settings: settings, via: via, personal: personal)
 

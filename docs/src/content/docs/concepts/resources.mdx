@@ -49,8 +49,10 @@ xixo attaches these for everyone the first time a catalog starts. Each one works
 | **Places** | finds places and names where photos were taken | place searches and photo locations, to OpenStreetMap |
 | **Weather** | answers questions about the weather | the place asked about, to Open-Meteo |
 | **Music details** | adds missing years, track numbers, and covers to albums | album titles and artists, to MusicBrainz and the Cover Art Archive |
+| **Feedback** | keeps a note of what an agent could not find or do | nothing |
 
-An administrator turns each one on or off under **Getting set up**, or puts it away on **Resources**.
+An administrator turns each one on or off under **Built in**, on the **xixo server** tile on
+**Resources** or in the phone app's **Resources**.
 Each boot runs `bin/rails xixo:defaults`, which attaches a default once in each catalog. A default
 that someone put away or deleted stays gone, and a resource of the same type that is already shared
 takes its place. A default that a later release adds arrives with the first boot on that release.
@@ -205,7 +207,7 @@ was last seen.
 ## Machines and xixo link
 
 A `machine` resource stands for a computer running xixo link. **Resources** shows a card for each,
-with **Hub**, the xixo link beside the server, first.
+with **xixo server**, the xixo link beside the server, first.
 
 1. An administrator runs the command from **Resources** on the machine. The script holds no
    secret, and checks each download's SHA-256.

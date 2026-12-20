@@ -1,15 +1,11 @@
-import { Button, Code, CopyButton, Group, Switch, Text } from '@mantine/core'
+import { Button, Code, CopyButton, Group, Text } from '@mantine/core'
 import { IconCheck, IconCircleDashed } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  SetSettingDocument,
-  type SetupDefaultFragment,
-  SetupDocument,
-  SwitchDefaultDocument,
-} from 'xixo'
+import { SetSettingDocument, SetupDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { ago } from '../when'
+import { BuiltIn } from './BuiltIn'
 import { useAloud, useSay } from './Say'
 
 interface Holder {
@@ -148,18 +144,18 @@ export function Setup({ onHidden }: { onHidden: () => void }) {
       {setup.defaults.length > 0 && (
         <div className="setup-defaults">
           <div>
-            <div className="setup-title">Ready to use</div>
+            <div className="setup-title">Built in</div>
             <Text size="sm" c="dimmed">
               {setup.maySwitchDefaults
                 ? 'xixo attached these for everyone. Turn off any you do not want.'
                 : 'xixo attached these for everyone. An administrator can turn them off.'}
             </Text>
           </div>
-          <ul>
+          <ul className="machine-rows">
             {setup.defaults.map((held) => (
-              <Default
+              <BuiltIn
                 key={held.key}
-                held={held}
+                tool={held}
                 locked={!setup.maySwitchDefaults}
                 onChanged={refetch}
               />
@@ -177,49 +173,6 @@ function Held({ holder, told }: { holder: Holder; told?: string }) {
       {holder.name || holder.key}
       {told ? ` (${told})` : `, ${holder.kind}`}
     </Link>
-  )
-}
-
-function Default({
-  held,
-  locked,
-  onChanged,
-}: {
-  held: SetupDefaultFragment
-  locked: boolean
-  onChanged: () => void
-}) {
-  const change = useAloud(
-    SwitchDefaultDocument,
-    `${held.name} could not be changed.`,
-  )
-
-  return (
-    <li>
-      <Switch
-        size="sm"
-        label={held.name}
-        aria-label={held.name}
-        description={`${held.does} ${held.sends}`}
-        checked={held.state !== 'off'}
-        disabled={locked || change.loading}
-        onChange={async (event) => {
-          const on = event.currentTarget.checked
-          if (await change.execute({ key: held.key, on })) onChanged()
-        }}
-      />
-      {held.state === 'failing' && (
-        <Text size="sm" className="setup-failing">
-          <Link to={`/settings/resources/${held.resourceId}`}>Not working</Link>
-          {held.checkError ? `: ${held.checkError}` : ''}
-        </Text>
-      )}
-      {held.state === 'waiting' && (
-        <Text size="sm" c="dimmed" className="setup-failing">
-          Not checked yet
-        </Text>
-      )}
-    </li>
   )
 }
 

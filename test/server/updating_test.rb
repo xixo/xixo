@@ -72,7 +72,7 @@ class UpdatingTest < ActionDispatch::IntegrationTest
       id: @server.id, settings: { "url" => "https://mcp.example.test/mcp", "auth" => "bearer" }
     })
 
-    assert_match(/Bearer token is needed/, body.dig("errors", 0, "message"))
+    assert_match(/Token is needed/, body.dig("errors", 0, "message"))
     Tenant.switch(@tenant) { assert_equal "basic", @server.reload.details["auth"] }
   end
 

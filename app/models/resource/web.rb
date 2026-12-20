@@ -18,8 +18,7 @@ class Resource
     def self.attaching
       {
         label: "The web",
-        blurb: "What renders an address into a page you keep. One is enough for a tenant — " \
-               "snapshots go to your default storage. Pages on its watchlist are taken again each sync.",
+        blurb: "Keeps a copy of each web page you save. Pages on its watchlist are saved again on every sync.",
         names: "A name for it",
         fields: [
           field("width", "Render width", kind: "integer", value: "1280",

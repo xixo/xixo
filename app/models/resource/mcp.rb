@@ -40,26 +40,25 @@ class Resource
     def self.attaching
       {
         label: "An MCP server",
-        blurb: "Somebody else's tools, offered beside the catalog's own. Checking it asks " \
-               "what it can do; its tools then answer under this resource's key, so two " \
-               "servers can both have a search without colliding.",
+        blurb: "More tools for your agents, from any service that offers an MCP server.",
         names: "The prefix its tools answer under",
         fields: [
-          field("url", "Address", required: true, placeholder: "https://mcp.example.com/mcp"),
-          field("auth", "Authentication", kind: "choice", value: "none",
+          field("url", "Its address", required: true, placeholder: "https://mcp.example.com/mcp",
+                help: "The service lists it in its MCP or integrations help page."),
+          field("auth", "Sign-in method", kind: "choice", value: "none", asked: true,
                 options: [
-                  { value: "none", label: "None" },
-                  { value: "bearer", label: "Bearer token" },
+                  { value: "none", label: "No sign-in" },
+                  { value: "bearer", label: "A token" },
                   { value: "basic", label: "Username and password" },
-                  { value: "header", label: "A header of its own" },
+                  { value: "header", label: "A custom header" },
                   { value: MASKS, label: "Your own account, through masks" }
                 ]),
           field("provider", "Provider in masks", required: true, placeholder: "notion",
                 help: "The key masks knows this server's authorization server by. Attaching sends you to " \
                       "masks to connect your account, and xixo never sees a password or a pasted token.",
                 shown_when: { "auth" => MASKS }),
-          field("token", "Bearer token", required: true, secret: true,
-                help: "Sent as Authorization: Bearer.", shown_when: { "auth" => "bearer" }),
+          field("token", "Token", required: true, secret: true,
+                help: "Copy it from the service's settings. It is sent as Authorization: Bearer.", shown_when: { "auth" => "bearer" }),
           field("username", "Username", required: true, held: :credentials,
                 shown_when: { "auth" => "basic" }),
           field("password", "Password", required: true, secret: true, shown_when: { "auth" => "basic" }),

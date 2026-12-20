@@ -39,14 +39,17 @@ class Resource
     def self.attaching
       {
         label: "WebDAV",
-        blurb: "A WebDAV collection — Nextcloud, ownCloud, or anything else speaking it.",
+        blurb: "Files on Nextcloud, ownCloud, or another server that offers WebDAV.",
         names: "A name for it",
         fields: [
-          field("url", "Collection URL", required: true,
+          field("url", "Its WebDAV address", required: true,
+                help: "In Nextcloud, open Files, then Files settings, and copy the WebDAV address.",
                 placeholder: "https://cloud.example.com/remote.php/dav/files/you/"),
-          field("prefix", "Prefix", help: "Left off, the whole collection is walked."),
-          field("username", "Username", held: :credentials),
-          field("password", "Password", secret: true)
+          field("prefix", "Only this folder", help: "Leave it empty to read everything."),
+          field("username", "Username", held: :credentials, asked: true,
+                help: "The name you sign in there with."),
+          field("password", "Password", secret: true, asked: true,
+                help: "An app password is safer than your own. Most servers make one under Security in your settings.")
         ]
       }
     end

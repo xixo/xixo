@@ -5,9 +5,10 @@ class Resource
     def self.attaching
       super.merge(
         label: "Calendars",
-        blurb: "A CalDAV collection. Only the events in it are catalogued.",
+        blurb: "The events in a calendar on Nextcloud, Fastmail, or another server that offers CalDAV.",
         fields: super[:fields].map { |held|
-          held[:name] == "url" ? held.merge(placeholder: "https://cloud.example.com/remote.php/dav/calendars/you/") : held
+          held[:name] == "url" ? held.merge(label: "Its calendar address", help: "Your calendar's settings list it as the CalDAV address.",
+                                           placeholder: "https://cloud.example.com/remote.php/dav/calendars/you/") : held
         }
       )
     end

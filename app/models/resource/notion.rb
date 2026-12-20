@@ -26,14 +26,14 @@ class Resource
     def self.attaching
       {
         label: "Notion",
-        blurb: "Every page the integration has been shared with, each one an item carrying its " \
-               "text. Pages are shared with an integration from Notion, not from here.",
+        blurb: "The Notion pages you choose to share with xixo, so you can search them.",
         names: "A name for it",
         fields: [
-          token_field("Internal integration secret",
-                      help: "From the integration's page under Notion's settings.",
+          token_field("An integration secret",
+                      help: "In Notion, open Settings, then Integrations, and make an internal integration. Copy its " \
+                            "secret here. Then connect the integration to each page you want xixo to read.",
                       placeholder: "ntn_…"),
-          field("query", "Only pages matching", help: "Left empty, every shared page is catalogued.")
+          field("query", "Only pages matching", help: "Leave it empty to read every shared page.")
         ]
       }
     end
