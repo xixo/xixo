@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.22.0](https://github.com/xixo/xixo/compare/client-v0.21.0...client-v0.22.0) (2026-12-20)
+
+
+### Features
+
+* **server:** adding a resource asks one plain question at a time, and shows what is already added ([487d8e0](https://github.com/xixo/xixo/commit/487d8e057369f86c379deea6dc2fc985c0e596eb))
+* **web:** Up next, episode pages, skipped ads, chapters, and a sleep timer for podcasts ([354402f](https://github.com/xixo/xixo/commit/354402f833547ec26e0394a7831d1b435d123e36))
+
+
+### Fixes
+
+* **web:** playing a song from search goes on to the rest of its album ([29fbeb6](https://github.com/xixo/xixo/commit/29fbeb624892d2441832c1854cf0e5b6afbeeef9))
+
 ## [0.21.0](https://github.com/xixo/xixo/compare/client-v0.20.0...client-v0.21.0) (2026-12-19)
 
 
