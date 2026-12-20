@@ -62,12 +62,12 @@ struct Day: Identifiable {
     let title: String?
     let rows: [Row]
 
-    static func group(_ rows: [Row], calendar: Calendar = .current) -> [Day] {
+    static func group(_ rows: [Row], sent: Bool = false, calendar: Calendar = .current) -> [Day] {
         var days: [Day] = []
         var current: (start: Date, rows: [Row])?
 
         for row in rows {
-            let start = calendar.startOfDay(for: row.createdAt)
+            let start = calendar.startOfDay(for: (sent ? row.email?.sentAt : nil) ?? row.createdAt)
             if current?.start == start {
                 current?.rows.append(row)
             } else {

@@ -59,11 +59,16 @@ interface Group {
   rows: Row[]
 }
 
-function grouped(rows: Row[], named: ((at: string) => string) | null) {
+function grouped(
+  rows: Row[],
+  named: ((at: string) => string) | null,
+  sent: boolean,
+) {
   const groups: Group[] = []
 
   for (const row of rows) {
-    const title = named?.(row.createdAt) ?? null
+    const at = (sent && row.email?.sentAt) || row.createdAt
+    const title = named?.(at) ?? null
     const last = groups.at(-1)
 
     if (last?.title === title) last.rows.push(row)
@@ -78,16 +83,18 @@ export const Rows = memo(function Rows({
   view = 'list',
   pick,
   days = false,
+  sent = false,
 }: {
   rows: Row[]
   view?: View
   pick?: Pick
   days?: boolean
+  sent?: boolean
 }) {
   if (rows.length === 0) return null
 
   const cards = view === 'cards'
-  const groups = grouped(rows, days ? (cards ? spanOf : dayOf) : null)
+  const groups = grouped(rows, days ? (cards ? spanOf : dayOf) : null, sent)
 
   return (
     <div className="days">

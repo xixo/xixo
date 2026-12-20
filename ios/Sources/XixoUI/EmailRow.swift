@@ -95,17 +95,17 @@ struct EmailTile: View {
                                 .font(.caption.weight(.semibold))
                                 .lineLimit(1)
                         }
-                        Spacer(minLength: 4)
                         Text(email.subject ?? "No subject")
-                            .font(.caption.weight(.medium))
-                            .lineLimit(2)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
                         if let gist = row.summary ?? email.opening, !gist.isEmpty {
                             Text(gist)
-                                .font(.caption2)
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(3)
+                                .lineLimit(4)
                         }
+                        Spacer(minLength: 0)
                         EmailFacts(row: row, email: email)
                             .font(.caption2)
                     }

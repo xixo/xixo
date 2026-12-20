@@ -34,11 +34,11 @@ const row = (over: Partial<Row> = {}): Row => ({
   ...over,
 })
 
-function shown(rows: Row[], view: 'list' | 'cards') {
+function shown(rows: Row[], view: 'list' | 'cards', sent = false) {
   render(
     <MantineProvider theme={theme} env="test">
       <MemoryRouter>
-        <Rows rows={rows} view={view} />
+        <Rows rows={rows} view={view} days sent={sent} />
       </MemoryRouter>
     </MantineProvider>,
   )
@@ -60,6 +60,29 @@ describe('email rows', () => {
       )
     })
   }
+
+  test('a page of only email is grouped by the day each was sent', () => {
+    const added = new Date().toISOString()
+    shown(
+      [
+        row({
+          id: '1',
+          createdAt: added,
+          email: email({ sentAt: '2024-03-01T12:00:00Z' }),
+        }),
+        row({
+          id: '2',
+          createdAt: added,
+          email: email({ sentAt: '2024-02-01T12:00:00Z' }),
+        }),
+      ],
+      'list',
+      true,
+    )
+
+    expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull()
+    expect(screen.getAllByRole('heading')).toHaveLength(2)
+  })
 
   test('a summary comes before the first words', () => {
     shown([row({ summary: 'Ash can do Thursday.' })], 'list')

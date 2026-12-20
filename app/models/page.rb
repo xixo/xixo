@@ -6,16 +6,40 @@ class Page
 
   ORDERS = %w[newest oldest].freeze
 
-  def self.of(scope, after: nil, limit: nil, order: nil)
+  DATED = "COALESCE(feeds.sent_at, feeds.created_at)".freeze
+
+  def self.of(scope, after: nil, limit: nil, order: nil, dated: false)
     size = (limit || DEFAULT).to_i.clamp(1, MAX)
     counted = scope.except(:includes, :preload, :eager_load, :order)
     oldest = order.to_s == "oldest"
-    scope = scope.reorder(id: oldest ? :asc : :desc)
-    scope = scope.where(id: oldest ? (after.to_i + 1).. : ...after.to_i) if after.present?
+    scope = dated ? by_date(scope, after, oldest) : by_id(scope, after, oldest)
 
     rows = scope.limit(size + 1).to_a
+    shown = rows.first(size)
+    cursor = dated && rows.size > size ? date_cursor(shown.last) : nil
 
-    new(rows.first(size), rows.size > size, nil, -> { after.blank? && rows.size <= size ? rows.size : counted.count })
+    new(shown, rows.size > size, cursor, -> { after.blank? && rows.size <= size ? rows.size : counted.count })
+  end
+
+  def self.by_id(scope, after, oldest)
+    scope = scope.reorder(id: oldest ? :asc : :desc)
+    after.present? ? scope.where(id: oldest ? (after.to_i + 1).. : ...after.to_i) : scope
+  end
+
+  def self.by_date(scope, after, oldest)
+    way = oldest ? "ASC" : "DESC"
+    scope = scope.reorder(Arel.sql("#{DATED} #{way}, feeds.id #{way}"))
+    at, id = after.to_s.split("|", 2)
+    moment = at.present? && Time.zone.parse(at)
+    return scope unless moment && id.to_s.match?(/\A\d+\z/)
+
+    scope.where("(#{DATED}, feeds.id) #{oldest ? '>' : '<'} (?, ?)", moment, id.to_i)
+  rescue ArgumentError
+    scope
+  end
+
+  def self.date_cursor(node)
+    "#{(node[:sent_at] || node.created_at).utc.iso8601(6)}|#{node.id}"
   end
 
   def self.at(nodes, from:, total:)

@@ -65,7 +65,69 @@ class EmailPreviewTest < ActiveSupport::TestCase
     end
   end
 
+  test "a synced email shows its sender, subject, and date before it is analyzed" do
+    Tenant.switch(@tenant) do
+      feed = Feed.create!(type: Feed::FILE, key: "INBOX/7/42", title: "Roof repair")
+      Reference.record!(feed: feed, resource: scratch_resource, locator_key: "INBOX/7/42", mime: EmailPreview::MIME,
+                        locator: { "uid" => 42, "from" => "Ash Park <ash@example.invalid>", "date" => "2026-03-17T10:00:00Z" })
+      preview = EmailPreview.of(feed.reload)
+
+      assert_equal "Ash Park", preview.sender
+      assert_equal "Roof repair", preview.subject
+      assert_equal Time.utc(2026, 3, 17, 10), preview.sent_at
+    end
+  end
+
+  test "an uploaded email's file name is not its subject" do
+    Tenant.switch(@tenant) do
+      assert_nil EmailPreview.of(create_feed(mime: EmailPreview::MIME, locator_key: "roof.eml")).subject
+    end
+  end
+
+  test "finishing an email's analysis keeps when it was sent" do
+    Tenant.switch(@tenant) do
+      feed = email("headers" => { "from" => "ash@example.invalid", "date" => "2019-05-01T08:30:00Z" })
+
+      assert_equal Time.utc(2019, 5, 1, 8, 30), feed[:sent_at]
+    end
+  end
+
+  test "a page of only email lists the latest sent first, a page at a time" do
+    Tenant.switch(@tenant) do
+      old = email("headers" => { "date" => "2019-05-01T08:30:00Z" })
+      newest = email("headers" => { "date" => "2026-03-17T10:00:00Z" })
+      middle = email("headers" => { "date" => "2024-01-02T00:00:00Z" })
+      undated = email("headers" => {})
+      undated.update_columns(created_at: Time.utc(2020, 1, 1))
+      create_feed(mime: "text/plain", locator_key: "notes.txt")
+
+      first = page(limit: 2)
+      second = page(limit: 2, after: first.dig("data", "feeds", "nextCursor"))
+      oldest_first = page(limit: 4, order: "oldest")
+
+      assert_equal [ newest.id, middle.id ], ids(first)
+      assert_equal [ undated.id, old.id ], ids(second)
+      assert_not second.dig("data", "feeds", "hasMore")
+      assert_equal [ old.id, undated.id, middle.id, newest.id ], ids(oldest_first)
+    end
+  end
+
   private
+
+    def page(limit:, after: nil, order: nil)
+      grant = Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => "bob", "scope" => Grant::SCOPES.join(" ")))
+      XixoSchema.execute(<<~GRAPHQL, variables: { "after" => after, "order" => order, "limit" => limit },
+        query($after: ID, $order: String, $limit: Int) {
+          feeds(slice: { kind: "email" }, after: $after, order: $order, limit: $limit) { hasMore nextCursor nodes { id } }
+        }
+      GRAPHQL
+                         context: { tenant: @tenant, tenant_id: @tenant.id, grant: grant })
+    end
+
+    def ids(result)
+      assert_nil result["errors"]
+      result.dig("data", "feeds", "nodes").map { |node| node["id"].to_i }
+    end
 
     def messages(subject)
       grant = Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => subject, "scope" => Grant::SCOPES.join(" ")))

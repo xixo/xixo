@@ -129,7 +129,8 @@ module Types
       argument :slice, Types::SliceInput, required: false,
                description: "Where it lives, its analysis state, its kind, and when it was added."
       argument :order, String, required: false,
-               description: "newest, the default, lists the latest added first. oldest lists the earliest first."
+               description: "newest, the default, lists the latest added first. oldest lists the earliest first. " \
+                            "A page of only email is ordered by when each message was sent."
       argument :after, ID, required: false
       argument :limit, Integer, required: false
     end
@@ -144,7 +145,7 @@ module Types
                             connected_to: connected_to, top_level: top_level), slice)
       scope = asked ? scope.asked : scope.unasked unless asked.nil?
 
-      Page.of(scope.for_rows, after: after, limit: limit, order: order)
+      Page.of(scope.for_rows, after: after, limit: limit, order: order, dated: slice_of(slice).kinds == [ "email" ])
     end
 
     field :search, Types::FeedPageType, null: false, grants: "xixo:catalog:read" do

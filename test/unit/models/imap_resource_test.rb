@@ -123,6 +123,9 @@ class ImapResourceTest < ActiveSupport::TestCase
       assert_equal @server.uidvalidity, reference.locator["uidvalidity"]
       assert_equal 1, reference.locator["uid"]
       assert_equal "INBOX/#{@server.uidvalidity}/1", reference.locator_key
+      assert_match(/someone@localhost/, reference.locator["from"])
+      assert_in_delta Time.current, Time.zone.parse(reference.locator["date"]), 1.hour
+      assert_in_delta Time.current, reference.feed[:sent_at], 1.hour
     end
   end
 

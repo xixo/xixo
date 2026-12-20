@@ -387,7 +387,7 @@ struct CatalogView: View {
 
     private var days: [Day] {
         let facets = shownType.map { [Kind.tag, Kind.mime].contains(Kind(type: $0)) } ?? false
-        return query.isEmpty && !facets ? Day.group(rows) : [Day(id: .distantPast, title: nil, rows: rows)]
+        return query.isEmpty && !facets ? Day.group(rows, sent: scope == ["email"]) : [Day(id: .distantPast, title: nil, rows: rows)]
     }
 
     private var list: some View {

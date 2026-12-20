@@ -5216,28 +5216,64 @@ a.entry:hover + .entry::before {
   font-variant-numeric: tabular-nums;
 }
 
+.email-poster {
+  gap: var(--s2);
+}
+
 .email-from {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--s2);
-  margin-bottom: auto;
+  min-width: 0;
 }
 
 .email-from .tile-title {
-  -webkit-line-clamp: 1;
+  display: block;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .email-poster .email-subject {
   display: -webkit-box;
   flex: none;
   color: var(--bright);
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 1.3;
   white-space: normal;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 .email-poster .tile-summary {
-  -webkit-line-clamp: 3;
+  flex: 0 1 auto;
+  min-height: 0;
+  font-size: var(--t-small);
+  line-height: 1.45;
+  -webkit-line-clamp: 6;
+}
+
+.email-poster .tile-foot {
+  margin-top: auto;
+  padding-top: var(--s1);
+}
+
+@media (max-width: 640px) {
+  .email-poster {
+    gap: var(--s1);
+  }
+
+  .email-from .initials,
+  .email-poster .tile-foot {
+    display: none;
+  }
+
+  .email-poster .email-subject {
+    font-size: var(--t-small);
+  }
 }
 
 .thumb-blank {

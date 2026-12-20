@@ -409,8 +409,11 @@ class Feed < ApplicationRecord
   end
 
   def sent_at
-    held = analysis&.step_result("headers")
-    Time.zone.parse(held.is_a?(Hash) ? held["date"].to_s : "")
+    self[:sent_at] || Feed.sent_from(analysis&.step_result("headers"))
+  end
+
+  def self.sent_from(headers)
+    Time.zone.parse(headers.is_a?(Hash) ? headers["date"].to_s : "")
   rescue ArgumentError
     nil
   end

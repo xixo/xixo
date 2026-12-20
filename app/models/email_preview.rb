@@ -3,6 +3,7 @@ class EmailPreview
   EARLIER = "\n## Earlier in the thread\n".freeze
   HEADER_LINE = /\A(From|To|Cc|Date|Subject): /
   OPENING = 240
+  NO_SUBJECT = "(no subject)".freeze
 
   attr_reader :feed
 
@@ -25,11 +26,11 @@ class EmailPreview
   end
 
   def subject
-    headers["subject"].presence
+    headers["subject"].presence || synced_subject
   end
 
   def sent_at
-    feed.sent_at
+    feed.sent_at || Feed.sent_from(synced)
   end
 
   def opening
@@ -63,9 +64,19 @@ class EmailPreview
       @analysis&.step_result(name)
     end
 
+    def synced
+      feed.reference&.locator.to_h
+    end
+
+    def synced_subject
+      title = feed.title.to_s
+      named = File.basename(feed.reference&.locator_key.to_s)
+      title unless title.blank? || title == NO_SUBJECT || title == named
+    end
+
     def first_from
       @first_from ||= begin
-        from = headers["from"].to_s.strip
+        from = (headers["from"].presence || synced["from"]).to_s.strip
         if (named = from.match(/\A"?([^"<]*?)"?\s*<([^>]+)>/))
           [ named[1].strip, named[2].strip ]
         else

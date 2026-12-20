@@ -99,8 +99,17 @@ class Resource
       {
         "mailbox" => message.mailbox,
         "uidvalidity" => message.uidvalidity,
-        "uid" => message.uid
-      }
+        "uid" => message.uid,
+        "from" => message.from,
+        "date" => sent_of(message)&.iso8601
+      }.compact
+    end
+
+    def keep!(message, cause: "sync")
+      super.tap do |reference|
+        sent = sent_of(message)
+        Feed.where(id: reference.feed_id, sent_at: nil).update_all(sent_at: sent) if sent && reference&.feed_id
+      end
     end
 
     def locator_key_for(message)
@@ -296,6 +305,12 @@ class Resource
         Mail::Encodings.value_decode(value.to_s).presence
       rescue StandardError
         value.to_s.presence
+      end
+
+      def sent_of(message)
+        message.date.presence && Time.zone.parse(message.date.to_s)&.utc
+      rescue ArgumentError
+        nil
       end
 
       def address_of(address)

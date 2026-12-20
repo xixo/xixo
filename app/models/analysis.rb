@@ -136,6 +136,7 @@ class Analysis < ApplicationRecord
     feed.tag_with!(tags) if tagged
     Track.file!(feed, self) if step("probe").present?
     Feed.where(id: feed_id).where.not(embedded_at: nil).update_all(embedded_at: nil)
+    Feed.where(id: feed_id).update_all(sent_at: Feed.sent_from(step_result("headers"))) if step("headers").present?
     SearchIndex.index(feed.reload)
     publish!
   end

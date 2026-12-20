@@ -350,6 +350,7 @@ function Listing({
         rows={rows}
         view={view}
         days={!searching && type !== TYPE.tag && type !== TYPE.mime}
+        sent={!searching && slice.kind === 'email'}
       />
 
       {loading && rows.length === 0 && (
