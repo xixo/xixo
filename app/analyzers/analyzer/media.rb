@@ -137,11 +137,13 @@ module Analyzer
       end
 
       def scenes(shown, seeing)
+        helper = Analyzer.sharing(:vision, seeing, analysis&.id)
+
         shown.filter_map do |frame|
           moment = stamped(frame.locator.to_h["at"].to_f)
-          seen = Analyzer.inferring(seeing) do
-            seeing.summarize(format(SCENE, at: moment), role: :vision, analysis: analysis,
-                             images: [ frame.download.read ], schema: CAPTION)
+          seen = Analyzer.inferring_shared(helper, seeing) do |backend|
+            backend.summarize(format(SCENE, at: moment), role: :vision, analysis: analysis,
+                              images: [ frame.download.read ], schema: CAPTION)
           end
           said = seen["caption"].to_s.squish
           { "at" => moment, "caption" => said } if said.present?

@@ -152,6 +152,43 @@ class ModelRelayTest < ActiveSupport::TestCase
     end
   end
 
+  test "servers on two machines share a role when they serve the same model for it, and only while both can answer" do
+    Tenant.switch(@tenant) do
+      tower = machine_on(@tenant, key: "tower")
+      tower.update!(details: tower.details.merge("machine" => tower.machine.merge("services" => [ { "kind" => "ollama", "port" => 11434 } ],
+                                                                                  "details" => @machine.machine["details"])))
+      first = server_at("http://127.0.0.1:11434/v1", { "smart" => "qwen3:8b", "fast" => "large" })
+      second = server_at("http://127.0.0.1:11434/v1", { "smart" => "qwen3:8b", "fast" => "small" }, key: "ollama-tower", via: tower)
+      hosted = server_at("http://10.9.9.9:11434/v1", { "smart" => "qwen3:8b" }, key: "hosted", via: nil)
+
+      assert_equal [ first, second ], Resource.sharing_role(:smart)
+      assert_not_includes Resource.sharing_role(:smart), hosted
+      assert_equal [ first ], Resource.sharing_role(:fast)
+      assert_equal [ first, second, first ], [ 4, 5, 6 ].map { |turn| Analyzer.sharing(:smart, first, turn) }
+
+      tower.update!(details: tower.details.merge("machine" => tower.machine.merge("connected" => false)))
+
+      assert_equal [ first ], Resource.sharing_role(:smart)
+      assert_equal [], Resource.sharing_role(:vision)
+    end
+  end
+
+  test "a request that fails on a machine that shares the work is asked again on the first one" do
+    asked = []
+    answer = Analyzer.inferring_shared("tower", "studio") do |backend|
+      asked << backend
+      raise Resource::Unreachable, "no answer" if backend == "tower"
+
+      "described"
+    end
+
+    assert_equal "described", answer
+    assert_equal %w[tower studio], asked
+    assert_raises(Analyzer::Unanswered) do
+      Analyzer.inferring_shared("studio", "studio") { raise Resource::Unreachable, "no answer" }
+    end
+  end
+
   test "a server on no linked machine still dials directly" do
     Tenant.switch(@tenant) do
       assert_nil server_at("http://10.9.9.9:11434/v1", { "fast" => "qwen3:8b" }, key: "elsewhere", via: nil).relayed_by

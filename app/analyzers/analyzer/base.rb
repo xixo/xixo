@@ -494,14 +494,16 @@ module Analyzer
         prompt = summary_prompt
         return if prompt.blank?
 
+        helper = Analyzer.sharing(role, inference, analysis&.id)
+
         step(:summary,
              after: [ self.class.summary_after, inference.updated_at ].max,
              digest: Digest::SHA256.hexdigest([ inference.key, model, prompt ].to_json),
-             about: { "resource" => inference.key, "model" => model, "role" => role.to_s }) do
+             about: { "resource" => helper.key, "model" => model, "role" => role.to_s }) do
           asked = [ prompt, tags_in_use_said ].compact.join("\n")
-          answer = Analyzer.inferring(inference) do
-            inference.summarize(asked, role: role, analysis: analysis, images: summary_images, schema: summary_schema,
-                                partial: true)
+          answer = Analyzer.inferring_shared(helper, inference) do |backend|
+            backend.summarize(asked, role: role, analysis: analysis, images: summary_images, schema: summary_schema,
+                              partial: true)
           end
           shaped(answer)
         end

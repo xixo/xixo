@@ -24,6 +24,13 @@ class Resource
         held unless held.nil? || held.local?
       end
 
+      def ready?
+        return false if down?
+
+        machine = relayed_by
+        machine.present? && machine.connected? && machine.offers?("models")
+      end
+
       private
 
         def relayed(machine, uri, timeout, reading, request)

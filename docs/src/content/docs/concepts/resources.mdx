@@ -28,7 +28,13 @@ never one.
 
 When the default model backend is down, xixo uses the first other backend for that role that is
 up, and returns once a check passes. Down means its last check failed, its machine is offline, or
-it needs connecting again. Embeddings never move, because vectors from another model do not match.
+it needs connecting again.
+
+Backends on your machines that serve the same model for a role share the summaries and video captions that use it.
+To keep a machine out of this, turn off models on its card. A request that fails on one backend is
+asked again on the one xixo uses for that role.
+
+Embeddings never move, because vectors from another model do not match.
 
 ## Where they come from
 

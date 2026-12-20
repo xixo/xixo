@@ -387,6 +387,15 @@ class Resource < ApplicationRecord
       best_inference { |resource| resource.serves_role?(role) }
     end
 
+    def sharing_role(role, chosen: for_role(role))
+      return [] if chosen.nil?
+
+      model = chosen.model_for(role)
+      capable_of(:inference).shared.order(:id).select do |resource|
+        resource == chosen || (resource.serves_role?(role) && resource.try(:ready?) && resource.model_for(role) == model)
+      end
+    end
+
     def for_declared_role(role, fall_back: true)
       best_inference(fall_back:) { |resource| resource.declares_role?(role) }
     end

@@ -28,6 +28,19 @@ module Analyzer
     raise Unanswered.new(e.message, kind: MODELS, machine: serving(resource))
   end
 
+  def self.sharing(role, chosen, turn)
+    pool = Resource.sharing_role(role, chosen: chosen)
+    pool[turn.to_i % pool.size]
+  end
+
+  def self.inferring_shared(helper, chosen, &asked)
+    inferring(helper) { asked.call(helper) }
+  rescue Resource::Failed, Waiting
+    raise if helper == chosen
+
+    inferring(chosen) { asked.call(chosen) }
+  end
+
   def self.answering?
     inference = Resource.for_role(:smart)
     return false if inference.nil? || inference.check_error.present?
