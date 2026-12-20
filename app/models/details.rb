@@ -14,6 +14,7 @@ class Details
     "info" => "Document",
     "signal" => "Sound",
     "memo" => "Voice memo",
+    "podcast" => "Podcast",
     "location" => "Coordinates",
     "listing" => "Contents",
     "dropped" => "Left out"

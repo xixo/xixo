@@ -275,6 +275,41 @@ ALTER SEQUENCE public.audit_events_id_seq OWNED BY public.audit_events.id;
 
 
 --
+-- Name: episode_moments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.episode_moments (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    episode_id bigint NOT NULL,
+    at double precision NOT NULL,
+    till double precision NOT NULL,
+    words text NOT NULL
+);
+
+ALTER TABLE ONLY public.episode_moments FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: episode_moments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.episode_moments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: episode_moments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.episode_moments_id_seq OWNED BY public.episode_moments.id;
+
+
+--
 -- Name: episodes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -293,7 +328,17 @@ CREATE TABLE public.episodes (
     requested_at timestamp(6) without time zone,
     error character varying,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    transcript_url text,
+    transcript_mime character varying,
+    chapters_url text,
+    chapters jsonb DEFAULT '[]'::jsonb NOT NULL,
+    ads jsonb DEFAULT '[]'::jsonb NOT NULL,
+    gist text,
+    heard_by character varying,
+    read_at timestamp(6) without time zone,
+    read_tried_at timestamp(6) without time zone,
+    read_tries integer DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY public.episodes FORCE ROW LEVEL SECURITY;
@@ -676,7 +721,8 @@ CREATE TABLE public.listens (
     seconds double precision DEFAULT 0.0 NOT NULL,
     finished_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    added_at timestamp(6) without time zone
 );
 
 ALTER TABLE ONLY public.listens FORCE ROW LEVEL SECURITY;
@@ -1494,6 +1540,13 @@ ALTER TABLE ONLY public.audit_events ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: episode_moments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episode_moments ALTER COLUMN id SET DEFAULT nextval('public.episode_moments_id_seq'::regclass);
+
+
+--
 -- Name: episodes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1736,6 +1789,14 @@ ALTER TABLE ONLY public.ar_internal_metadata
 
 ALTER TABLE ONLY public.audit_events
     ADD CONSTRAINT audit_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: episode_moments episode_moments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episode_moments
+    ADD CONSTRAINT episode_moments_pkey PRIMARY KEY (id);
 
 
 --
@@ -2132,6 +2193,20 @@ CREATE INDEX index_audit_events_on_tenant_id_and_status_and_id ON public.audit_e
 
 
 --
+-- Name: index_episode_moments_on_episode_id_and_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_episode_moments_on_episode_id_and_at ON public.episode_moments USING btree (episode_id, at);
+
+
+--
+-- Name: index_episode_moments_on_words; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_episode_moments_on_words ON public.episode_moments USING gin (to_tsvector('english'::regconfig, words));
+
+
+--
 -- Name: index_episodes_on_feed_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2458,6 +2533,13 @@ CREATE INDEX index_link_rollouts_on_tenant_id_and_started_at ON public.link_roll
 --
 
 CREATE UNIQUE INDEX index_listens_on_episode_id_and_subject ON public.listens USING btree (episode_id, subject);
+
+
+--
+-- Name: index_listens_on_subject_and_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_listens_on_subject_and_updated_at ON public.listens USING btree (subject, updated_at);
 
 
 --
@@ -2985,6 +3067,14 @@ ALTER TABLE ONLY public.proposals
 
 
 --
+-- Name: episode_moments fk_rails_2db45d41e4; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episode_moments
+    ADD CONSTRAINT fk_rails_2db45d41e4 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: feed_references fk_rails_2dbee6c560; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3241,6 +3331,14 @@ ALTER TABLE ONLY public.proposals
 
 
 --
+-- Name: episode_moments fk_rails_a50b08577a; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.episode_moments
+    ADD CONSTRAINT fk_rails_a50b08577a FOREIGN KEY (episode_id) REFERENCES public.episodes(id) ON DELETE CASCADE;
+
+
+--
 -- Name: passages fk_rails_a77c30c7e1; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3477,6 +3575,12 @@ ALTER TABLE public.analyses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: episode_moments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.episode_moments ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: episodes; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3648,6 +3752,13 @@ CREATE POLICY tenant_isolation ON public.analyses USING ((tenant_id = (NULLIF(cu
 --
 
 CREATE POLICY tenant_isolation ON public.audit_events USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
+-- Name: episode_moments tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.episode_moments USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
 
 
 --
@@ -3863,6 +3974,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261220180000'),
 ('20261219231000'),
 ('20261219230000'),
 ('20261219200000'),

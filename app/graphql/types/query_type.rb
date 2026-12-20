@@ -228,6 +228,32 @@ module Types
       Podcast.listed.find_by(id: id)
     end
 
+    field :up_next, [ Types::EpisodeType ], null: false, grants: "xixo:catalog:read",
+          description: "What the person signed in can play next: what they put there, what they started, then new " \
+                       "episodes of every show this xixo follows, newest first. #{Episode::UP_NEXT} at most."
+
+    def up_next
+      Episode.up_next(context[:grant].speaks_for).includes(feed: { references: :resource })
+    end
+
+    field :episode, Types::EpisodeType, grants: "xixo:catalog:read" do
+      argument :id, ID, required: true
+    end
+
+    def episode(id:)
+      Episode.find_by(id: id)
+    end
+
+    field :said_in_episodes, [ Types::EpisodeMomentType ], null: false, grants: "xixo:catalog:read",
+          description: "Where these words were said in an episode that has a transcript. #{Episode::Moment::FOUND} at most, newest episodes first." do
+      argument :term, String, required: true
+      argument :podcast_id, ID, required: false, description: "Only in this show."
+    end
+
+    def said_in_episodes(term:, podcast_id: nil)
+      Episode::Moment.saying(term, context[:grant], podcast_id: podcast_id)
+    end
+
     field :found_podcasts, [ Types::FoundPodcastType ], null: false, grants: "xixo:catalog:write",
           description: "Shows in the Apple Podcasts directory that match a few words, #{Podcast::Directory::MOST} at most. " \
                        "xixo sends the words to Apple." do

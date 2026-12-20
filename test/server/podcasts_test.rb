@@ -14,6 +14,7 @@ class PodcastsTest < ActionDispatch::IntegrationTest
   FIND = "query($term: String!) { foundPodcasts(term: $term) { title author address artUrl podcastId } }".freeze
   OPEN = "mutation($address: String!) { openPodcast(input: { address: $address }) { podcast { id following } } }".freeze
   UNFOLLOW = "mutation($id: ID!) { unfollowPodcast(input: { id: $id }) { podcast { id following } } }".freeze
+  NEXT = "mutation($id: ID!) { playNext(input: { id: $id }) { episode { id } } }".freeze
   SAVE = "mutation($id: ID!) { saveEpisode(input: { id: $id }) { episode { state } } }".freeze
   KEEP = <<~GQL.freeze
     mutation($id: ID!, $seconds: Float!, $finished: Boolean) {
@@ -396,7 +397,153 @@ class PodcastsTest < ActionDispatch::IntegrationTest
     Tenant.switch(other) { assert_equal [ 0, 0 ], [ Podcast.count, Episode.count ] }
   end
 
+  test "a file from another app follows every show it lists, once" do
+    feed = publish(item("one"))
+    execute(OPEN, variables: { address: feed })
+    opml = %(<?xml version="1.0"?><opml version="2.0"><body><outline text="feeds"><outline type="rss" text="Tea" xmlUrl="#{feed}"/>
+              <outline type="rss" text="Gone" xmlUrl="#{@web.url_for('/gone.xml')}"/><outline text="Bad" xmlUrl="nope"/></outline></body></opml>)
+
+    perform_enqueued_jobs(only: CheckPodcastJob) { assert_equal 2, import(opml).dig("data", "importPodcasts", "count") }
+
+    shows = execute(SHOWS).dig("data", "podcasts").index_by { |show| show["title"] }
+    assert_equal [ 1, nil ], shows["Tea Time"].values_at("episodeCount", "error")
+    assert_equal "The address answered with error 404.", shows["Gone"]["error"]
+    assert_equal 0, import(opml).dig("data", "importPodcasts", "count")
+    assert_equal "That file does not list any shows. Choose an OPML file.", import("hello")["errors"].sole["message"]
+  end
+
+  test "what plays next is what was put there, what was started, then what is new" do
+    id = follow!(publish(item("old", days: 40), item("late", days: 9), item("two", days: 2), item("one", days: 1), item("zero")))
+    named = episodes_of(id).to_h { |held| held.values_at("title", "id") }
+    assert_equal [ "Episode zero", "Episode one", "Episode two" ], up_next
+
+    kept(named["Episode late"], 50)
+    execute(NEXT, variables: { id: named["Episode old"] })
+    assert_equal [ "Episode old", "Episode late", "Episode zero", "Episode one", "Episode two" ], up_next
+    assert_equal [ "Episode zero", "Episode one", "Episode two" ], up_next(as: bearer(subject: "someone-else"))
+
+    kept(named["Episode old"], 90)
+    assert_equal "Episode old", up_next.first
+    kept(named["Episode old"], 0, finished: true)
+    kept(named["Episode zero"], 0, finished: true)
+    assert_equal [ "Episode late", "Episode one", "Episode two" ], up_next
+  end
+
+  test "chapters come from the notes, and only when they read like chapters" do
+    notes = "Hello\n(0:00) Welcome\n12:30 - Green tea\n1:02:03 Black tea"
+    assert_equal [ [ 0.0, "Welcome" ], [ 750.0, "Green tea" ], [ 3723.0, "Black tea" ] ],
+                 Episode::Published.noted(notes).map(&:values)
+    assert_empty Episode::Published.noted("Join us at 7:30 tonight\n5:00 doors\n9:00 close")
+    assert_empty Episode::Published.noted("0:00 Only\n3:00 Two")
+  end
+
+  test "a transcript and chapters the show publishes are read, searched, and replaced by what xixo hears" do
+    vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.000\n<v Ana>Green tea goes\n\n00:00:04.000 --> 00:00:09.500\nbitter &amp; dark.\n\n00:01:00.000 --> 00:01:05.000\nBoil it less."
+    chapters = { chapters: [ { startTime: 0, title: "Start" }, { startTime: 60, title: "Fix" }, { startTime: 70, title: "Hidden", toc: false } ] }
+    more = %(<podcast:transcript url="#{@web.serve_body('/one.vtt', vtt, content_type: 'text/vtt')}" type="text/vtt"/>
+             <podcast:chapters url="#{@web.serve_body('/one.json', chapters.to_json, content_type: 'application/json')}" type="application/json+chapters"/>)
+    id = follow!(publish(item("one").sub("</item>", "#{more}</item>")))
+    episode = episodes_of(id).sole["id"]
+
+    perform_enqueued_jobs(only: ReadEpisodeJob) { kept(episode, 12) }
+
+    held = detail(episode)
+    assert_equal %w[Start Fix], held["chapters"].pluck("title")
+    assert_equal [ [ 1.0, "Green tea goes bitter & dark." ], [ 60.0, "Boil it less." ] ], held["moments"].map { |one| one.values_at("at", "words") }
+    assert_equal [ [ 60.0, "Episode one", "Tea Time" ] ], said("boiling").map { |one| [ one["at"], one.dig("episode", "title"), one.dig("episode", "podcast", "title") ] }
+    assert_empty said("coffee")
+
+    Tenant.switch(@tenant) { Episode.sole.heard!("[00:00:02] Green tea, as xixo heard it.\n[01:00:09] The end.") }
+    assert_equal [ 2.0, 3609.0 ], detail(episode)["moments"].pluck("at")
+    Tenant.switch(@tenant) do
+      Episode::Reading.new(Episode.sole).call
+      assert_equal 2, Episode.sole.moments.count
+    end
+  end
+
+  test "a model finds the advertising and writes what an episode says" do
+    id = follow!(publish(item("one")))
+    text = [ "Welcome to the show.", "This is brought to you by Mugs. Use the code TEA.", "Mugs, at mugs dot example.", "Now, oolong." ]
+           .each_with_index.map { |words, index| "[00:0#{index}:00] #{words}" }.join("\n")
+
+    Tenant.switch(@tenant) do
+      episode = Episode.sole
+      episode.heard!(text)
+      asked = []
+      model = Object.new
+      model.define_singleton_method(:summarize) do |prompt, **|
+        asked << prompt
+        next { "gist" => "Oolong, explained." } if prompt.include?("one minute")
+
+        { "said" => "Oolong.", "ads" => [ { "first" => 1, "last" => 1 }, { "first" => 2, "last" => 2 }, { "first" => 3, "last" => 99 }, "x" ] }
+      end
+      real = Resource.method(:for_role)
+      Resource.define_singleton_method(:for_role) { |_role| model }
+      begin
+        Episode::Reading.new(episode).call
+      ensure
+        Resource.define_singleton_method(:for_role, real)
+      end
+
+      assert_equal [ { "from" => 60.0, "to" => 180.0 } ], episode.ads
+      assert_equal "Oolong, explained.", episode.gist
+      assert_predicate episode, :read?
+      assert_includes asked.first, "1 This is brought to you"
+    end
+
+    held = detail(episodes_of(id).sole["id"])
+    assert_equal [ "Oolong, explained.", [] ], held.values_at("gist", "ads")
+  end
+
+  test "a long transcript is read in parts that keep its numbering" do
+    moments = Array.new(200) { |index| Episode::Moment.new(at: index * 10, till: (index * 10) + 9, words: "word " * 20) }
+    parts = Episode::Reading.parts(moments)
+
+    assert_operator parts.size, :>, 2
+    assert_equal (0...200).to_a, parts.flatten(1).map(&:last)
+    assert(parts.all? { |part| part.sum { |moment, _| moment.words.length } <= Episode::Reading::LETTERS })
+  end
+
+  test "a saved episode keeps its show, date, and notes, and an older one gets them later" do
+    id = follow!(publish(item("one")))
+    perform_enqueued_jobs(only: SaveEpisodeJob) { execute(SAVE, variables: { id: episodes_of(id).sole["id"] }) }
+
+    Tenant.switch(@tenant) do
+      episode = Episode.sole
+      analysis = episode.feed.analyses.last
+      Analyzer::Media.new(episode.feed, analysis: analysis).detailed
+      held = analysis.reload.step_result("podcast")
+      assert_equal [ "Tea Time", "Episode one", "Ana Leaf" ], held.values_at("show", "episode", "author")
+      assert_match(/Notes here/, held["description"])
+
+      Analysis.update_all(steps: {}, status: "done", created_at: 1.day.ago)
+      analysis.reload
+      assert_equal [ episode ], Episode.owed_a_hearing(listening: false).to_a
+      analysis.write_step!("podcast", { "result" => held })
+      assert_empty Episode.owed_a_hearing(listening: false)
+      assert_equal [ episode ], Episode.owed_a_hearing(listening: true).to_a
+      episode.heard!("[00:00:00] Hello.")
+      assert_empty Episode.owed_a_hearing(listening: true)
+      analysis.write_step!("signal", { "result" => { "silences" => [ [ 10.0, 10.6 ], [ 20.0, 23.0 ] ] } })
+      assert_equal [ { "from" => 20.25, "to" => 22.75 } ], Episode.find(episode.id).silences
+    end
+  end
+
   private
+
+    def import(opml) = execute("mutation($opml: String!) { importPodcasts(input: { opml: $opml }) { count } }", variables: { opml: opml })
+
+    def up_next(as: bearer) = execute("{ upNext { title podcast { title } } }", as: as).dig("data", "upNext").pluck("title")
+
+    def said(term)
+      execute("query($term: String!) { saidInEpisodes(term: $term) { at words episode { title podcast { title } } } }", variables: { term: term })
+        .dig("data", "saidInEpisodes")
+    end
+
+    def detail(id)
+      execute("query($id: ID!) { episode(id: $id) { gist chapters { at title } ads { from to } silences { from to } moments { at till words } } }",
+              variables: { id: id }).dig("data", "episode")
+    end
 
     def answering(answer)
       real = Download.method(:of)
@@ -452,7 +599,7 @@ class PodcastsTest < ActionDispatch::IntegrationTest
 
     def publish(*items, art: nil)
       @web.serve_body("/tea.xml", <<~XML)
-        <?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+        <?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>
         <title>Tea Time</title><itunes:author>Ana Leaf</itunes:author><description>All about tea.</description><link>https://tea.example/</link>
         #{%(<itunes:image href="#{art}"/>) if art}#{items.join}</channel></rss>
       XML

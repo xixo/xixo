@@ -21,6 +21,13 @@ module Types
           description: "Where to play it from. xixo streams an episode from its show until the audio is saved."
     field :place, Float, null: false, description: "How many seconds in to start again."
     field :finished, Boolean, null: false
+    field :podcast, Types::PodcastType, null: false
+    field :gist, String, description: "What it says, for someone who has one minute. Null until a model has read it."
+    field :chapters, [ Types::ChapterType ], null: false, description: "Its parts, from the show or from its notes."
+    field :ads, [ Types::StretchType ], null: false,
+          description: "Where a model heard advertising in the saved audio. Some can be missed or cut wrong."
+    field :silences, [ Types::StretchType ], null: false, description: "Where the saved audio is silent for a second or more."
+    field :moments, [ Types::EpisodeMomentType ], null: false, description: "Its transcript, in order. Empty until it has one."
 
     def feed_id = held&.id
 
@@ -35,6 +42,20 @@ module Types
       held = audio
 
       held ? "/references/#{held.id}/content" : "/episodes/#{object.id}/audio"
+    end
+
+    def podcast = dataloader.with(GraphQL::Dataloader::ActiveRecordSource, Podcast.listed).load(object.podcast_id)
+
+    def ads = audio ? object.ads : []
+
+    def silences = audio ? object.silences : []
+
+    def moments
+      object.feed_id && !held ? [] : object.moments.in_order
+    end
+
+    def gist
+      object.gist unless object.feed_id && !held
     end
 
     def place = listen ? listen.seconds : 0

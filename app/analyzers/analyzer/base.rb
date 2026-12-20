@@ -251,6 +251,10 @@ module Analyzer
       []
     end
 
+    def extraction_settings
+      Extraction.settings
+    end
+
     def received(role)
       @received.select { |held| held.role == role }
     end
@@ -262,12 +266,13 @@ module Analyzer
     private
 
       def extracted_as
-        "#{self.class.kind}, #{EXTRACTED_AS}, #{Extraction.settings.to_json}"
+        "#{self.class.kind}, #{EXTRACTED_AS}, #{extraction_settings.to_json}"
       end
 
       def extracted!(verb)
         analysis&.allow!(Extraction::WITHIN)
-        extraction = Extraction.new(reference, kind: self.class.kind, mime: feed.mime, verb: verb, skip: skipped_work).call
+        extraction = Extraction.new(reference, kind: self.class.kind, mime: feed.mime, verb: verb, skip: skipped_work,
+                                                settings: extraction_settings).call
         @received.concat(extraction.files)
 
         written = extraction.steps.filter_map { |name, entry| record_extracted!(name.to_s, entry) }

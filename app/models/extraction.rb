@@ -18,12 +18,13 @@ class Extraction
     }
   end
 
-  def initialize(reference, kind:, mime:, verb: "extract", skip: [])
+  def initialize(reference, kind:, mime:, verb: "extract", skip: [], settings: self.class.settings)
     @reference = reference
     @kind = kind.to_s
     @mime = mime
     @verb = verb
     @skip = Array(skip)
+    @settings = settings
     @files = []
   end
 
@@ -144,7 +145,7 @@ class Extraction
         "mime" => @mime.to_s,
         "filename" => filename.to_s,
         "skip" => @skip.presence,
-        "settings" => self.class.settings
+        "settings" => @settings
       }.compact
     end
 

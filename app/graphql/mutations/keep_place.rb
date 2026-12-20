@@ -14,6 +14,7 @@ module Mutations
       subject = context[:grant].speaks_for.presence || refused("This token does not speak for a person.")
       episode = episode!(episode_id)
       Listen.keep!(episode, subject, seconds: seconds, finished: finished)
+      episode.read_later! if episode.read_tries.zero? && (episode.chapters_url.present? || episode.transcript_url.present?)
 
       { episode: episode }
     end

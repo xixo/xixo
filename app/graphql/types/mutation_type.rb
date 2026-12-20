@@ -22,6 +22,8 @@ module Types
     field :follow_podcast, mutation: Mutations::FollowPodcast, grants: "xixo:catalog:write"
     field :open_podcast, mutation: Mutations::OpenPodcast, grants: "xixo:catalog:write"
     field :unfollow_podcast, mutation: Mutations::UnfollowPodcast, grants: "xixo:catalog:write"
+    field :import_podcasts, mutation: Mutations::ImportPodcasts, grants: "xixo:catalog:write"
+    field :play_next, mutation: Mutations::PlayNext, grants: "xixo:catalog:write"
     field :save_episode, mutation: Mutations::SaveEpisode, grants: "xixo:catalog:write"
     field :keep_place, mutation: Mutations::KeepPlace, grants: "xixo:catalog:write"
     field :split_reference, mutation: Mutations::SplitReference, grants: "xixo:catalog:write"

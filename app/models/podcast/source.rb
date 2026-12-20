@@ -10,6 +10,7 @@ class Podcast
     MOST_ENTRIES = 3000
     MOST_LINE = 300
     MOST_WORDS = 5000
+    MOST_NOTES = 40_000
     WITHIN = 60
     SCHEMES = %r{\A(?:feed|pcast|podcast|itpc)(?::(?=https?://)|://)}i
     APPLE = /\A(?:podcasts|itunes)\.apple\.com\z/
@@ -19,7 +20,8 @@ class Podcast
     ADVERTISED = 'link[rel~="alternate"][type="application/rss+xml"][href]'.freeze
 
     Found = Data.define(:url, :title, :author, :description, :website, :art, :entries)
-    Entry = Data.define(:guid, :title, :description, :audio_url, :mime, :seconds, :published_at)
+    Entry = Data.define(:guid, :title, :description, :audio_url, :mime, :seconds, :published_at,
+                        :transcript_url, :transcript_mime, :chapters_url, :chapters)
 
     class << self
       def at(address)
@@ -103,15 +105,35 @@ class Podcast
           audio_url = web(enclosure["url"])
           return nil if audio_url.nil?
 
+          about = words(text(item, "description") || text(item, "encoded") || text(item, "summary"), most: MOST_NOTES)
+          told = transcript(item)
+
           Entry.new(
             guid: text(item, "guid") || audio_url,
             title: line(text(item, "title")) || "Untitled",
-            description: words(text(item, "description") || text(item, "encoded") || text(item, "summary")),
+            description: about&.truncate(MOST_WORDS),
             audio_url: audio_url,
             mime: audio(enclosure),
             seconds: lasting(text(item, "duration")),
-            published_at: moment(text(item, "pubDate"))
+            published_at: moment(text(item, "pubDate")),
+            transcript_url: told && web(told["url"]),
+            transcript_mime: told && told["type"].to_s.downcase,
+            chapters_url: web(item.at_xpath("./*[local-name()='chapters'][@url]/@url")&.value),
+            chapters: chaptered(item, about)
           )
+        end
+
+        def transcript(item)
+          held = item.xpath("./*[local-name()='transcript'][@url]")
+          Episode::Published::TRANSCRIPTS.lazy.filter_map { |type| held.find { |one| one["type"].to_s.downcase == type } }.first
+        end
+
+        def chaptered(item, about)
+          inside = item.xpath("./*[local-name()='chapters']/*[local-name()='chapter'][@start]").map { |one|
+            [ Episode::Published.seconds(one["start"]), one["title"] ]
+          }
+
+          inside.any? ? Episode::Published.ordered(inside) : Episode::Published.noted(about)
         end
 
         def audio(enclosure)
@@ -144,13 +166,13 @@ class Podcast
           value.to_s.squish.truncate(MOST_LINE).presence
         end
 
-        def words(value)
+        def words(value, most: MOST_WORDS)
           return nil if value.blank?
 
           page = Nokogiri::HTML.fragment(value)
           page.css("script, style").remove
           page.css("br, p, div, li").each { |held| held.add_next_sibling("\n") }
-          page.text.gsub(/[^\S\n]+/, " ").gsub(/ ?\n ?/, "\n").gsub(/\n{3,}/, "\n\n").strip.truncate(MOST_WORDS).presence
+          page.text.gsub(/[^\S\n]+/, " ").gsub(/ ?\n ?/, "\n").gsub(/\n{3,}/, "\n\n").strip.truncate(most).presence
         end
 
         def lasting(value)

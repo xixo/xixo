@@ -6,6 +6,8 @@ module Analyzer
     BRIGHTNESS = [ [ 500, "dark" ], [ 2000, "middle" ], [ Float::INFINITY, "bright" ] ].freeze
     TEXTURE = [ [ 0.05, "tonal" ], [ 0.5, "mixed" ], [ Float::INFINITY, "noisy" ] ].freeze
     WRITTEN_AS = "a timestamp on each line".freeze
+    NOTES = 2_000
+    HEARD_WITHIN = 2.hours
     STILLS = %w[mjpeg png gif bmp].freeze
 
     SCENE = <<~TEXT.freeze
@@ -27,6 +29,7 @@ module Analyzer
     end
 
     def analyze
+      detailed
       heard
       seen
       filed
@@ -34,10 +37,21 @@ module Analyzer
 
     def wants_files?
       listening = Resource.for_declared_role(:transcription)
-      return false if listening.nil? || !audio? || spoken?
+      return false if listening.nil? || !audio? || spoken? || song?
 
       held = analysis&.step("transcript").to_h
       !held.key?("result") || held["digest"] != transcript_digest(listening)
+    end
+
+    def extraction_settings
+      episode ? super.merge("transcribe" => Episode::HEARD_IN_FULL) : super
+    end
+
+    def detailed
+      return if episode.nil?
+
+      held = episode.details
+      step(:podcast, digest: Digest::SHA256.hexdigest(held.to_json)) { held }
     end
 
     def skipped_work
@@ -57,6 +71,11 @@ module Analyzer
         return
       end
 
+      if song?
+        analysis&.log_skip(log_context, "transcript", "the recording is a song")
+        return
+      end
+
       attempt { step(:transcript, digest: transcript_digest(listening)) { transcribe(listening) } }
     end
 
@@ -70,13 +89,15 @@ module Analyzer
     end
 
     def filed
+      feed.connect!(Feed.tag!(Episode::TAG)) if episode
+      kept_for_episode if episode
       return if step_hash(:memo).empty?
 
       feed.connect!(Feed.tag!(Recording::TAG))
     end
 
     def file_facts
-      [ super, memo_said, duration_said, streams_said, tags_said, sound_said ].compact_blank.join("\n")
+      [ super, podcast_said, memo_said, duration_said, streams_said, tags_said, sound_said ].compact_blank.join("\n")
     end
 
     def summary_body
@@ -100,6 +121,32 @@ module Analyzer
     end
 
     private
+
+      def episode
+        return @episode if defined?(@episode)
+
+        @episode = Episode.of(feed)
+      end
+
+      def song?
+        episode.nil? && Track.read(feed, analysis).present?
+      end
+
+      def kept_for_episode
+        episode.reload
+        said = step_result(:transcript)
+        episode.heard!(said) if said && !episode.heard?
+        episode.read_later! if episode.heard?
+      end
+
+      def podcast_said
+        return nil if episode.nil?
+
+        held = episode.details
+        [ "Podcast episode: #{held['episode']}", "Show: #{held['show']}", ("By: #{held['author']}" if held["author"]),
+          ("Published: #{held['published']}" if held["published"]),
+          ("Show notes: #{held['description'].truncate(NOTES)}" if held["description"]) ].compact.join("\n")
+      end
 
       def spoken?
         analysis&.step("transcript").to_h["digest"] == Recording::SPOKEN
@@ -126,12 +173,15 @@ module Analyzer
         parts = received("audio").sort_by { |part| part.at.to_f }
         raise Analyzer::Failed, "the machine sent no audio of #{reference.filename} to transcribe" if parts.empty?
 
+        analysis&.allow!(HEARD_WITHIN) if episode
         said = parts.map do |part|
           part.file.rewind
           Analyzer.inferring(listening) { listening.transcribe(part.file.read, from: part.at.to_f) }
         end
 
-        capped(said.compact_blank.join("\n"))
+        whole = said.compact_blank.join("\n")
+        episode&.heard!(whole)
+        capped(whole)
       rescue Resource::Unusable, Resource::Failed => e
         raise Analyzer::Failed, e.message
       end
