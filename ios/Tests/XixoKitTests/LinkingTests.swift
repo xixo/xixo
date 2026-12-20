@@ -19,6 +19,15 @@ import Testing
         return try GraphQLJSON.decoder.decode(Resource.self, from: Data(text.utf8))
     }
 
+    @Test func voiceMemosAreAddedOnceAndTakenAwayAgain() {
+        let kept = LinkUp.voiceMemos(true, in: LinkUp.voiceMemos(true, in: "~/Documents '/srv/a b'"))
+        #expect(LinkUp.keepsVoiceMemos(kept))
+        #expect(linkUp.command(sharing: kept).hasSuffix(
+            "-- ~/Documents '/srv/a b' ~/'Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings'"
+        ))
+        #expect(LinkUp.voiceMemos(false, in: kept) == "~/Documents \"/srv/a b\"")
+    }
+
     @Test func theCommandQuotesFoldersAndLeavesHomeToTheShell() {
         #expect(linkUp.command(sharing: " ") == "curl -fsSL https://xixo.example.com/link.sh | sh")
         #expect(linkUp.command(sharing: "~/Documents /srv/media:rw").hasSuffix("| sh -s -- ~/Documents /srv/media:rw"))

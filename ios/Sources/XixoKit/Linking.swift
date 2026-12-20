@@ -32,6 +32,19 @@ public struct LinkUp: Decodable, Hashable, Sendable {
             .filter { !$0.isEmpty }
     }
 
+    public static let voiceMemos = "~/Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings"
+
+    public static func keepsVoiceMemos(_ folders: String) -> Bool {
+        read(folders).contains(voiceMemos)
+    }
+
+    public static func voiceMemos(_ keep: Bool, in folders: String) -> String {
+        let others = read(folders).filter { $0 != voiceMemos }
+        return (others + (keep ? [voiceMemos] : []))
+            .map { $0.contains(where: \.isWhitespace) ? "\"\($0)\"" : $0 }
+            .joined(separator: " ")
+    }
+
     static func argument(_ folder: String) -> String {
         if folder == "~" || plain(folder) { return folder }
         if folder.hasPrefix("~/") {

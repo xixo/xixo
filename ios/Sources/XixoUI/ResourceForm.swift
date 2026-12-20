@@ -176,6 +176,16 @@ struct LinkUpView: View {
                 } footer: {
                     Text("Separate folders with spaces. End one with :rw to let xixo save files in it.")
                 }
+
+                if system == "darwin" {
+                    Section {
+                        Toggle("Keep my Voice Memos", isOn: Binding(
+                            get: { LinkUp.keepsVoiceMemos(folders) }, set: { folders = LinkUp.voiceMemos($0, in: folders) }
+                        ))
+                    } footer: {
+                        Text("Shares the Voice Memos app's recordings on this Mac, with iPhone memos when iCloud syncs them. macOS asks for Full Disk Access.")
+                    }
+                }
             }
 
             Section("Machines asking") {
