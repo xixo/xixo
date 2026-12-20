@@ -5,6 +5,8 @@ struct AttachView: View {
     let connection: Connection
     let administrator: Bool
     let machines: [Resource]
+    let held: [Resource]
+    let linkUp: LinkUp?
     let attached: () async -> Void
 
     @Environment(Store.self) private var store
@@ -13,32 +15,61 @@ struct AttachView: View {
     @State private var failure: String?
     @State private var find = ""
 
+    private static let groups: [(name: String, types: [String])] = [
+        ("Where your files live", ["s3", "webdav", "filesystem", "oauth-google", "microsoft-graph"]),
+        ("The web", ["search", "curl", "web", "rss", "weather", "places", "musicbrainz"]),
+        ("Mail, calendars and contacts", ["imap", "caldav", "carddav"]),
+        ("Models and tools", ["openai-compatible", "mcp", "feedback"]),
+        ("Where you work", ["github", "notion", "slack", "git", "repository"]),
+    ]
+
+    private var said: String { find.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var shown: [ResourceKind] {
-        let said = find.trimmingCharacters(in: .whitespacesAndNewlines)
-        return kinds
+        kinds
             .filter { $0.type != "machine" }
             .filter { said.isEmpty || "\($0.label) \($0.blurb)".localizedCaseInsensitiveContains(said) }
-            .sorted { $0.label.localizedCaseInsensitiveCompare($1.label) == .orderedAscending }
+    }
+
+    private var sections: [(name: String, kinds: [ResourceKind])] {
+        let placed = Set(Self.groups.flatMap(\.types))
+        let named = Self.groups.map { group in
+            (name: group.name, kinds: group.types.compactMap { type in shown.first { $0.type == type } })
+        }
+        return (named + [(name: "Everything else", kinds: shown.filter { !placed.contains($0.type) })]).filter { !$0.kinds.isEmpty }
+    }
+
+    private func added(_ kind: ResourceKind) -> Int {
+        held.count { $0.type == kind.type }
     }
 
     var body: some View {
         NavigationStack {
             List {
                 if let failure { Text(failure).foregroundStyle(.red) }
-                ForEach(shown) { kind in
-                    NavigationLink {
-                        ResourceForm(connection: connection, kind: kind, administrator: administrator, machines: machines) { _ in
-                            await attached()
-                            dismiss()
+                if let linkUp, said.isEmpty, !kinds.isEmpty {
+                    Section {
+                        NavigationLink {
+                            LinkUpView(connection: connection, linkUp: linkUp, changed: attached)
+                        } label: {
+                            row("Link up a machine", about: "Share folders and models from a Mac or a Linux computer.", symbol: "desktopcomputer")
                         }
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(kind.label)
-                                Text(kind.blurb).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
+                ForEach(sections, id: \.name) { section in
+                    Section(section.name) {
+                        ForEach(section.kinds) { kind in
+                            let count = added(kind)
+                            if count > 0 && kind.fields.isEmpty {
+                                row(kind.label, about: kind.gist, symbol: ResourceRow.symbol(forType: kind.type), added: count)
+                            } else {
+                                NavigationLink {
+                                    AddSteps(connection: connection, kind: kind, administrator: administrator, machines: machines,
+                                             taken: held.filter { $0.type == kind.type }.map(\.key), added: attached) { dismiss() }
+                                } label: {
+                                    row(kind.label, about: kind.gist, symbol: ResourceRow.symbol(forType: kind.type), added: count)
+                                }
                             }
-                        } icon: {
-                            Image(systemName: ResourceRow.symbol(forType: kind.type))
                         }
                     }
                 }
@@ -51,14 +82,14 @@ struct AttachView: View {
                 }
             }
             .searchable(text: $find, prompt: "Find a kind of resource")
-            .navigationTitle("Attach a resource")
+            .navigationTitle("Add a resource")
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .task {
                 do {
-                    kinds = try await connection.run(Operations.resourceKinds, Empty()).resourceTypes
+                    kinds = try await connection.resourceKinds()
                 } catch is CancellationError {
                 } catch {
                     failure = store.failed(error)
@@ -66,69 +97,174 @@ struct AttachView: View {
             }
         }
     }
+
+    private func row(_ name: String, about: String, symbol: String, added: Int = 0) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                Text(about).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            if added > 0 {
+                Label(added == 1 ? "Added" : "\(added) added", systemImage: "checkmark")
+                    .labelStyle(.titleAndIcon)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.green)
+                    .fixedSize()
+            }
+        }
+    }
+}
+
+struct LinkUpView: View {
+    let connection: Connection
+    let linkUp: LinkUp
+    let changed: () async -> Void
+
+    @State private var system: String
+    @State private var folders: String
+    @State private var copied = false
+    @State private var requests: [LinkRequest] = []
+
+    init(connection: Connection, linkUp: LinkUp, changed: @escaping () async -> Void) {
+        self.connection = connection
+        self.linkUp = linkUp
+        self.changed = changed
+        let first = linkUp.offered.first ?? "linux"
+        _system = State(initialValue: first)
+        _folders = State(initialValue: LinkUp.folders(for: first))
+    }
+
+    private var command: String { linkUp.command(sharing: folders) }
+
+    var body: some View {
+        Form {
+            if linkUp.offered.isEmpty {
+                Text("This xixo has no xixo link to install. The server image adds it.")
+            } else {
+                Section {
+                    if linkUp.offered.count > 1 {
+                        Picker("System", selection: $system) {
+                            ForEach(linkUp.offered, id: \.self) { Text(LinkUp.names[$0] ?? $0).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    Text(command)
+                        .font(.footnote.monospaced())
+                        .textSelection(.enabled)
+                    Button(copied ? "Copied" : "Copy command", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                        Clipboard.copy(command)
+                        copied = true
+                    }
+                    ShareLink(item: command) { Label("Send command", systemImage: "square.and.arrow.up") }
+                } header: {
+                    Text("Run this on the machine")
+                } footer: {
+                    Text("Paste it into Terminal on the machine. Then approve it here.")
+                }
+
+                Section {
+                    TextField(system == "darwin" ? "~/Documents" : "/srv/media", text: $folders, axis: .vertical)
+                        .font(.callout.monospaced())
+                        .plainTyping()
+                } header: {
+                    Text("Folders it shares")
+                } footer: {
+                    Text("Separate folders with spaces. End one with :rw to let xixo save files in it.")
+                }
+            }
+
+            Section("Machines asking") {
+                if requests.isEmpty {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Waiting for a machine to ask.").foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(requests) { request in
+                    if request.waiting {
+                        NavigationLink {
+                            LinkRequestView(connection: connection, request: request) {
+                                await load()
+                                await changed()
+                            }
+                        } label: {
+                            LabeledContent(request.hostname, value: request.code)
+                        }
+                    } else {
+                        LabeledContent(request.hostname, value: Self.state(of: request))
+                    }
+                }
+            }
+        }
+        .navigationTitle("Link up a machine")
+        .inlineTitle()
+        .onChange(of: system) { _, chosen in folders = LinkUp.folders(for: chosen) }
+        .onChange(of: command) { copied = false }
+        .onChange(of: requests.filter(\.connected).map(\.id)) { Task { await changed() } }
+        .task {
+            while !Task.isCancelled {
+                await load()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    private static func state(of request: LinkRequest) -> String {
+        if request.connected { return "Connected" }
+        return request.status == "denied" ? "Denied" : "Approved, connecting"
+    }
+
+    private func load() async {
+        if let found = try? await connection.run(Operations.linkRequests, Empty()).linkRequests { requests = found }
+    }
 }
 
 struct ResourceForm: View {
     let connection: Connection
     let kind: ResourceKind
-    let administrator: Bool
     let machines: [Resource]
-    var editing: Resource?
+    let editing: Resource
     let done: (Resource) async -> Void
 
     @Environment(Store.self) private var store
-    @Environment(\.openURL) private var openURL
-    @State private var key: String
     @State private var name: String
     @State private var typed: [String: SettingValue]
-    @State private var everyone: Bool
     @State private var via: String
     @State private var working = false
     @State private var failure: String?
     @State private var silent: Resource?
 
-    init(connection: Connection, kind: ResourceKind, administrator: Bool, machines: [Resource], editing: Resource? = nil,
-         done: @escaping (Resource) async -> Void) {
+    init(connection: Connection, kind: ResourceKind, machines: [Resource], editing: Resource, done: @escaping (Resource) async -> Void) {
         self.connection = connection
         self.kind = kind
-        self.administrator = administrator
         self.machines = machines
         self.editing = editing
         self.done = done
-        _key = State(initialValue: editing?.key ?? kind.type)
-        _name = State(initialValue: editing?.name ?? "")
+        _name = State(initialValue: editing.name ?? "")
         _typed = State(initialValue: kind.seeded(from: editing))
-        _everyone = State(initialValue: administrator && !kind.delegated)
-        _via = State(initialValue: editing?.via ?? "")
+        _via = State(initialValue: editing.via ?? "")
     }
 
-    private var kept: [String] { editing?.heldCredentials ?? [] }
+    private var kept: [String] { editing.heldCredentials }
     private var routed: Bool { kind.routable && (!machines.isEmpty || !via.isEmpty) }
     private var routes: [String] {
         let keys = machines.map(\.key)
         return via.isEmpty || keys.contains(via) ? keys : keys + [via]
     }
     private var ready: Bool {
-        !key.trimmingCharacters(in: .whitespaces).isEmpty && kind.missing(typed, kept: kept).isEmpty
+        kind.missing(typed, kept: kept).isEmpty
     }
 
     var body: some View {
         Form {
             Section {
-                if editing == nil {
-                    LabeledContent("Key") {
-                        TextField("Key", text: $key).multilineTextAlignment(.trailing).plainTyping()
-                    }
-                }
                 LabeledContent("Name") {
-                    TextField(key, text: $name).multilineTextAlignment(.trailing)
-                }
-                if editing == nil && administrator {
-                    Toggle("Everyone here can use it", isOn: $everyone)
-                }
-            } footer: {
-                if editing == nil {
-                    Text(kind.blurb + " The key cannot be changed later.")
+                    TextField(editing.key, text: $name).multilineTextAlignment(.trailing)
                 }
             }
 
@@ -143,7 +279,7 @@ struct ResourceForm: View {
 
             ForEach(kind.asked(typed)) { field in
                 Section {
-                    input(field)
+                    SettingInput(field: field, saved: kept.contains(field.name), value: $typed[field.name])
                 } header: {
                     if field.kind != "boolean" && field.kind != "choice" {
                         Text(field.required ? "\(field.label) (required)" : field.label)
@@ -157,19 +293,19 @@ struct ResourceForm: View {
                 Section { Text(failure).foregroundStyle(.red) }
             }
         }
-        .navigationTitle(editing.map { "Change \($0.shown)" } ?? kind.label)
+        .navigationTitle("Change \(editing.shown)")
         .inlineTitle()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if working {
                     ProgressView()
                 } else {
-                    Button(editing == nil ? "Attach" : "Save") { Task { await save() } }
+                    Button("Save") { Task { await save() } }
                         .disabled(!ready)
                 }
             }
         }
-        .alert(editing == nil ? "Attached, but it did not answer" : "Saved, but it did not answer",
+        .alert("Saved, but it did not answer",
                isPresented: Binding(get: { silent != nil }, set: { if !$0 { silent = nil } }), presenting: silent) { resource in
             Button("OK") { Task { await done(resource) } }
         } message: { resource in
@@ -183,30 +319,6 @@ struct ResourceForm: View {
         return said.isEmpty ? nil : said
     }
 
-    private func text(_ field: ResourceKind.Field) -> Binding<String> {
-        Binding(get: { typed[field.name]?.text ?? "" }, set: { typed[field.name] = .text($0) })
-    }
-
-    @ViewBuilder
-    private func input(_ field: ResourceKind.Field) -> some View {
-        let prompt = kept.contains(field.name) ? "Saved" : (field.placeholder ?? field.label)
-
-        if field.kind == "boolean" {
-            Toggle(field.label, isOn: Binding(get: { typed[field.name] == .flag(true) }, set: { typed[field.name] = .flag($0) }))
-        } else if field.kind == "choice" {
-            Picker(field.label, selection: text(field)) {
-                if typed[field.name]?.isBlank != false { Text("Choose").tag("") }
-                ForEach(field.options ?? [], id: \.value) { Text($0.label).tag($0.value) }
-            }
-        } else if field.secret {
-            SecureField(prompt, text: text(field)).plainTyping()
-        } else if field.manyLines {
-            TextField(prompt, text: text(field), axis: .vertical).lineLimit(2...8).plainTyping()
-        } else {
-            TextField(prompt, text: text(field)).plainTyping(url: field.name.contains("url") || field.name == "endpoint")
-        }
-    }
-
     private func save() async {
         working = true
         failure = nil
@@ -215,27 +327,10 @@ struct ResourceForm: View {
         let called = name.trimmingCharacters(in: .whitespacesAndNewlines)
 
         do {
-            if let editing {
-                let held = try await connection.run(Operations.updateResource, .init(
-                    id: editing.id, name: called.isEmpty ? nil : called, settings: kind.answers(typed), via: routed ? via : nil
-                )).updateResource
-                if held.checkError == nil { await done(held.resource) } else { silent = held.resource }
-                return
-            }
-
-            let held = try await connection.run(Operations.attachResource, .init(
-                type: kind.type, key: key.trimmingCharacters(in: .whitespaces), name: called.isEmpty ? nil : called,
-                settings: kind.answers(typed), personal: !everyone, via: via.isEmpty ? nil : via
-            )).attachResource
-
-            if let connect = held.connectUrl {
-                openURL(await connection.signedIn(at: connect))
-                await done(held.resource)
-            } else if held.checkError == nil {
-                await done(held.resource)
-            } else {
-                silent = held.resource
-            }
+            let held = try await connection.run(Operations.updateResource, .init(
+                id: editing.id, name: called.isEmpty ? nil : called, settings: kind.answers(typed), via: routed ? via : nil
+            )).updateResource
+            if held.checkError == nil { await done(held.resource) } else { silent = held.resource }
         } catch {
             failure = store.failed(error)
         }
@@ -258,7 +353,7 @@ struct ChangeView: View {
         NavigationStack {
             Group {
                 if let kind {
-                    ResourceForm(connection: connection, kind: kind, administrator: administrator, machines: machines, editing: resource) { held in
+                    ResourceForm(connection: connection, kind: kind, machines: machines, editing: resource) { held in
                         changed(held)
                         dismiss()
                     }
@@ -273,7 +368,7 @@ struct ChangeView: View {
             }
             .task {
                 do {
-                    kind = try await connection.run(Operations.resourceKinds, Empty()).resourceTypes.first { $0.type == resource.type }
+                    kind = try await connection.resourceKinds().first { $0.type == resource.type }
                     if kind == nil { failure = "This kind of resource cannot be changed here." }
                 } catch is CancellationError {
                 } catch {

@@ -11,15 +11,14 @@ struct ResourcesView: View {
     @State private var failure: String?
     @State private var showingArchived = false
     @State private var attaching = false
+    @State private var linkUp: LinkUp?
     @State private var requests: [LinkRequest] = []
+    @State private var builtIns: [BuiltIn] = []
+    @State private var maySwitch = false
+    @State private var switching: String?
 
-    private var machines: [Resource] { shown.filter(\.isMachine) }
-    private var places: [Resource] { shown.filter { !$0.isMachine } }
-
-    private var shown: [Resource] {
-        resources
-            .filter { showingArchived || !$0.archived }
-            .sorted { $0.shown.localizedCaseInsensitiveCompare($1.shown) == .orderedAscending }
+    private var groups: [ResourceGroup] {
+        ResourceGroup.grouped(resources.filter { showingArchived || !$0.archived }, builtIn: builtIns)
     }
 
     var body: some View {
@@ -28,9 +27,9 @@ struct ResourcesView: View {
                 Section { Text(failure).foregroundStyle(.red) }
             }
 
-            if loaded && shown.isEmpty {
+            if loaded && groups.isEmpty {
                 ContentUnavailableView("Nothing connected yet", systemImage: "externaldrive.badge.plus",
-                                       description: Text("Attach storage, an account, or a model server with the plus button."))
+                                       description: Text("Add storage, an account, or a machine with the plus button."))
             }
 
             if !requests.isEmpty {
@@ -45,19 +44,35 @@ struct ResourcesView: View {
                 }
             }
 
-            if !machines.isEmpty {
-                Section("Machines") {
-                    ForEach(machines) { resource in
-                        link(resource)
+            ForEach(groups) { group in
+                Section {
+                    if let machine = group.machine {
+                        link(machine, title: "About \(group.name)", symbol: "info.circle")
                     }
+                    ForEach(group.rows) { resource in
+                        link(resource, title: group.title(of: resource))
+                    }
+                } header: {
+                    Label(group.name, systemImage: group.isServer ? "server.rack" : group.machine.map(ResourceRow.symbol(for:)) ?? "server.rack")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                        .padding(.top, 4)
                 }
             }
 
-            if !places.isEmpty {
-                Section("Storage and services") {
-                    ForEach(places) { resource in
-                        link(resource)
+            if !builtIns.isEmpty {
+                Section {
+                    ForEach(builtIns) { tool in
+                        builtIn(tool)
                     }
+                } header: {
+                    Text("Built in")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                } footer: {
+                    Text(maySwitch ? "These run on the xixo server, for everyone here." : "These run on the xixo server, for everyone here. An administrator can turn them off.")
                 }
             }
 
@@ -76,12 +91,13 @@ struct ResourcesView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { attaching = true } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("Attach a resource")
+                    .accessibilityLabel("Add a resource")
                     .disabled(!loaded)
             }
         }
         .sheet(isPresented: $attaching) {
-            AttachView(connection: connection, administrator: administrator == true, machines: linked) { await load() }
+            AttachView(connection: connection, administrator: administrator == true, machines: linked,
+                       held: resources.filter { !$0.archived }, linkUp: linkUp) { await load() }
         }
         .refreshable { await load() }
         .task { await load() }
@@ -89,16 +105,44 @@ struct ResourcesView: View {
 
     private var linked: [Resource] { resources.filter { $0.isMachine && !$0.archived } }
 
-    private func link(_ resource: Resource) -> some View {
+    private func link(_ resource: Resource, title: String, symbol: String? = nil) -> some View {
         NavigationLink {
-            ResourceDetail(connection: connection, resource: resource, administrator: administrator == true, machines: linked) { changed in
-                replace(changed)
-            } deleted: {
-                resources.removeAll { $0.id == resource.id }
-            }
+            detail(resource)
         } label: {
-            ResourceRow(resource: resource)
+            ResourceRow(resource: resource, title: title, symbol: symbol)
         }
+    }
+
+    private func detail(_ resource: Resource) -> some View {
+        ResourceDetail(connection: connection, resource: resource, administrator: administrator == true, machines: linked) { changed in
+            replace(changed)
+        } deleted: {
+            resources.removeAll { $0.id == resource.id }
+        }
+    }
+
+    @ViewBuilder
+    private func builtIn(_ tool: BuiltIn) -> some View {
+        if let resource = resources.first(where: { $0.id == tool.resourceId }) {
+            NavigationLink { detail(resource) } label: { BuiltInRow(tool: tool, on: switched(tool), locked: !maySwitch || switching != nil) }
+        } else {
+            BuiltInRow(tool: tool, on: switched(tool), locked: !maySwitch || switching != nil)
+        }
+    }
+
+    private func switched(_ tool: BuiltIn) -> Binding<Bool> {
+        Binding(get: { switching == tool.key ? !tool.on : tool.on }, set: { on in
+            Task {
+                switching = tool.key
+                defer { switching = nil }
+                do {
+                    _ = try await connection.run(Operations.switchBuiltIn, .init(key: tool.key, on: on))
+                    await load()
+                } catch {
+                    failure = store.failed(error)
+                }
+            }
+        })
     }
 
     private func replace(_ changed: Resource) {
@@ -116,6 +160,11 @@ struct ResourcesView: View {
             let result = try await active
             resources = result.resources + (try await archived).resources.filter { held in !result.resources.contains { $0.id == held.id } }
             administrator = result.administrator
+            linkUp = result.linkUp
+            if let setup = try? await connection.run(Operations.builtIns, Empty()).setup {
+                builtIns = setup.defaults
+                maySwitch = setup.maySwitchDefaults
+            }
             if result.administrator {
                 requests = try await connection.run(Operations.linkRequests, Empty()).linkRequests.filter(\.waiting)
             }
@@ -128,24 +177,50 @@ struct ResourcesView: View {
     }
 }
 
+struct BuiltInRow: View {
+    let tool: BuiltIn
+    @Binding var on: Bool
+    let locked: Bool
+
+    var body: some View {
+        Toggle(isOn: $on) {
+            HStack(spacing: 12) {
+                Image(systemName: ResourceRow.symbol(forType: tool.key))
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tool.name)
+                    Text(tool.failing ? Resource.plain(tool.checkError ?? "") : tool.on ? tool.does : "\(tool.does) \(tool.sends)")
+                        .font(.footnote)
+                        .foregroundStyle(tool.failing ? Color.orange : Color.secondary)
+                }
+            }
+        }
+        .disabled(locked)
+    }
+}
+
 struct ResourceRow: View {
     let resource: Resource
+    var title: String?
+    var symbol: String?
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: Self.symbol(for: resource))
+            Image(systemName: symbol ?? Self.symbol(for: resource))
                 .font(.title3)
-                .foregroundStyle(resource.trouble == nil ? Color.accentColor : .orange)
+                .foregroundStyle(resource.trouble == nil ? Color.secondary : .orange)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(resource.shown)
+                    Text(title ?? resource.shown)
                     if resource.defaultStorage {
                         Text("Default").font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 2)
                             .background(.quaternary, in: Capsule())
                     }
                 }
-                Text(Self.state(of: resource))
+                Text(Self.said(of: resource))
                     .font(.footnote)
                     .foregroundStyle(resource.trouble == nil ? Color.secondary : Color.orange)
                     .lineLimit(2)
@@ -181,6 +256,7 @@ struct ResourceRow: View {
         case "weather": return "cloud.sun"
         case "places": return "mappin.and.ellipse"
         case "musicbrainz": return "music.note"
+        case "feedback": return "text.bubble"
         case "caldav": return "calendar"
         case "carddav": return "person.crop.circle"
         case "mcp": return "puzzlepiece.extension"
@@ -191,6 +267,10 @@ struct ResourceRow: View {
         case "notion", "oauth-google", "microsoft-graph": return "doc.on.doc"
         default: return "shippingbox"
         }
+    }
+
+    static func said(of resource: Resource) -> String {
+        resource.isMachine ? state(of: resource) : "\(ResourceDetail.typeName(resource.type)) · \(state(of: resource))"
     }
 
     static func state(of resource: Resource) -> String {
@@ -204,6 +284,7 @@ struct ResourceRow: View {
             if machine.current == false { parts.append("update waiting") }
             return parts.joined(separator: " · ")
         }
+        if !resource.stores && !resource.syncable && resource.itemsCount == 0 { return "Ready" }
         var parts = [resource.itemsCount == 1 ? "1 item" : "\(resource.itemsCount.formatted()) items"]
         if let synced = resource.syncedAt {
             parts.append("synced \(synced.formatted(.relative(presentation: .named)))")
@@ -257,6 +338,18 @@ struct ResourceDetail: View {
                     LabeledContent("Updates", value: machine.updates ? "On" : "Paused")
                     if let seen = machine.seenAt {
                         LabeledContent("Last seen", value: seen.formatted(.relative(presentation: .named)))
+                    }
+                }
+
+                if let plan = machine.plan, !plan.isEmpty {
+                    Section("What it does") {
+                        ForEach(plan) { line in
+                            Toggle(isOn: planned(line)) {
+                                Text(line.says)
+                                if let why = line.why { Text(why) }
+                            }
+                            .disabled(!administrator || !line.possible || working != nil)
+                        }
                     }
                 }
 
@@ -413,6 +506,16 @@ struct ResourceDetail: View {
         })
     }
 
+    private func planned(_ line: LinkRequest.Line) -> Binding<Bool> {
+        Binding(get: { line.on && line.possible }, set: { on in
+            Task {
+                await run(line.key) {
+                    try await connection.run(Operations.setMachinePlan, .init(id: resource.id, key: line.key, on: on)).resource
+                }
+            }
+        })
+    }
+
     private func folder(_ on: Bool, _ key: String,
                         _ operation: XixoKit.Operation<Operations.FolderVariables, Operations.ResourceResult>) -> Binding<Bool> {
         Binding(get: { on }, set: { wanted in
@@ -462,14 +565,20 @@ struct ResourceDetail: View {
 
     static func typeName(_ type: String) -> String {
         switch type {
-        case "filesystem": "Folder on a machine"
+        case "filesystem": "Folder"
         case "database": "xixo's own storage"
         case "s3": "S3 bucket"
         case "webdav": "WebDAV"
         case "openai-compatible": "Model server"
         case "musicbrainz": "Music details"
         case "imap": "Mailbox"
-        case "web": "Web page"
+        case "web": "Snapshots"
+        case "curl": "Fetch a page"
+        case "caldav": "Calendar"
+        case "carddav": "Contacts"
+        case "mcp": "MCP server"
+        case "repository": "Git repository"
+        case "search": "Web search"
         case "rss": "Feed"
         case "github": "GitHub"
         case "slack": "Slack"

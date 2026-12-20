@@ -15,6 +15,7 @@ public struct Resource: Decodable, Identifiable, Hashable, Sendable {
         public let seenAt: Date?
         public let folders: [String]
         public let writable: [String]
+        public let plan: [LinkRequest.Line]?
     }
 
     public let id: String
@@ -176,7 +177,7 @@ extension Operations {
     id type key name itemsCount defaultStorage defaultInference syncInterval nextSyncAt syncedAt syncing syncable
     checkedAt checkError healthy checking offline offlineHost needsConnect manageable changeable personal archivedAt machineId
     capabilities defaultLargeFiles forOperators movable copyable via connectUrl settings heldCredentials
-    machine { hostname system model kind version release current updates updateState connected seenAt folders writable }
+    machine { hostname system model kind version release current updates updateState connected seenAt folders writable plan { key says why on possible } }
     """
 
     public struct ResourcesVariables: Encodable, Sendable {
@@ -189,12 +190,14 @@ extension Operations {
 
     public struct ResourcesResult: Decodable, Sendable {
         public let administrator: Bool
+        public let linkUp: LinkUp?
         public let resources: [Resource]
     }
 
     public static let resources = Operation<ResourcesVariables, ResourcesResult>(name: "ResourceList", document: """
     query ResourceList($archived: Boolean) {
       administrator
+      linkUp { xixo systems }
       resources(archived: $archived) { \(resourceFields) }
     }
     """)

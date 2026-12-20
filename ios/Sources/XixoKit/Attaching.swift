@@ -63,8 +63,10 @@ public struct ResourceKind: Decodable, Identifiable, Hashable, Sendable {
         public let placeholder: String?
         public let options: [Option]?
         public let shownWhen: [Condition]?
+        public let asked: Bool?
 
         public var id: String { name }
+        public var asks: Bool { asked ?? (required || secret || name == "username") }
         public var manyLines: Bool { ["list", "lines", "text"].contains(kind) }
     }
 
@@ -74,9 +76,36 @@ public struct ResourceKind: Decodable, Identifiable, Hashable, Sendable {
     public let names: String
     public let delegated: Bool
     public let routable: Bool
+    public let keyed: Bool?
     public let fields: [Field]
 
     public var id: String { type }
+
+    public var isFolder: Bool { type == "filesystem" }
+
+    public var asksForKey: Bool { keyed ?? ["s3", "repository"].contains(type) }
+
+    public func freeKey(besides taken: [String]) -> String? {
+        guard keyed == nil else { return nil }
+        guard taken.contains(type) else { return type }
+        return (2...).lazy.map { "\(type)-\($0)" }.first { !taken.contains($0) }
+    }
+
+    public enum Step: Hashable, Sendable {
+        case key
+        case machine
+        case field(String)
+        case finish
+    }
+
+    public func steps(_ typed: [String: SettingValue], machines: Int) -> [Step] {
+        (asksForKey ? [.key] : []) + (isFolder && machines > 1 ? [.machine] : [])
+            + asked(typed).filter(\.asks).map { .field($0.name) } + [.finish]
+    }
+
+    public var gist: String {
+        blurb.split(separator: ". ", maxSplits: 1).first.map { $0.hasSuffix(".") ? String($0) : "\($0)." } ?? blurb
+    }
 
     public func seeded(from resource: Resource? = nil) -> [String: SettingValue] {
         Dictionary(uniqueKeysWithValues: fields.map { field in
@@ -126,6 +155,18 @@ public struct LinkRequest: Decodable, Identifiable, Hashable, Sendable {
     public let writable: [String]
     public let namedLike: String?
     public let plan: [Line]
+    public let machine: Linked?
+
+    public struct Linked: Decodable, Hashable, Sendable {
+        public struct Machine: Decodable, Hashable, Sendable {
+            public let connected: Bool
+        }
+
+        public let key: String
+        public let machine: Machine?
+    }
+
+    public var connected: Bool { machine?.machine?.connected == true }
 
     public var waiting: Bool { status == "pending" }
 }
@@ -135,24 +176,59 @@ extension Operations {
         public let resourceTypes: [ResourceKind]
     }
 
-    public static let resourceKinds = Operation<Empty, KindsResult>(name: "ResourceKinds", document: """
-    query ResourceKinds {
-      resourceTypes {
-        type label blurb names delegated routable
-        fields { name label kind required secret value help placeholder options { value label } shownWhen { field values } }
-      }
+    static func kinds(name: String, kind: String, field: String) -> Operation<Empty, KindsResult> {
+        Operation(name: name, document: """
+        query \(name) {
+          resourceTypes {
+            type label blurb names delegated routable \(kind)
+            fields { name label kind required secret value help placeholder options { value label } shownWhen { field values } \(field) }
+          }
+        }
+        """)
     }
+
+    static let resourceKinds = kinds(name: "ResourceKinds", kind: "keyed", field: "asked")
+
+    static let olderResourceKinds = kinds(name: "OlderResourceKinds", kind: "", field: "")
+
+    public struct DiscoveredVariables: Encodable, Sendable {
+        public var via: String
+
+        public init(via: String) {
+            self.via = via
+        }
+    }
+
+    public struct DiscoveredResult: Decodable, Sendable {
+        public struct Node: Decodable, Sendable {
+            public struct Service: Decodable, Sendable {
+                public let type: String
+                public let address: String?
+            }
+
+            public let services: [Service]
+        }
+
+        public let discovered: [Node]
+
+        public var folders: [String] {
+            discovered.flatMap(\.services).filter { $0.type == "filesystem" }.compactMap(\.address)
+        }
+    }
+
+    public static let discovered = Operation<DiscoveredVariables, DiscoveredResult>(name: "SharedFolders", document: """
+    query SharedFolders($via: String!) { discovered(via: $via) { services { type address } } }
     """)
 
     public struct AttachVariables: Encodable, Sendable {
         public var type: String
-        public var key: String
+        public var key: String?
         public var name: String?
         public var settings: [String: SettingValue]
         public var personal: Bool
         public var via: String?
 
-        public init(type: String, key: String, name: String?, settings: [String: SettingValue], personal: Bool, via: String?) {
+        public init(type: String, key: String?, name: String?, settings: [String: SettingValue], personal: Bool, via: String?) {
             self.type = type
             self.key = key
             self.name = name
@@ -172,13 +248,15 @@ extension Operations {
         public let attachResource: Attached
     }
 
-    public static let attachResource = Operation<AttachVariables, AttachResult>(name: "AttachResource", document: """
-    mutation AttachResource($type: String!, $key: String!, $name: String, $settings: JSON, $personal: Boolean, $via: String) {
-      attachResource(input: { type: $type, key: $key, name: $name, settings: $settings, personal: $personal, via: $via }) {
-        resource { \(resourceFields) } checkError connectUrl
-      }
+    public static func attachResource(keyed: Bool) -> Operation<AttachVariables, AttachResult> {
+        Operation(name: "AttachResource", document: """
+        mutation AttachResource($type: String!\(keyed ? ", $key: String!" : ""), $name: String, $settings: JSON, $personal: Boolean, $via: String) {
+          attachResource(input: { type: $type\(keyed ? ", key: $key" : ""), name: $name, settings: $settings, personal: $personal, via: $via }) {
+            resource { \(resourceFields) } checkError connectUrl
+          }
+        }
+        """)
     }
-    """)
 
     public struct ChangeVariables: Encodable, Sendable {
         public var id: String
@@ -266,6 +344,7 @@ extension Operations {
 
     static let linkFields = """
     id code status hostname system model user remoteIp folders writable namedLike plan { key says why on possible }
+    machine { key machine { connected } }
     """
 
     public struct LinkRequestsResult: Decodable, Sendable {
@@ -309,4 +388,14 @@ extension Operations {
     public static let denyLink = Operation<ResourceVariables, Decided>(name: "DenyLinkRequest", document: """
     mutation DenyLinkRequest($id: ID!) { denyLinkRequest(input: { id: $id }) { request { \(linkFields) } } }
     """)
+}
+
+extension Connection {
+    public func resourceKinds() async throws -> [ResourceKind] {
+        do {
+            return try await run(Operations.resourceKinds, Empty()).resourceTypes
+        } catch XixoError.graphQL {
+            return try await run(Operations.olderResourceKinds, Empty()).resourceTypes
+        }
+    }
 }

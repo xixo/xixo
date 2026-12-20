@@ -45,4 +45,18 @@ import Testing
         #expect(typed["password"] == .text(""))
         #expect(kind.missing(typed, kept: resource.heldCredentials).isEmpty)
     }
+
+    @Test func onlyWhatIsAskedIsAStepAndAnOlderServerAsksForWhatItNeeds() throws {
+        let kind = try read()
+        #expect(kind.steps(kind.seeded(), machines: 2) == [.field("port"), .field("password"), .finish])
+        #expect(kind.freeKey(besides: ["imap", "imap-2"]) == "imap-3")
+
+        let newer = try GraphQLJSON.decoder.decode(ResourceKind.self, from: Data(Self.kind
+            .replacingOccurrences(of: "\"type\":\"imap\"", with: "\"type\":\"filesystem\",\"keyed\":false")
+            .replacingOccurrences(of: "\"secret\":false", with: "\"secret\":false,\"asked\":false")
+            .replacingOccurrences(of: "\"secret\":true", with: "\"secret\":true,\"asked\":true").utf8))
+        #expect(newer.steps(newer.seeded(), machines: 2) == [.machine, .field("password"), .finish])
+        #expect(newer.steps(newer.seeded(), machines: 1) == [.field("password"), .finish])
+        #expect(newer.freeKey(besides: []) == nil)
+    }
 }

@@ -32,7 +32,6 @@ struct CatalogView: View {
     @State private var visitNext: AccountPage?
     @State private var filters: [Filter] = []
     @State private var oldest = false
-    @State private var showingFilters = false
     @State private var folders: [Place] = []
     @State private var todos: CategoryCards.Todos?
     @State private var albums: [Album]?
@@ -74,8 +73,7 @@ struct CatalogView: View {
             .inlineTitle()
             .searchable(text: $query, isPresented: $searchOpen, prompt: prompt)
             .modifier(HomeBar(
-                front: FrontButton { showingFront = true },
-                filters: FilterButton(count: filtersOn) { showingFilters = true },
+                front: FrontButton(filtersOn: filtersOn) { showingFront = true },
                 add: AddMenu(connection: connection, see: see) { landed in
                     await load()
                     if let landed { opened = landed }
@@ -85,15 +83,12 @@ struct CatalogView: View {
                 visiting = visitNext
                 visitNext = nil
             }) {
-                FrontSheet(cards: featured, chosen: filters, person: person, open: turn) {
+                FrontSheet(cards: featured, chosen: filters, filtersOn: filtersOn, form: filterForm, person: person, open: turn) {
                     query = ""
                     filters = []
                 } visit: { page in
                     visitNext = page
                 }
-            }
-            .sheet(isPresented: $showingFilters) {
-                FilterSheet(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick)
             }
             .onSubmit(of: .search) {
                 if asks { askQuery() }
@@ -280,6 +275,10 @@ struct CatalogView: View {
 
     private var categories: [CategoryCards.Card] {
         CategoryCards.cards(todos: todos, albums: albums?.count, podcasts: podcasts, families: familyCounts, kinds: kinds)
+    }
+
+    private var filterForm: FilterForm {
+        FilterForm(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick)
     }
 
     private var featured: [CategoryCards.Card] { categories.filter(\.featured) }

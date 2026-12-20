@@ -65,14 +65,12 @@ enum Filter: Identifiable, Hashable {
     }
 }
 
-struct FilterSheet: View {
+struct FilterForm: View {
     let cards: [CategoryCards.Card]
     let folders: [Place]
     @Binding var filters: [Filter]
     @Binding var oldest: Bool
     let pick: (Filter) -> Void
-
-    @Environment(\.dismiss) private var dismiss
 
     private var active: Bool {
         !filters.isEmpty || oldest
@@ -94,78 +92,70 @@ struct FilterSheet: View {
         }
     }
 
+    var reset: some View {
+        Button("Reset") {
+            filters = []
+            oldest = false
+        }
+        .disabled(!active)
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Show") {
-                    row("Everything", symbol: "square.grid.2x2", count: nil, on: !has(0)) { drop(0) }
-                    ForEach(cards.filter(\.listed)) { card in
+        Form {
+            Section("Show") {
+                row("Everything", symbol: "square.grid.2x2", count: nil, on: !has(0)) { drop(0) }
+                ForEach(cards.filter(\.listed)) { card in
+                    row(card.name, symbol: card.symbol, count: card.count, on: filters.contains(card.filter)) {
+                        pick(card.filter)
+                    }
+                }
+            }
+
+            if cards.contains(where: { !$0.main }) {
+                Section("More kinds") {
+                    ForEach(cards.filter { !$0.main }) { card in
                         row(card.name, symbol: card.symbol, count: card.count, on: filters.contains(card.filter)) {
                             pick(card.filter)
                         }
                     }
                 }
-
-                if cards.contains(where: { !$0.main }) {
-                    Section("More kinds") {
-                        ForEach(cards.filter { !$0.main }) { card in
-                            row(card.name, symbol: card.symbol, count: card.count, on: filters.contains(card.filter)) {
-                                pick(card.filter)
-                            }
-                        }
-                    }
-                }
-
-                Section {
-                    Picker(selection: $oldest) {
-                        Text("Newest first").tag(false)
-                        Text("Oldest first").tag(true)
-                    } label: {
-                        Label("Sort", systemImage: "arrow.up.arrow.down")
-                    }
-
-                    Picker(selection: chosen(1, among: Filter.spans.map { .within($0.key) })) {
-                        Text("Any time").tag("")
-                        ForEach(Filter.spans, id: \.key) { Text($0.name).tag(Filter.within($0.key).id) }
-                    } label: {
-                        Label("Added", systemImage: "calendar")
-                    }
-
-                    if !folders.isEmpty {
-                        Picker(selection: chosen(2, among: folders.map { .folder($0) })) {
-                            Text("Every folder").tag("")
-                            ForEach(folders) { Text($0.shown).tag(Filter.folder($0).id) }
-                        } label: {
-                            Label("Folder", systemImage: "folder")
-                        }
-                    }
-
-                    Picker(selection: chosen(3, among: Filter.states.map { .analysis($0.key) })) {
-                        Text("Any analysis").tag("")
-                        ForEach(Filter.states, id: \.key) { Text($0.name).tag(Filter.analysis($0.key).id) }
-                    } label: {
-                        Label("Analysis", systemImage: "sparkles")
-                    }
-                }
-                .pickerStyle(.menu)
             }
-            .navigationTitle("Filters")
-            .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Reset") {
-                        filters = []
-                        oldest = false
-                    }
-                    .disabled(!active)
+
+            Section {
+                Picker(selection: $oldest) {
+                    Text("Newest first").tag(false)
+                    Text("Oldest first").tag(true)
+                } label: {
+                    Label("Sort", systemImage: "arrow.up.arrow.down")
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .bold()
+
+                Picker(selection: chosen(1, among: Filter.spans.map { .within($0.key) })) {
+                    Text("Any time").tag("")
+                    ForEach(Filter.spans, id: \.key) { Text($0.name).tag(Filter.within($0.key).id) }
+                } label: {
+                    Label("Added", systemImage: "calendar")
+                }
+
+                if !folders.isEmpty {
+                    Picker(selection: chosen(2, among: folders.map { .folder($0) })) {
+                        Text("Every folder").tag("")
+                        ForEach(folders) { Text($0.shown).tag(Filter.folder($0).id) }
+                    } label: {
+                        Label("Folder", systemImage: "folder")
+                    }
+                }
+
+                Picker(selection: chosen(3, among: Filter.states.map { .analysis($0.key) })) {
+                    Text("Any analysis").tag("")
+                    ForEach(Filter.states, id: \.key) { Text($0.name).tag(Filter.analysis($0.key).id) }
+                } label: {
+                    Label("Analysis", systemImage: "sparkles")
                 }
             }
+            .pickerStyle(.menu)
         }
-        .tint(.primary)
+        .navigationTitle("Filters")
+        .inlineTitle()
     }
 
     private func row(_ name: String, symbol: String, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
@@ -190,22 +180,8 @@ struct FilterSheet: View {
     }
 }
 
-struct FilterButton: View {
-    let count: Int
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            Image(systemName: count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
-        }
-        .tint(.primary)
-        .accessibilityLabel(count > 0 ? "Filters, \(count) on" : "Filters")
-    }
-}
-
-struct HomeBar<Front: View, Filters: View, Add: View>: ViewModifier {
+struct HomeBar<Front: View, Add: View>: ViewModifier {
     let front: Front
-    let filters: Filters
     let add: Add
 
     func body(content: Content) -> some View {
@@ -215,21 +191,18 @@ struct HomeBar<Front: View, Filters: View, Add: View>: ViewModifier {
                 .toolbar(.hidden, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .bottomBar) { front }
-                    ToolbarItem(placement: .bottomBar) { filters }
                     DefaultToolbarItem(kind: .search, placement: .bottomBar)
                     ToolbarItem(placement: .bottomBar) { add }
                 }
         } else {
             content.toolbar {
                 ToolbarItem(placement: .topBarLeading) { front }
-                ToolbarItem(placement: .primaryAction) { filters }
                 ToolbarItem(placement: .primaryAction) { add }
             }
         }
         #else
         content.toolbar {
             ToolbarItem(placement: .navigation) { front }
-            ToolbarItem(placement: .automatic) { filters }
             ToolbarItem(placement: .primaryAction) { add }
         }
         #endif
