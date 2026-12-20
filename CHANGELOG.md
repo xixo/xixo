@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.37.0](https://github.com/xixo/xixo/compare/server-v0.36.0...server-v0.37.0) (2026-12-20)
+
+
+### Features
+
+* **ios:** the app asks for administrator access only when it is needed ([463e002](https://github.com/xixo/xixo/commit/463e00203f382d2ce1920ca150ab7f033725fbde))
+
+
+### Fixes
+
+* **ios:** Sign out, Delete, and Archive ask their question at the button ([bc587c0](https://github.com/xixo/xixo/commit/bc587c04a4749a2d42a37d64bf400fa455eec6ff))
+* **link:** a Linux machine's model server starts again after the machine restarts ([1c62392](https://github.com/xixo/xixo/commit/1c62392a130b1f0fc33de2ce940016b16f1d242e))
+
+
+### Performance
+
+* **server:** machines that serve the same model share the summaries and video captions ([0d8dace](https://github.com/xixo/xixo/commit/0d8dace27799623d63232f6df9004afdf3e0b18e))
+
 ## [0.36.0](https://github.com/xixo/xixo/compare/server-v0.35.0...server-v0.36.0) (2026-12-20)
 
 
