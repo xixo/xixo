@@ -38,7 +38,7 @@ struct FrontSheet: View {
     let visit: (AccountPage) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 376
+    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 326
     @State private var filtering = false
     @State private var detent: PresentationDetent?
 
@@ -75,11 +75,9 @@ struct FrontSheet: View {
             settings
             resources
             filters
-            all
             places.padding(.top, 4)
             #else
             places.padding(.bottom, 4)
-            all
             filters
             resources
             settings
@@ -95,17 +93,9 @@ struct FrontSheet: View {
         FrontRow(cards: cards, chosen: chosen) { filter in
             open(filter)
             dismiss()
-        }
-    }
-
-    private var all: some View {
-        Button {
+        } everything: {
             everything()
             dismiss()
-        } label: {
-            line("Everything") {
-                Image(systemName: "square.grid.2x2").font(.title3)
-            }
         }
     }
 
@@ -174,26 +164,18 @@ private struct FrontRow: View {
     let cards: [CategoryCards.Card]
     let chosen: [Filter]
     let open: (Filter) -> Void
+    let everything: () -> Void
 
     @ScaledMetric(relativeTo: .headline) private var tall: CGFloat = 62
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
+                tile("Everything", tint: .accentColor, on: chosen.isEmpty, press: everything)
                 ForEach(cards) { card in
-                    let on = chosen.contains(card.filter)
-                    Button { open(card.filter) } label: {
-                        FrontCard(card: card, on: on)
-                            .frame(height: tall)
-                            .containerRelativeFrame(.horizontal) { width, _ in
-                                let shown = cards.count > 4 ? 4.4 : CGFloat(max(1, cards.count))
-                                return (width - 8 * (shown - 1).rounded(.down)) / shown
-                            }
+                    tile(card.name, symbol: card.symbol, count: card.count, tint: card.tint, on: chosen.contains(card.filter)) {
+                        open(card.filter)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(card.name)
-                    .accessibilityValue(card.count.map { $0.formatted() } ?? "")
-                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
         }
@@ -202,14 +184,26 @@ private struct FrontRow: View {
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .fixedSize(horizontal: false, vertical: true)
     }
+
+    private func tile(_ name: String, symbol: String? = nil, count: Int? = nil, tint: Color, on: Bool, press: @escaping () -> Void) -> some View {
+        Button(action: press) {
+            FrontCard(name: name, symbol: symbol, count: count, tint: tint, on: on)
+                .frame(height: tall)
+                .containerRelativeFrame(.horizontal) { width, _ in
+                    let shown = cards.count > 3 ? 4.4 : CGFloat(cards.count + 1)
+                    return (width - 8 * (shown - 1).rounded(.down)) / shown
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityValue(count.map { $0.formatted() } ?? "")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
 }
 
-private struct FrontCard: View {
-    let card: CategoryCards.Card
-    let on: Bool
-
-    private var tint: Color {
-        switch card.filter {
+private extension CategoryCards.Card {
+    var tint: Color {
+        switch filter {
         case .todos: .green
         case .music: .orange
         case .podcasts: .purple
@@ -217,21 +211,39 @@ private struct FrontCard: View {
         default: .cyan
         }
     }
+}
+
+private struct FrontCard: View {
+    let name: String
+    let symbol: String?
+    let count: Int?
+    let tint: Color
+    let on: Bool
+
+    @ScaledMetric(relativeTo: .body) private var wide: CGFloat = 22
+
+    @ViewBuilder private var icon: some View {
+        if let symbol {
+            Image(systemName: symbol).font(.body.weight(.semibold))
+        } else {
+            Mark()
+                .stroke(style: StrokeStyle(lineWidth: 46 * wide / 288, lineCap: .round, lineJoin: .round))
+                .frame(width: wide, height: wide * Mark.box.height / Mark.box.width)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 2) {
-                Image(systemName: card.symbol)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(on ? .white : tint)
+                icon.foregroundStyle(on ? .white : tint)
                 Spacer(minLength: 0)
-                Text(card.count.map(Counts.short) ?? " ")
+                Text(count.map(Counts.short) ?? " ")
                     .font(.footnote.weight(.medium).monospacedDigit())
                     .opacity(on ? 0.85 : 0.6)
                     .minimumScaleFactor(0.7)
                     .layoutPriority(1)
             }
-            Text(card.name)
+            Text(name)
                 .font(.subheadline.weight(.semibold))
                 .minimumScaleFactor(0.7)
         }

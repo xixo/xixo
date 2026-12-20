@@ -6,7 +6,6 @@ import {
   IconChevronRight,
   IconDatabase,
   IconFilter2,
-  IconLayoutGrid,
   IconListCheck,
   IconMail,
   IconMicrophone,
@@ -21,9 +20,9 @@ import { useQuery } from 'xixo/react'
 import { KEPT, toned } from '../looks'
 import { Face } from './Face'
 import { useFrontDoor } from './FrontDoor'
-import { Mark } from './Mark'
+import { LinkMark, Mark } from './Mark'
 
-type Place = 'todos' | 'music' | 'podcasts' | 'photos' | 'email'
+type Place = 'everything' | 'todos' | 'music' | 'podcasts' | 'photos' | 'email'
 
 function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
   for (const place of ['todos', 'music', 'podcasts'] as const) {
@@ -58,12 +57,22 @@ export function Front({ account, who }: { account: Account; who: string }) {
   const lit = filtersOn ?? 0
   const onPhone = useMediaQuery('(max-width: 640px)')
   const { data } = useQuery(FrontCountsDocument, { types: KEPT })
-  const on = placeAt(pathname, params)
+  const on =
+    placeAt(pathname, params) ??
+    (pathname === '/' && params.size === 0 ? 'everything' : undefined)
   const counted = (kind: string) =>
     data?.sliceCounts.kind.find((held) => held.key === kind)?.count ?? 0
   const email = counted('email')
 
   const places = [
+    {
+      key: 'everything',
+      tone: 'var(--accent)',
+      to: '/',
+      name: 'Everything',
+      Icon: LinkMark,
+      count: undefined,
+    },
     {
       key: 'todos',
       tone: 'var(--k-tag)',
@@ -130,10 +139,6 @@ export function Front({ account, who }: { account: Account; who: string }) {
         </Link>
       ))}
     </div>,
-    <Link key="everything" to="/" className="front-row" onClick={close}>
-      <IconLayoutGrid size={24} />
-      <span>Everything</span>
-    </Link>,
     filtersOn !== null && (
       <button
         key="filters"
