@@ -75,6 +75,14 @@ struct SettingsView: View {
                 Section {
                     Button("Sign out", role: .destructive) { confirming = true }
                         .disabled(store.busy)
+                        .confirmationDialog("Sign out of xixo?", isPresented: $confirming, titleVisibility: .visible) {
+                            Button("Sign out", role: .destructive) {
+                                Task {
+                                    await store.signOut()
+                                    dismiss()
+                                }
+                            }
+                        }
                 } footer: {
                     Text("Signing out removes this app's registration from masks and forgets its tokens on this device.")
                 }
@@ -91,14 +99,6 @@ struct SettingsView: View {
             }
             .task {
                 await load()
-            }
-            .confirmationDialog("Sign out of xixo?", isPresented: $confirming, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) {
-                    Task {
-                        await store.signOut()
-                        dismiss()
-                    }
-                }
             }
         }
     }

@@ -354,9 +354,19 @@ struct ResourceDetail: View {
                                 try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: false)).resource
                             }
                             Button("Delete", role: .destructive) { confirmingDelete = true }
+                                .confirmationDialog("Delete \(resource.shown)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                                    Button("Delete", role: .destructive) { Task { await delete() } }
+                                } message: {
+                                    Text("This cannot be undone.")
+                                }
                                 .disabled(working != nil)
                         } else {
                             Button("Archive", role: .destructive) { confirmingArchive = true }
+                                .confirmationDialog("Archive \(resource.shown)?", isPresented: $confirmingArchive, titleVisibility: .visible) {
+                                    Button("Archive", role: .destructive) {
+                                        Task { await run("archive") { try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: true)).resource } }
+                                    }
+                                }
                                 .disabled(working != nil)
                         }
                     } footer: {
@@ -373,16 +383,6 @@ struct ResourceDetail: View {
             ChangeView(connection: connection, resource: resource, administrator: administrator, machines: machines) { held in
                 resource = held
                 changed(held)
-            }
-        }
-        .confirmationDialog("Delete \(resource.shown)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { Task { await delete() } }
-        } message: {
-            Text("This cannot be undone.")
-        }
-        .confirmationDialog("Archive \(resource.shown)?", isPresented: $confirmingArchive, titleVisibility: .visible) {
-            Button("Archive", role: .destructive) {
-                Task { await run("archive") { try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: true)).resource } }
             }
         }
     }
