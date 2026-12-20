@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.41.0](https://github.com/xixo/xixo/compare/server-v0.40.0...server-v0.41.0) (2026-12-20)
+
+
+### Features
+
+* Everything is the first quick button in the menu, with the xx mark ([4e95134](https://github.com/xixo/xixo/commit/4e9513465a7caebd618342d1b23608c0738efa9b))
+* **ios:** outside Music and Podcasts, the player is a button on the bar ([7ebfd7c](https://github.com/xixo/xixo/commit/7ebfd7ccf903ee035010abb8a649ce92aadd6ca5)), refs [#117](https://github.com/xixo/xixo/issues/117)
+* Music has artists, sorting, and a letter scroller, and the player links to the album ([60618b4](https://github.com/xixo/xixo/commit/60618b4ad29702712ad360ea4d72124b781da881))
+* on a phone, the menu puts To do, Music, Podcasts, and Photos nearest the thumb ([f81bf77](https://github.com/xixo/xixo/commit/f81bf77f73701006c9e04ccc1dca9a1ac9e58046))
+* the Add menu adds a resource ([aeeb4ca](https://github.com/xixo/xixo/commit/aeeb4cafd45a72f5255adb9b81e772fa7904e279))
+
+
+### Fixes
+
+* **server:** a Fastmail mailbox syncs, since the range of messages is no longer sent in quotes ([8a2926d](https://github.com/xixo/xixo/commit/8a2926dd56944e8ebecffc976b163bf38b362eda))
+* **web:** menus and the search bar blur what is behind them in Chrome ([d49ce47](https://github.com/xixo/xixo/commit/d49ce479ffe5b6ff5dbb8e85b8ec440e75378821))
+* **web:** the blur behind the menu shows ([5cc7eb6](https://github.com/xixo/xixo/commit/5cc7eb6087daa6100c7e7112630dfcd2ff230f30))
+
 ## [0.40.0](https://github.com/xixo/xixo/compare/server-v0.39.1...server-v0.40.0) (2026-12-20)
 
 
