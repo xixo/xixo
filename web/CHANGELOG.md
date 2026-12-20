@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/xixo/xixo/compare/client-v0.23.0...client-v0.23.1) (2026-12-20)
+
+
+### Fixes
+
+* **web:** Filters opens with its counts sooner, and the menu blurs what is behind it ([e4f678a](https://github.com/xixo/xixo/commit/e4f678a152848a461aee2bbab3e62cd3e0441583))
+
 ## [0.23.0](https://github.com/xixo/xixo/compare/client-v0.22.0...client-v0.23.0) (2026-12-20)
 
 
