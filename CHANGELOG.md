@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.0](https://github.com/xixo/xixo/compare/server-v0.43.0...server-v0.44.0) (2026-12-20)
+
+
+### Features
+
+* Podcasts lists the top shows by country and category, so a show can be found without its name ([253c164](https://github.com/xixo/xixo/commit/253c164fa79e8df7fa8814b217fd5d7961cf407f)), refs [#122](https://github.com/xixo/xixo/issues/122)
+
 ## [0.43.0](https://github.com/xixo/xixo/compare/server-v0.42.0...server-v0.43.0) (2026-12-20)
 
 
