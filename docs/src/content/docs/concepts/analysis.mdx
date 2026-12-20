@@ -118,7 +118,7 @@ analyzes again every file with no summary and no open or parked analysis.
 | Step | What happens |
 | --- | --- |
 | File | The feed is connected to the `xixo:mime` feed for its content type. |
-| Consider | The [agent](/concepts/agents/#the-agent) runs an address's prompt, or tags an uploaded file the first time it is read. A synced file is filed by its summary's tags alone. |
+| Consider | The [agent](/concepts/agents/#the-agent) runs an address's prompt. It also tags an uploaded file the first time it is read, when the summary gave no tags. A synced file is filed by its summary's tags alone. |
 | Store | An uploaded file that could not be [stored](/concepts/adding/#placement) before the analysis is tried again. |
 
 An `ask` analysis skips these steps and answers the question instead.

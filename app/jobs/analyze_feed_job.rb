@@ -118,7 +118,11 @@ class AnalyzeFeedJob < ApplicationJob
     end
 
     def agent_files?(feed)
-      feed.address? || first_read?(feed)
+      feed.address? || (first_read?(feed) && !tagged?)
+    end
+
+    def tagged?
+      analysis.present? && analysis.tags.any?
     end
 
     def first_read?(feed)

@@ -128,6 +128,40 @@ class AnalyzeFeedJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "an upload whose summary gave tags is filed under them in one pass, with no agent" do
+    analysis = Tenant.switch(@tenant) do
+      staged = Feed.create!(type: Feed::FILE, key: "roof.txt", title: "roof.txt")
+      Staged.stage!(staged, path: "roof.txt", body: "a quote for the roof", mime: "text/plain")
+      staged.analyze!(cause: "upload")
+    end
+    read = Object.new
+    read.define_singleton_method(:extract!) { nil }
+    read.define_singleton_method(:close!) { nil }
+    read.define_singleton_method(:waiting) { nil }
+    original = Analyzer.method(:for)
+    Analyzer.define_singleton_method(:for) { |_feed, analysis: nil| read.tap { |held| held.define_singleton_method(:held) { analysis } } }
+    read.define_singleton_method(:run) do
+      now = Time.current.iso8601(3)
+      held.write_step!("summary", { "started_at" => now, "finished_at" => now,
+                                    "result" => { "summary" => "A quote.", "tags" => [ "Roof repair" ] } })
+    end
+    considered = false
+    agent = Agent.method(:new)
+    Agent.define_singleton_method(:new) { |*given, **named| considered = true; agent.call(*given, **named) }
+
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    assert_not considered
+    Tenant.switch(@tenant) do
+      assert_equal "done", analysis.reload.status
+      assert_equal [ "Roof repair" ], analysis.feed.reload.tags.map(&:key)
+      assert_not analysis.feed.staged?
+    end
+  ensure
+    Analyzer.define_singleton_method(:for, original) if original
+    Agent.singleton_class.remove_method(:new) if agent
+  end
+
   test "an upload is stored even when its analysis fails" do
     analysis = Tenant.switch(@tenant) do
       staged = Feed.create!(type: Feed::FILE, key: "plan.txt", title: "plan.txt")
