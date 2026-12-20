@@ -130,7 +130,7 @@ GEM
       base64
       ssrf_filter (~> 1.5)
     date (3.7.0)
-    debug (1.11.2)
+    debug (1.12.0)
       irb (~> 1.10)
       reline (>= 0.3.8)
     device_detector (1.1.3)
@@ -642,7 +642,7 @@ CHECKSUMS
   crass (1.0.10) sha256=2265b74cc2ed5ebce23a0253fc51041ed37049bd48ad9669d330fd1b036306f1
   css_parser (3.4.0) sha256=0df3355c4e53fb872dd4cb46b10969c8722a010bc0fa38deb6589cd7e0387d15
   date (3.7.0) sha256=8676f1f164308c4c8f93d7123559f3b7ac05663e91d19787b1b511d7fa78cbd0
-  debug (1.11.2) sha256=8f124b8f1811a1f02b28087fea6febd663176311ff378e148fbdffbcf001b894
+  debug (1.12.0) sha256=5d59f4a5469958b112acf597219fad6ea9cf9283ed478723bd481369c8ee90ca
   device_detector (1.1.3) sha256=c5fe3fe42cab2e8aa01f193b2074b8bb1510373ce47127206f28c7dea75a9c79
   dotenv (3.2.0) sha256=e375b83121ea7ca4ce20f214740076129ab8514cd81378161f11c03853fe619d
   dotenv-rails (3.2.0) sha256=657e25554ba622ffc95d8c4f1670286510f47f2edda9f68293c3f661b303beab
