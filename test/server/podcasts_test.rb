@@ -474,8 +474,9 @@ class PodcastsTest < ActionDispatch::IntegrationTest
       model.define_singleton_method(:summarize) do |prompt, **|
         asked << prompt
         next { "gist" => "Oolong, explained." } if prompt.include?("one minute")
+        next { "lines" => [ [ 0, "show" ], [ 1, "ad" ], [ 2, "ad" ], [ 3, "show" ], [ 99, "ad" ] ].map { |line, kind| { "line" => line, "kind" => kind } } } if prompt.include?("numbered lines of what was said in")
 
-        { "said" => "Oolong.", "ads" => [ { "first" => 1, "last" => 1 }, { "first" => 2, "last" => 2 }, { "first" => 3, "last" => 99 }, "x" ] }
+        { "said" => "Oolong.", "ads" => [ { "first" => 1, "last" => 1 }, { "first" => 2, "last" => 3 }, { "first" => 3, "last" => 99 }, "x" ] }
       end
       real = Resource.method(:for_role)
       Resource.define_singleton_method(:for_role) { |_role| model }
