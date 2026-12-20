@@ -21,7 +21,12 @@ export function page(nodes: unknown[]) {
   return { nodes, hasMore: false, nextCursor: null, total: nodes.length }
 }
 
-export function fakeClient(answers: Record<string, Answer>) {
+const NO_MACHINES: Record<string, Answer> = {
+  AskMachines: () => ({ administrator: false, askMachines: [] }),
+}
+
+export function fakeClient(given: Record<string, Answer>) {
+  const answers = { ...NO_MACHINES, ...given }
   const asked: Asked[] = []
 
   const answer = (
