@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.39.1](https://github.com/xixo/xixo/compare/server-v0.39.0...server-v0.39.1) (2026-12-20)
+
+
+### Fixes
+
+* **web:** Filters opens with its counts sooner, and the menu blurs what is behind it ([e4f678a](https://github.com/xixo/xixo/commit/e4f678a152848a461aee2bbab3e62cd3e0441583))
+* **web:** the menu, Filters, and Add are as wide as the search box ([22cc7a7](https://github.com/xixo/xixo/commit/22cc7a7aa1d3d205e729286c1432e364d77c0bcc))
+
 ## [0.39.0](https://github.com/xixo/xixo/compare/server-v0.38.0...server-v0.39.0) (2026-12-20)
 
 
