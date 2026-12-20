@@ -16,7 +16,7 @@ if File.file?(File.join(masks_client, "masks-client.gemspec"))
 elsif Bundler.default_gemfile.basename.to_s == "Gemfile.local"
   gem "masks-client", path: "../masks/client"
 else
-  gem "masks-client", "~> 0.17"
+  gem "masks-client", "~> 0.20"
 end
 
 masks_engine = ENV["MASKS_SERVER_PATH"].to_s
@@ -24,7 +24,7 @@ masks_engine = ENV["MASKS_SERVER_PATH"].to_s
 if File.file?(File.join(masks_engine, "masks.gemspec"))
   gem "masks", path: masks_engine, require: false
 else
-  gem "masks", "~> 0.20", require: false
+  gem "masks", "~> 0.26", require: false
 end
 
 gem "vite_rails"
