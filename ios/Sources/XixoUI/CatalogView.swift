@@ -57,6 +57,7 @@ struct CatalogView: View {
                     list
                 }
             }
+            .refreshable { await load() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if asks {
                     askInstead
@@ -122,7 +123,7 @@ struct CatalogView: View {
             .task {
                 if let found = try? await connection.run(Operations.podcasts, Empty()).podcasts { podcasts = found.count }
             }
-            .refreshable { await load() }
+            .task { await followView() }
             .task(id: narrowed) {
                 let wanted = narrowed
                 showSaved()
@@ -278,7 +279,21 @@ struct CatalogView: View {
     }
 
     private var filterForm: FilterForm {
-        FilterForm(cards: categories, folders: folders, filters: $filters, oldest: $oldest, pick: pick)
+        FilterForm(cards: categories, folders: folders, filters: $filters, oldest: $oldest, grid: Binding(get: { grid }, set: { show(asGrid: $0) }), pick: pick)
+    }
+
+    private func show(asGrid chosen: Bool) {
+        grid = chosen
+        let value = Setting.catalogView(grid: chosen)
+        Task { _ = try? await connection.run(Operations.setSetting, .init(key: Setting.catalogView, value: value)) }
+    }
+
+    private func followView() async {
+        let before = grid
+        guard let settings = try? await connection.run(Operations.settings, Empty()).settings,
+              let kept = settings.first(where: { $0.key == Setting.catalogView })?.showsGrid,
+              grid == before else { return }
+        grid = kept
     }
 
     private var featured: [CategoryCards.Card] { categories.filter(\.featured) }

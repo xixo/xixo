@@ -70,6 +70,7 @@ struct FilterForm: View {
     let folders: [Place]
     @Binding var filters: [Filter]
     @Binding var oldest: Bool
+    @Binding var grid: Bool
     let pick: (Filter) -> Void
 
     private var active: Bool {
@@ -102,6 +103,16 @@ struct FilterForm: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker("Show items as", selection: $grid) {
+                    Label("List", systemImage: "list.bullet").tag(false)
+                    Label("Grid", systemImage: "square.grid.3x3").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+
             Section("Show") {
                 row("Everything", symbol: "square.grid.2x2", count: nil, on: !has(0)) { drop(0) }
                 ForEach(cards.filter(\.listed)) { card in

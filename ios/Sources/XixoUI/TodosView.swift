@@ -109,6 +109,7 @@ struct TodosView: View {
             Button("Cancel", role: .cancel) {}
             Button("Rename") { if let naming { Task { await save(naming, title) } } }
         }
+        .refreshable { await load() }
         .sheet(item: $editing) { todo in
             TodoEditor(todo: todo, lists: lists) { text, due, listId in
                 editing = nil
@@ -121,7 +122,6 @@ struct TodosView: View {
                 Task { await remove(todo) }
             }
         }
-        .refreshable { await load() }
         .task { await load() }
         .sensoryFeedback(.success, trigger: checked)
         .onChange(of: openCount) { _, count in if loaded { counted?(count) } }

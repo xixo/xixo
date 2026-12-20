@@ -97,6 +97,7 @@ struct ResourcesView: View {
                     .disabled(!loaded)
             }
         }
+        .refreshable { await load() }
         .sheet(isPresented: $attaching) {
             AttachView(connection: connection, administrator: administrator == true, machines: linked,
                        held: resources.filter { !$0.archived }, linkUp: linkUp) { await load() }
@@ -112,7 +113,6 @@ struct ResourcesView: View {
         } message: {
             Text(refusal ?? "")
         }
-        .refreshable { await load() }
         .task { await load() }
     }
 

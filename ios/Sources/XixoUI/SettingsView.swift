@@ -11,7 +11,6 @@ struct SettingsView: View {
     @State private var account: Account?
     @State private var problems: Int?
     @State private var administrator: Bool?
-    @AppStorage("catalogGrid") private var grid = false
 
     var body: some View {
         NavigationStack {
@@ -53,13 +52,6 @@ struct SettingsView: View {
 
                 if administrator == false {
                     AdministratorSection(about: "Administrators can see the health of this xixo and change its settings.", reload: load)
-                }
-
-                Section {
-                    Picker("Show items as", selection: $grid) {
-                        Text("A list").tag(false)
-                        Text("A grid").tag(true)
-                    }
                 }
 
                 PhoneSettings(connection: connection)

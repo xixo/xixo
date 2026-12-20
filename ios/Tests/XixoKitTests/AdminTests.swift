@@ -65,6 +65,19 @@ import Masks
         #expect(words.shown("cards") == "Cards")
     }
 
+    @Test func theCatalogSettingSaysWhetherToShowAGrid() {
+        func held(_ key: String, _ value: String?) -> Bool? {
+            Setting(key: key, level: "personal", value: value, defaultValue: "list", allowed: ["list", "cards"],
+                    label: "How the catalog opens", note: nil, unit: nil).showsGrid
+        }
+
+        #expect(held("catalog_view", "cards") == true)
+        #expect(held("catalog_view", "list") == false)
+        #expect(held("catalog_view", nil) == nil)
+        #expect(held("setup_checklist", "cards") == nil)
+        #expect(Setting.catalogView(grid: true) == "cards")
+    }
+
     @Test func theServerBuildNamesItsVersionAndTheChecksThatFailed() throws {
         let data = Data("""
         {"version":"0.14.0+c589ffe","migrationNote":null,

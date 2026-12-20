@@ -14,6 +14,7 @@ struct ServerSettingsView: View {
     @State private var needsPermission = false
     @State private var refused: String?
     @State private var saving: Set<String> = []
+    @AppStorage("catalogGrid") private var grid = false
 
     private static let levels: [(key: String, title: String, footer: String)] = [
         ("personal", "Just you", "These follow you to every device you sign in on."),
@@ -107,6 +108,7 @@ struct ServerSettingsView: View {
         do {
             let saved = try await connection.run(Operations.setSetting, .init(key: setting.key, value: value)).setSetting.setting
             if let at = settings.firstIndex(where: { $0.key == saved.key }) { settings[at] = saved }
+            if let shown = saved.showsGrid { grid = shown }
             failure = nil
         } catch {
             failure = store.failed(error)

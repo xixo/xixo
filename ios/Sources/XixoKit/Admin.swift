@@ -138,6 +138,15 @@ public struct Setting: Decodable, Identifiable, Hashable, Sendable {
         value ?? defaultValue ?? allowed.first ?? ""
     }
 
+    public static let catalogView = "catalog_view"
+
+    public static func catalogView(grid: Bool) -> String { grid ? "cards" : "list" }
+
+    public var showsGrid: Bool? {
+        guard key == Self.catalogView, let value else { return nil }
+        return value == Self.catalogView(grid: true)
+    }
+
     public func shown(_ option: String) -> String {
         guard let unit, !unit.isEmpty else { return option.capitalized }
         return unit == "%" ? "\(option)%" : "\(option) \(unit)"
