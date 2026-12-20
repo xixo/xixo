@@ -233,6 +233,27 @@ class RemovingTest < ActionDispatch::IntegrationTest
     Tenant.switch(@tenant) { assert_not Resource.exists?(id: [ machine.id, folder.id ]) }
   end
 
+  test "a machine whose folder starts a sync while it is signed out says it is archived, and keeps every folder" do
+    Tenant.switch(@tenant) do
+      machine = Resource::Machine.create!(key: "studio", name: "Studio", details: {
+        "operators" => [ "alice" ], "machine" => { "folders" => [ "/srv/books", "/srv/media" ] }
+      })
+      folders = %w[books media].map do |name|
+        Resource::Filesystem.create!(key: "studio-#{name}", via: machine, details: { "folder" => "/srv/#{name}", "shared" => true })
+      end
+      machine.define_singleton_method(:put_away) { super().tap { Run.start!(kind: "sync", resource: folders.last) } }
+
+      refused = assert_raises(Resource::Refused) { machine.remove! }
+
+      assert_match(/\Astudio is archived and signed out, but not removed: studio-media is busy with a run/, refused.message)
+      assert_equal 3, Resource.where(id: [ machine, *folders ]).where.not(archived_at: nil).count
+
+      Run.where(resource_id: folders.last.id).update_all(status: "done")
+      Resource.find(machine.id).remove!
+      assert_not Resource.exists?(id: [ machine, *folders ])
+    end
+  end
+
   test "a store xixo keeps for itself cannot be deleted" do
     derived = Tenant.switch(@tenant) { Resource.internal!(:derived) }
 

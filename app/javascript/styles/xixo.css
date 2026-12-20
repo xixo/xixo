@@ -4698,7 +4698,7 @@ button.front-row {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--s4);
-  max-height: min(600px, calc(100dvh - 340px));
+  max-height: clamp(240px, calc(100dvh - 340px), 600px);
   padding: var(--s3);
   overflow-y: auto;
 }
@@ -5086,7 +5086,9 @@ a.entry:hover + .entry::before {
 .mantine-Popover-dropdown.dock-panel {
   right: 0;
   left: 0 !important;
+  overflow-y: auto;
   width: min(760px, calc(100% - 2 * var(--s3))) !important;
+  max-height: calc(100dvh - 86px - var(--s4) - env(safe-area-inset-bottom));
   margin-inline: auto;
 }
 

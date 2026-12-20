@@ -628,7 +628,7 @@ export function Resources() {
     : active
   const administrator = data?.administrator ?? false
   const linkUp = (data?.linkUp ?? null) as LinkUpInfo | null
-  const transports = resources
+  const transports = active
     .filter((resource) => resource.capabilities.includes('transport'))
     .sort((one, other) => reachable(other) - reachable(one))
     .map((resource) => resource.key)
@@ -647,10 +647,10 @@ export function Resources() {
     name: resource.name,
     place: placeNamed(resource.id),
   })
-  const folders = resources
+  const folders = active
     .filter((resource) => resource.space || resource.spacePossible)
     .map(choice)
-  const models = resources
+  const models = active
     .filter((resource) => resource.capabilities.includes('inference'))
     .map(choice)
 
@@ -839,7 +839,7 @@ export function Resources() {
       {addingTo && (
         <AddTo
           place={addingTo}
-          held={resources}
+          held={active}
           administrator={administrator}
           onForm={(next) => {
             closeAdding()
@@ -854,7 +854,7 @@ export function Resources() {
           opened
           administrator={administrator}
           transports={transports}
-          held={resources}
+          held={active}
           onLinkUp={
             administrator && linkUp
               ? () => {
@@ -880,7 +880,7 @@ export function Resources() {
           initialVia={form.via}
           initialKey={form.key}
           initialSettings={form.settings}
-          held={resources}
+          held={active}
           onClose={() => setForm(null)}
           onAttached={refetch}
         />
@@ -1166,11 +1166,15 @@ function MachineDialog({
   const heard = Boolean(
     machine && (machine.linked || machine.connected || machine.seenAt),
   )
+  const used = !resource?.archivedAt
   const addable =
-    administrator && (place.services.length > 0 || place.git) && !place.local
+    used &&
+    administrator &&
+    (place.services.length > 0 || place.git) &&
+    !place.local
   const shared = sharedAs(place.folders, group.rows)
   const writable = new Set(machine?.writable ?? [])
-  const steers = Boolean(administrator && machine && steerable(machine))
+  const steers = Boolean(used && administrator && machine && steerable(machine))
 
   return (
     <Modal
@@ -1193,7 +1197,7 @@ function MachineDialog({
 
         {place.local && administrator && <ServerBuild />}
 
-        {resource && heard && (
+        {resource && used && heard && (
           <Plan
             resource={resource}
             administrator={administrator}
@@ -1244,19 +1248,21 @@ function MachineDialog({
             {addable && (
               <Line tone="act" name={`Add to ${place.name}`} onClick={onAdd} />
             )}
-            {resource.manageable && resource.changeable && (
+            {used && resource.manageable && resource.changeable && (
               <Line
                 tone="act"
                 name="Change"
                 onClick={() => acts.change(resource)}
               />
             )}
-            <Line
-              tone="act"
-              name="Check it answers"
-              disabled={resource.checking}
-              onClick={() => acts.check(resource)}
-            />
+            {used && (
+              <Line
+                tone="act"
+                name="Check it answers"
+                disabled={resource.checking}
+                onClick={() => acts.check(resource)}
+              />
+            )}
             {steers && machine && canUpdateNow(machine) && (
               <Line
                 tone="act"

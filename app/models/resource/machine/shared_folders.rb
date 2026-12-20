@@ -80,10 +80,17 @@ class Resource
 
         raise Resource::Refused, errors.full_messages.to_sentence unless archived_at.present? || put_away
 
+        refuse_while_busy!(folders)
         folders.sum { |folder| folder.reload.delete! } + delete!
       end
 
       private
+
+        def refuse_while_busy!(folders)
+          folders.each { |folder| folder.reload.refuse_removing! }
+        rescue Resource::Refused => e
+          raise Resource::Refused, "#{key} is archived and signed out, but not removed: #{e.message}. Then remove #{key} again"
+        end
 
         def shared_through_it
           Filesystem.active.where(via_id: id).where("resources.details ->> ? = 'true'", SHARED)

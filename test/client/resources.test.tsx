@@ -300,6 +300,41 @@ describe('Resources', () => {
     )
   })
 
+  test('an archived machine only shows its history, and can be brought back', async () => {
+    const studio = resource({
+      id: '7',
+      type: 'machine',
+      key: 'studio',
+      name: 'Studio',
+      capabilities: ['transport'],
+      manageable: true,
+      archivedAt: new Date().toISOString(),
+    })
+    const { client } = fakeClient({
+      ...QUIET,
+      Resources: ({ archived }) => ({
+        administrator: true,
+        resources: archived ? [studio] : [household],
+      }),
+    })
+
+    show(<Resources />, client, '/settings/resources')
+
+    await screen.findByRole('button', { name: /^Household/ })
+    await userEvent.click(screen.getByRole('switch', { name: 'Show archived' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^About Studio/ }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    const named = (name: string) =>
+      within(dialog).queryByRole('button', { name })
+
+    expect(named('Bring it back')).toBeTruthy()
+    expect(named('What it has done')).toBeTruthy()
+    expect(named('Check it answers')).toBeNull()
+    expect(named('Change')).toBeNull()
+  })
+
   test('a folder whose last sync came back empty says its items stay', async () => {
     const emptied = resource({
       id: '3',
