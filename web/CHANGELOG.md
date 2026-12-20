@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/xixo/xixo/compare/client-v0.23.1...client-v0.24.0) (2026-12-20)
+
+
+### Features
+
+* **web:** the Ask page has Local, Claude, and ChatGPT ([3258252](https://github.com/xixo/xixo/commit/32582520823845c6b0602ee73861de1bd572f6cb))
+
 ## [0.23.1](https://github.com/xixo/xixo/compare/client-v0.23.0...client-v0.23.1) (2026-12-20)
 
 
