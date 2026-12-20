@@ -40,6 +40,8 @@ final class Music {
         let thumbnail: String?
         var spot: Spot?
 
+        var section: PlayerSection { spot == nil ? .music : .podcasts }
+
         var symbol: String { spot == nil ? "music.note" : "mic" }
 
         var id: String { media.id }

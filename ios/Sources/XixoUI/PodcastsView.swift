@@ -76,7 +76,7 @@ struct PodcastsView: View {
             Text(reason)
         }
         .navigationDestination(item: $opened) { show in
-            PodcastView(show: show, connection: connection).playerBar()
+            PodcastView(show: show, connection: connection).playerBar(in: .podcasts)
         }
         .modifier(ShowImporter(shown: $importing, connection: connection, done: load))
         .onAppear { Task { await load() } }
@@ -102,7 +102,7 @@ struct PodcastsView: View {
                 heading("Up next")
                 Spacer()
                 NavigationLink {
-                    UpNextView(connection: connection).playerBar()
+                    UpNextView(connection: connection).playerBar(in: .podcasts)
                 } label: {
                     Text("See all").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(height: 36).contentShape(Rectangle())
                 }
@@ -115,7 +115,7 @@ struct PodcastsView: View {
             }
             if !CatchUpView.told(coming).isEmpty {
                 NavigationLink {
-                    CatchUpView(episodes: coming, connection: connection).playerBar()
+                    CatchUpView(episodes: coming, connection: connection).playerBar(in: .podcasts)
                 } label: {
                     label("Catch me up", symbol: "text.alignleft")
                 }

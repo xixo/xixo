@@ -477,7 +477,7 @@ extension View {
             FeedView(id: id, connection: connection).playerBar()
         }
         .navigationDestination(for: Album.self) { album in
-            AlbumView(album: album, connection: connection).playerBar()
+            AlbumView(album: album, connection: connection).playerBar(in: .music)
         }
         .podcastDestinations(connection)
         .navigationDestination(for: ConnectedRoute.self) { route in

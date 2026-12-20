@@ -156,11 +156,56 @@ struct MiniPlayer: View {
     }
 }
 
+enum PlayerSection {
+    case music, podcasts
+}
+
+extension Music {
+    func full(in section: PlayerSection?) -> Bool {
+        failure != nil || track?.section == section
+    }
+}
+
+struct PlayerKey: View {
+    let music: Music
+    var size: CGFloat = 32
+    var corner: CGFloat = 8
+
+    @State private var open = false
+
+    var body: some View {
+        if let track = music.track {
+            Button { open = true } label: {
+                Cover(data: music.artwork, size: size, corner: corner, symbol: track.symbol)
+                    .opacity(music.playing || music.loading ? 1 : 0.5)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(music.playing ? "Playing" : "Paused"), \(track.title)")
+            .accessibilityHint("Opens the player")
+            .accessibilityAction(named: "Stop") { music.stop() }
+            .contextMenu {
+                Button { music.toggle() } label: {
+                    Label(music.playing ? "Pause" : "Play", systemImage: music.playing ? "pause" : "play")
+                }
+                Button { music.stop() } label: { Label("Stop", systemImage: "stop") }
+            }
+            .sheet(isPresented: $open) {
+                NowPlaying(music: music)
+                    .presentationDragIndicator(.hidden)
+            }
+        }
+    }
+}
+
 private struct PlayerBar: ViewModifier {
+    let section: PlayerSection?
     let overToolbar: Bool
 
     @State private var open = false
     @State private var choosing = false
+
+    private let music = Music.shared
 
     private var docked: Bool {
         #if os(iOS)
@@ -173,21 +218,30 @@ private struct PlayerBar: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                MiniPlayer(music: Music.shared, docked: docked) { open = true } choose: { choosing = true }
+            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+                if music.full(in: section) {
+                    MiniPlayer(music: music, docked: docked) { open = true } choose: { choosing = true }
+                } else if !overToolbar {
+                    PlayerKey(music: music, size: 48, corner: 12)
+                        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                        .padding(.trailing, 20)
+                        .padding(.bottom, 8)
+                }
             }
             #if os(iOS)
-            .sheet(isPresented: $choosing) { SpeakersView(music: Music.shared) }
+            .sheet(isPresented: $choosing) { SpeakersView(music: music) }
             #endif
             .sheet(isPresented: $open) {
-                NowPlaying(music: Music.shared)
+                NowPlaying(music: music)
                     .presentationDragIndicator(.hidden)
             }
     }
 }
 
 extension View {
-    func playerBar(overToolbar: Bool = false) -> some View { modifier(PlayerBar(overToolbar: overToolbar)) }
+    func playerBar(in section: PlayerSection? = nil, overToolbar: Bool = false) -> some View {
+        modifier(PlayerBar(section: section, overToolbar: overToolbar))
+    }
 }
 
 struct Progress: View {

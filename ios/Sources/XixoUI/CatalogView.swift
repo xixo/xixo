@@ -68,13 +68,14 @@ struct CatalogView: View {
             }
             .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts ? 0.4 : 1)
             .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
-            .playerBar(overToolbar: true)
+            .playerBar(in: section, overToolbar: true)
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle("xixo")
             .inlineTitle()
             .searchable(text: $query, isPresented: $searchOpen, prompt: prompt)
             .modifier(HomeBar(
                 front: FrontButton(filtersOn: filtersOn) { showingFront = true },
+                section: section,
                 add: AddMenu(connection: connection, see: see) { landed in
                     await load()
                     if let landed { opened = landed }
@@ -226,6 +227,10 @@ struct CatalogView: View {
 
     private var showsTodos: Bool {
         filters.contains(.todos) && query.isEmpty
+    }
+
+    private var section: PlayerSection? {
+        showsMusic ? .music : showsPodcasts ? .podcasts : nil
     }
 
     private var showsMusic: Bool {

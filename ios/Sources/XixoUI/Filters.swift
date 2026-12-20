@@ -193,7 +193,12 @@ struct FilterForm: View {
 
 struct HomeBar<Front: View, Add: View>: ViewModifier {
     let front: Front
+    let section: PlayerSection?
     let add: Add
+
+    private let music = Music.shared
+
+    private var playing: Bool { music.track != nil && !music.full(in: section) }
 
     func body(content: Content) -> some View {
         #if os(iOS)
@@ -203,17 +208,20 @@ struct HomeBar<Front: View, Add: View>: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .bottomBar) { front }
                     DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                    if playing { ToolbarItem(placement: .bottomBar) { PlayerKey(music: music) } }
                     ToolbarItem(placement: .bottomBar) { add }
                 }
         } else {
             content.toolbar {
                 ToolbarItem(placement: .topBarLeading) { front }
+                if playing { ToolbarItem(placement: .primaryAction) { PlayerKey(music: music) } }
                 ToolbarItem(placement: .primaryAction) { add }
             }
         }
         #else
         content.toolbar {
             ToolbarItem(placement: .navigation) { front }
+            if playing { ToolbarItem(placement: .primaryAction) { PlayerKey(music: music, size: 24, corner: 6) } }
             ToolbarItem(placement: .primaryAction) { add }
         }
         #endif
