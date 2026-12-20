@@ -10,6 +10,7 @@ import { type ReactNode, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import {
+  AnalysisCountsDocument,
   KindCountsDocument,
   PlacesDocument,
   SliceCountsDocument,
@@ -17,7 +18,7 @@ import {
 } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { glyphOf, headingOf, KEPT, SHORTS, TYPE, typeFrom } from '../looks'
-import { useFilterPage } from './FrontDoor'
+import { useFilterPage, useFrontDoor } from './FrontDoor'
 import { Line, PickLine, Section } from './Grouped'
 
 const SLICE_PARAMS = [
@@ -312,6 +313,7 @@ export function Filters({
   const { tokens, clear } = held
   const on = tokens.length
   const { slot, close } = useFilterPage(on, clear)
+  const counts = useCounts(scope)
 
   if (!slot) return null
 
@@ -319,7 +321,7 @@ export function Filters({
     <>
       <div className="filter-groups">
         {views}
-        <Groups {...scope} />
+        <Groups {...scope} held={counts} />
         {tools?.(close)}
       </div>
       <div className="filter-foot">
@@ -333,33 +335,37 @@ export function Filters({
   )
 }
 
-function Groups({ query, types, connectedTo, topLevel }: Scope) {
-  const { params, change, type, slice } = useFilters()
-  const places = useQuery(PlacesDocument)
+function useCounts({ query, types, connectedTo, topLevel }: Scope) {
+  const { type, slice } = useFilters()
+  const skip = useFrontDoor().page === null
   const typeable = topLevel || query !== null
-  const typed = useQuery(TypesDocument, undefined, { skip: !typeable })
-  const untyped = useQuery(
-    KindCountsDocument,
-    {
-      query,
-      types: typeable ? KEPT : null,
-      connectedTo,
-      topLevel,
-      ...slice,
-    },
-    { skip: !type },
-  )
-  const counts = useQuery(SliceCountsDocument, {
-    query,
-    types,
-    connectedTo,
-    topLevel,
-    ...slice,
-  })
+  const scope = { query, types, connectedTo, topLevel, ...slice }
 
+  return {
+    places: useQuery(PlacesDocument, undefined, { skip }),
+    typed: useQuery(TypesDocument, undefined, { skip: skip || !typeable }),
+    untyped: useQuery(
+      KindCountsDocument,
+      { ...scope, types: typeable ? KEPT : null },
+      { skip: skip || !type },
+    ),
+    counts: useQuery(SliceCountsDocument, scope, { skip }),
+    states: useQuery(AnalysisCountsDocument, scope, { skip }),
+  }
+}
+
+type Counts = ReturnType<typeof useCounts>
+
+function Groups({
+  query,
+  topLevel,
+  held: { places, typed, untyped, counts, states },
+}: Scope & { held: Counts }) {
+  const { params, change, type, slice } = useFilters()
+  const typeable = topLevel || query !== null
   const found = counts.data?.sliceCounts
   const where = tally(found?.where)
-  const analysis = tally(found?.analysis)
+  const analysis = tally(states.data?.sliceCounts.analysis)
   const kinds = tally(type ? untyped.data?.sliceCounts.kind : found?.kind)
   const spans = tally(found?.when)
   const held = new Map(
@@ -487,7 +493,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
             { value: '', label: 'Any time' },
             ...Object.entries(SPANS).map(([value, span]) => ({
               value,
-              label: counted(span.label, spans.get(value) ?? 0),
+              label: counted(span.label, spans.get(value)),
             })),
           ]}
           onPick={(next) => change({ added: next || null })}
@@ -515,7 +521,7 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
             { value: '', label: 'Any analysis' },
             ...Object.entries(STATES).map(([value, label]) => ({
               value,
-              label: counted(label, analysis.get(value) ?? 0),
+              label: counted(label, analysis.get(value)),
             })),
           ]}
           onPick={(next) => change({ analysis: next || null })}

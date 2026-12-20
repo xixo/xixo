@@ -37,6 +37,7 @@ function showCatalog(
     }),
     Catalog: () => ({ feeds }),
     Types: () => ({ types: [] }),
+    AnalysisCounts: () => ({ sliceCounts: { analysis: [] } }),
     SliceCounts: () => ({
       sliceCounts: { where: [], analysis: [], kind: [], when: [] },
     }),

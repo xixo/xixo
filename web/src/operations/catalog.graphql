@@ -158,15 +158,42 @@ query SliceCounts(
       key
       count
     }
-    analysis {
-      key
-      count
-    }
     kind {
       key
       count
     }
     when {
+      key
+      count
+    }
+  }
+}
+
+query AnalysisCounts(
+  $query: String
+  $types: [String!]
+  $connectedTo: ID
+  $topLevel: Boolean
+  $machineId: ID
+  $resourceId: ID
+  $analysis: String
+  $kind: String
+  $within: String
+) {
+  sliceCounts(
+    query: $query
+    types: $types
+    connectedTo: $connectedTo
+    topLevel: $topLevel
+    slice: {
+      machineId: $machineId
+      resourceId: $resourceId
+      analysis: $analysis
+      kind: $kind
+      within: $within
+    }
+  ) {
+    analysis {
       key
       count
     }

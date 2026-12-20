@@ -154,7 +154,8 @@ class Feed
 
       def latest
         Analysis.where.not(cause: "ask")
-                .select("DISTINCT ON (analyses.feed_id) analyses.*")
+                .select("DISTINCT ON (analyses.feed_id) analyses.id, analyses.tenant_id, analyses.feed_id, " \
+                        "analyses.status, analyses.error")
                 .reorder(:feed_id, id: :desc)
       end
 

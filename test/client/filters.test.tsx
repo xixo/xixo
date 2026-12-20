@@ -106,6 +106,7 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
       sliceCounts: { kind: [] },
     }),
     SliceCounts: () => ({ sliceCounts: counts }),
+    AnalysisCounts: () => ({ sliceCounts: { analysis: counts.analysis } }),
     KindCounts: () => ({ sliceCounts: { kind: counts.kind } }),
     Places: () => ({
       resources: [
@@ -182,6 +183,24 @@ describe('Filters', () => {
         ),
       ).toBe(true),
     )
+  })
+
+  test('counting starts with the menu, and no choice says 0 before its count is in', async () => {
+    const { asked } = showFiltered()
+    const counted = () =>
+      asked.filter((ask) => /^(Slice|Analysis)Counts$/.test(ask.name)).length
+
+    const menu = await screen.findByRole('button', { name: 'Go to' })
+    expect(counted()).toBe(0)
+    fireEvent.click(menu)
+    await waitFor(() => expect(counted()).toBe(2))
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Filters/ }))
+    const analysis = await screen.findByRole('combobox', { name: 'Analysis' })
+    expect(
+      await within(analysis).findByRole('option', { name: 'Failed (0)' }),
+    ).toBeTruthy()
+    expect(counted()).toBe(2)
   })
 
   test('a kind and a type replace each other', async () => {
