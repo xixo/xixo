@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.40.0](https://github.com/xixo/xixo/compare/server-v0.39.1...server-v0.40.0) (2026-12-20)
+
+
+### Features
+
+* **link:** a Mac opens its Claude or ChatGPT for the person who linked it ([e21c3e7](https://github.com/xixo/xixo/commit/e21c3e74864431022f05a2dc66974f5edf2db53a))
+* **server:** asking opens Claude or ChatGPT on a linked Mac, and keeps each Claude session as a note ([3cfc800](https://github.com/xixo/xixo/commit/3cfc80027aa0f0c39f0f1eae3cb3d1ea29102176))
+* **web:** the Ask page has Local, Claude, and ChatGPT ([3258252](https://github.com/xixo/xixo/commit/32582520823845c6b0602ee73861de1bd572f6cb))
+
+
+### Fixes
+
+* **ios:** List or Grid is in Filters and follows the web, and the menu stays put ([68740dc](https://github.com/xixo/xixo/commit/68740dc78114046c2f7c655ed100cbd2e675c140))
+* **server:** removing a machine says when a folder is still busy, and archived resources stay out of use ([1710357](https://github.com/xixo/xixo/commit/17103577af2f02640256054b61a48d3fdc340eaa))
+* **web:** music outside its section is a button on the bar, and a note has a title ([f213bf0](https://github.com/xixo/xixo/commit/f213bf07996b34c7f23d6b87ef603f5d9b73e802))
+
+
+### Documentation
+
+* asking with Claude or ChatGPT, and dev mode ([d59c072](https://github.com/xixo/xixo/commit/d59c072fdb1f7d3704038cc7a5f0b6bb718c7818))
+
 ## [0.39.1](https://github.com/xixo/xixo/compare/server-v0.39.0...server-v0.39.1) (2026-12-20)
 
 
