@@ -429,10 +429,7 @@ export function AddPanel() {
       Icon: IconSparkles,
       act: () => {
         close()
-        window.setTimeout(
-          () => document.querySelector<HTMLElement>('.hunt input')?.focus(),
-          50,
-        )
+        navigate('/ask')
       },
     },
     {

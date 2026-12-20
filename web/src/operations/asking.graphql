@@ -1,0 +1,22 @@
+query AskMachines {
+  administrator
+  askMachines {
+    id
+    key
+    name
+    programs
+    on
+    connected
+    turnOn
+    devFolders
+    turnOnDev
+  }
+}
+
+mutation OpenAsk($machineId: ID!, $program: String!, $folder: String) {
+  openAsk(
+    input: { machineId: $machineId, program: $program, folder: $folder }
+  ) {
+    ticket
+  }
+}

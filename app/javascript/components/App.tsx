@@ -7,6 +7,7 @@ import { useSession } from '../hooks/useSession'
 import { useTitle } from '../hooks/useTitle'
 import { toned, toneOf } from '../looks'
 import { AddPanel, AddProvider, useAdd } from './Add'
+import { Ask, AskWith } from './Ask'
 import { Audit } from './Audit'
 import { Catalog } from './Catalog'
 import { Connection } from './Connection'
@@ -177,6 +178,7 @@ function Shell({
             <Routes>
               <Route path="/" element={<Catalog />} />
               <Route path="/items/:id" element={<ItemDetail />} />
+              <Route path="/ask" element={<Ask />} />
               <Route path="/todos" element={<Todos />} />
               <Route path="/music" element={<Music />} />
               <Route path="/music/:key" element={<AlbumPage />} />
@@ -237,7 +239,7 @@ export function Dock({ account, who }: { account: Account; who: string }) {
       {(inside || opened || failure) && <PlayerBar />}
       <header className="bar">
         <Front account={account} who={who} />
-        <Hunt />
+        {pathname === '/ask' ? <AskWith /> : <Hunt />}
         {track && !inside && (
           <button
             type="button"

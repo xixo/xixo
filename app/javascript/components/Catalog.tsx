@@ -7,8 +7,9 @@ import {
   IconLink,
   IconSearch,
   IconSparkles,
+  IconTerminal2,
 } from '@tabler/icons-react'
-import { useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   AnalysisProgressedDocument,
@@ -27,6 +28,7 @@ import { useCursor, usePages } from '../hooks/usePages'
 import { useTitle } from '../hooks/useTitle'
 import { KEPT, pluralOf, TYPE, typeFrom } from '../looks'
 import { useAdd } from './Add'
+import { PROGRAMS, useAskMachines } from './Ask'
 import { Export } from './Export'
 import { Failed } from './Failed'
 import { FeedForm } from './FeedForm'
@@ -274,6 +276,7 @@ function Listing({
       {searching && !feed && (
         <div className="panel">
           <AskAbout term={term} />
+          <AskHosted term={term} />
         </div>
       )}
 
@@ -515,6 +518,43 @@ function Doing({
   )
 }
 
+function backToSearch(event: KeyboardEvent) {
+  if (event.key !== 'ArrowUp' && event.key !== 'Escape') return
+
+  event.preventDefault()
+  document.querySelector<HTMLInputElement>('.hunt input')?.focus()
+}
+
+function AskHosted({ term }: { term: string }) {
+  const navigate = useNavigate()
+  const { offered } = useAskMachines()
+
+  return offered.map((program) => (
+    <button
+      key={program}
+      type="button"
+      className="entry entry-ask"
+      onKeyDown={backToSearch}
+      onClick={() =>
+        navigate(`/ask?with=${program}`, { state: { question: term } })
+      }
+    >
+      <span className="entry-ask-mark">
+        <IconTerminal2 size={20} />
+      </span>
+      <div style={{ minWidth: 0 }}>
+        <div className="entry-title">
+          Ask {PROGRAMS[program].name} about {term}
+        </div>
+        <div className="entry-summary">
+          Opens {PROGRAMS[program].name} with this question. It goes to{' '}
+          {PROGRAMS[program].maker}.
+        </div>
+      </div>
+    </button>
+  ))
+}
+
 function AskAbout({ term }: { term: string }) {
   const navigate = useNavigate()
   const ask = useAloud(AskCatalogDocument, 'That could not be asked.')
@@ -525,12 +565,7 @@ function AskAbout({ term }: { term: string }) {
       className="entry entry-ask"
       data-ask-row
       disabled={ask.loading}
-      onKeyDown={(event) => {
-        if (event.key !== 'ArrowUp' && event.key !== 'Escape') return
-
-        event.preventDefault()
-        document.querySelector<HTMLInputElement>('.hunt input')?.focus()
-      }}
+      onKeyDown={backToSearch}
       onClick={async () => {
         const answered = await ask.execute({ question: term })
         const held = answered?.askCatalog

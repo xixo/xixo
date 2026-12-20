@@ -12,6 +12,7 @@ import {
   IconMusic,
   IconPhoto,
   IconSettings,
+  IconSparkles,
 } from '@tabler/icons-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
@@ -33,6 +34,7 @@ function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
 }
 
 const rows = [
+  { to: '/ask', name: 'Ask', Icon: IconSparkles },
   { to: '/settings/resources', name: 'Resources', Icon: IconDatabase },
   { to: '/settings/preferences', name: 'Settings', Icon: IconSettings },
 ]

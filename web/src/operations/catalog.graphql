@@ -377,6 +377,12 @@ query Asked($id: ID!) {
   feed(id: $id) {
     id
     title
+    askSession {
+      id
+      program
+      machineId
+      folder
+    }
     connected {
       ...Row
     }

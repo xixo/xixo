@@ -335,7 +335,7 @@ describe('the logo menu', () => {
     expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
 
-    expect(screen.getAllByRole('link')).toHaveLength(8)
+    expect(screen.getAllByRole('link')).toHaveLength(9)
     expect(
       screen.getByRole('link', { name: 'Ana, account' }).getAttribute('href'),
     ).toBe('/settings/account')

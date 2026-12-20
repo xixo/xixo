@@ -1,11 +1,18 @@
 import { Button, Group, Stack, Text } from '@mantine/core'
-import { IconArrowRight, IconSparkles, IconTag } from '@tabler/icons-react'
+import {
+  IconArrowRight,
+  IconSparkles,
+  IconTag,
+  IconTerminal2,
+} from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AskCatalogDocument, AskedDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { TYPE } from '../looks'
 import { RUN_OPEN } from '../runs'
 import { AnswerText } from './Answer'
+import { PROGRAMS } from './Ask'
 import { Progress } from './FeedHead'
 import { type Row, Rows } from './Rows'
 import { useAloud } from './Say'
@@ -69,6 +76,8 @@ export function Conversation({
 }) {
   const [question, setQuestion] = useState('')
   const { data, refetch } = useQuery(AskedDocument, { id: feedId })
+  const navigate = useNavigate()
+  const session = data?.feed?.askSession
   const ask = useAloud(AskCatalogDocument, 'That could not be asked.')
 
   const turns = [...(data?.feed?.analyses ?? [])]
@@ -107,37 +116,56 @@ export function Conversation({
     <section className="ask">
       <div className="label">The conversation</div>
 
-      <form
-        className="ask-bar"
-        onSubmit={(event) => {
-          event.preventDefault()
-          submit()
-        }}
-      >
-        <IconSparkles size={17} color="var(--accent)" />
-        <input
-          value={question}
-          onChange={(event) => setQuestion(event.currentTarget.value)}
-          placeholder={
-            answering
-              ? 'Answering — ask the next thing once it lands'
-              : 'Ask a follow-up'
-          }
-          aria-label="Ask a follow-up in this conversation"
-          maxLength={500}
-          disabled={answering}
-        />
+      {session ? (
         <Button
-          type="submit"
           color="brand"
-          size="compact-md"
-          loading={ask.loading}
-          disabled={!question.trim() || answering}
-          rightSection={<IconArrowRight size={15} />}
+          style={{ justifySelf: 'start' }}
+          leftSection={<IconTerminal2 size={17} />}
+          onClick={() =>
+            navigate(`/ask?with=${session.program}`, {
+              state: {
+                session: session.id,
+                machineId: session.machineId,
+                folder: session.folder,
+              },
+            })
+          }
         >
-          Ask
+          Continue in {PROGRAMS[session.program]?.name ?? session.program}
         </Button>
-      </form>
+      ) : (
+        <form
+          className="ask-bar"
+          onSubmit={(event) => {
+            event.preventDefault()
+            submit()
+          }}
+        >
+          <IconSparkles size={17} color="var(--accent)" />
+          <input
+            value={question}
+            onChange={(event) => setQuestion(event.currentTarget.value)}
+            placeholder={
+              answering
+                ? 'Answering — ask the next thing once it lands'
+                : 'Ask a follow-up'
+            }
+            aria-label="Ask a follow-up in this conversation"
+            maxLength={500}
+            disabled={answering}
+          />
+          <Button
+            type="submit"
+            color="brand"
+            size="compact-md"
+            loading={ask.loading}
+            disabled={!question.trim() || answering}
+            rightSection={<IconArrowRight size={15} />}
+          >
+            Ask
+          </Button>
+        </form>
+      )}
 
       {turns.map((pass) => (
         <div key={pass.id} className="ask-answer">
