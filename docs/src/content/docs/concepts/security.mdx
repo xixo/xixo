@@ -69,6 +69,39 @@ masks cover it. See
 accept a masks access token in `Authorization: Bearer`, or the browser's session. One token works on
 every path, and its scopes decide what it reaches.
 
+Except for git requests, they also accept a token tied to a key, sent as `Authorization: DPoP` with
+a proof in the `DPoP` header. Each proof works once, and xixo refuses the token without one. The
+phone app ties its tokens to a key that stays on the phone, so a copied token does not work anywhere
+else.
+
+### Passes
+
+A pass opens one method and one path until the token it came from expires. The phone app uses one
+where it cannot send a proof with each request, such as when it plays audio or uploads in the
+background.
+
+```sh
+curl https://xixo.example.com/passes \
+  -H "Authorization: Bearer $TOKEN" \
+  -d method=GET -d path=/feeds/41/content
+```
+
+```json
+{ "authorization": "Pass eyJf...", "expires_at": "2026-12-20T17:15:00Z" }
+```
+
+Send the `authorization` value as the `Authorization` header.
+
+| A pass for | Needs |
+| --- | --- |
+| `GET /references/:id/content` | `xixo:catalog:read` |
+| `GET /feeds/:id/content` | `xixo:catalog:read` |
+| `GET /episodes/:id/audio` | `xixo:catalog:read` |
+| `POST /uploads` | `xixo:catalog:write` |
+| `POST /share` | `xixo:catalog:write` |
+
+xixo refuses a pass for any other path, and a pass cannot make another pass.
+
 With several catalogs, each has its own masks tenant, issuer, and audience. See
 [multiple tenants](/advanced/tenants/#signing-in).
 

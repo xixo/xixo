@@ -11,6 +11,7 @@ Rails.application.routes.draw do
 
   post "/graphql", to: "graphql#execute"
 
+  post "/passes", to: "passes#create"
   post "/uploads", to: "uploads#create"
   post "/share", to: "shares#create"
 

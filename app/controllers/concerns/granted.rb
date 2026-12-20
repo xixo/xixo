@@ -18,7 +18,7 @@ module Granted
     end
 
     def grant
-      @grant ||= Grant.new(tenant: current_tenant, claims: masks_claims_from(credentials)).tap do |held|
+      @grant ||= Grant.new(tenant: current_tenant, claims: presented_claims).tap do |held|
         if held.administers?
           current_tenant.administered!
           Resource::Machine.adopted_by!(held)
@@ -46,7 +46,7 @@ module Granted
     end
 
     def caller_key
-      presented = request.authorization.to_s[/\ABearer (\S+)\z/, 1]
+      presented = request.authorization.to_s[/\A(?:Bearer|DPoP) (\S+)\z/i, 1]
       held = presented ? "token:#{Digest::SHA256.hexdigest(presented)}" : "ip:#{request.remote_ip}"
 
       [ current_tenant.id, held ].join(":")
@@ -75,8 +75,20 @@ module Granted
       )
     end
 
+    def presented_claims
+      pass = Pass.presented(request)
+
+      pass ? Pass.claims(pass, tenant: current_tenant, request: request) : masks_claims_from(credentials)
+    end
+
     def masks_claims_from(authorization)
-      masks_resource.authenticate(authorization)
+      masks_resource.authenticate(authorization, **masks_proof).tap do |claims|
+        raise Masks::Client::InvalidToken.new("a machine's token does not open this") if Resource::Machine::Caller.machine?(claims)
+      end
+    end
+
+    def masks_proof
+      super.merge(url: "#{Tenant.origin(request)}#{request.path}")
     end
 
     def credentials
