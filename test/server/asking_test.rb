@@ -518,6 +518,118 @@ class AskingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a prompt longer than the model's context fails at once with what to change" do
+    @server.fail_midstream("The number of tokens to keep from the initial prompt is greater than the context length. " \
+                           "Try to load the model with a larger context length, or provide a shorter input")
+
+    asked = ask("How much is the Acme invoice?")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      analysis = Analysis.find(asked.dig("analysis", "id"))
+
+      assert_equal "failed", analysis.status
+      assert_match(/longer than the context qwen3:8b is loaded with.*a longer context, of 16384 tokens or more/, analysis.error)
+      assert_match(/The server said: The number of tokens to keep/, analysis.error)
+    end
+    assert_equal 1, @server.prompts.size
+  end
+
+  test "asking for a web search with none attached says so once the catalog does not have it" do
+    @server.answer_json(answer: "The catalog does not have it.", world: true)
+
+    asked = ask("search the web for useful christmas presents in canada")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      analysis = Analysis.find(asked.dig("analysis", "id"))
+
+      assert_equal "failed", analysis.status
+      assert_equal Reach::NO_ENGINE, analysis.error
+    end
+    assert_equal 1, @server.prompts.size
+  end
+
+  test "a question that opens like a web search is answered from the catalog when the catalog has it" do
+    @server.answer_json(answer: "It is $4,200 [feed #{@invoice.id}].", world: false)
+
+    asked = ask("Check the internet bill from Acme")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_match(/4,200/, Analysis.find(asked.dig("analysis", "id")).step_result("text"))
+    end
+  end
+
+  test "a todo change that opens like a web search changes the list" do
+    @server.answer_tool_call("todos", do: "add", list: "Bills", text: "Internet bill")
+    @server.answer("I checked it off.")
+
+    asked = ask("Check the internet bill off my to-do list")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      analysis = Analysis.find(asked.dig("analysis", "id"))
+
+      assert_equal "I checked it off.", analysis.step_result("text")
+      assert_equal [ "Internet bill" ], Todo.pluck(:text)
+    end
+  end
+
+  test "with no search engine, a web search is answered by another place on the web" do
+    weather!
+    stub_request(:get, %r{\Ahttps://api\.open-meteo\.com/v1/forecast}).to_return(
+      status: 200, headers: { "Content-Type" => "application/json" },
+      body: { current: { time: "2026-10-01T09:00", temperature_2m: 18.0, weather_code: 0 }, daily: { time: [] } }.to_json
+    )
+    @server.answer_json(answer: "The catalog does not have it.", world: true)
+    @server.answer_tool_call("resource", do: "forecast", key: "weather", input: { latitude: 43.7, longitude: -79.4 })
+    @server.answer("It is 18°C in Toronto.")
+
+    asked = ask("Look up the weather in Toronto on the web")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal "It is 18°C in Toronto.", Analysis.find(asked.dig("analysis", "id")).step_result("text")
+    end
+  end
+
+  test "with no search engine, a web search that no other place on the web answered is refused" do
+    weather!
+    @server.answer_json(answer: "The catalog does not have it.", world: true)
+    @server.answer("A wool blanket.")
+
+    asked = ask("search the web for useful christmas presents in canada")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal Reach::NO_ENGINE, Analysis.find(asked.dig("analysis", "id")).error
+    end
+  end
+
+  test "asking for a web search with one attached goes ahead" do
+    Tenant.switch(@tenant) do
+      Resource::Search.create!(key: "exa", details: { "provider" => "exa" }, credentials: { "api_key" => "k" })
+    end
+    @server.answer_json(answer: "The catalog does not have it.", world: true)
+    @server.answer("A wool blanket.")
+
+    asked = ask("search the web for useful christmas presents in canada")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal "A wool blanket.", Analysis.find(asked.dig("analysis", "id")).step_result("text")
+    end
+  end
+
+  test "only a question that asks for a web search is taken as one" do
+    [ "Search the web for gifts", "can you please search the internet for gifts", "Search online for gifts",
+      "look up gift ideas on the web" ].each { |asked| assert Reach.web_search_meant?(asked), asked }
+
+    [ "which notes mention searching the web?", "search the web page I saved", "search my receipts from online orders",
+      "look up my web hosting bill", "what is on the web server?" ].each { |asked| assert_not Reach.web_search_meant?(asked), asked }
+  end
+
   test "an empty question is refused" do
     body = post_ask("   ")
 
@@ -525,6 +637,10 @@ class AskingTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+    def weather!
+      Tenant.switch(@tenant) { Resource::Weather.create!(key: "weather", name: "Weather") }
+    end
 
     def answers(said)
       @server.answer_json(answer: said, world: false)

@@ -234,12 +234,16 @@ class AnalyzeFeedJob < ApplicationJob
     def looked_up(feed, asking)
       grant = (analysis || feed).grant(scopes: Feed::WORLD_SCOPES)
       reach = Reach.new(grant)
+      unsearchable = reach.engines.empty? && Reach.web_search_meant?(asking.question)
+      raise Agent::Refused, Reach::NO_ENGINE if unsearchable && !reach.web?
       return nil unless reach.web?
 
       asked_by = Current.grant
       Current.grant = grant
       led = Agent.new(grant: grant, analysis: analysis, halted: -> { analysis.halted? }, label: "world")
                  .call(format(WORLD, reach: reach.told, question: asking.question))
+      raise Agent::Refused, Reach::NO_ENGINE if unsearchable && led.calls.none? { |call| reach.answered_by?(call) }
+
       Answering::Answer.new(said: led.said.to_s, reason: led.reason, drew_on: [], unsupported: [])
     ensure
       Current.grant = asked_by if asked_by

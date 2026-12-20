@@ -64,4 +64,6 @@ item. Watch the analysis with `analysisProgressed`. When it is done, `said` hold
 | `no inference resource serves the agent role` | On **Resources**, open the model backend's **⋯** menu, choose **Change**, and fill in **Agent model**. |
 | `... is still being answered` | Wait for the answer, then try again. |
 | The answer uses nothing from the web. | Attach **Web search**, **Fetch a page**, **Weather**, or **Places**. Without one, only the catalog is asked. |
+| The question fails with "No web search is attached". | The question asks for a web search. Attach **Web search** with a key from Exa, Brave, or Tavily. |
+| The question fails with "the prompt is longer than the context". | Load the model with a longer context, of 16,384 tokens or more, or choose a model with a longer one. Then ask again. The end of the error has the numbers the model server gave. |
 | An error about `XIXO_INFERENCE_ORIGINS` | The backend's origin is not allowed. See [attach a resource](/guides/attach-a-resource/#if-it-doesnt-work). |

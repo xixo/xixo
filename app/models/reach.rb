@@ -1,5 +1,18 @@
 class Reach
   PLACED = %w[find reverse nearby].freeze
+  WEB_SEARCH = /
+    \A\W*(?:(?:please|can|could|would|will|you)\W+)*
+    (?:
+      (?:search|browse|check)\s+(?:on\s+)?(?:the\s+)?(?:web|internet)\b(?!\s*(?:page|site))
+      | search\s+online\b
+      | (?:search|look\s+up)\b.{1,200}\bon\s+the\s+(?:web|internet)\b
+    )
+  /imx
+  NO_ENGINE = "No web search is attached, so xixo cannot search the web. Attach Web search under Resources, " \
+              "with a key from Exa, Brave, or Tavily.".freeze
+
+  def self.web_search_meant?(question) = WEB_SEARCH.match?(question.to_s)
+
   def initialize(grant)
     @grant = grant
   end
@@ -56,6 +69,8 @@ class Reach
   def fetched?(call) = called?(call, "get", fetchers)
   def kept?(call) = called?(call, "snapshot", keepers)
   def looked_up?(call) = called?(call, "forecast", forecasters) || PLACED.any? { |verb| called?(call, verb, mappers) }
+
+  def answered_by?(call) = searched?(call) || fetched?(call) || looked_up?(call)
 
   def read?(call)
     fetched?(call) || kept?(call)

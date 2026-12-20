@@ -34,7 +34,8 @@ class Answering
     one month, work it out over those rows. %<compute>sWhen the parts bear on only part of the
     question, say what they do show and what they do not, and cite them. When nothing in them bears on
     it, say plainly that the catalog does not have it, and set "world" to true when the
-    question is about the world as it is now, such as the weather, a price, or the news. When the parts
+    question is about the world as it is now, such as the weather, a price, or the news, or asks for
+    a search of the web. When the parts
     do not answer it, set "wanted" to what would have: a file, a resource, or a way of looking it up.
     Set "todo" to true, and leave "answer" empty, when the question asks to see, add to, change, or
     check off what is on their todo lists, such as "add milk to my shopping list" or "what do I still
