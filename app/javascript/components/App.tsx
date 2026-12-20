@@ -241,7 +241,7 @@ function AddKey() {
       position="top-end"
       offset={14}
       radius={18}
-      width="min(420px, calc(100vw - 24px))"
+      classNames={{ dropdown: 'dock-panel' }}
       trapFocus
       returnFocus
     >

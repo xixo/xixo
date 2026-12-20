@@ -113,7 +113,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
       position="top-start"
       offset={14}
       radius={18}
-      width={`min(420px, calc(100vw - 24px))`}
+      classNames={{ dropdown: 'dock-panel' }}
       trapFocus
       returnFocus
     >

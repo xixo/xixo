@@ -5064,10 +5064,15 @@ a.entry:hover + .entry::before {
 .mantine-Popover-dropdown,
 .mantine-Combobox-dropdown {
   border: 0;
-  background: color-mix(in srgb, var(--glass) 70%, light-dark(#fff, #232327));
+  background: light-dark(#fff, #232327);
   box-shadow: var(--float);
-  backdrop-filter: saturate(160%) blur(28px);
-  -webkit-backdrop-filter: saturate(160%) blur(28px);
+}
+
+.mantine-Popover-dropdown.dock-panel {
+  right: 0;
+  left: 0 !important;
+  width: min(760px, calc(100% - 2 * var(--s3))) !important;
+  margin-inline: auto;
 }
 
 @media (max-width: 820px) {
