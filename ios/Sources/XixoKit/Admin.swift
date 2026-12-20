@@ -57,6 +57,19 @@ public struct Resource: Decodable, Identifiable, Hashable, Sendable {
     public var infers: Bool { capabilities.contains("inference") }
     public var sharedFolder: Bool { type == "filesystem" && (movable || copyable) }
 
+    public func removable(among machines: [Resource]) -> Bool {
+        if isMachine { return key != ResourceGroup.local }
+        guard !archived, type == "filesystem", case .text(let folder)? = settings["folder"] else { return true }
+        return !machines.contains { $0.id == machineId && $0.machine?.folders.contains(folder) == true }
+    }
+
+    public var removalNote: String {
+        if isMachine { return "xixo link on it stops, and the folders it shares leave xixo. Nothing on the machine is deleted." }
+        if type == "repository" { return "The repository and its files are deleted. Clone it first to keep a copy. This cannot be undone." }
+        if type == "database" { return "Its files live in xixo and are deleted with it. This cannot be undone." }
+        return "Items found only here leave xixo. The files themselves are not touched."
+    }
+
     public var shown: String {
         name?.isEmpty == false ? name! : key
     }

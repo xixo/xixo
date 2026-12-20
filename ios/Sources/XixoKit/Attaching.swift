@@ -85,6 +85,8 @@ public struct ResourceKind: Decodable, Identifiable, Hashable, Sendable {
 
     public var asksForKey: Bool { keyed ?? ["s3", "repository"].contains(type) }
 
+    public var onlyOnce: Bool { fields.isEmpty && !asksForKey }
+
     public func freeKey(besides taken: [String]) -> String? {
         guard keyed == nil else { return nil }
         guard taken.contains(type) else { return type }
@@ -297,7 +299,7 @@ extension Operations {
     }
 
     public static let deleteResource = Operation<ResourceVariables, DeleteResult>(name: "DeleteResource", document: """
-    mutation DeleteResource($id: ID!) { deleteResource(input: { id: $id }) { deleted places } }
+    mutation DeleteResource($id: ID!) { deleteResource(input: { id: $id, archive: true }) { deleted places } }
     """)
 
     public struct IntervalVariables: Encodable, Sendable {

@@ -25,6 +25,17 @@ import Testing
         #expect(kind.missing(typed).map(\.name) == ["password"])
     }
 
+    @Test func aKindWithoutSettingsIsAddedOnceUnlessItAsksForAName() throws {
+        func kind(_ type: String, keyed: Bool) throws -> ResourceKind {
+            let said = "{\"type\":\"\(type)\",\"label\":\"A\",\"blurb\":\"B.\",\"names\":\"C\",\"delegated\":false,\"routable\":true,\"keyed\":\(keyed),\"fields\":[]}"
+            return try GraphQLJSON.decoder.decode(ResourceKind.self, from: Data(said.utf8))
+        }
+
+        #expect(try kind("curl", keyed: false).onlyOnce)
+        #expect(try !kind("repository", keyed: true).onlyOnce)
+        #expect(try !read().onlyOnce)
+    }
+
     @Test func aFieldIsAskedAndSentOnlyWhileItsConditionHolds() throws {
         let kind = try read()
         var typed = kind.seeded()

@@ -60,7 +60,7 @@ struct AttachView: View {
                     Section(section.name) {
                         ForEach(section.kinds) { kind in
                             let count = added(kind)
-                            if count > 0 && kind.fields.isEmpty {
+                            if count > 0 && kind.onlyOnce {
                                 row(kind.label, about: kind.gist, symbol: ResourceRow.symbol(forType: kind.type), added: count)
                             } else {
                                 NavigationLink {

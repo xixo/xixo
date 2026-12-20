@@ -16,6 +16,8 @@ struct ResourcesView: View {
     @State private var builtIns: [BuiltIn] = []
     @State private var maySwitch = false
     @State private var switching: String?
+    @State private var removing: Resource?
+    @State private var refusal: String?
 
     private var groups: [ResourceGroup] {
         ResourceGroup.grouped(resources.filter { showingArchived || !$0.archived }, builtIn: builtIns)
@@ -99,6 +101,17 @@ struct ResourcesView: View {
             AttachView(connection: connection, administrator: administrator == true, machines: linked,
                        held: resources.filter { !$0.archived }, linkUp: linkUp) { await load() }
         }
+        .confirmationDialog("Remove \(removing?.shown ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { resource in
+            Button("Remove", role: .destructive) { Task { await remove(resource) } }
+        } message: { resource in
+            Text(resource.removalNote)
+        }
+        .alert("It was not removed", isPresented: Binding(get: { refusal != nil }, set: { if !$0 { refusal = nil } })) {
+            Button("OK") { refusal = nil }
+        } message: {
+            Text(refusal ?? "")
+        }
         .refreshable { await load() }
         .task { await load() }
     }
@@ -111,6 +124,20 @@ struct ResourcesView: View {
         } label: {
             ResourceRow(resource: resource, title: title, symbol: symbol)
         }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if resource.manageable && resource.removable(among: linked) {
+                Button("Remove", role: .destructive) { removing = resource }.tint(.red)
+            }
+        }
+    }
+
+    private func remove(_ resource: Resource) async {
+        do {
+            _ = try await connection.run(Operations.deleteResource, .init(id: resource.id))
+            await load()
+        } catch {
+            refusal = store.failed(error)
+        }
     }
 
     private func detail(_ resource: Resource) -> some View {
@@ -118,6 +145,10 @@ struct ResourcesView: View {
             replace(changed)
         } deleted: {
             resources.removeAll { $0.id == resource.id }
+            Task { await load() }
+        } reload: {
+            await load()
+            return resources.first { $0.id == resource.id }
         }
     }
 
@@ -302,15 +333,16 @@ struct ResourceDetail: View {
     let machines: [Resource]
     let changed: (Resource) -> Void
     let deleted: () -> Void
+    let reload: () async -> Resource?
 
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var changing = false
-    @State private var confirmingDelete = false
+    @State private var confirmingRemoval = false
+    @State private var removalFailure: String?
     @State private var working: String?
     @State private var failure: String?
-    @State private var confirmingArchive = false
 
     var body: some View {
         Form {
@@ -440,32 +472,17 @@ struct ResourceDetail: View {
                     }
                 }
 
-                if resource.manageable {
+                if resource.manageable { removal }
+            }
+
+            if !resource.manageable {
+                if administrator {
                     Section {
-                        if resource.archived {
-                            action("Bring it back", key: "archive") {
-                                try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: false)).resource
-                            }
-                            Button("Delete", role: .destructive) { confirmingDelete = true }
-                                .confirmationDialog("Delete \(resource.shown)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                                    Button("Delete", role: .destructive) { Task { await delete() } }
-                                } message: {
-                                    Text("This cannot be undone.")
-                                }
-                                .disabled(working != nil)
-                        } else {
-                            Button("Archive", role: .destructive) { confirmingArchive = true }
-                                .confirmationDialog("Archive \(resource.shown)?", isPresented: $confirmingArchive, titleVisibility: .visible) {
-                                    Button("Archive", role: .destructive) {
-                                        Task { await run("archive") { try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: true)).resource } }
-                                    }
-                                }
-                                .disabled(working != nil)
-                        }
-                    } footer: {
-                        Text(resource.archived
-                            ? "Deleting removes it from xixo, with the items found only there. The files themselves are not touched."
-                            : "Archiving hides it and stops syncing. What xixo already read from it stays in xixo until you delete it.")
+                        Text("Only its owner, or someone who operates its machine, can change or remove it.").foregroundStyle(.secondary)
+                    }
+                } else {
+                    AdministratorSection(about: "Administrators can change and remove the places everyone shares.") {
+                        if let held = await reload() { resource = held }
                     }
                 }
             }
@@ -476,6 +493,36 @@ struct ResourceDetail: View {
             ChangeView(connection: connection, resource: resource, administrator: administrator, machines: machines) { held in
                 resource = held
                 changed(held)
+            }
+        }
+    }
+
+    private var removal: some View {
+        Section {
+            if resource.archived {
+                action("Bring it back", key: "archive") {
+                    try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: false)).resource
+                }
+            } else {
+                action("Archive", key: "archive") {
+                    try await connection.run(Operations.archiveResource, .init(id: resource.id, archived: true)).resource
+                }
+            }
+            if resource.removable(among: machines) {
+                Button("Remove", role: .destructive) { confirmingRemoval = true }
+                    .disabled(working != nil)
+                    .confirmationDialog("Remove \(resource.shown)?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
+                        Button("Remove", role: .destructive) { Task { await remove() } }
+                    } message: {
+                        Text(resource.removalNote)
+                    }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if let removalFailure { Text(removalFailure).foregroundStyle(.red) }
+                Text(resource.removable(among: machines)
+                    ? "Archiving stops syncing and keeps what xixo found. Removing deletes it from xixo."
+                    : "Archiving stops syncing and keeps what xixo found. To remove it, stop sharing it on its machine first.")
             }
         }
     }
@@ -523,9 +570,9 @@ struct ResourceDetail: View {
         })
     }
 
-    private func delete() async {
-        working = "delete"
-        failure = nil
+    private func remove() async {
+        working = "remove"
+        removalFailure = nil
         defer { working = nil }
 
         do {
@@ -533,7 +580,7 @@ struct ResourceDetail: View {
             deleted()
             dismiss()
         } catch {
-            failure = store.failed(error)
+            removalFailure = store.failed(error)
         }
     }
 
