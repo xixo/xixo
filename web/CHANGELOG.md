@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/xixo/xixo/compare/client-v0.25.0...client-v0.26.0) (2026-12-20)
+
+
+### Features
+
+* an email in the list and in cards shows who sent it, its subject, and when ([e0fb552](https://github.com/xixo/xixo/commit/e0fb5521af8c72b3e9184493c0a30530dd78a626)), refs [#125](https://github.com/xixo/xixo/issues/125)
+
 ## [0.25.0](https://github.com/xixo/xixo/compare/client-v0.24.0...client-v0.25.0) (2026-12-20)
 
 

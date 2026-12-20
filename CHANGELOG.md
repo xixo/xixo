@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.43.0](https://github.com/xixo/xixo/compare/server-v0.42.0...server-v0.43.0) (2026-12-20)
+
+
+### Features
+
+* an email in the list and in cards shows who sent it, its subject, and when ([e0fb552](https://github.com/xixo/xixo/commit/e0fb5521af8c72b3e9184493c0a30530dd78a626)), refs [#125](https://github.com/xixo/xixo/issues/125)
+* email is grouped by the day it was sent, and a card shows its sender and subject before it is read ([bd03213](https://github.com/xixo/xixo/commit/bd0321389d250870af68e5fae1b609f685fe55ec))
+
+
+### Fixes
+
+* email thread counts use an index, and an email keeps its sent date when its headers give none ([dc61fb5](https://github.com/xixo/xixo/commit/dc61fb5a7bff853abe971fcb5b565fe94af37ecb))
+
 ## [0.42.0](https://github.com/xixo/xixo/compare/server-v0.41.0...server-v0.42.0) (2026-12-20)
 
 
