@@ -338,7 +338,7 @@ class FilesystemTest < ActiveSupport::TestCase
   private
 
     def attached
-      Resource::Filesystem.create!(key: "media-#{SecureRandom.hex(2)}", details: { "folder" => "/srv/media" }, via: @machine)
+      Resource::Filesystem.create!(key: "media-#{SecureRandom.hex(8)}", details: { "folder" => "/srv/media" }, via: @machine)
     end
 
     def entry(path)
