@@ -36,8 +36,7 @@ export interface Added {
 }
 
 export type Outcome =
-  | { ok: true; added: Added }
-  | { ok: false; refused: string }
+  { ok: true; added: Added } | { ok: false; refused: string }
 
 interface Note {
   title: string

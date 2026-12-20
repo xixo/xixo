@@ -1,12 +1,7 @@
 import { type Consumer, createConsumer } from '@rails/actioncable'
 
 export type LineState =
-  | 'opening'
-  | 'open'
-  | 'away'
-  | 'moved'
-  | 'ended'
-  | 'refused'
+  'opening' | 'open' | 'away' | 'moved' | 'ended' | 'refused'
 
 export interface Size {
   cols: number
