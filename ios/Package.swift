@@ -14,6 +14,6 @@ let package = Package(
     targets: [
         .target(name: "XixoKit", dependencies: [.product(name: "Masks", package: "masks")]),
         .target(name: "XixoUI", dependencies: ["XixoKit"]),
-        .testTarget(name: "XixoKitTests", dependencies: ["XixoKit"]),
+        .testTarget(name: "XixoKitTests", dependencies: ["XixoKit", "XixoUI"]),
     ]
 )

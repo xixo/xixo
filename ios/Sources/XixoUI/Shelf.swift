@@ -33,7 +33,8 @@ final class Shelf {
     private var index: Index
     private var tidying = false
 
-    private static var folder: URL { URL.applicationSupportDirectory.appending(path: "Episodes", directoryHint: .isDirectory) }
+    static var home = URL.applicationSupportDirectory
+    private static var folder: URL { home.appending(path: "Episodes", directoryHint: .isDirectory) }
     private static var file: URL { folder.appending(path: "index.json") }
 
     private init() {

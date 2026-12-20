@@ -378,6 +378,7 @@ final class Music {
         following = Task { [weak self] in
             let next = await Shelf.shared.next(after: done, connection: connection)
             if !Task.isCancelled, let self, self.track?.spot?.episode == done, !self.playing, let next, let show = next.podcast {
+                self.following = nil
                 await self.play(next, of: show, connection: connection)
             }
             #if os(iOS)
