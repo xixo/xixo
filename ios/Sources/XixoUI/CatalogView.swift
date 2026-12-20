@@ -17,6 +17,7 @@ struct CatalogView: View {
     @State private var showingSettings = false
     @State private var opened: String?
     @State private var kinds: [Operations.TypesResult.Count] = []
+    @State private var kindsAsked = false
     @State private var familyCounts: [Operations.SliceCount]?
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
@@ -129,23 +130,26 @@ struct CatalogView: View {
             .refreshable { await load() }
             .task(id: narrowed) {
                 let wanted = narrowed
-                guard loadedFor != wanted else { return }
+                showSaved()
+                guard kindsAsked, loadedFor != wanted else { return }
                 if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
                 guard !Task.isCancelled else { return }
                 await load()
-                if failure == nil { loadedFor = wanted }
             }
             .task {
                 guard kinds.isEmpty else { return }
                 do {
                     kinds = try await connection.run(Operations.types, Empty()).withoutAsks.sorted { $0.count > $1.count }
+                    kindsAsked = true
                     familyCounts = try await connection.run(Operations.kindCounts, Empty()).sliceCounts.kind
                         .filter { $0.count > 0 }.sorted { $0.count > $1.count }
                     folders = try await connection.run(Operations.places, Empty()).resources
                         .filter { $0.type == "filesystem" }
                         .sorted { $0.shown.localizedStandardCompare($1.shown) == .orderedAscending }
                     Trace.log("kinds \(kinds.count) families \((familyCounts ?? []).map { "\($0.key)=\($0.count)" }.joined(separator: " "))")
+                } catch where error.isCancellation {
                 } catch {
+                    kindsAsked = true
                     Trace.log("types error \(error)")
                 }
             }
@@ -178,7 +182,7 @@ struct CatalogView: View {
     }
 
     private var narrowed: String {
-        "\(query)|\(filters.map(\.id).joined(separator: ","))|\(oldest)|\(kinds.isEmpty)"
+        "\(query)|\(filters.map(\.id).joined(separator: ","))|\(oldest)|\(kindsAsked)"
     }
 
     private var shownType: String? {
@@ -305,6 +309,8 @@ struct CatalogView: View {
         filters.append(filter)
     }
 
+    private var answered: Bool { loadedFor == narrowed }
+
     private var unnarrowed: Bool {
         filters.isEmpty && !oldest
     }
@@ -319,7 +325,7 @@ struct CatalogView: View {
             } actions: {
                 Button("Try again") { Task { await load() } }
             }
-        } else if loading && (rows.isEmpty || !query.isEmpty) {
+        } else if rows.isEmpty ? loading || !answered : loading && !query.isEmpty {
             VStack {
                 if !query.isEmpty {
                     searching
@@ -553,15 +559,20 @@ struct CatalogView: View {
         }
     }
 
+    private func showSaved() {
+        guard rows.isEmpty, query.isEmpty, unnarrowed, let saved = CatalogCache.saved(for: connection.origin) else { return }
+
+        rows = saved.rows
+        total = saved.total
+    }
+
     private func load() async {
+        let wanted = narrowed
         loading = true
         failure = nil
         defer { loading = false }
 
-        if rows.isEmpty, query.isEmpty, unnarrowed, let saved = CatalogCache.saved(for: connection.origin) {
-            rows = saved.rows
-            total = saved.total
-        }
+        showSaved()
 
         Trace.log("catalog load start \(narrowed) cached=\(rows.count)")
         let began = Date.now
@@ -578,6 +589,7 @@ struct CatalogView: View {
                 let result = try await connection.run(Operations.search, .init(query: query, types: typesWanted, slice: sliceWanted))
                 show(result.search, appending: false)
             }
+            loadedFor = wanted
         } catch where error.isCancellation {
         } catch {
             Trace.log("catalog load error \(error)")

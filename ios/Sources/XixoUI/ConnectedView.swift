@@ -12,7 +12,7 @@ struct ConnectedView: View {
 
     @Environment(Store.self) private var store
     @State private var rows: [Row] = []
-    @State private var page = Page.empty
+    @State private var page: Page?
     @State private var failure: String?
     @State private var loading = false
 
@@ -24,7 +24,7 @@ struct ConnectedView: View {
                 }
             }
 
-            if page.hasMore {
+            if let page, page.hasMore {
                 ProgressView()
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
@@ -38,8 +38,12 @@ struct ConnectedView: View {
         .navigationTitle(route.title)
         .inlineTitle()
         .overlay {
-            if rows.isEmpty, !loading, failure == nil {
-                ContentUnavailableView("Nothing connected", systemImage: "link")
+            if rows.isEmpty, failure == nil {
+                if page == nil {
+                    ProgressView()
+                } else {
+                    ContentUnavailableView("Nothing connected", systemImage: "link")
+                }
             }
         }
         .task { await load(after: nil) }

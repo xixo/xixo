@@ -239,7 +239,7 @@ struct TagView: View {
 
     @Environment(Store.self) private var store
     @State private var rows: [Row] = []
-    @State private var page = Page.empty
+    @State private var page: Page?
     @State private var failure: String?
     @State private var loading = false
 
@@ -257,14 +257,14 @@ struct TagView: View {
                     }
                 }
 
-                if page.hasMore {
+                if let page, page.hasMore {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .listRowSeparator(.hidden)
                         .task { await load(after: page.nextCursor) }
                 }
             } header: {
-                if page.total > 0 {
+                if let page, page.total > 0 {
                     Text(page.total == 1 ? "1 item" : "\(Counts.short(page.total)) items")
                 }
             }
@@ -277,8 +277,12 @@ struct TagView: View {
         .navigationTitle(tag.shown)
         .inlineTitle()
         .overlay {
-            if rows.isEmpty, !loading, failure == nil {
-                ContentUnavailableView("Nothing has this tag", systemImage: "tag")
+            if rows.isEmpty, failure == nil {
+                if page == nil {
+                    ProgressView()
+                } else {
+                    ContentUnavailableView("Nothing has this tag", systemImage: "tag")
+                }
             }
         }
         .refreshable { await load(after: nil) }
