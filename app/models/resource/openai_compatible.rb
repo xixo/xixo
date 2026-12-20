@@ -33,6 +33,11 @@ class Resource
     SAMPLE_RATE = 16_000
     EFFORTS = %w[none minimal low medium high].freeze
     EFFORT_REFUSED = /answered 400\b.*reasoning/im
+    OUTGROWN = /
+      (?:greater\sthan|larger\sthan|exceeds?|maximum|overflows?)\b.{0,60}\bcontext\s(?:length|size|window)
+      | \bloaded\swith\scontext\slength
+    /imx
+    OUTGROWN_SAID = 300
     AS_IT_LIKES = "model".freeze
     ASKING = "Represent this sentence for searching relevant passages: ".freeze
     KNOWN_PREFIXES = [
@@ -782,11 +787,22 @@ class Resource
       end
 
       def chatted(payload, timeout:)
-        streamed("/chat/completions", payload, timeout: timeout)
+        completed(payload, timeout: timeout)
       rescue Resource::Unusable => e
         raise unless payload[:reasoning_effort] && e.message.match?(EFFORT_REFUSED)
 
-        streamed("/chat/completions", payload.except(:reasoning_effort), timeout: timeout)
+        completed(payload.except(:reasoning_effort), timeout: timeout)
+      end
+
+      def completed(payload, timeout:)
+        streamed("/chat/completions", payload, timeout: timeout)
+      rescue Resource::Failed => e
+        raise unless e.message.match?(OUTGROWN)
+
+        raise Resource::Unusable,
+              "#{key}: the prompt is longer than the context #{payload[:model]} is loaded with. Load the model with a " \
+              "longer context, of #{AGENT_CONTEXT} tokens or more, or choose a model with a longer one, then try " \
+              "again. The server said: #{e.message.squish.truncate(OUTGROWN_SAID)}"
       end
 
       def response_format(schema)

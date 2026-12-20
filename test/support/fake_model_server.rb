@@ -3,6 +3,7 @@ require "json"
 require "digest"
 
 class FakeModelServer
+  EVENT_STREAM = [ "HTTP/1.1 200 OK", "Content-Type: text/event-stream", "Connection: close", "", "" ].join("\r\n").freeze
   WIDTH = 768
   class << self
     def current
@@ -168,6 +169,11 @@ class FakeModelServer
 
   def refuse(status, body: "")
     @lock.synchronize { @answers << { status: status, body: body } }
+    self
+  end
+
+  def fail_midstream(message)
+    @lock.synchronize { @answers << { error: message } }
     self
   end
 
@@ -344,6 +350,7 @@ class FakeModelServer
       record_prompt(body)
       queued = @lock.synchronize { @answers.shift }
       return rendered(queued[:status], queued[:body]) if queued&.key?(:status)
+      return broken(queued[:error]) if queued&.key?(:error)
       return streamed(queued) if streaming?(body)
       return rendered(200, JSON.generate(completion_payload(""))) if queued.nil?
 
@@ -358,6 +365,13 @@ class FakeModelServer
       false
     end
 
+    def broken(message)
+      [
+        EVENT_STREAM,
+        "event: error\ndata: #{JSON.generate('error' => { 'message' => message })}\n\n"
+      ]
+    end
+
     def streamed(queued)
       calls = queued.to_h[:tool_calls]
       deltas = if calls then calls.each_with_index.flat_map { |call, at| fragments(call, at) }
@@ -369,7 +383,7 @@ class FakeModelServer
       events = deltas.map { |delta| "data: #{JSON.generate('choices' => [ { 'index' => 0, 'delta' => delta } ])}\n\n" }
 
       [
-        [ "HTTP/1.1 200 OK", "Content-Type: text/event-stream", "Connection: close", "", "" ].join("\r\n"),
+        EVENT_STREAM,
         *events,
         "data: [DONE]\n\n"
       ]
