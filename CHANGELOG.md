@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.36.0](https://github.com/xixo/xixo/compare/server-v0.35.0...server-v0.36.0) (2026-12-20)
+
+
+### Features
+
+* **ios:** an administrator signs in with Face ID and stays signed in ([5bb1f0c](https://github.com/xixo/xixo/commit/5bb1f0ce76822428a4d7ef08f2c536a2f1d927ab))
+
+
+### Performance
+
+* **server:** an upload whose summary gave tags is filed at once, without the agent ([245b6ee](https://github.com/xixo/xixo/commit/245b6ee1b5414b6d1dab27efa0394665240c97b7))
+
 ## [0.35.0](https://github.com/xixo/xixo/compare/server-v0.34.0...server-v0.35.0) (2026-12-19)
 
 
