@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.0](https://github.com/xixo/xixo/compare/server-v0.41.0...server-v0.42.0) (2026-12-20)
+
+
+### Features
+
+* **web:** the Add menu links Ask xixo to a list of past asks ([52154c0](https://github.com/xixo/xixo/commit/52154c0881e0828e5858b4260ed1fe762e2617db)), refs [#118](https://github.com/xixo/xixo/issues/118)
+
 ## [0.41.0](https://github.com/xixo/xixo/compare/server-v0.40.0...server-v0.41.0) (2026-12-20)
 
 
