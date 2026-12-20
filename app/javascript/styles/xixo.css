@@ -451,7 +451,6 @@ pre,
   background: var(--glass);
   box-shadow: var(--float);
   backdrop-filter: saturate(180%) blur(28px);
-  -webkit-backdrop-filter: saturate(180%) blur(28px);
 }
 
 .bar-key {
@@ -5210,10 +5209,9 @@ a.entry:hover + .entry::before {
 .mantine-Popover-dropdown,
 .mantine-Combobox-dropdown {
   border: 0;
-  background: light-dark(rgb(255 255 255 / 72%), rgb(35 35 39 / 72%));
+  background: var(--glass);
   box-shadow: var(--float);
   backdrop-filter: saturate(160%) blur(40px);
-  -webkit-backdrop-filter: saturate(160%) blur(40px);
 }
 
 .mantine-Popover-dropdown.dock-panel {
