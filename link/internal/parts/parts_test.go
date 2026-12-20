@@ -392,6 +392,27 @@ func TestAPartThatFailsItsHealthCheckGoesBackToTheGoodVersion(t *testing.T) {
 	}
 }
 
+func TestAPartThatRunsAsAnotherUserCanReadWhatIsWanted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "parts", "models")
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := WriteWanted(path, Wanted{Version: "1.0.0"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for held, want := range map[string]os.FileMode{filepath.Dir(path): 0o755, path: 0o644} {
+		info, err := os.Stat(held)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("%s has mode %o, want %o", held, got, want)
+		}
+	}
+}
+
 func TestAPartStartedByAnOlderLinkStartsAgain(t *testing.T) {
 	held, _, _ := fakeRunner(t, "ok")
 	WriteWanted(held.Wanted, Wanted{Version: "2.0.0"})

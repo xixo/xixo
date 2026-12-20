@@ -72,7 +72,11 @@ func WriteWanted(path string, wanted Wanted) error {
 		return err
 	}
 
-	return written(path, raw, 0o644)
+	if err := written(path, raw, 0o644); err != nil {
+		return err
+	}
+
+	return os.Chmod(filepath.Dir(path), 0o755)
 }
 
 func Unwant(path string) error {
