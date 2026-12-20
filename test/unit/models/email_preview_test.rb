@@ -92,6 +92,18 @@ class EmailPreviewTest < ActiveSupport::TestCase
     end
   end
 
+  test "an analysis with no usable date keeps the date the mailbox sync stored" do
+    Tenant.switch(@tenant) do
+      feed = create_feed(mime: EmailPreview::MIME, locator_key: "INBOX/7/43")
+      feed.update_columns(sent_at: Time.utc(2025, 6, 1))
+      analysis = Analysis.open!(feed: feed, cause: "manual")
+      analysis.write_step!("headers", { "result" => { "from" => "ash@example.invalid" } })
+      analysis.finished!
+
+      assert_equal Time.utc(2025, 6, 1), feed.reload[:sent_at]
+    end
+  end
+
   test "a page of only email lists the latest sent first, a page at a time" do
     Tenant.switch(@tenant) do
       old = email("headers" => { "date" => "2019-05-01T08:30:00Z" })

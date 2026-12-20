@@ -404,7 +404,7 @@ class Feed < ApplicationRecord
     ids = held.is_a?(Hash) ? Array(held["ids"]).grep(String).first(THREAD_IDS) : []
     return Feed.none if ids.blank?
 
-    sharing = Analysis.settled.where("jsonb_exists_any(steps -> 'thread' -> 'result' -> 'ids', ARRAY[?]::text[])", ids)
+    sharing = Analysis.settled.where("(steps -> 'thread' -> 'result' -> 'ids') ?| ARRAY[:ids]::text[]", ids: ids)
     Feed.where(id: sharing.select(:feed_id))
   end
 

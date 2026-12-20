@@ -13,7 +13,7 @@ module Sources
       return previews.map { 1 } if wanted.empty?
 
       sharing = Analysis.settled.joins(:feed).merge(Feed.readable_to(@subject))
-                        .where("jsonb_exists_any(#{THREAD}, ARRAY[?]::text[])", wanted)
+                        .where("(#{THREAD}) ?| ARRAY[:ids]::text[]", ids: wanted)
                         .pluck(:feed_id, Arel.sql(THREAD))
                         .map { |feed_id, ids| [ feed_id, ids.is_a?(String) ? JSON.parse(ids) : Array(ids) ] }
 

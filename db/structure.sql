@@ -2146,6 +2146,13 @@ CREATE INDEX index_analyses_on_tenant_id_and_status ON public.analyses USING btr
 
 
 --
+-- Name: index_analyses_on_thread_ids; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_analyses_on_thread_ids ON public.analyses USING gin (((((steps -> 'thread'::text) -> 'result'::text) -> 'ids'::text)));
+
+
+--
 -- Name: index_analyses_parked; Type: INDEX; Schema: public; Owner: -
 --
 

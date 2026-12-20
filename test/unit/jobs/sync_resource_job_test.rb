@@ -364,7 +364,7 @@ class SyncResourceJobTest < ActiveSupport::TestCase
     end
 
     assert_nil versionless.version_for(versionless.locator_for(
-      Struct.new(:mailbox, :uidvalidity, :uid).new("INBOX", 1, 2)
+      Resource::Imap::Message.new(uid: 2, uidvalidity: 1, mailbox: "INBOX", subject: nil, from: nil, date: nil, size: 0)
     ))
   end
 
