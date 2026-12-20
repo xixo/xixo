@@ -66,6 +66,9 @@ public struct XixoRoot: View {
         #endif
         .environment(store)
         .task { store.restore() }
+        .onChange(of: store.masks.session == nil) { _, gone in
+            if gone, signedIn, store.failure != nil { store.lost() }
+        }
         .onChange(of: signedIn && scenePhase == .active, initial: true) { _, awake in
             if awake { Task { Trace.log("lock returned on=\(lock.on) locked=\(lock.locked)"); await lock.returned(); Trace.log("lock done locked=\(lock.locked) failure=\(lock.failure ?? "")") } }
         }

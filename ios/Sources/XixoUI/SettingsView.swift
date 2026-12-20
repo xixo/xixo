@@ -1,5 +1,6 @@
 import SwiftUI
 import Masks
+import MasksUI
 import XixoKit
 
 struct SettingsView: View {
@@ -10,7 +11,6 @@ struct SettingsView: View {
     @State private var account: Account?
     @State private var problems: Int?
     @State private var administrator: Bool?
-    @State private var confirming = false
     @AppStorage("catalogGrid") private var grid = false
 
     var body: some View {
@@ -73,16 +73,10 @@ struct SettingsView: View {
                 LockToggle()
 
                 Section {
-                    Button("Sign out", role: .destructive) { confirming = true }
-                        .disabled(store.busy)
-                        .confirmationDialog("Sign out of xixo?", isPresented: $confirming, titleVisibility: .visible) {
-                            Button("Sign out", role: .destructive) {
-                                Task {
-                                    await store.signOut()
-                                    dismiss()
-                                }
-                            }
-                        }
+                    SignOutButton(of: "xixo", busy: store.busy) {
+                        await store.signOut()
+                        dismiss()
+                    }
                 } footer: {
                     Text("Signing out removes this app's registration from masks and forgets its tokens on this device.")
                 }

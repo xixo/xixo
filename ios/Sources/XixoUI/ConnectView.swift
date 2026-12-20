@@ -1,3 +1,4 @@
+import MasksUI
 import SwiftUI
 import XixoKit
 
@@ -46,37 +47,16 @@ struct ConnectView: View {
                             .tint(.white)
                             .addressKeyboard()
                             .focused($editing)
-                            .onSubmit { connect() }
+                            .onSubmit { Task { await connect() } }
                             .padding(14)
                             .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .padding(.top, 36)
 
-                    Button(action: connect) {
-                        Group {
-                            if store.busy {
-                                ProgressView().tint(Color.accentColor)
-                            } else {
-                                Text("Sign in")
-                            }
-                        }
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(.white, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .opacity(store.busy || address.trimmingCharacters(in: .whitespaces).isEmpty ? 0.6 : 1)
-                    .disabled(store.busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .padding(.top, 16)
-
-                    if let failure = store.failure {
-                        Text(failure)
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.9))
-                            .padding(.top, 12)
-                    }
+                    SignInButton(store: store.masks) { await connect() }
+                        .buttonStyle(WhiteCapsule())
+                        .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .padding(.top, 16)
                 }
                 .frame(maxWidth: 420, alignment: .leading)
                 .padding(24)
@@ -115,9 +95,23 @@ struct ConnectView: View {
         .accessibilityLabel("Yours to \(Self.verbs.map(\.word).joined(separator: ", "))")
     }
 
-    private func connect() {
+    private func connect() async {
         editing = false
-        Task { await store.signIn(address: address) }
+        await store.signIn(address: address)
+    }
+}
+
+struct WhiteCapsule: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Color.accentColor)
+            .tint(Color.accentColor)
+            .frame(height: 50)
+            .background(.white, in: Capsule())
+            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.6)
     }
 }
 

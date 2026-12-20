@@ -65,14 +65,14 @@ struct Player: View {
 
     private func start() async {
         do {
-            let token = try await connection.bearer()
+            let authorization = try await connection.authorization(for: "GET", media.contentUrl)
             #if os(iOS)
             let audio = AVAudioSession.sharedInstance()
             try? audio.setCategory(.playback, mode: .moviePlayback)
             try? audio.setActive(true)
             #endif
             let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
-                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
+                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": authorization]])
             let item = AVPlayerItem(asset: asset)
             let made = AVPlayer(playerItem: item)
             player = made

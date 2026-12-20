@@ -246,9 +246,9 @@ final class Music {
             if let file = chosen.spot.flatMap({ Shelf.shared.file($0.episode) }) {
                 asset = AVURLAsset(url: file)
             } else {
-                let token = try await connection.bearer()
+                let authorization = try await connection.authorization(for: "GET", media.contentUrl)
                 asset = AVURLAsset(url: connection.url(at: media.contentUrl),
-                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
+                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": authorization]])
             }
             guard turn == mine else { return }
             listening()

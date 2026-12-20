@@ -1,5 +1,6 @@
 import Foundation
 import Masks
+import MasksUI
 import Observation
 import XixoKit
 #if canImport(UIKit)
@@ -16,12 +17,16 @@ public final class Store {
     }
 
     public private(set) var stage: Stage = .loading
-    public private(set) var busy = false
+    public var busy: Bool { masks.busy }
     var section: Screen = .catalog
     var pending: Route?
     var question: String?
-    public var failure: String?
+    public var failure: String? {
+        get { masks.failure }
+        set { masks.failure = newValue }
+    }
 
+    let masks: SignInStore
     let transport: Transport
     let vaults: Vaults
 
@@ -29,11 +34,23 @@ public final class Store {
         UserDefaults.standard.removeObject(forKey: "searched")
         self.transport = transport
         self.vaults = vaults
+        masks = SignInStore(app: "xixo", clientName: Self.clientName, redirectURI: SignIn.redirectURI, transport: transport, vault: vaults.masks)
     }
 
     public func restore() {
-        stage = Connection.restore(transport: transport, vaults: vaults).map { .signedIn($0) } ?? .signedOut
+        if masks.session == nil { masks.restore() }
+        if let site = Connection.site(in: vaults), let session = masks.session {
+            hold(Connection(origin: site.origin, session: session, vaults: vaults))
+        } else {
+            vaults.erase()
+            stage = .signedOut
+        }
         Trace.log("restore -> \(stage)")
+    }
+
+    private func hold(_ connection: Connection) {
+        stage = .signedIn(connection)
+        Task { await connection.protect(transport: transport) }
     }
 
     func sendReports() async {
@@ -42,56 +59,22 @@ public final class Store {
         if !Task.isCancelled { await Reports.shared.send(through: connection) }
     }
 
-    func gain(_ scopes: [String], reason: String) async -> String? {
-        guard case .signedIn(let connection) = stage, !busy else { return nil }
-        busy = true
-        defer { busy = false }
-
-        do {
-            try await connection.gain(scopes, reason: reason, approvals: BiometricApprover.available) { upgrade in
-                try await WebAuthentication.signIn(at: upgrade.url, callbackScheme: SignIn.scheme, ephemeral: upgrade.carriesSession)
-            }
-            return nil
-        } catch MasksError.signInCancelled, MasksError.approvalCancelled {
-            return nil
-        } catch MasksError.scopesRefused {
-            return scopes.contains(SignIn.administratorScope)
-                ? "This account is not an administrator. Ask an administrator of this xixo to make it one."
-                : "This account cannot have that permission. Ask an administrator of this xixo."
-        } catch {
-            Trace.log("gain failed \(error)")
-            return failed(error)
-        }
-    }
-
     public func signIn(address: String) async {
-        busy = true
-        failure = nil
-        defer { busy = false }
+        let finder = SignIn(transport: transport)
+        var found: SignIn.Found?
 
-        let signIn = SignIn(transport: transport, vaults: vaults)
+        Trace.log("signIn begin \(address)")
+        let session = await masks.signIn {
+            let site = try await finder.find(address: address)
+            found = site
+            return SignInPlan(issuer: site.issuer, scopes: site.scopes, resource: site.resource.resource, loginHint: site.username,
+                              dpop: site.offersPasses)
+        }
+        guard let session, let found else { return Trace.log("signIn ended \(failure ?? "cancelled")") }
 
         do {
-            Trace.log("signIn begin \(address)")
-            let pending = try await signIn.begin(address: address, clientName: Self.clientName, approvals: BiometricApprover.available)
-            Trace.log("signIn pending \(pending.url.host() ?? "")")
-            let callback: URL
-
-            do {
-                callback = try await WebAuthentication.signIn(at: pending.url, callbackScheme: SignIn.scheme)
-            } catch {
-                await signIn.abandon(pending)
-                throw error
-            }
-
-            Trace.log("signIn callback received")
-            let connection = try await signIn.finish(pending, callback: callback)
-            stage = .signedIn(connection)
+            hold(try Connection.open(found, session: session, vaults: vaults))
             Trace.log("signIn finished")
-            try? await connection.session.enrollApproval(reason: "Approve new permissions for xixo on this device")
-        } catch MasksError.signInCancelled {
-            Trace.log("signIn cancelled")
-            failure = nil
         } catch {
             Trace.log("signIn failed \(error)")
             failure = error.localizedDescription
@@ -99,11 +82,9 @@ public final class Store {
     }
 
     public func signOut() async {
-        busy = true
-        defer { busy = false }
-
         Music.shared.stop()
-        if case .signedIn(let connection) = stage { await connection.signOut() }
+        await masks.signOut()
+        vaults.erase()
         AskHistory.save([])
         Reports.shared.forget()
         CatalogCache.forget()

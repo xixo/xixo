@@ -112,7 +112,7 @@ extension Account {
 }
 
 extension Connection {
-    static func example(_ fake: Fake, vaults: Vaults = .memory()) -> Connection {
-        Connection(origin: fake.xixo, session: Session(account: .example(), transport: fake, vault: vaults.masks), vaults: vaults)
+    static func example(_ fake: Fake, vaults: Vaults = .memory(), expiresIn: TimeInterval = 3600) -> Connection {
+        Connection(origin: fake.xixo, session: Session(account: .example(expiresIn: expiresIn), transport: fake, vault: vaults.masks), vaults: vaults)
     }
 }

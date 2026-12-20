@@ -27,7 +27,7 @@ public struct Vaults: Sendable {
         Vaults(masks: MemoryVault(), origin: MemoryVault())
     }
 
-    func erase() {
+    public func erase() {
         try? masks.erase()
         try? origin.erase()
     }
@@ -46,14 +46,29 @@ public actor Connection {
     }
 
     public static func restore(transport: Transport = URLSessionTransport(), vaults: Vaults = .keychain) -> Connection? {
-        guard let data = try? vaults.origin.read(), let site = try? Masks.JSON.decoder.decode(Site.self, from: data),
-              let session = Masks.Session.restore(transport: transport, vault: vaults.masks)
+        guard let site = site(in: vaults), let session = Masks.Session.restore(transport: transport, vault: vaults.masks)
         else {
             vaults.erase()
             return nil
         }
 
         return Connection(origin: site.origin, session: session, vaults: vaults)
+    }
+
+    public static func site(in vaults: Vaults) -> Site? {
+        (try? vaults.origin.read()).flatMap { try? Masks.JSON.decoder.decode(Site.self, from: $0) }
+    }
+
+    public static func open(_ found: SignIn.Found, session: Masks.Session, vaults: Vaults = .keychain) throws -> Connection {
+        try vaults.origin.write(try Masks.JSON.encoder.encode(Site(origin: found.origin)))
+
+        return Connection(origin: found.origin, session: session, vaults: vaults)
+    }
+
+    public func protect(transport: Transport = URLSessionTransport()) async {
+        guard await !session.isDPoP, (try? await SignIn.offersPasses(at: origin, transport: transport)) == true else { return }
+
+        try? await session.adoptDPoP()
     }
 
     public func account() async -> Account {
@@ -86,8 +101,14 @@ public actor Connection {
         return components.url ?? page
     }
 
-    public func bearer() async throws -> String {
-        try await session.accessToken()
+    public func authorization(for method: String, _ path: String) async throws -> String {
+        guard await session.isDPoP else { return "Bearer \(try await session.accessToken())" }
+
+        let opened = "/" + path.trimmingPrefix("/").prefix { $0 != "?" }
+        let body = try JSONSerialization.data(withJSONObject: ["method": method, "path": opened])
+        let (data, response) = try await send("/passes", method: "POST", body: body, contentType: "application/json")
+
+        return try answer(Pass.self, data, response).authorization
     }
 
     public func data(at path: String) async throws -> Data {
@@ -109,31 +130,5 @@ public actor Connection {
         var components = URLComponents(url: origin.appending(path: "auth"), resolvingAgainstBaseURL: false)!
         components.queryItems = items
         return components.url!
-    }
-
-    public func gain(_ scopes: [String], reason: String, approvals: Bool,
-                     present: @Sendable (Upgrade) async throws -> URL) async throws {
-        if await session.holds(scopes) { return }
-
-        if await session.canApprove {
-            do {
-                try await session.approve(scopes, reason: reason)
-                return
-            } catch MasksError.tokenRefused {
-            } catch MasksError.approvalUnavailable {
-            }
-        }
-
-        let upgrade = try await session.beginUpgrade(to: scopes, redirectURI: SignIn.redirectURI, maxAge: approvals ? 600 : nil,
-                                                     approvals: approvals)
-        try await session.finishUpgrade(upgrade, callback: try await present(upgrade))
-
-        guard await session.holds(scopes) else { throw MasksError.scopesRefused(scopes) }
-        if approvals { try? await session.enrollApproval(reason: reason) }
-    }
-
-    public func signOut() async {
-        await session.signOut()
-        vaults.erase()
     }
 }

@@ -1,4 +1,5 @@
 import Masks
+import MasksUI
 import SwiftUI
 import XixoKit
 
@@ -50,7 +51,7 @@ struct FrontSheet: View {
                 dismiss()
             } label: {
                 line(person?.shown ?? "Account", end: "gearshape") {
-                    AccountBadge(person: person, size: 28)
+                    PersonBadge(person, size: 28)
                 }
             }
             .accessibilityLabel("Account and settings")

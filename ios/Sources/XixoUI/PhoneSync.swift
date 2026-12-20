@@ -341,11 +341,15 @@ public final class PhoneSync: NSObject {
         let room = max((awake ? Self.parallel : batch) - inFlight, 0)
         guard room > 0, !outboxed.isEmpty || !fresh.isEmpty else { return }
 
-        let token: String
+        let authorization: String
         do {
-            token = try await connection.session.accessToken()
-        } catch {
+            authorization = try await connection.authorization(for: "POST", "/uploads")
+        } catch MasksError.signedOut {
             ledger.lastTold = "Open xixo to sign in again, then syncing continues."
+            save()
+            return
+        } catch {
+            ledger.lastTold = "xixo did not answer. Syncing tries it again."
             save()
             return
         }
@@ -357,7 +361,7 @@ public final class PhoneSync: NSObject {
             guard !Task.isCancelled else { break }
             let name = memo.lastPathComponent
             if enqueue(memo, named: name, type: UTType(filenameExtension: memo.pathExtension)?.preferredMIMEType ?? "audio/mp4",
-                       path: Phone.path(.memos, name), into: destination, as: .memo(name), connection: connection, token: token) {
+                       path: Phone.path(.memos, name), into: destination, as: .memo(name), connection: connection, authorization: authorization) {
                 sent += 1
             }
         }
@@ -372,7 +376,7 @@ public final class PhoneSync: NSObject {
 
             for found in prepared {
                 let identifier = found.identifier
-                switch enqueue(found, into: destination, connection: connection, token: token) {
+                switch enqueue(found, into: destination, connection: connection, authorization: authorization) {
                 case .sent:
                     sent += 1
                     misses = []
@@ -455,7 +459,7 @@ public final class PhoneSync: NSObject {
         }
     }
 
-    private func enqueue(_ prepared: Prepared, into destination: String?, connection: Connection, token: String) -> Outcome {
+    private func enqueue(_ prepared: Prepared, into destination: String?, connection: Connection, authorization: String) -> Outcome {
         defer { try? FileManager.default.removeItem(at: prepared.file) }
         let identifier = prepared.identifier
 
@@ -470,12 +474,12 @@ public final class PhoneSync: NSObject {
 
         let queued = enqueue(prepared.file, named: exported.filename, type: exported.type,
                              path: Phone.path(.photos, exported.filename, at: exported.taken),
-                             into: destination, as: .photo(identifier), connection: connection, token: token)
+                             into: destination, as: .photo(identifier), connection: connection, authorization: authorization)
         return queued ? .sent : .missed
     }
 
     private func enqueue(_ source: URL, named name: String, type: String, path: String, into destination: String?,
-                         as sent: Sent, connection: Connection, token: String) -> Bool {
+                         as sent: Sent, connection: Connection, authorization: String) -> Bool {
         try? FileManager.default.createDirectory(at: Self.bodies, withIntermediateDirectories: true)
         let body = Self.bodies.appending(path: UUID().uuidString + ".multipart")
 
@@ -495,7 +499,7 @@ public final class PhoneSync: NSObject {
         request.httpMethod = "POST"
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(authorization, forHTTPHeaderField: "Authorization")
         request.allowsCellularAccess = cellular
 
         let task = (awake ? direct : session).uploadTask(with: request, fromFile: body)

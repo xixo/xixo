@@ -215,33 +215,35 @@ extension Connection {
         if let resource { parts.append(Part(name: "resource", value: resource)) }
         let form = Multipart(parts: parts)
 
-        let (body, response) = try await send("/uploads", method: "POST", body: form.body, contentType: form.contentType)
+        let (body, response) = await session.isDPoP
+            ? try await post(form, to: "/uploads")
+            : try await send("/uploads", method: "POST", body: form.body, contentType: form.contentType)
 
         return try answer(Upload.self, body, response)
     }
 
     public func share(_ outgoing: Outgoing) async throws -> Shared {
-        let form = Multipart(parts: outgoing.parts)
-        var request = URLRequest(url: origin.appending(path: "share"))
-        request.httpMethod = "POST"
-        request.httpBody = form.body
-        request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(try await session.accessToken())", forHTTPHeaderField: "Authorization")
-
-        let (body, response) = try await Unredirected.session.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw MasksError.notHTTP }
-
-        if response.statusCode == 401 {
-            vaults.erase()
-            throw MasksError.signedOut
-        }
+        let (body, response) = try await post(Multipart(parts: outgoing.parts), to: "/share")
 
         if response.statusCode == 303, let location = response.value(forHTTPHeaderField: "Location") {
             return Shared(redirectedTo: location)
         }
 
         return try answer(Shared.self, body, response)
+    }
+
+    private func post(_ form: Multipart, to path: String) async throws -> (Data, HTTPURLResponse) {
+        var request = URLRequest(url: url(at: path))
+        request.httpMethod = "POST"
+        request.httpBody = form.body
+        request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(try await authorization(for: "POST", path), forHTTPHeaderField: "Authorization")
+
+        let (body, response) = try await Unredirected.session.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw MasksError.notHTTP }
+
+        return (body, response)
     }
 
     func answer<T: Decodable>(_ type: T.Type, _ body: Data, _ response: HTTPURLResponse) throws -> T {

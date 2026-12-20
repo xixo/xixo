@@ -131,7 +131,7 @@ final class Shelf {
 
         do {
             var request = URLRequest(url: connection.url(at: episode.playUrl))
-            request.setValue("Bearer \(try await connection.bearer())", forHTTPHeaderField: "Authorization")
+            request.setValue(try await connection.authorization(for: "GET", episode.playUrl), forHTTPHeaderField: "Authorization")
             request.allowsExpensiveNetworkAccess = chosen
             request.allowsConstrainedNetworkAccess = chosen
             let (landed, response) = try await URLSession.shared.download(for: request)

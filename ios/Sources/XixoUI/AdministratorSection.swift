@@ -1,3 +1,4 @@
+import MasksUI
 import SwiftUI
 import XixoKit
 
@@ -6,19 +7,11 @@ struct AdministratorSection: View {
     let reload: () async -> Void
 
     @Environment(Store.self) private var store
-    @State private var refused: String?
 
     var body: some View {
-        Section {
-            Button("Continue as an administrator") {
-                Task {
-                    refused = await store.gain([SignIn.administratorScope], reason: "Continue as an administrator of this xixo")
-                    await reload()
-                }
-            }
-            .disabled(store.busy)
-        } footer: {
-            Text(refused ?? "\(about) You stay signed in.")
-        }
+        PermissionSection("Continue as an administrator", scopes: [SignIn.administratorScope], reason: "Continue as an administrator of this xixo",
+                          about: "\(about) You stay signed in.",
+                          refusal: "This account is not an administrator. Ask an administrator of this xixo to make it one.",
+                          store: store.masks, gained: reload)
     }
 }

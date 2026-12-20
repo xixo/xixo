@@ -1,3 +1,4 @@
+import MasksUI
 import SwiftUI
 import XixoKit
 
@@ -58,14 +59,10 @@ struct ServerSettingsView: View {
                 } description: {
                     Text(refused ?? "This app does not have permission to read or change settings yet. You stay signed in.")
                 } actions: {
-                    Button("Allow settings") {
-                        Task {
-                            refused = await store.gain(SignIn.settingsScopes, reason: "Let this app read and change settings")
-                            await load()
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(store.busy)
+                    PermissionButton("Allow settings", scopes: SignIn.settingsScopes, reason: "Let this app read and change settings",
+                                     refusal: "This account cannot have that permission. Ask an administrator of this xixo.",
+                                     store: store.masks, failure: $refused, gained: load)
+                        .buttonStyle(.borderedProminent)
                 }
             } else if !loaded && failure == nil {
                 ProgressView()

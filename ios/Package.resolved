@@ -1,5 +1,5 @@
 {
-  "originHash" : "0e7ea57f9f1de70a5ced566363a98a381d0a88992e41aecdea37c4488cc64406",
+  "originHash" : "ff36186d4eb22d5d3197ee2b1d4cde6eaecb9dd22a214de65dc843d260474e34",
   "pins" : [
     {
       "identity" : "masks",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/masksrb/masks",
       "state" : {
         "branch" : "main",
-        "revision" : "706be2c838cc90f80f788b20cb4368cfdcac3530"
+        "revision" : "bcc30702a4c6d24826528a0add97559d042400c2"
       }
     }
   ],

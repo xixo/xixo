@@ -102,21 +102,6 @@ import Testing
         #expect(try vaults.masks.read() == nil)
     }
 
-    @Test func signingOutRevokesUnregistersAndForgetsTheOrigin() async throws {
-        let fake = Fake()
-        let vaults = Vaults.memory()
-        try vaults.origin.write(Data("origin".utf8))
-        try Account.example().store(in: vaults.masks)
-        fake.on("POST", "id.example.com/revoke") { _ in (200, Data()) }
-
-        await Connection.example(fake, vaults: vaults).signOut()
-
-        #expect(Fake.form(fake.requests(to: "/revoke")[0])["token"] == "refresh-1")
-        #expect(fake.requests(to: "/register/client-1").count == 1)
-        #expect(try vaults.origin.read() == nil)
-        #expect(try vaults.masks.read() == nil)
-    }
-
     @Test func aFeedGroupsItsDetails() throws {
         let json = """
         {"id":"1","type":"xixo:file","key":"a.jpg","title":null,"mime":"image/jpeg","summary":null,"thumbnailUrl":null,

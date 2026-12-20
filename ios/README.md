@@ -32,6 +32,10 @@ Swift, which does the OAuth work: discovery, registration, PKCE, ID token verifi
 keychain, and the sign-in sheet. `XixoKit` adds what is xixo's: finding the masks behind a xixo address, the
 connection that calls `/graphql` and item content, and the typed operations.
 
+`XixoUI` uses `MasksUI` from the same package for the sign-in and sign-out buttons, the administrator
+button, and the account badge. Tokens are tied to a key that stays on the phone when the xixo offers
+[passes](https://docs.xixo.network/concepts/security/#passes). An older xixo gets ordinary tokens.
+
 ## Tests
 
 ```sh
