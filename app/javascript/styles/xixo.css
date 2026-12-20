@@ -5077,7 +5077,7 @@ a.entry:hover + .entry::before {
 .mantine-Popover-dropdown,
 .mantine-Combobox-dropdown {
   border: 0;
-  background: light-dark(rgb(255 255 255 / 88%), rgb(35 35 39 / 88%));
+  background: light-dark(rgb(255 255 255 / 72%), rgb(35 35 39 / 72%));
   box-shadow: var(--float);
   backdrop-filter: saturate(160%) blur(40px);
   -webkit-backdrop-filter: saturate(160%) blur(40px);
