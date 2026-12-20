@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.23.0](https://github.com/xixo/xixo/compare/client-v0.22.0...client-v0.23.0) (2026-12-20)
+
+
+### Features
+
+* **server:** a resource is removed in one step ([c6019a0](https://github.com/xixo/xixo/commit/c6019a0e6e44ad50d7ec2ca881444d9518b52e07))
+
+
+### Fixes
+
+* **web:** an update reaches only the subscription it was sent to ([6b51b47](https://github.com/xixo/xixo/commit/6b51b477ee12ca549a56617ae36e21c2e966508c))
+
 ## [0.22.0](https://github.com/xixo/xixo/compare/client-v0.21.0...client-v0.22.0) (2026-12-20)
 
 
