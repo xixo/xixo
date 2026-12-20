@@ -98,7 +98,7 @@ class FakeImapServer
           selected = unquote(rest.to_s.strip)
           socket.print examine(selected) + "#{tag} OK [READ-ONLY] selected\r\n"
         when "UID"
-          socket.print uid_command(selected, rest.to_s) + "#{tag} OK done\r\n"
+          socket.print answer(tag, selected, rest.to_s)
         when "LOGOUT"
           socket.print "* BYE\r\n#{tag} OK signed out\r\n"
           break
@@ -123,6 +123,12 @@ class FakeImapServer
         "* OK [UIDVALIDITY #{box[:uidvalidity]}] generation",
         "* OK [UIDNEXT #{box[:uidnext]}] next"
       ].join("\r\n") + "\r\n"
+    end
+
+    def answer(tag, name, rest)
+      return "#{tag} BAD Invalid Search criteria\r\n" if rest.match?(/\ASEARCH UID "/i)
+
+      uid_command(name, rest) + "#{tag} OK done\r\n"
     end
 
     def uid_command(name, rest)

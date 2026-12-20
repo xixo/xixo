@@ -239,7 +239,7 @@ class Resource
       def page_after(imap, cursor)
         validity = examine(imap)
         from = resume_at(cursor, validity)
-        uids = imap.uid_search([ "UID", "#{from}:*" ]).select { |uid| uid >= from }.sort.first(PAGE)
+        uids = imap.uid_search([ "UID", from.. ]).select { |uid| uid >= from }.sort.first(PAGE)
 
         return [ [], cursor ] if uids.blank?
 
