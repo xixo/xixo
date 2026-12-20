@@ -16,6 +16,7 @@ struct AddMenu: View {
     @State private var writing = false
     @State private var linking = false
     @State private var scanning = false
+    @State private var attaching = false
     @State private var text = ""
     @State private var title = ""
     @State private var link = ""
@@ -106,6 +107,7 @@ struct AddMenu: View {
         #endif
         .sensoryFeedback(.success, trigger: kept)
         .sheet(isPresented: $linking) { linkSheet }
+        .sheet(isPresented: $attaching) { AddResource(connection: connection) }
         .alert("Added", isPresented: Binding(get: { told != nil }, set: { if !$0 { told = nil } })) {
             Button("OK") {}
         } message: {
@@ -132,6 +134,7 @@ struct AddMenu: View {
         case .files: break
         case .note: writing = true
         case .link: linking = true
+        case .resource: attaching = true
         }
     }
 

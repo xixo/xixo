@@ -322,6 +322,7 @@ struct CatalogView: View {
         case .files: go(.kind(type: Kind.file.rawValue, name: place.name))
         case .notes: go(.kind(type: Kind.note.rawValue, name: place.name))
         case .links: go(.kind(type: Kind.address.rawValue, name: place.name))
+        case .resources: visiting = .resources
         }
     }
 

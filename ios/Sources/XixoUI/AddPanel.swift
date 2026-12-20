@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AddChoice: CaseIterable, Identifiable {
-    case ask, todo, camera, memo, photos, scan, files, note, link
+    case ask, todo, camera, memo, photos, scan, files, note, link, resource
 
     var id: Self { self }
 
@@ -16,6 +16,7 @@ enum AddChoice: CaseIterable, Identifiable {
         case .files: "Choose files"
         case .note: "Add a note"
         case .link: "Keep a link"
+        case .resource: "Add a resource"
         }
     }
 
@@ -30,6 +31,7 @@ enum AddChoice: CaseIterable, Identifiable {
         case .files: "folder"
         case .note: "note.text"
         case .link: "link"
+        case .resource: "externaldrive.badge.plus"
         }
     }
 
@@ -44,6 +46,7 @@ enum AddChoice: CaseIterable, Identifiable {
         case .files: .files
         case .note: .notes
         case .link: .links
+        case .resource: .resources
         }
     }
 
@@ -63,7 +66,7 @@ enum AddChoice: CaseIterable, Identifiable {
 }
 
 enum AddPlace {
-    case asks, todos, photos, recordings, documents, files, notes, links
+    case asks, todos, photos, recordings, documents, files, notes, links, resources
 
     var name: String {
         switch self {
@@ -75,6 +78,7 @@ enum AddPlace {
         case .files: "Files"
         case .notes: "Notes"
         case .links: "Links"
+        case .resources: "Resources"
         }
     }
 }

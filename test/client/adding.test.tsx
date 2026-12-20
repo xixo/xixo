@@ -49,11 +49,15 @@ describe('Add', () => {
       'Choose a folder',
       'Add a note',
       'Keep a link',
+      'Add a resource',
     ])
       expect(screen.getByRole('button', { name })).toBeTruthy()
     expect(
       screen.getByRole('link', { name: 'Open Notes' }).getAttribute('href'),
     ).toBe('/?type=note')
+    expect(
+      screen.getByRole('link', { name: 'Open Resources' }).getAttribute('href'),
+    ).toBe('/settings/resources')
   })
 
   test('a note is written in the same panel, and Back returns to the rows', async () => {

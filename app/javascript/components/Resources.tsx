@@ -573,9 +573,8 @@ export function Resources() {
     builtIn.refetch()
   }
   const [params, setParams] = useSearchParams()
-  const [adding, setAdding] = useState<string | null>(
-    params.has('attach') ? LOCAL : null,
-  )
+  const [addingAt, setAdding] = useState<string | null>(null)
+  const adding = addingAt ?? (params.has('attach') ? LOCAL : null)
   const builtIn = useQuery(SetupDocument)
   const [form, setForm] = useState<Form | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)

@@ -120,6 +120,51 @@ struct AttachView: View {
     }
 }
 
+struct AddResource: View {
+    let connection: Connection
+
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var found: Operations.ResourcesResult?
+    @State private var failure: String?
+
+    private var held: [Resource] { found?.resources.filter { !$0.archived } ?? [] }
+
+    var body: some View {
+        Group {
+            if let found {
+                AttachView(connection: connection, administrator: found.administrator, machines: held.filter(\.isMachine),
+                           held: held, linkUp: found.linkUp) { await load() }
+            } else {
+                NavigationStack {
+                    Group {
+                        if let failure {
+                            ContentUnavailableView("Resources did not load", systemImage: "exclamationmark.triangle", description: Text(failure))
+                        } else {
+                            ProgressView()
+                        }
+                    }
+                    .navigationTitle("Add a resource")
+                    .inlineTitle()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    }
+                }
+            }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        do {
+            found = try await connection.run(Operations.resources, .init())
+        } catch is CancellationError {
+        } catch {
+            failure = store.failed(error)
+        }
+    }
+}
+
 struct LinkUpView: View {
     let connection: Connection
     let linkUp: LinkUp

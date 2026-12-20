@@ -2,6 +2,7 @@ import { Alert, Button, TextInput } from '@mantine/core'
 import {
   IconArrowLeft,
   IconChevronRight,
+  IconDatabase,
   IconFile,
   IconFolder,
   IconLink,
@@ -468,6 +469,15 @@ export function AddPanel() {
       Icon: IconLink,
       act: () => write('link'),
       see: { to: '/?type=address', name: 'Links' },
+    },
+    {
+      name: 'Add a resource',
+      Icon: IconDatabase,
+      act: () => {
+        close()
+        navigate('/settings/resources?attach')
+      },
+      see: { to: '/settings/resources', name: 'Resources' },
     },
   ]
 

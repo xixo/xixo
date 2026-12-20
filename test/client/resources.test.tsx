@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Link } from 'react-router-dom'
 import { describe, expect, test } from 'vitest'
 import { Resources } from '../../app/javascript/components/Resources'
 import { fakeClient, show } from './support/screen'
@@ -578,6 +579,32 @@ describe('Resources', () => {
     await userEvent.click(await card(/Link up a machine/))
     expect(
       await screen.findByRole('dialog', { name: 'Link up a machine' }),
+    ).toBeTruthy()
+  })
+
+  test('the Add menu opens the list of kinds while Resources is already showing', async () => {
+    const { client } = fakeClient({
+      ...QUIET,
+      Resources: () => ({ administrator: true, resources: [local] }),
+      ResourceTypes: () => ({ resourceTypes: [kind({})] }),
+    })
+
+    show(
+      <>
+        <Link to="/settings/resources?attach">From the Add menu</Link>
+        <Resources />
+      </>,
+      client,
+      '/settings/resources',
+    )
+    await screen.findByRole('button', { name: 'Add a resource' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await userEvent.click(
+      screen.getByRole('link', { name: 'From the Add menu' }),
+    )
+    expect(
+      await screen.findByRole('dialog', { name: 'Add a resource' }),
     ).toBeTruthy()
   })
 
