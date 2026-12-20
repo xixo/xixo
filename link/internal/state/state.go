@@ -35,6 +35,8 @@ type Config struct {
 	Sharing          *bool            `json:"writable_from_xixo,omitempty"`
 	Internet         *bool            `json:"internet,omitempty"`
 	PrivateAddresses bool             `json:"private_addresses,omitempty"`
+	Ask              bool             `json:"ask,omitempty"`
+	AskDev           []string         `json:"ask_dev,omitempty"`
 }
 
 func (c *Config) SharesFromXixo() bool {

@@ -253,6 +253,21 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		fmt.Fprintln(stdout, string(described))
 
 		return nil
+	case "ask":
+		words, rest := []string{}, args[1:]
+		for len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
+			words, rest = append(words, rest[0]), rest[1:]
+		}
+
+		if err := parsed(set, append([]string{args[0]}, rest...), stdout); err != nil {
+			return err
+		}
+
+		if set.NArg() > 0 {
+			return errAskTakes
+		}
+
+		return asks(*configPath, words, stdout)
 	case "update":
 		requests := set.String("requests", updateRequests, "the directory xixo link leaves update requests in")
 		results := set.String("results", runtimeDir(updateResults), "the directory this command leaves its result in")
@@ -340,6 +355,8 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 			Internet:         config.InternetCeiling(),
 			PrivateAddresses: config.PrivateAddresses,
 		}
+
+		running.Asking = asker(*configPath, *stateDir, config, running)
 
 		running.Repositories, running.Git, running.GitProgram = gitRunner(*stateDir, run)
 		if err := running.GitWorks(ctx); err != nil {

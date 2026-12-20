@@ -169,6 +169,22 @@ func Unit(template, user string, shared []folders.Shared) (string, error) {
 }
 
 func AllowUnsigned(path string) error {
+	return keep(path, "releases", "unsigned")
+}
+
+func AskDev(path string, folders []string) error {
+	if len(folders) == 0 {
+		return keep(path, "ask_dev", nil)
+	}
+
+	return keep(path, "ask_dev", folders)
+}
+
+func Ask(path string, on bool) error {
+	return keep(path, "ask", on)
+}
+
+func keep(path, name string, value any) error {
 	held, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -179,7 +195,7 @@ func AllowUnsigned(path string) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 
-	raw["releases"], _ = json.Marshal("unsigned")
+	raw[name], _ = json.Marshal(value)
 
 	encoded, err := json.MarshalIndent(raw, "", "  ")
 	if err != nil {

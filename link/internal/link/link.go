@@ -18,6 +18,7 @@ import (
 	"time"
 
 	masks "github.com/masksrb/masks/go"
+	"github.com/xixo/xixo/link/internal/asking"
 	"github.com/xixo/xixo/link/internal/cable"
 	"github.com/xixo/xixo/link/internal/digests"
 	"github.com/xixo/xixo/link/internal/extract"
@@ -77,6 +78,7 @@ type Link struct {
 	ModelPorts       map[string]int
 	Unwatched        bool
 	Parts            *parts.Keeper
+	Asking           *asking.Keeper
 	loads            loads
 
 	Updates  Updater
@@ -222,6 +224,7 @@ func (a *Link) settle() {
 func (a *Link) Run(ctx context.Context) error {
 	a.settle()
 	defer a.finish()
+	defer a.finishAsking()
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -395,6 +398,7 @@ type session struct {
 	token     *masks.Token
 	listening context.Context
 	stop      context.CancelCauseFunc
+	offered   *asking.Offer
 }
 
 func (a *Link) open(ctx context.Context) (*session, error) {
@@ -435,6 +439,8 @@ func (s *session) greet(ctx context.Context) error {
 	hello.Lend = s.Lend
 	hello.Internet = s.Internet
 	hello.Starts = true
+	hello.Asks = s.offer()
+	s.offered = hello.Asks
 
 	if err := s.conn.Perform(ctx, "hello", s.greeting(hello)); err != nil {
 		return err
@@ -468,6 +474,7 @@ func (s *session) listen(ctx context.Context) {
 				Share    *update.Share             `json:"share"`
 				Parts    map[string]parts.Settings `json:"parts"`
 				Cancel   string                    `json:"cancel"`
+				Ask      *asking.Asked             `json:"ask"`
 			}{}
 			if json.Unmarshal(frame.Message, &told) == nil && told.Update != nil {
 				s.updateTo(ctx, *told.Update)
@@ -490,6 +497,14 @@ func (s *session) listen(ctx context.Context) {
 			if told.Parts != nil {
 				if s.Parts != nil {
 					s.Parts.Apply(ctx, told.Parts)
+				}
+
+				continue
+			}
+
+			if told.Ask != nil {
+				if s.Asking != nil {
+					s.Asking.Take(ctx, *told.Ask)
 				}
 
 				continue
@@ -533,6 +548,9 @@ func (s *session) serve(ctx context.Context) (bool, error) {
 	ticker := time.NewTicker(s.Every)
 	defer ticker.Stop()
 
+	offers := time.NewTicker(offersEvery)
+	defer offers.Stop()
+
 	var expiring <-chan time.Time
 
 	if !s.token.Expiry.IsZero() {
@@ -550,6 +568,12 @@ func (s *session) serve(ctx context.Context) (bool, error) {
 		case <-ticker.C:
 			if err := s.conn.Perform(ctx, "health", s.health()); err != nil {
 				return false, err
+			}
+		case <-offers.C:
+			if !sameOffer(s.offered, s.offer()) {
+				if err := s.greet(ctx); err != nil {
+					return false, err
+				}
 			}
 		case <-expiring:
 			return true, nil

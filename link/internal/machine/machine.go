@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xixo/xixo/link/internal/asking"
 	"github.com/xixo/xixo/link/internal/parts"
 	"golang.org/x/sys/unix"
 )
@@ -52,6 +53,8 @@ type Hello struct {
 	Internet bool     `json:"internet"`
 	Starts   bool     `json:"starts"`
 	Warnings []string `json:"warnings"`
+
+	Asks *asking.Offer `json:"asks,omitempty"`
 }
 
 var Known = []Service{
