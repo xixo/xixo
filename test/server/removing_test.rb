@@ -21,6 +21,10 @@ class RemovingTest < ActionDispatch::IntegrationTest
     mutation($id: ID!) { deleteFeed(input: { id: $id }) { deleted kept } }
   GQL
 
+  REMOVE_RESOURCE = <<~GQL.freeze
+    mutation($id: ID!) { deleteResource(input: { id: $id, archive: true }) { deleted places } }
+  GQL
+
   DELETE_RESOURCE = <<~GQL.freeze
     mutation($id: ID!) { deleteResource(input: { id: $id }) { deleted places } }
   GQL
@@ -145,7 +149,7 @@ class RemovingTest < ActionDispatch::IntegrationTest
     body = execute(DELETE_RESOURCE, variables: { id: @storage.id })
 
     assert_nil body.dig("data", "deleteResource")
-    assert_equal "database is still in use; put it away before deleting it", body.dig("errors", 0, "message")
+    assert_equal "database is still in use; archive it before deleting it", body.dig("errors", 0, "message")
     Tenant.switch(@tenant) { assert Resource.exists?(@storage.id) }
   end
 
@@ -191,6 +195,42 @@ class RemovingTest < ActionDispatch::IntegrationTest
 
     assert_equal "studio cannot be deleted while ollama is reached through it", body.dig("errors", 0, "message")
     Tenant.switch(@tenant) { assert Resource.exists?(@machine.id) }
+  end
+
+  test "a resource in use is removed in one step" do
+    body = execute(REMOVE_RESOURCE, variables: { id: @storage.id })
+
+    assert_equal({ "deleted" => true, "places" => 1 }, body.dig("data", "deleteResource"))
+    Tenant.switch(@tenant) { assert_not Resource.exists?(@storage.id) }
+  end
+
+  test "a machine that cannot be removed stays in use" do
+    machine = Tenant.switch(@tenant) do
+      Resource::Machine.create!(key: "studio", name: "Studio", details: { "operators" => [ "alice" ] }).tap do |held|
+        Resource::OpenaiCompatible.create!(key: "ollama", details: { "base_url" => "http://127.0.0.1:11434/v1" }, via: held)
+      end
+    end
+
+    body = execute(REMOVE_RESOURCE, variables: { id: machine.id })
+
+    assert_equal "studio cannot be deleted while ollama is reached through it", body.dig("errors", 0, "message")
+    Tenant.switch(@tenant) { assert_nil Resource.find(machine.id).archived_at }
+  end
+
+  test "a machine is removed with the folders it shares, and one of those folders alone is refused" do
+    machine, folder = Tenant.switch(@tenant) do
+      held = Resource::Machine.create!(key: "studio", name: "Studio", details: {
+        "operators" => [ "alice" ], "machine" => { "folders" => [ "/srv/media" ] }
+      })
+      [ held, Resource::Filesystem.create!(key: "studio-media", via: held, details: { "folder" => "/srv/media", "shared" => true }) ]
+    end
+
+    refused = execute(REMOVE_RESOURCE, variables: { id: folder.id })
+    assert_match(/studio-media would come back while studio shares it/, refused.dig("errors", 0, "message"))
+    Tenant.switch(@tenant) { assert_nil Resource.find(folder.id).archived_at }
+
+    assert_equal true, execute(REMOVE_RESOURCE, variables: { id: machine.id }).dig("data", "deleteResource", "deleted")
+    Tenant.switch(@tenant) { assert_not Resource.exists?(id: [ machine.id, folder.id ]) }
   end
 
   test "a store xixo keeps for itself cannot be deleted" do

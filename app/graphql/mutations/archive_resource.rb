@@ -4,7 +4,7 @@ module Mutations
   class ArchiveResource < BaseMutation
     argument :id, ID, required: true
     argument :archived, Boolean, required: true,
-             description: "Put it away, or bring it back."
+             description: "Archive it, or bring it back."
 
     field :resource, Types::ResourceType, null: false
 

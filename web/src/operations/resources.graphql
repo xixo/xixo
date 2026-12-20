@@ -290,7 +290,7 @@ mutation ArchiveResource($id: ID!, $archived: Boolean!) {
 }
 
 mutation DeleteResource($id: ID!) {
-  deleteResource(input: { id: $id }) {
+  deleteResource(input: { id: $id, archive: true }) {
     deleted
     places
   }

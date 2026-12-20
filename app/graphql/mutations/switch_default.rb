@@ -4,7 +4,7 @@ module Mutations
   class SwitchDefault < BaseMutation
     argument :key, String, required: true, description: "The default to change, such as `weather`."
     argument :on, Boolean, required: true,
-             description: "On attaches it for everyone, or brings back the one put away last. Off puts away " \
+             description: "On attaches it for everyone, or brings back the one archived last. Off archives " \
                           "every one attached for everyone."
 
     field :default, Types::SetupDefaultType, null: false

@@ -292,6 +292,14 @@ class Resource
       moved(object, cause: cause) || super
     end
 
+    def remove!
+      if archived_at.nil? && via.is_a?(Machine) && via.sharing?(self)
+        raise Refused, "#{key} would come back while #{via.key} shares it. Archive it, or stop sharing it on #{via.key} first"
+      end
+
+      super
+    end
+
     private
 
       def looked_again(asked)

@@ -797,6 +797,15 @@ class Resource < ApplicationRecord
     false
   end
 
+  def remove!
+    if archived_at.nil?
+      refuse_removing!
+      raise Refused, errors.full_messages.to_sentence unless put_away
+    end
+
+    delete!
+  end
+
   def delete!
     refuse_deleting!
 
@@ -921,15 +930,23 @@ class Resource < ApplicationRecord
 
     def refuse_deleting!
       raise Refused, "#{key} is a store xixo keeps for itself" if internal?
-      raise Refused, "#{key} is still in use; put it away before deleting it" if archived_at.nil?
+      raise Refused, "#{key} is still in use; archive it before deleting it" if archived_at.nil?
+
+      refuse_removing!
+    end
+
+    def refuse_removing!(besides: [])
+      raise Refused, "#{key} is a store xixo keeps for itself" if internal?
       raise Refused, "#{key} is busy with a run; wait for it or cancel it" if syncing? || Run.open.exists?(resource_id: id)
 
-      dependents = Resource.where(via_id: id).where.not(id: id).pluck(:key)
+      dependents = Resource.where(via_id: id).where.not(id: [ id, *besides ]).pluck(:key)
       return if dependents.empty?
 
       raise Refused, "#{key} cannot be deleted while #{dependents.to_sentence} " \
                      "#{dependents.one? ? 'is' : 'are'} reached through it"
     end
+
+    protected :refuse_removing!
 
     def dropped!(what, said)
       (@dropped ||= {})[what.to_s] = said

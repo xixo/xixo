@@ -310,7 +310,7 @@ module Types
 
     field :resources, [ Types::ResourceType ], null: false, grants: "xixo:resources:read" do
       argument :archived, Boolean, required: false,
-               description: "Left off, the ones still in use. True, the ones put away."
+               description: "Left off, the ones still in use. True, the archived ones."
     end
 
     def resources(archived: false)

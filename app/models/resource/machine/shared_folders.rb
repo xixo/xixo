@@ -64,9 +64,23 @@ class Resource
         folder
       end
 
+      def sharing?(folder)
+        archived_at.nil? && folder.details.to_h[SHARED] == true && offered_folders.include?(folder.folder)
+      end
+
       def put_away_shared!
         shared_through_it.find_each { |folder| unshared!(folder) }
         true
+      end
+
+      def remove!
+        folders = Filesystem.where(via_id: id).where("resources.details ->> ? = 'true'", SHARED).to_a
+        refuse_removing!(besides: folders.map(&:id))
+        folders.each { |folder| folder.refuse_removing! }
+
+        raise Resource::Refused, errors.full_messages.to_sentence unless archived_at.present? || put_away
+
+        folders.sum { |folder| folder.reload.delete! } + delete!
       end
 
       private
