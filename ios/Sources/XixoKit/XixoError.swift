@@ -35,6 +35,12 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
 }
 
 public extension Error {
+    var syncStopped: String {
+        if isCancellation || self is URLError { return "xixo did not answer. Syncing tries it again." }
+        if case .unexpectedStatus(403, _)? = self as? XixoError { return "This account cannot add files to this xixo. Ask an administrator of this xixo." }
+        return localizedDescription
+    }
+
     var isCancellation: Bool {
         if self is CancellationError { return true }
         if let failure = self as? URLError, failure.code == .cancelled { return true }

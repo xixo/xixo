@@ -34,7 +34,8 @@ connection that calls `/graphql` and item content, and the typed operations.
 
 `XixoUI` uses `MasksUI` from the same package for the sign-in and sign-out buttons, the administrator
 button, and the account badge. Tokens are tied to a key that stays on the phone when the xixo offers
-[passes](https://docs.xixo.network/concepts/security/#passes). An older xixo gets ordinary tokens.
+[passes](https://docs.xixo.network/concepts/security/#passes). An older xixo gets ordinary
+tokens, and so does a sign-in at an address other than the xixo's `XIXO_PUBLIC_ORIGIN`.
 
 ## Tests
 

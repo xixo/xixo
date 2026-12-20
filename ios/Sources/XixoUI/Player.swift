@@ -64,34 +64,55 @@ struct Player: View {
     }
 
     private func start() async {
+        let made = AVPlayer()
+        var reached = CMTime.zero
+        var playing = true
+        var began = Date.distantPast
+
+        #if os(iOS)
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playback, mode: .moviePlayback)
+        try? audio.setActive(true)
+        #endif
+
         do {
-            let authorization = try await connection.authorization(for: "GET", media.contentUrl)
-            #if os(iOS)
-            let audio = AVAudioSession.sharedInstance()
-            try? audio.setCategory(.playback, mode: .moviePlayback)
-            try? audio.setActive(true)
-            #endif
-            let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
-                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": authorization]])
-            let item = AVPlayerItem(asset: asset)
-            let made = AVPlayer(playerItem: item)
-            player = made
-            made.play()
-            while item.status == .unknown {
-                try? await Task.sleep(for: .milliseconds(250))
-                if Task.isCancelled { return }
-            }
-            if item.status == .failed {
+            while !Task.isCancelled {
+                let opening = try await connection.opening(for: "GET", media.contentUrl)
+                let item = AVPlayerItem(asset: AVURLAsset(url: connection.url(at: media.contentUrl),
+                                                          options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": opening.authorization]]))
+                guard !Task.isCancelled else { return }
+                made.replaceCurrentItem(with: item)
+                player = made
+                began = Date()
+
+                while item.status == .unknown { try await Task.sleep(for: .milliseconds(250)) }
+                if item.status == .readyToPlay {
+                    if reached > .zero { _ = await made.seek(to: reached) }
+                    if playing { made.play() }
+                }
+
+                while item.status == .readyToPlay {
+                    reached = made.currentTime()
+                    playing = made.timeControlStatus != .paused
+                    if made.timeControlStatus == .waitingToPlayAtSpecifiedRate, opening.ended { break }
+                    try await Task.sleep(for: .milliseconds(250))
+                }
+
+                if item.status == .readyToPlay || (reached > .zero && Date().timeIntervalSince(began) > Self.settled) { continue }
                 player = nil
                 if let error = item.error { Reports.shared.caught(error, doing: "Playback", screen: "/item") }
                 failure = item.error?.localizedDescription ?? "xixo did not hand over the file."
+                return
             }
         } catch {
+            guard !error.isCancellation else { return }
+            player = nil
             failure = error.localizedDescription
         }
     }
-}
 
+    private static let settled: TimeInterval = 30
+}
 
 extension View {
     func darkBars() -> some View {

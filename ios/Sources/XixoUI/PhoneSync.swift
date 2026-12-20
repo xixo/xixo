@@ -349,7 +349,7 @@ public final class PhoneSync: NSObject {
             save()
             return
         } catch {
-            ledger.lastTold = "xixo did not answer. Syncing tries it again."
+            ledger.lastTold = error.syncStopped
             save()
             return
         }

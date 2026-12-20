@@ -95,6 +95,7 @@ final class Music {
     private var itemObserver: NSKeyValueObservation?
     private var art: Task<Void, Never>?
     private var recovered = Date.distantPast
+    private var opening: Opening?
     private var ended: Task<Void, Never>?
     private var commandsReady = false
     private(set) var connection: Connection?
@@ -243,12 +244,15 @@ final class Music {
 
         do {
             let asset: AVURLAsset
+            opening = nil
             if let file = chosen.spot.flatMap({ Shelf.shared.file($0.episode) }) {
                 asset = AVURLAsset(url: file)
             } else {
-                let authorization = try await connection.authorization(for: "GET", media.contentUrl)
+                let opened = try await connection.opening(for: "GET", media.contentUrl)
                 asset = AVURLAsset(url: connection.url(at: media.contentUrl),
-                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": authorization]])
+                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": opened.authorization]])
+                guard turn == mine else { return }
+                opening = opened
             }
             guard turn == mine else { return }
             listening()
@@ -514,11 +518,13 @@ final class Music {
         }
         statusObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
             let now = player.timeControlStatus != .paused
+            let waiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
             Task { @MainActor in
                 guard let self, self.player === player else { return }
                 self.playing = now
                 if !now, !self.loading, self.duration == 0 || self.time < self.duration - 1 { self.remember() }
                 self.publish()
+                if waiting, !self.loading, self.opening?.ended == true { self.recover(item) }
             }
         }
         itemObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in

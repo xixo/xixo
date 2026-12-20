@@ -4,10 +4,10 @@ import Testing
 @testable import XixoKit
 
 @Suite struct SignInTests {
-    func offeringPasses(_ fake: Fake) {
+    func offeringPasses(_ fake: Fake, at address: String = "https://xixo.example.com") {
         fake.on("GET", "xixo.example.com/.well-known/oauth-protected-resource") { _ in
             (200, ["resource": "https://xixo.example.com/mcp", "authorization_servers": ["https://id.example.com"],
-                   "scopes_supported": ["xixo:catalog:read"], "pass_endpoint": "https://xixo.example.com/passes"])
+                   "scopes_supported": ["xixo:catalog:read"], "pass_endpoint": "\(address)/passes"])
         }
         fake.on("GET", "id.example.com/.well-known/openid-configuration") { _ in
             (200, ["issuer": "https://id.example.com", "authorization_endpoint": "https://id.example.com/authorize",
@@ -78,6 +78,40 @@ import Testing
         #expect(Fake.json(asked)["method"] as? String == "GET")
         #expect(asked.value(forHTTPHeaderField: "Authorization") == "DPoP access-2")
         #expect(asked.value(forHTTPHeaderField: "DPoP") != nil)
+    }
+
+    @Test func aTokenTiedWhileAskingIsNeverSentAsABearer() async throws {
+        let fake = Fake()
+        offeringPasses(fake)
+        let connection = Connection.example(fake, expiresIn: 5)
+        await connection.protect(transport: fake)
+
+        #expect(try await connection.authorization(for: "POST", "/uploads") == "Pass p-1")
+    }
+
+    @Test func anAddressOtherThanTheOneXixoNamesKeepsTheBearerToken() async throws {
+        let fake = Fake()
+        offeringPasses(fake, at: "https://elsewhere.example.com")
+        let connection = Connection.example(fake, expiresIn: 5)
+        await connection.protect(transport: fake)
+        _ = try? await connection.session.accessToken()
+
+        #expect(fake.requests(to: "/token")[0].value(forHTTPHeaderField: "DPoP") == nil)
+        #expect(try await !SignIn(transport: fake).find(address: "xixo.example.com").offersPasses)
+    }
+
+    @Test func originsMatchWithoutRegardToCaseOrTheUsualPort() {
+        let same = { SignIn.sameOrigin(URL(string: $0)!, URL(string: $1)!) }
+        #expect(same("https://xixo.example.com/passes", "https://XIXO.example.com:443"))
+        #expect(!same("https://xixo.example.com", "http://xixo.example.com"))
+        #expect(!same("http://xixo.example.com:8180", "http://xixo.example.com"))
+        #expect(!same("https://xixo.example.com", "https://192.168.1.5"))
+    }
+
+    @Test func aStoppedSyncSaysWhy() {
+        #expect(URLError(.timedOut).syncStopped == "xixo did not answer. Syncing tries it again.")
+        #expect(XixoError.unexpectedStatus(403, "insufficient_scope").syncStopped.hasPrefix("This account cannot add files"))
+        #expect(MasksError.deviceKeyUnavailable.syncStopped == MasksError.deviceKeyUnavailable.localizedDescription)
     }
 
     @Test func aRefusedPassIsAnError() async throws {

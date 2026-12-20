@@ -102,13 +102,19 @@ public actor Connection {
     }
 
     public func authorization(for method: String, _ path: String) async throws -> String {
-        guard await session.isDPoP else { return "Bearer \(try await session.accessToken())" }
+        try await opening(for: method, path).authorization
+    }
+
+    public func opening(for method: String, _ path: String) async throws -> Opening {
+        let token = try await session.accessToken()
+        let endsAt = await session.account.tokens.expiresAt
+        guard await session.isDPoP else { return Opening(authorization: "Bearer \(token)", endsAt: endsAt) }
 
         let opened = "/" + path.trimmingPrefix("/").prefix { $0 != "?" }
         let body = try JSONSerialization.data(withJSONObject: ["method": method, "path": opened])
         let (data, response) = try await send("/passes", method: "POST", body: body, contentType: "application/json")
 
-        return try answer(Pass.self, data, response).authorization
+        return Opening(authorization: try answer(Pass.self, data, response).authorization, endsAt: endsAt)
     }
 
     public func data(at path: String) async throws -> Data {

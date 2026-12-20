@@ -74,6 +74,9 @@ a proof in the `DPoP` header. Each proof works once, and xixo refuses the token 
 phone app ties its tokens to a key that stays on the phone, so a copied token does not work anywhere
 else.
 
+A proof names the address in `XIXO_PUBLIC_ORIGIN`. A phone that signs in at another address, such as
+one on a local network, gets ordinary tokens.
+
 ### Passes
 
 A pass opens one method and one path until the token it came from expires. The phone app uses one

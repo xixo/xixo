@@ -69,16 +69,10 @@ public final class Store {
             found = site
             return SignInPlan(issuer: site.issuer, scopes: site.scopes, resource: site.resource.resource, loginHint: site.username,
                               dpop: site.offersPasses)
+        } opened: { session in
+            if let found { hold(try Connection.open(found, session: session, vaults: vaults)) }
         }
-        guard let session, let found else { return Trace.log("signIn ended \(failure ?? "cancelled")") }
-
-        do {
-            hold(try Connection.open(found, session: session, vaults: vaults))
-            Trace.log("signIn finished")
-        } catch {
-            Trace.log("signIn failed \(error)")
-            failure = error.localizedDescription
-        }
+        Trace.log(session == nil ? "signIn ended \(failure ?? "cancelled")" : "signIn finished")
     }
 
     public func signOut() async {

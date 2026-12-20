@@ -39,7 +39,13 @@ public struct SignIn: Sendable {
 
     static func offersPasses(at origin: URL, transport: Transport) async throws -> Bool {
         let found: Offered = try await transport.json(.json(origin.appending(path: ".well-known/oauth-protected-resource"), method: "GET"))
-        return found.passEndpoint != nil
+        guard let endpoint = found.passEndpoint else { return false }
+        return sameOrigin(endpoint, origin)
+    }
+
+    static func sameOrigin(_ one: URL, _ other: URL) -> Bool {
+        let port = { (url: URL) in url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443) }
+        return one.scheme?.lowercased() == other.scheme?.lowercased() && one.host()?.lowercased() == other.host()?.lowercased() && port(one) == port(other)
     }
 
     static func scopes(for resource: ResourceMetadata) -> [String] {
@@ -50,6 +56,13 @@ public struct SignIn: Sendable {
 
 struct Offered: Decodable {
     let passEndpoint: URL?
+}
+
+public struct Opening: Sendable, Equatable {
+    public let authorization: String
+    public let endsAt: Date
+
+    public var ended: Bool { endsAt <= .now }
 }
 
 struct Pass: Decodable {
