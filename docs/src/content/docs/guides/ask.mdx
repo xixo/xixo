@@ -41,6 +41,61 @@ The asked note itself lasts until you forget it. When the answer read one of you
 you can read the note. See [lifetime](/concepts/feeds/#lifetime) and
 [tag what an answer drew on](/guides/tag/#tag-what-an-answer-drew-on).
 
+## Ask Claude or ChatGPT
+
+The **Ask** page opens Claude Code or Codex from a Mac you linked, when it is installed there. Open the
+xixo menu and choose **Ask**, then pick **Local**, **Claude**, or **ChatGPT**. It starts off. Turn it on
+in a terminal on that Mac:
+
+```bash
+"$HOME/Library/Application Support/xixo-link/releases/current/xixo-link" ask on
+```
+
+The program opens on the page right after. It uses the account signed in on that Mac. To sign in to
+Claude, type `/login`. What you ask, and what it reads from xixo, goes to Anthropic or OpenAI.
+
+| To | Do this |
+| --- | --- |
+| Ask from search | Type the question in the search box and choose **Ask Claude about**. |
+| Let Claude read your catalog | Type `/mcp`, choose **xixo**, and sign in. |
+| Find an answer later | Each finished answer from Claude is kept on a note that only you can read. Choose **Open the note**. |
+| Go on with an earlier session | Open its note and choose **Continue in Claude**. |
+| End the session | Choose **End session**. A session nobody has open ends after 30 minutes. |
+| Turn it off | Run the command above with `ask off`. |
+
+Sessions in ChatGPT are not kept as notes.
+
+Only the person who linked the Mac can open it. The program runs in a sandbox: it starts no shell and no
+other command, opens none of your files, and writes only to its own folders. Claude asks whether to trust
+the folder the first time. The folder is empty and belongs to xixo link.
+
+### Dev mode
+
+In dev mode the program can run commands and change files in a project folder, such as a checkout of
+xixo. Only the person who linked the Mac can open it, and only signed in as an administrator. Turn it on
+for each folder it can use:
+
+```bash
+"$HOME/Library/Application Support/xixo-link/releases/current/xixo-link" ask dev ~/Projects/xixo
+```
+
+Then choose **Dev** on the Ask page. The first time, sign in to the program there. It keeps its own
+sign-in and settings, apart from yours. Claude also reads your `~/.claude/CLAUDE.md`.
+
+A sandbox holds the program and every command it runs:
+
+| What | In dev mode |
+| --- | --- |
+| The folder | Reads and changes it, secrets in it included. |
+| Git | Commits and makes branches. It cannot change the hooks or the git settings. |
+| Your other files | Cannot open them, apart from your git and mise settings and the tools you installed. |
+| The Keychain and ssh keys | Cannot read them, so it cannot push over ssh. |
+| Docker | Cannot use it. Docker can reach the whole Mac. |
+| The network | Can use it, servers running on the Mac included. |
+
+Read what it changed before you run it yourself. Your own terminal has no sandbox. Turn dev mode off
+with `ask dev off`.
+
 ## Over GraphQL
 
 ```graphql
