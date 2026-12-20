@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.38.0](https://github.com/xixo/xixo/compare/server-v0.37.0...server-v0.38.0) (2026-12-20)
+
+
+### Features
+
+* **ios:** the app links up machines, switches the built-in tools, and adds resources one question at a time ([879979a](https://github.com/xixo/xixo/commit/879979a2f09d168284ebf0aa337b8a34e0ae76ac))
+* **ios:** the sign-in is tied to the phone, and its screens come from masks ([7a0a85f](https://github.com/xixo/xixo/commit/7a0a85f7794dc20f50e07fab08de2875756b6647))
+* **ios:** Up next, downloads, chapters, transcripts, a sleep timer, and skipped ads ([625e01a](https://github.com/xixo/xixo/commit/625e01a3a1120245ed58b6aa7547465cbdb45f01))
+* **server:** a token tied to a device works everywhere the app goes, with passes for audio and uploads ([853897d](https://github.com/xixo/xixo/commit/853897d9b67ba4d5ed13ffc7eae30800fa172f7e))
+* **server:** adding a resource asks one plain question at a time, and shows what is already added ([487d8e0](https://github.com/xixo/xixo/commit/487d8e057369f86c379deea6dc2fc985c0e596eb))
+* **server:** podcasts have transcripts, chapters, ad times, summaries, and a list of what plays next ([6565c8b](https://github.com/xixo/xixo/commit/6565c8b48ea7b7beadf6075eb19092b561092470))
+* the logo menu opens Resources, Settings, and the account, with smaller colored tiles ([90fa5da](https://github.com/xixo/xixo/commit/90fa5dafcf13f736fb64030dd89892d8c2a56fd4))
+* **web:** the web looks and works like the phone app, in light and dark ([7f158c8](https://github.com/xixo/xixo/commit/7f158c824ded16e89eb7db547f5755ff7e8ab25c))
+* **web:** Up next, episode pages, skipped ads, chapters, and a sleep timer for podcasts ([354402f](https://github.com/xixo/xixo/commit/354402f833547ec26e0394a7831d1b435d123e36))
+
+
+### Fixes
+
+* **ios:** a sign-in tied to the phone keeps working at any address, through long playback, and when the app closes early ([a2388c3](https://github.com/xixo/xixo/commit/a2388c395cf963042eeacb6c9ed72e6c4ed8d1c0))
+* **ios:** the first load shows that it is loading, never "Nothing in xixo yet" ([03f10b1](https://github.com/xixo/xixo/commit/03f10b1c302d56f693a91c5e8913d0741d51f203))
+* **ios:** the next episode starts even when the sign-in must refresh first ([ca743d9](https://github.com/xixo/xixo/commit/ca743d93460a7db00fc2beb27e8c8488c690335c))
+* **link:** the transcription part starts on a machine that never ran it ([2a83738](https://github.com/xixo/xixo/commit/2a8373890b283a4d791f22117d3c1a19aec3d2ff))
+* **server:** an episode's summary ends with a whole sentence ([117aeb5](https://github.com/xixo/xixo/commit/117aeb5793f845333d269db1463c208e3c09c59a))
+* **server:** each advertising break is checked line by line, so the show is never cut ([587e5ae](https://github.com/xixo/xixo/commit/587e5aef29c1542bf81136570dd9746d38e11a86))
+
 ## [0.37.0](https://github.com/xixo/xixo/compare/server-v0.36.0...server-v0.37.0) (2026-12-20)
 
 
