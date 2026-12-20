@@ -1,14 +1,12 @@
-import { Loader, Stack, Text, TextInput } from '@mantine/core'
+import { Loader, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
   IconArrowsShuffle,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
-  IconSearch,
   IconVolume,
 } from '@tabler/icons-react'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   type AlbumCardFragment,
   AlbumDocument,
@@ -32,7 +30,8 @@ import { Art, usePlayer } from './Player'
 
 export function Music() {
   useTitle('Music')
-  const [typed, setTyped] = useState('')
+  const [params] = useSearchParams()
+  const typed = params.get('q') ?? ''
   const [term] = useDebouncedValue(typed.trim(), 250)
   const albums = useQuery(AlbumsDocument)
   const found = useQuery(SongsDocument, { query: term }, { skip: !term })
@@ -42,26 +41,6 @@ export function Music() {
 
   return (
     <Stack gap="var(--s5)">
-      <header className="music-head">
-        <div className="catalog-total">
-          {albums.data && (
-            <>
-              <span className="figure">{shown.length.toLocaleString()}</span>{' '}
-              {shown.length === 1 ? 'album' : 'albums'}
-            </>
-          )}
-        </div>
-        <TextInput
-          className="music-find"
-          radius="xl"
-          aria-label="Find a song or an album"
-          placeholder="Find a song or an album"
-          leftSection={<IconSearch size={16} />}
-          value={typed}
-          onChange={(event) => setTyped(event.currentTarget.value)}
-        />
-      </header>
-
       {albums.error && <Failed error={albums.error} retry={albums.refetch} />}
       {found.error && <Failed error={found.error} retry={found.refetch} />}
       {!albums.data && albums.loading && (
@@ -172,45 +151,41 @@ export function AlbumPage() {
   const tracks = playables(album)
   const here = tracks.some((track) => track.id === player.track?.id)
   const discs = new Set(album.tracks.map((song) => song.disc ?? 1))
-  const about = [album.artist, album.year, lasting(album.tracks)]
 
   return (
-    <Stack gap="var(--s5)">
-      <header className="album-head">
+    <Stack gap="var(--s5)" className="reading">
+      <header className="show-head">
         <Art url={artOf(album)} />
-        <div>
-          <Link to="/music" className="eyebrow">
-            Music
-          </Link>
-          <h1>{album.title}</h1>
-          <p>{about.filter(Boolean).join(' · ')}</p>
-          <div className="album-keys">
-            <button
-              type="button"
-              className="player-play album-play"
-              aria-label={here && player.playing ? 'Pause' : 'Play'}
-              disabled={tracks.length === 0}
-              onClick={() =>
-                here ? player.toggle() : player.play(tracks, null)
-              }
-            >
-              {here && player.playing ? (
-                <IconPlayerPauseFilled size={24} />
-              ) : (
-                <IconPlayerPlayFilled size={24} />
-              )}
-            </button>
-            <button
-              type="button"
-              className="album-shuffle"
-              aria-label="Shuffle"
-              aria-pressed={player.queue.shuffled}
-              data-on={player.queue.shuffled}
-              onClick={player.shuffle}
-            >
-              <IconArrowsShuffle size={24} />
-            </button>
-          </div>
+        <h1>{album.title}</h1>
+        {album.artist && <p className="show-by">{album.artist}</p>}
+        <p className="song-by">
+          {['Album', album.year].filter(Boolean).join(' · ')}
+        </p>
+        <div className="album-keys">
+          <span className="song-by">{lasting(album.tracks)}</span>
+          <button
+            type="button"
+            className="album-shuffle"
+            aria-label="Shuffle"
+            aria-pressed={player.queue.shuffled}
+            data-on={player.queue.shuffled}
+            onClick={player.shuffle}
+          >
+            <IconArrowsShuffle size={24} />
+          </button>
+          <button
+            type="button"
+            className="player-play album-play"
+            aria-label={here && player.playing ? 'Pause' : 'Play'}
+            disabled={tracks.length === 0}
+            onClick={() => (here ? player.toggle() : player.play(tracks, null))}
+          >
+            {here && player.playing ? (
+              <IconPlayerPauseFilled size={24} />
+            ) : (
+              <IconPlayerPlayFilled size={24} />
+            )}
+          </button>
         </div>
       </header>
 

@@ -26,6 +26,16 @@ function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
   if (pathname === '/' && params.get('kind') === 'image') return 'photos'
 }
 
+export function shortCount(count: number) {
+  if (count < 1000) return String(count)
+  if (count < 999_500) return scaled(count / 1000, 'k')
+  return scaled(count / 1_000_000, 'M')
+}
+
+function scaled(value: number, unit: string) {
+  return `${value >= 9.95 ? Math.round(value) : Math.round(value * 10) / 10}${unit}`
+}
+
 export function Front({ account, who }: { account: Account; who: string }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
@@ -70,10 +80,10 @@ export function Front({ account, who }: { account: Account; who: string }) {
     <Popover
       opened={open}
       onChange={setOpen}
-      position="bottom-start"
-      offset={10}
+      position="top-start"
+      offset={14}
       radius={18}
-      width={320}
+      width="min(420px, calc(100vw - 24px))"
       trapFocus
       returnFocus
     >
@@ -84,7 +94,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
           aria-label="Go to"
           onClick={() => setOpen((was) => !was)}
         >
-          <Mark size={28} />
+          <Mark size={32} />
         </button>
       </Popover.Target>
       <Popover.Dropdown p="var(--s3)">
@@ -101,7 +111,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
               <Icon size={24} />
               <span className="front-name">{name}</span>
               <span className="front-count">
-                {count?.toLocaleString() ?? ''}
+                {count === undefined || count === null ? '' : shortCount(count)}
               </span>
             </Link>
           ))}

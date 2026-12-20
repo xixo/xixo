@@ -1,13 +1,8 @@
-import { Button, Loader, Stack, Text, TextInput } from '@mantine/core'
+import { Button, Loader, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import {
-  IconDownload,
-  IconMicrophone,
-  IconRefresh,
-  IconSearch,
-} from '@tabler/icons-react'
+import { IconDownload, IconMicrophone, IconRefresh } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   type EpisodeFieldsFragment,
   FollowPodcastDocument,
@@ -36,8 +31,8 @@ const COVER_LOOKS = 5
 export function Podcasts() {
   useTitle('Podcasts')
   const navigate = useNavigate()
-  const [typed, setTyped] = useState('')
-  const wanted = typed.trim()
+  const [params] = useSearchParams()
+  const wanted = (params.get('q') ?? '').trim()
   const link = isLink(wanted)
   const [term] = useDebouncedValue(link ? '' : wanted, 400)
   const { data, loading, error, refetch } = useQuery(PodcastsDocument)
@@ -78,42 +73,27 @@ export function Podcasts() {
 
   return (
     <Stack gap="var(--s5)">
-      <header className="music-head">
-        <div className="catalog-total">
-          {data && (
-            <>
-              <span className="figure">{shows.length.toLocaleString()}</span>{' '}
-              {shows.length === 1 ? 'show' : 'shows'}
-            </>
-          )}
-        </div>
-        <form
-          className="follow"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (link && !follow.loading) start(wanted)
-          }}
-        >
-          <TextInput
-            radius="xl"
-            aria-label="Find a show, or paste its link"
-            placeholder="Find a show, or paste its link"
-            leftSection={<IconSearch size={16} />}
-            value={typed}
-            onChange={(event) => setTyped(event.currentTarget.value)}
-          />
-          {link && (
-            <Button type="submit" loading={asked === wanted}>
-              Follow
-            </Button>
-          )}
-        </form>
-      </header>
-
       {error && <Failed error={error} retry={refetch} />}
       {!data && loading && <Loader size="sm" color="var(--accent)" />}
 
-      {searching ? <Said term={wanted} /> : <UpNext />}
+      {link && (
+        <div className="linked">
+          <span className="player-title">{wanted}</span>
+          <Button
+            variant="default"
+            loading={opening === wanted}
+            onClick={() => look(wanted)}
+          >
+            Open
+          </Button>
+          <Button loading={asked === wanted} onClick={() => start(wanted)}>
+            Follow
+          </Button>
+        </div>
+      )}
+
+      {searching && <Said term={wanted} />}
+      {!wanted && <UpNext />}
 
       {shows.length > 0 && (
         <section>
@@ -273,28 +253,14 @@ export function PodcastPage() {
   }
 
   return (
-    <Stack gap="var(--s5)">
-      <header className="album-head">
+    <Stack gap="var(--s5)" className="reading">
+      <header className="show-head">
         <Art url={show.artUrl ?? null} blank={IconMicrophone} />
-        <div>
-          <Link to="/podcasts" className="eyebrow">
-            Podcasts
-          </Link>
-          <h1>{show.title}</h1>
-          {show.author && <p>{show.author}</p>}
-          <div className="album-keys">
-            <Button
-              variant="default"
-              loading={unfollow.loading || follow.loading}
-              onClick={show.following ? stop : again}
-            >
-              {show.following ? 'Stop following' : 'Follow'}
-            </Button>
-          </div>
-        </div>
+        <h1>{show.title}</h1>
+        {show.author && <p className="show-by">{show.author}</p>}
+        {show.description && <p className="show-about">{show.description}</p>}
       </header>
 
-      {show.description && <p className="show-about">{show.description}</p>}
       {show.error && (
         <Text c="var(--bad)" size="sm">
           xixo could not check this show for new episodes. {show.error}
@@ -315,6 +281,14 @@ export function PodcastPage() {
             {only ? 'Saved' : 'All episodes'}
           </button>
         ))}
+        <button
+          type="button"
+          className="token-act show-follow"
+          disabled={unfollow.loading || follow.loading}
+          onClick={show.following ? stop : again}
+        >
+          {show.following ? 'Stop following' : 'Follow'}
+        </button>
       </fieldset>
 
       {show.episodes.length === 0 && (

@@ -3,12 +3,15 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { Front } from '../../app/javascript/components/Front'
+import { AddProvider } from '../../app/javascript/components/Add'
+import { Front, shortCount } from '../../app/javascript/components/Front'
+import { Hunt } from '../../app/javascript/components/Hunt'
 import { AlbumPage, Music } from '../../app/javascript/components/Music'
 import {
   PlayerBar,
   PlayerProvider,
 } from '../../app/javascript/components/Player'
+import { UploadsProvider } from '../../app/javascript/components/Uploads'
 import { clock, lasting, playable } from '../../app/javascript/music'
 import {
   currentOf,
@@ -161,6 +164,11 @@ describe('the player', () => {
           <Route path="/music/:key" element={<AlbumPage />} />
         </Routes>
         <PlayerBar />
+        <UploadsProvider>
+          <AddProvider>
+            <Hunt />
+          </AddProvider>
+        </UploadsProvider>
       </PlayerProvider>,
       client,
       at,
@@ -243,7 +251,18 @@ describe('the player', () => {
   })
 })
 
-describe('the star button', () => {
+describe('the logo menu', () => {
+  test('shortens a large count the way the phone does', () => {
+    expect([7, 999, 1000, 8390, 12_400, 999_600].map(shortCount)).toEqual([
+      '7',
+      '999',
+      '1k',
+      '8.4k',
+      '12k',
+      '1M',
+    ])
+  })
+
   test('opens every place before its count, and keeps one that is empty', async () => {
     const { client } = fakeClient({
       FrontCounts: () => ({

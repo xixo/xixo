@@ -3,6 +3,7 @@ import {
   IconCalendar,
   IconCheck,
   IconDots,
+  IconPlaylistAdd,
   IconPlus,
   IconSparkles,
 } from '@tabler/icons-react'
@@ -63,29 +64,8 @@ export function Todos() {
 
   return (
     <div className="todos">
-      <header className="todos-head">
-        <h1 className="page-title">To do</h1>
-        <Button
-          size="xs"
-          variant="default"
-          leftSection={<IconPlus size={14} />}
-          onClick={() => setMaking(true)}
-        >
-          Make a list
-        </Button>
-      </header>
-
       {error && <Failed error={error} retry={refetch} />}
       {loading && !data && <Loader size="sm" />}
-
-      {making && (
-        <Naming
-          label="New list"
-          start=""
-          done={() => setMaking(false)}
-          saved={refetch}
-        />
-      )}
 
       {data && lists.length === 0 && (
         <section className="todo-list" aria-label="To do">
@@ -130,6 +110,24 @@ export function Todos() {
             </ul>
           )}
         </section>
+      )}
+
+      {making ? (
+        <Naming
+          label="New list"
+          start=""
+          done={() => setMaking(false)}
+          saved={refetch}
+        />
+      ) : (
+        <button
+          type="button"
+          className="token-act todos-make"
+          onClick={() => setMaking(true)}
+        >
+          <IconPlaylistAdd size={20} />
+          Make a list
+        </button>
       )}
     </div>
   )

@@ -2,12 +2,15 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createXixo, KeepPlaceDocument, UpNextDocument } from 'xixo'
+import { AddProvider } from '../../app/javascript/components/Add'
 import { EpisodePage } from '../../app/javascript/components/EpisodePage'
+import { Hunt } from '../../app/javascript/components/Hunt'
 import {
   PlayerBar,
   PlayerProvider,
 } from '../../app/javascript/components/Player'
 import { PodcastPage, Podcasts } from '../../app/javascript/components/Podcasts'
+import { UploadsProvider } from '../../app/javascript/components/Uploads'
 import {
   isLink,
   keptAt,
@@ -191,6 +194,11 @@ describe('podcasts', () => {
           <Route path="/podcasts/:id/:episode" element={<EpisodePage />} />
         </Routes>
         <PlayerBar />
+        <UploadsProvider>
+          <AddProvider>
+            <Hunt />
+          </AddProvider>
+        </UploadsProvider>
       </PlayerProvider>,
       client,
       at,
@@ -211,7 +219,7 @@ describe('podcasts', () => {
         target: { value: ' https://tea.example/feed ' },
       },
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Follow' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Follow' }))
 
     expect(
       await screen.findByRole('heading', { name: 'Tea Time' }),

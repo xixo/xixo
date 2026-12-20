@@ -1,14 +1,10 @@
-import { Button, Group, Loader, Menu, Stack, Text } from '@mantine/core'
+import { Button, Group, Loader, Stack, Text } from '@mantine/core'
 import {
-  IconArrowsMove,
-  IconDots,
   IconFilePlus,
   IconFolderPlus,
   IconLayoutGrid,
   IconLayoutList,
   IconLink,
-  IconPackageExport,
-  IconPlus,
   IconSparkles,
 } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
@@ -43,6 +39,7 @@ import {
   useSlice,
   useTokens,
 } from './Filters'
+import { InBar } from './InBar'
 import { Lost } from './Lost'
 import { Move, type Moving } from './Move'
 import { type Row, Rows, type View } from './Rows'
@@ -176,6 +173,7 @@ function Listing({
   onSetupHidden: () => void
 }) {
   const searching = term.length > 0
+  const [doing, setDoing] = useState<Task | null>(null)
 
   const { slice, set: sliced } = useSlice()
   const asked = JSON.stringify([type, term, slice, order])
@@ -278,65 +276,41 @@ function Listing({
         </div>
       )}
 
-      <div className="catalog-head">
-        <div className="catalog-bar">
-          {feeds.length > 0 && <Shelf feeds={feeds} here={feed} />}
-
-          <div className="catalog-total">
-            {searching ? (
-              <>
-                <span className="figure">{rows.length.toLocaleString()}</span>
-                {total !== null && total > rows.length && (
-                  <>
-                    {' of '}
-                    <span className="figure">{total.toLocaleString()}</span>
-                  </>
-                )}{' '}
-                {total === 1 ? 'match' : 'matches'}
-                {type ? ` among ${pluralOf(type)}` : ''}
-              </>
-            ) : (
-              <>
-                <span className="figure">
-                  {(total ?? rows.length).toLocaleString()}
-                </span>{' '}
-                {type
-                  ? pluralOf(type)
-                  : (total ?? rows.length) === 1
-                    ? 'item'
-                    : 'items'}
-                {total === null && page?.hasMore ? ' so far' : ''}
-                {feed
-                  ? feed.view
-                    ? ' in this view'
-                    : ' kept by this feed'
-                  : ''}
-              </>
-            )}
-          </div>
-
-          <div className="catalog-tools">
-            <Filters
-              held={held}
-              query={searching ? term : null}
-              types={searching ? (type ? [type] : KEPT) : listed}
-              connectedTo={searching ? null : (feed?.id ?? null)}
-              topLevel={!searching && !feed}
-            />
-            <Switcher view={view} onPick={onPick} />
-            <Tools
-              selection={!feed || feed.view ? selection : null}
-              onChanged={onChanged}
-            />
-          </div>
-        </div>
-
-        <Tokens held={held}>
-          {!feed && selectionSet(current) && (
-            <SaveView selection={current} onChanged={onChanged} />
+      <InBar>
+        <Filters
+          held={held}
+          query={searching ? term : null}
+          types={searching ? (type ? [type] : KEPT) : listed}
+          connectedTo={searching ? null : (feed?.id ?? null)}
+          topLevel={!searching && !feed}
+          views={feeds.length > 0 && <Shelf feeds={feeds} here={feed} />}
+          total={totalled(total, rows.length, searching)}
+          tools={(close) => (
+            <>
+              <Switcher view={view} onPick={onPick} />
+              <Tools
+                whole={Boolean(feed && !feed.view)}
+                onPick={(next) => {
+                  close()
+                  setDoing(next)
+                }}
+              />
+            </>
           )}
-        </Tokens>
-      </div>
+        />
+      </InBar>
+      <Doing
+        doing={doing}
+        onClose={() => setDoing(null)}
+        selection={!feed || feed.view ? selection : null}
+        onChanged={onChanged}
+      />
+
+      <Tokens held={held}>
+        {!feed && selectionSet(current) && (
+          <SaveView selection={current} onChanged={onChanged} />
+        )}
+      </Tokens>
 
       {feed && (
         <FeedHead
@@ -467,67 +441,71 @@ function SaveView({
   )
 }
 
+type Task = 'feed' | 'export' | 'move'
+
+function totalled(total: number | null, shown: number, searching: boolean) {
+  const count = total ?? shown
+  const one = searching ? 'match' : 'item'
+  const many = searching ? 'matches' : 'items'
+
+  return `${count.toLocaleString()} ${count === 1 ? one : many}`
+}
+
 function Tools({
+  whole,
+  onPick,
+}: {
+  whole: boolean
+  onPick: (next: Task) => void
+}) {
+  const tasks: [Task, string][] = [
+    ['feed', 'New feed…'],
+    ['export', 'Export these…'],
+    ['move', 'Move these…'],
+  ]
+
+  return tasks
+    .filter(([task]) => !whole || task === 'feed')
+    .map(([task, name]) => (
+      <button
+        key={task}
+        type="button"
+        className="token-act"
+        onClick={() => onPick(task)}
+      >
+        {name}
+      </button>
+    ))
+}
+
+function Doing({
+  doing,
+  onClose,
   selection,
   onChanged,
 }: {
+  doing: Task | null
+  onClose: () => void
   selection: Selection | null
   onChanged: () => void
 }) {
-  const [making, setMaking] = useState(false)
-  const [exporting, setExporting] = useState(false)
-  const [moving, setMoving] = useState<Moving | null>(null)
   const saved = useSaved(onChanged)
+  const moving: Moving | null =
+    doing === 'move' && selection ? { kind: 'selection', ...selection } : null
 
   return (
     <>
-      <FeedForm
-        opened={making}
-        onClose={() => setMaking(false)}
-        onSaved={saved}
-      />
+      <FeedForm opened={doing === 'feed'} onClose={onClose} onSaved={saved} />
       {selection && (
         <Export
-          opened={exporting}
-          onClose={() => setExporting(false)}
+          opened={doing === 'export'}
+          onClose={onClose}
           type={selection.type}
           term={selection.term}
           slice={selection.slice}
         />
       )}
-      <Move moving={moving} onClose={() => setMoving(null)} />
-
-      <Menu position="bottom-end" width={210}>
-        <Menu.Target>
-          <button type="button" className="round" aria-label="More">
-            <IconDots size={18} />
-          </button>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Item
-            leftSection={<IconPlus size={16} />}
-            onClick={() => setMaking(true)}
-          >
-            New feed…
-          </Menu.Item>
-          {selection && (
-            <>
-              <Menu.Item
-                leftSection={<IconPackageExport size={16} />}
-                onClick={() => setExporting(true)}
-              >
-                Export these…
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<IconArrowsMove size={16} />}
-                onClick={() => setMoving({ kind: 'selection', ...selection })}
-              >
-                Move these…
-              </Menu.Item>
-            </>
-          )}
-        </Menu.Dropdown>
-      </Menu>
+      <Move moving={moving} onClose={onClose} />
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 import { AddProvider } from '../../app/javascript/components/Add'
 import { Catalog } from '../../app/javascript/components/Catalog'
@@ -103,7 +103,8 @@ describe('Catalog', () => {
       total: 4321,
     })
 
-    expect(await screen.findByText('4,321')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }))
+    expect(await screen.findByText('4,321 items')).toBeTruthy()
     expect(screen.queryByText(/so far/)).toBeNull()
   })
 

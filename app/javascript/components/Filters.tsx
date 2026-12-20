@@ -296,7 +296,18 @@ interface Scope {
   topLevel: boolean
 }
 
-export function Filters({ held, ...scope }: Scope & { held: Held }) {
+export function Filters({
+  held,
+  views,
+  total,
+  tools,
+  ...scope
+}: Scope & {
+  held: Held
+  views?: ReactNode
+  total?: string
+  tools?: (close: () => void) => ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const { tokens, clear } = held
   const on = tokens.length
@@ -305,8 +316,8 @@ export function Filters({ held, ...scope }: Scope & { held: Held }) {
     <Popover
       opened={open}
       onChange={setOpen}
-      position="bottom-end"
-      offset={10}
+      position="top-start"
+      offset={14}
       trapFocus
       returnFocus
       width="min(820px, calc(100vw - 32px))"
@@ -314,17 +325,16 @@ export function Filters({ held, ...scope }: Scope & { held: Held }) {
       <Popover.Target>
         <button
           type="button"
-          className="filter-button"
+          className="bar-key"
           data-on={on > 0}
           aria-label={on > 0 ? `Filters, ${on} on` : 'Filters'}
           onClick={() => setOpen((was) => !was)}
         >
-          <IconFilter2 size={18} />
-          <span>Filters</span>
-          {on > 0 && <span className="filter-count">{on}</span>}
+          <IconFilter2 size={22} />
         </button>
       </Popover.Target>
       <Popover.Dropdown p={0} className="filter-panel" aria-label="Filters">
+        {views}
         <div className="filter-groups">
           <Groups {...scope} />
         </div>
@@ -337,6 +347,8 @@ export function Filters({ held, ...scope }: Scope & { held: Held }) {
           >
             Reset
           </button>
+          {total && <span className="filter-total">{total}</span>}
+          {tools?.(() => setOpen(false))}
           <button
             type="button"
             className="filter-done"

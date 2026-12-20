@@ -17,6 +17,7 @@ import {
 } from '@tabler/icons-react'
 import {
   type ComponentType,
+  type CSSProperties,
   createContext,
   type ReactNode,
   useCallback,
@@ -50,6 +51,7 @@ import {
   shuffled,
 } from '../queue'
 import { type Jump, jumpAt, jumpsIn, type Times, timedFor } from '../skips'
+import { useTone } from '../tone'
 import { Listening } from './Listening'
 
 const VOLUME = 'xixo.volume'
@@ -581,6 +583,7 @@ export function Art({
 export function PlayerBar() {
   const player = usePlayer()
   const { track, queue, playing } = player
+  const tone = useTone(track?.art ?? null)
   if (!track) return null
 
   const Again = queue.repeats === 'one' ? IconRepeatOnce : IconRepeat
@@ -588,6 +591,7 @@ export function PlayerBar() {
   return (
     <section
       className="player"
+      style={{ '--cover': tone } as CSSProperties}
       aria-label={track.episode ? 'Podcast player' : 'Music player'}
     >
       <div className="player-track">

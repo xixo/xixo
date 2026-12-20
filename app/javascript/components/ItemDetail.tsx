@@ -171,7 +171,7 @@ export function ItemDetail() {
   const name = item.title ?? item.key
 
   return (
-    <Stack gap="var(--s5)">
+    <Stack gap="var(--s5)" className="reading">
       <Link to="/" className="back">
         <IconArrowLeft size={15} />
         Catalog

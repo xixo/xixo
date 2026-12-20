@@ -1,6 +1,8 @@
 import { Button, Loader, Stack, Text, TextInput } from '@mantine/core'
 import {
   IconMicrophone,
+  IconPlayerPauseFilled,
+  IconPlayerPlayFilled,
   IconPlaylistAdd,
   IconSearch,
 } from '@tabler/icons-react'
@@ -56,33 +58,41 @@ export function EpisodePage() {
   ]
 
   return (
-    <Stack gap="var(--s6)">
+    <Stack gap="var(--s6)" className="reading">
       <header className="episode-head">
-        <Art url={show.artUrl ?? null} size={96} blank={IconMicrophone} />
-        <div>
-          <Link to={`/podcasts/${show.id}`} className="eyebrow">
-            {show.title}
-          </Link>
-          <h1>{episode.title}</h1>
-          <span className="song-by">{about.filter(Boolean).join(' · ')}</span>
-          <div className="album-keys">
-            <Button
-              onClick={() => (here ? player.toggle() : player.play([track], 0))}
-            >
-              {here && player.playing ? 'Pause' : 'Play'}
-            </Button>
-            <Button
-              variant="default"
-              leftSection={<IconPlaylistAdd size={18} />}
-              loading={next.loading}
-              onClick={async () => {
-                if (await next.execute({ id }))
-                  say({ text: 'This episode plays next.' })
-              }}
-            >
-              Play next
-            </Button>
-          </div>
+        <Link to={`/podcasts/${show.id}`} className="episode-show">
+          <Art url={show.artUrl ?? null} size={56} blank={IconMicrophone} />
+          <span className="song-names">
+            <span className="episode-title">{show.title}</span>
+            <span className="song-by">{about.filter(Boolean).join(' · ')}</span>
+          </span>
+        </Link>
+        <h1>{episode.title}</h1>
+        <div className="album-keys">
+          <Button
+            variant="default"
+            leftSection={
+              here && player.playing ? (
+                <IconPlayerPauseFilled size={16} />
+              ) : (
+                <IconPlayerPlayFilled size={16} />
+              )
+            }
+            onClick={() => (here ? player.toggle() : player.play([track], 0))}
+          >
+            {here && player.playing ? 'Pause' : 'Play'}
+          </Button>
+          <Button
+            variant="default"
+            leftSection={<IconPlaylistAdd size={18} />}
+            loading={next.loading}
+            onClick={async () => {
+              if (await next.execute({ id }))
+                say({ text: 'This episode plays next.' })
+            }}
+          >
+            Play next
+          </Button>
         </div>
       </header>
 

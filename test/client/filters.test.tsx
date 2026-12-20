@@ -273,6 +273,9 @@ describe('Filters', () => {
   test('a feed keeps the sort that is on', async () => {
     showFiltered('/?kind=image&sort=oldest', [view])
 
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Filters, 2 on' }),
+    )
     const feed = await screen.findByRole('link', { name: '/images' })
     expect(feed.getAttribute('href')).toBe('/images?kind=image&sort=oldest')
   })
@@ -280,7 +283,9 @@ describe('Filters', () => {
   test('a filtered list keeps its tools, and an export carries the filters', async () => {
     const { asked } = showFiltered('/?kind=image&machine=1')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'More' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Filters, 2 on' }),
+    )
     fireEvent.click(await screen.findByText('Export these…'))
 
     expect(
