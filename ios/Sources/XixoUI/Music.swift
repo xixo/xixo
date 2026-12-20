@@ -18,6 +18,12 @@ final class Music {
         let finished: Bool
     }
 
+    enum Sleep: Equatable {
+        case at(Date)
+        case episodeEnd
+    }
+
+    static let naps = [5, 15, 30, 45, 60]
     static let speeds = [1.0, 1.25, 1.5, 1.75, 2.0]
     private static let keepEvery = 15.0
 
@@ -70,6 +76,18 @@ final class Music {
 
     private(set) var speed = Music.speeds.first { $0 == UserDefaults.standard.double(forKey: "podcastSpeed") } ?? 1.0
     private(set) var kept = 0
+    private(set) var detail: EpisodeDetail?
+    private(set) var skipped: Skips.Jump?
+    private(set) var sleep: Sleep?
+    private(set) var skipsAds = UserDefaults.standard.object(forKey: "podcastSkipsAds") as? Bool ?? true
+    private(set) var skipsSilence = UserDefaults.standard.bool(forKey: "podcastSkipsSilence")
+    private var skips = Skips()
+    private var skipObserver: Any?
+    private var skipNote: Task<Void, Never>?
+    private var sleeping: Task<Void, Never>?
+    private var learning: Task<Void, Never>?
+    private var following: Task<Void, Never>?
+    private var wanted: Double?
     private var places = EpisodePlaces()
     private var player: AVPlayer?
     private var timeObserver: Any?
@@ -79,7 +97,7 @@ final class Music {
     private var recovered = Date.distantPast
     private var ended: Task<Void, Never>?
     private var commandsReady = false
-    private var connection: Connection?
+    private(set) var connection: Connection?
     private var turn = 0
 
     private(set) var speaker: CastDevice?
@@ -134,6 +152,18 @@ final class Music {
         await play([Track(media: media, title: title, thumbnail: thumbnail)], at: 0, connection: connection)
     }
 
+    func play(_ episode: Episode, of show: Podcast, art: String? = nil, from moment: Double? = nil, connection: Connection) async {
+        let track = Track(episode, of: show, art: art ?? show.artUrl)
+        if let moment, self.track?.id == track.id, player != nil || cast != nil, failure == nil, !loading {
+            seek(to: moment)
+            resume()
+            return
+        }
+        wanted = moment
+        await play([track], at: 0, connection: connection)
+        wanted = nil
+    }
+
     func play(_ tracks: [Track], at place: Int?, connection: Connection) async {
         guard !tracks.isEmpty, place.map(tracks.indices.contains) ?? true else { return }
         if holds(tracks), player != nil || cast != nil, failure == nil, place.map({ tracks[$0] == track }) ?? true {
@@ -175,7 +205,7 @@ final class Music {
         guard finished || (reached >= 1 && reached != places.last(episode)) else { return }
         places.keep(episode, at: reached, finished: finished, told: spot.place, done: spot.finished)
         Task {
-            _ = try? await connection.run(Operations.keepPlace, .init(episodeId: episode, seconds: reached, finished: finished))
+            await Shelf.shared.keep(.init(episodeId: episode, seconds: reached, finished: finished), connection: connection)
             kept += 1
         }
     }
@@ -195,13 +225,15 @@ final class Music {
         lined.move(to: place)
         let mine = turn
         let chosen = queue[place]
-        let resumed = asked > 0 ? asked : chosen.spot.map(reached) ?? 0
+        let resumed = asked > 0 ? asked : wanted ?? chosen.spot.map(reached) ?? 0
+        wanted = nil
         let media = chosen.media
         track = chosen
         loading = true
         prepareCommands()
         publish()
         dress(chosen)
+        learn(chosen)
 
         if speaker != nil {
             time = resumed
@@ -210,11 +242,16 @@ final class Music {
         }
 
         do {
-            let token = try await connection.bearer()
+            let asset: AVURLAsset
+            if let file = chosen.spot.flatMap({ Shelf.shared.file($0.episode) }) {
+                asset = AVURLAsset(url: file)
+            } else {
+                let token = try await connection.bearer()
+                asset = AVURLAsset(url: connection.url(at: media.contentUrl),
+                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
+            }
             guard turn == mine else { return }
             listening()
-            let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
-                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]])
             let item = AVPlayerItem(asset: asset)
             let made = AVPlayer(playerItem: item)
             player = made
@@ -223,6 +260,7 @@ final class Music {
                 item.audioTimePitchAlgorithm = .timeDomain
             }
             watch(made, item: item)
+            watchSkips()
             if resumed == 0 { made.play() }
 
             while item.status == .unknown {
@@ -248,6 +286,103 @@ final class Music {
             guard turn == mine else { return }
             loading = false
             failure = error.localizedDescription
+        }
+    }
+
+    private func learn(_ chosen: Track) {
+        guard let spot = chosen.spot, let connection else { return }
+        let source = Shelf.shared.source(spot.episode) ?? chosen.media.contentUrl
+        detail = Shelf.shared.detail(spot.episode)?.timed(for: source)
+        learning = Task { [weak self] in
+            let found = try? await connection.run(Operations.episodeDetail, .init(id: spot.episode)).episode
+            guard !Task.isCancelled, let self else { return }
+            if let found { self.detail = found.timed(for: source) }
+            self.setSkips()
+        }
+    }
+
+    func skipAds(_ on: Bool) {
+        skipsAds = on
+        UserDefaults.standard.set(on, forKey: "podcastSkipsAds")
+        setSkips()
+    }
+
+    func skipSilence(_ on: Bool) {
+        skipsSilence = on
+        UserDefaults.standard.set(on, forKey: "podcastSkipsSilence")
+        setSkips()
+    }
+
+    func playSkipped() {
+        guard let skipped else { return }
+        skips.spare(skipped)
+        self.skipped = nil
+        seek(to: skipped.from)
+    }
+
+    private func setSkips() {
+        skips = Skips(detail, ads: skipsAds, silences: skipsSilence && cast == nil)
+        watchSkips()
+    }
+
+    private func watchSkips() {
+        unwatchSkips()
+        let times = skips.starts.map { NSValue(time: CMTime(seconds: $0 + 0.02, preferredTimescale: 600)) }
+        guard let player, !times.isEmpty else { return }
+        skipObserver = player.addBoundaryTimeObserver(forTimes: times, queue: .main) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.loading, let now = self.player?.currentTime().seconds else { return }
+                self.skip(reaching: now)
+            }
+        }
+    }
+
+    private func unwatchSkips() {
+        if let skipObserver { player?.removeTimeObserver(skipObserver) }
+        skipObserver = nil
+    }
+
+    private func skip(reaching now: Double) {
+        guard playing, let jump = skips.jump(reaching: now) else { return }
+        seek(to: duration > 0 ? min(jump.to, duration - 1) : jump.to)
+        guard jump.kind == .ad else { return }
+        skipped = jump
+        skipNote?.cancel()
+        skipNote = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { self?.skipped = nil }
+        }
+    }
+
+    func nap(_ chosen: Sleep?) {
+        sleeping?.cancel()
+        sleep = chosen
+        guard case .at(let moment) = chosen else { return }
+        sleeping = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, moment.timeIntervalSinceNow)))
+            guard !Task.isCancelled, let self else { return }
+            self.sleep = nil
+            self.pause()
+        }
+    }
+
+    private func follow() {
+        guard sleep != .episodeEnd else {
+            sleep = nil
+            return
+        }
+        guard let connection, let done = track?.spot?.episode else { return }
+        #if os(iOS)
+        let held = UIApplication.shared.beginBackgroundTask()
+        #endif
+        following = Task { [weak self] in
+            let next = await Shelf.shared.next(after: done, connection: connection)
+            if !Task.isCancelled, let self, self.track?.spot?.episode == done, !self.playing, let next, let show = next.podcast {
+                await self.play(next, of: show, connection: connection)
+            }
+            #if os(iOS)
+            UIApplication.shared.endBackgroundTask(held)
+            #endif
         }
     }
 
@@ -330,6 +465,12 @@ final class Music {
         turn += 1
         player?.pause()
         if let timeObserver { player?.removeTimeObserver(timeObserver) }
+        unwatchSkips()
+        learning?.cancel()
+        following?.cancel()
+        detail = nil
+        skips = Skips()
+        skipped = nil
         timeObserver = nil
         statusObserver = nil
         itemObserver = nil
@@ -351,6 +492,7 @@ final class Music {
     func stop() {
         leaveSpeaker()
         unload()
+        nap(nil)
         track = nil
         lined.load([])
         connection = nil
@@ -396,6 +538,7 @@ final class Music {
             player?.seek(to: .zero)
             time = 0
             publish()
+            follow()
             return
         }
         if lined.repeats == .one {
@@ -600,6 +743,7 @@ final class Music {
                 castDone = true
                 remember(finished: true)
                 time = 0
+                if track?.spot != nil { follow() }
             }
             if status.idleReason == SonosSession.stopped {
                 castDone = true
@@ -624,6 +768,7 @@ final class Music {
                 guard !Task.isCancelled, let self else { return }
                 let now = self.castMark.time + Date().timeIntervalSince(self.castMark.at)
                 self.time = self.duration > 0 ? min(now, self.duration) : now
+                self.skip(reaching: self.time)
                 self.passed()
             }
         }

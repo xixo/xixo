@@ -107,6 +107,7 @@ public final class Store {
         AskHistory.save([])
         Reports.shared.forget()
         CatalogCache.forget()
+        Shelf.forget()
         await Images.shared.forget()
         #if os(iOS)
         Spotlight.forget()

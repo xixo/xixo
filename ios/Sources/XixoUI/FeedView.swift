@@ -479,9 +479,7 @@ extension View {
         .navigationDestination(for: Album.self) { album in
             AlbumView(album: album, connection: connection).playerBar()
         }
-        .navigationDestination(for: Podcast.self) { show in
-            PodcastView(show: show, connection: connection).playerBar()
-        }
+        .podcastDestinations(connection)
         .navigationDestination(for: ConnectedRoute.self) { route in
             ConnectedView(route: route, connection: connection).playerBar()
         }

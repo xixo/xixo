@@ -1,12 +1,21 @@
 import Foundation
 
-public struct Podcast: Decodable, Identifiable, Hashable, Sendable {
+public struct Podcast: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public let title: String
     public let author: String?
     public let artUrl: String?
     public let following: Bool
     public let latestAt: Date?
+
+    public init(id: String, title: String, author: String? = nil, artUrl: String? = nil, following: Bool = true, latestAt: Date? = nil) {
+        self.id = id
+        self.title = title
+        self.author = author
+        self.artUrl = artUrl
+        self.following = following
+        self.latestAt = latestAt
+    }
 }
 
 public struct FoundPodcast: Decodable, Identifiable, Hashable, Sendable {
@@ -23,8 +32,8 @@ public struct FoundPodcast: Decodable, Identifiable, Hashable, Sendable {
     }
 }
 
-public struct Episode: Decodable, Identifiable, Hashable, Sendable {
-    public struct Audio: Decodable, Hashable, Sendable {
+public struct Episode: Codable, Identifiable, Hashable, Sendable {
+    public struct Audio: Codable, Hashable, Sendable {
         public let id: String
         public let filename: String
         public let contentType: String
@@ -47,6 +56,8 @@ public struct Episode: Decodable, Identifiable, Hashable, Sendable {
     public let finished: Bool
     public let playUrl: String
     public let audio: Audio?
+    public let gist: String?
+    public let podcast: Podcast?
 
     public var standing: State { State(rawValue: state) ?? .listed }
 
@@ -214,7 +225,7 @@ extension Operations {
     mutation SaveEpisode($id: ID!) { saveEpisode(input: { id: $id }) { episode { state } } }
     """)
 
-    public struct PlaceVariables: Encodable, Sendable {
+    public struct PlaceVariables: Codable, Equatable, Sendable {
         public var episodeId: String
         public var seconds: Double
         public var finished: Bool

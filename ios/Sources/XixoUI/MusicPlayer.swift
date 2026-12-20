@@ -288,9 +288,14 @@ struct NowPlaying: View {
                     if let line = music.failure ?? track.artist {
                         Text(line).opacity(0.75).lineLimit(2)
                     }
+                    if let chapter = music.detail?.chapter(at: music.time) {
+                        Text(chapter.title).font(.subheadline).opacity(0.75).lineLimit(1)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            SkippedNote(music: music).padding(.top, 10)
 
             Scrubber(music: music).padding(.top, 14)
 
@@ -335,6 +340,12 @@ struct NowPlaying: View {
             Spacer()
 
             Menu {
+                if music.track?.spot != nil {
+                    Toggle("Skip ads", isOn: Binding(get: { music.skipsAds }, set: { music.skipAds($0) }))
+                    if music.speaker == nil {
+                        Toggle("Skip silence", isOn: Binding(get: { music.skipsSilence }, set: { music.skipSilence($0) }))
+                    }
+                }
                 Button("Stop playing", systemImage: "stop.fill") { music.stop() }
             } label: {
                 Image(systemName: "ellipsis")
@@ -413,6 +424,7 @@ struct NowPlaying: View {
             SpeakerButton(music: music, named: true) { showingSpeakers = true }.frame(minWidth: 44, minHeight: 44)
             #endif
             Spacer()
+            if music.track?.spot != nil { EpisodeTools(music: music, connection: music.connection) }
             if music.listed {
                 glyph("list.bullet", "Queue", size: 20) { showingQueue = true }
             }

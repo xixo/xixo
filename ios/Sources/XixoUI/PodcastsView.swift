@@ -17,15 +17,19 @@ struct PodcastsView: View {
     @State private var failure: String?
     @State private var refused: String?
     @State private var opened: Podcast?
+    @State private var coming: [Episode] = []
+    @State private var said: [Moment] = []
+    @State private var importing = false
 
+    private static let shortList = 4
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)]
 
-    private var said: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var link: Bool { FoundPodcast.isLink(said) }
-    private var searching: Bool { !said.isEmpty && !link }
+    private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var link: Bool { FoundPodcast.isLink(typed) }
+    private var searching: Bool { !typed.isEmpty && !link }
 
     private var shown: [Podcast] {
-        let words = said.lowercased().split(separator: " ")
+        let words = typed.lowercased().split(separator: " ")
         return shows.filter { show in
             let held = "\(show.title) \(show.author ?? "")".lowercased()
             return words.allSatisfy { held.contains($0) }
@@ -47,8 +51,11 @@ struct PodcastsView: View {
                     ForEach(shown) { show in
                         line(show.title, by: show.author, art: show.artUrl, open: { opened = show }) {}
                     }
+                    heard
                     results
                 } else {
+                    if !coming.isEmpty { upNext }
+                    if !coming.isEmpty, !shows.isEmpty { heading("Your shows") }
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(shows) { show in
                             NavigationLink(value: show) { card(show) }
@@ -56,7 +63,7 @@ struct PodcastsView: View {
                         }
                     }
                 }
-                if loaded, said.isEmpty { start }
+                if loaded, typed.isEmpty { start }
             }
             .padding(16)
         }
@@ -71,9 +78,11 @@ struct PodcastsView: View {
         .navigationDestination(item: $opened) { show in
             PodcastView(show: show, connection: connection).playerBar()
         }
+        .modifier(ShowImporter(shown: $importing, connection: connection, done: load))
         .onAppear { Task { await load() } }
+        .onChange(of: Music.shared.kept) { Task { await loadComing() } }
         .refreshable { await load() }
-        .task(id: searching ? said : "") { await search() }
+        .task(id: searching ? typed : "") { await search() }
     }
 
     @ViewBuilder
@@ -81,26 +90,81 @@ struct PodcastsView: View {
         if shows.isEmpty {
             note("No podcasts yet. Find a show by name, or paste its link. xixo saves each new episode to your storage.")
         }
-        pill("Find a show", symbol: "magnifyingglass", action: find)
+        HStack(spacing: 8) {
+            pill("Find a show", symbol: "magnifyingglass", action: find)
+            pill("Import shows", symbol: "square.and.arrow.down") { importing = true }
+        }
+    }
+
+    private var upNext: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                heading("Up next")
+                Spacer()
+                NavigationLink {
+                    UpNextView(connection: connection).playerBar()
+                } label: {
+                    Text("See all").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).frame(height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            ForEach(coming.prefix(Self.shortList)) { episode in
+                if let show = episode.podcast {
+                    EpisodeLine(episode, of: show, connection: connection, changed: loadComing) { refused = $0 }
+                }
+            }
+            if !CatchUpView.told(coming).isEmpty {
+                NavigationLink {
+                    CatchUpView(episodes: coming, connection: connection).playerBar()
+                } label: {
+                    label("Catch me up", symbol: "text.alignleft")
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private var heard: some View {
+        if !said.isEmpty {
+            heading("Said in episodes")
+            ForEach(said) { moment in
+                if let episode = moment.episode, let show = episode.podcast {
+                    Button {
+                        Task { await Music.shared.play(episode, of: show, from: moment.at, connection: connection) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(moment.words).lineLimit(3).multilineTextAlignment(.leading)
+                            Text("\(Scrubber.clock(moment.at)) · \(episode.title) · \(show.title)").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Plays from this moment")
+                }
+            }
+        }
     }
 
     private var linked: some View {
         HStack(spacing: 12) {
-            Text(said).font(.subheadline).lineLimit(1).truncationMode(.middle)
+            Text(typed).font(.subheadline).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
-            if opening == said {
+            if opening == typed {
                 ProgressView().frame(width: 72, height: 36)
             } else {
-                pill("Open") { Task { await open(said) } }
+                pill("Open") { Task { await open(typed) } }
             }
-            follow(said, name: "this link")
+            follow(typed, name: "this link")
         }
     }
 
     @ViewBuilder
     private var results: some View {
         heading("Shows")
-        if foundFor != said {
+        if foundFor != typed {
             ProgressView().frame(maxWidth: .infinity)
         } else if let silent {
             note(silent)
@@ -155,18 +219,19 @@ struct PodcastsView: View {
     }
 
     private func pill(_ name: String, symbol: String? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol) }
-                Text(name)
-            }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 14)
-            .frame(height: 36)
-            .background(.quaternary, in: Capsule())
-            .contentShape(Capsule())
+        Button(action: action) { label(name, symbol: symbol) }.buttonStyle(.plain)
+    }
+
+    private func label(_ name: String, symbol: String? = nil) -> some View {
+        HStack(spacing: 6) {
+            if let symbol { Image(systemName: symbol) }
+            Text(name)
         }
-        .buttonStyle(.plain)
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 14)
+        .frame(height: 36)
+        .background(.quaternary, in: Capsule())
+        .contentShape(Capsule())
     }
 
     private func heading(_ name: String) -> some View {
@@ -195,10 +260,11 @@ struct PodcastsView: View {
 
     private func search() async {
         guard searching else { return }
-        let term = said
+        let term = typed
         guard foundFor != term || silent != nil else { return }
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
+        async let spoken = connection.run(Operations.said, .init(term: term)).saidInEpisodes
         do {
             let answer = try await connection.run(Operations.foundPodcasts, .init(term: term)).foundPodcasts
             guard !Task.isCancelled else { return }
@@ -210,6 +276,8 @@ struct PodcastsView: View {
             silent = error.localizedDescription
         }
         foundFor = term
+        let words = (try? await spoken) ?? []
+        if !Task.isCancelled { said = words }
     }
 
     private func follow(_ address: String) async {
@@ -234,7 +302,14 @@ struct PodcastsView: View {
         }
     }
 
+    private func loadComing() async {
+        if coming.isEmpty { coming = Shelf.shared.coming(from: connection.origin) }
+        if let found = try? await Shelf.shared.upNext(connection) { coming = found }
+        Task { await Shelf.shared.tidy(connection) }
+    }
+
     private func load() async {
+        Task { await loadComing() }
         do {
             shows = try await connection.run(Operations.podcasts, Empty()).podcasts
             counted(shows.count)
@@ -266,8 +341,6 @@ struct PodcastView: View {
     @State private var failure: String?
     @State private var refused: Refused?
     @State private var passed = false
-    @State private var opened: Set<String> = []
-
     private static let page = 50
     private static let coverLooks = 5
     private let music = Music.shared
@@ -284,6 +357,10 @@ struct PodcastView: View {
     }
 
     private var cover: String? { art ?? show.artUrl }
+
+    private var shown: Podcast {
+        Podcast(id: show.id, title: show.title, author: show.author, artUrl: cover, following: following, latestAt: show.latestAt)
+    }
 
     private var saving: Bool { episodes.contains { $0.standing == .saving } }
 
@@ -385,13 +462,16 @@ struct PodcastView: View {
     private func row(_ episode: Episode) -> some View {
         let line = [episode.publishedAt?.formatted(date: .abbreviated, time: .omitted), episode.listened]
             .compactMap { $0 }.joined(separator: " · ")
-        let wide = opened.contains(episode.id)
 
         return HStack(alignment: .top, spacing: 12) {
             key(episode)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(episode.title).font(.body.weight(.semibold))
-                Text(line).font(.footnote).foregroundStyle(.secondary)
+            NavigationLink(value: EpisodePage(episode: episode, show: shown)) { VStack(alignment: .leading, spacing: 3) {
+                Text(episode.title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
+                HStack(spacing: 4) {
+                    if Shelf.shared.holds(episode.id) { Image(systemName: "arrow.down.circle.fill").accessibilityLabel("Downloaded") }
+                    Text(line)
+                }
+                .font(.footnote).foregroundStyle(.secondary)
                 if episode.standing == .failed {
                     Text("This episode was not saved. \(episode.error ?? "")").font(.footnote).foregroundStyle(.red)
                 }
@@ -399,15 +479,19 @@ struct PodcastView: View {
                     Text(description)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .lineLimit(wide ? nil : 2)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture { if wide { opened.remove(episode.id) } else { opened.insert(episode.id) } }
             .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
+            }
+            .buttonStyle(.plain)
             saver(episode)
+        }
+        .contextMenu {
+            EpisodeActions(episode: episode, connection: connection, changed: load) { refused = Refused(title: "That did not work", reason: $0) }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
