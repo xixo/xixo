@@ -20,3 +20,13 @@ mutation OpenAsk($machineId: ID!, $program: String!, $folder: String) {
     ticket
   }
 }
+
+query Asks($after: ID, $limit: Int) {
+  feeds(asked: true, after: $after, limit: $limit) {
+    hasMore
+    nextCursor
+    nodes {
+      ...Row
+    }
+  }
+}

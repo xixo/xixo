@@ -431,6 +431,7 @@ export function AddPanel() {
         close()
         navigate('/ask')
       },
+      see: { to: '/asks', name: 'Asks' },
     },
     {
       name: 'Add a todo',

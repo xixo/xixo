@@ -58,6 +58,9 @@ describe('Add', () => {
     expect(
       screen.getByRole('link', { name: 'Open Resources' }).getAttribute('href'),
     ).toBe('/settings/resources')
+    expect(
+      screen.getByRole('link', { name: 'Open Asks' }).getAttribute('href'),
+    ).toBe('/asks')
   })
 
   test('a note is written in the same panel, and Back returns to the rows', async () => {

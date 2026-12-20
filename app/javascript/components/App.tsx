@@ -8,6 +8,7 @@ import { useTitle } from '../hooks/useTitle'
 import { toned, toneOf } from '../looks'
 import { AddPanel, AddProvider, useAdd } from './Add'
 import { Ask, AskWith } from './Ask'
+import { Asks } from './Asks'
 import { Audit } from './Audit'
 import { Catalog } from './Catalog'
 import { Connection } from './Connection'
@@ -179,6 +180,7 @@ function Shell({
               <Route path="/" element={<Catalog />} />
               <Route path="/items/:id" element={<ItemDetail />} />
               <Route path="/ask" element={<Ask />} />
+              <Route path="/asks" element={<Asks />} />
               <Route path="/todos" element={<Todos />} />
               <Route path="/music" element={<Music />} />
               <Route path="/music/:key" element={<AlbumPage />} />
