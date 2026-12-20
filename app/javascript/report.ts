@@ -35,6 +35,7 @@ const SCREENS = [
   '/podcasts',
   '/podcasts/:id',
   '/settings/account',
+  '/settings/preferences',
   '/settings/resources',
   '/settings/resources/:id',
   '/settings/activity',

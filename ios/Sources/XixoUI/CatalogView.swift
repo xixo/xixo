@@ -14,7 +14,7 @@ struct CatalogView: View {
     @State private var loading = false
     @State private var failure: String?
     @State private var tenant: Tenant?
-    @State private var showingSettings = false
+    @State private var visiting: AccountPage?
     @State private var opened: String?
     @State private var kinds: [Operations.TypesResult.Count] = []
     @State private var kindsAsked = false
@@ -29,7 +29,7 @@ struct CatalogView: View {
     @State private var showingAsks = false
     @State private var searchOpen = false
     @State private var showingFront = false
-    @State private var settingsNext = false
+    @State private var visitNext: AccountPage?
     @State private var filters: [Filter] = []
     @State private var oldest = false
     @State private var showingFilters = false
@@ -82,14 +82,14 @@ struct CatalogView: View {
                 }
             ))
             .sheet(isPresented: $showingFront, onDismiss: {
-                if settingsNext { showingSettings = true }
-                settingsNext = false
+                visiting = visitNext
+                visitNext = nil
             }) {
                 FrontSheet(cards: featured, chosen: filters, person: person, open: turn) {
                     query = ""
                     filters = []
-                } settings: {
-                    settingsNext = true
+                } visit: { page in
+                    visitNext = page
                 }
             }
             .sheet(isPresented: $showingFilters) {
@@ -175,8 +175,12 @@ struct CatalogView: View {
                         .feedDestinations(connection: connection)
                 }
             }
-            .sheet(isPresented: $showingSettings) {
-                SettingsView(connection: connection)
+            .sheet(item: $visiting) { page in
+                switch page {
+                case .resources: ResourcesView(connection: connection).closable { visiting = nil }
+                case .settings: ServerSettingsView(connection: connection).closable { visiting = nil }
+                case .account: SettingsView(connection: connection)
+                }
             }
         }
     }

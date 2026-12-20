@@ -280,19 +280,25 @@ describe('the logo menu', () => {
     expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
 
-    expect(screen.getAllByRole('link')).toHaveLength(6)
+    expect(screen.getAllByRole('link')).toHaveLength(8)
     expect(
-      screen.getByRole('link', { name: 'Ana — settings' }).getAttribute('href'),
-    ).toBe('/settings')
+      screen.getByRole('link', { name: 'Ana, account' }).getAttribute('href'),
+    ).toBe('/settings/account')
+    expect(
+      screen.getByRole('link', { name: 'Resources' }).getAttribute('href'),
+    ).toBe('/settings/resources')
+    expect(
+      screen.getByRole('link', { name: 'Settings' }).getAttribute('href'),
+    ).toBe('/settings/preferences')
     expect(
       screen.getByRole('link', { name: 'Everything' }).getAttribute('href'),
     ).toBe('/')
-    const photos = await screen.findByRole('link', { name: 'Photos 12' })
+    const photos = await screen.findByRole('link', { name: '12 Photos' })
     expect(photos.getAttribute('href')).toBe('/?kind=image')
     expect(
-      screen.getByRole('link', { name: 'To do 7' }).getAttribute('href'),
+      screen.getByRole('link', { name: '7 To do' }).getAttribute('href'),
     ).toBe('/todos')
-    expect(screen.getByRole('link', { name: 'Music 0' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '0 Music' })).toBeTruthy()
   })
 
   test('marks the place it is in, and closes once a place is chosen', async () => {
@@ -311,11 +317,11 @@ describe('the logo menu', () => {
       '/music/kob',
     )
     fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
-    const music = await screen.findByRole('link', { name: 'Music 1' })
+    const music = await screen.findByRole('link', { name: '1 Music' })
     expect(music.getAttribute('aria-current')).toBe('page')
     expect(music.getAttribute('href')).toBe('/music')
 
-    fireEvent.click(screen.getByRole('link', { name: 'Photos 12' }))
+    fireEvent.click(screen.getByRole('link', { name: '12 Photos' }))
     await waitFor(() =>
       expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull(),
     )

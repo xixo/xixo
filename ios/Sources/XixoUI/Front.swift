@@ -20,16 +20,22 @@ struct FrontButton: View {
     }
 }
 
+enum AccountPage: String, Identifiable {
+    case resources, settings, account
+
+    var id: String { rawValue }
+}
+
 struct FrontSheet: View {
     let cards: [CategoryCards.Card]
     let chosen: [Filter]
     let person: Person?
     let open: (Filter) -> Void
     let everything: () -> Void
-    let settings: () -> Void
+    let visit: (AccountPage) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 264
+    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 330
 
     var body: some View {
         VStack(spacing: 4) {
@@ -46,15 +52,22 @@ struct FrontSheet: View {
                     Image(systemName: "square.grid.2x2").font(.title3)
                 }
             }
-            Button {
-                settings()
-                dismiss()
-            } label: {
-                line(person?.shown ?? "Account", end: "gearshape") {
+            page(.resources) {
+                line("Resources") {
+                    Image(systemName: "externaldrive.connected.to.line.below").font(.title3)
+                }
+            }
+            page(.settings) {
+                line("Settings") {
+                    Image(systemName: "gearshape").font(.title3)
+                }
+            }
+            page(.account) {
+                line(person?.shown ?? "Account") {
                     PersonBadge(person, size: 28)
                 }
             }
-            .accessibilityLabel("Account and settings")
+            .accessibilityLabel("Account")
         }
         .buttonStyle(.plain)
         .frame(maxHeight: .infinity)
@@ -65,12 +78,20 @@ struct FrontSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    private func line(_ name: String, end: String? = nil, @ViewBuilder start: () -> some View) -> some View {
+    private func page(_ page: AccountPage, @ViewBuilder label: () -> some View) -> some View {
+        Button {
+            visit(page)
+            dismiss()
+        } label: {
+            label()
+        }
+    }
+
+    private func line(_ name: String, @ViewBuilder start: () -> some View) -> some View {
         HStack(spacing: 12) {
             start().frame(width: 28)
             Text(name).font(.body.weight(.semibold)).lineLimit(1)
             Spacer(minLength: 0)
-            if let end { Image(systemName: end).foregroundStyle(.secondary) }
         }
         .padding(.horizontal, 26)
         .frame(minHeight: 46)
@@ -83,7 +104,7 @@ private struct FrontRow: View {
     let chosen: [Filter]
     let open: (Filter) -> Void
 
-    @ScaledMetric(relativeTo: .headline) private var tall: CGFloat = 96
+    @ScaledMetric(relativeTo: .headline) private var tall: CGFloat = 62
 
     var body: some View {
         HStack(spacing: 8) {
@@ -106,24 +127,47 @@ private struct FrontCard: View {
     let card: CategoryCards.Card
     let on: Bool
 
+    private var tint: Color {
+        switch card.filter {
+        case .todos: .green
+        case .music: .orange
+        case .podcasts: .purple
+        default: .cyan
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Image(systemName: card.symbol)
-                .font(.title3.weight(.medium))
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Image(systemName: card.symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(on ? .white : tint)
+                Spacer(minLength: 0)
+                Text(card.count.map(Counts.short) ?? " ")
+                    .font(.footnote.weight(.medium).monospacedDigit())
+                    .opacity(on ? 0.85 : 0.6)
+            }
             Text(card.name)
                 .font(.subheadline.weight(.semibold))
                 .minimumScaleFactor(0.7)
-            Text(card.count.map(Counts.short) ?? " ")
-                .font(.footnote.monospacedDigit())
-                .opacity(0.6)
         }
         .lineLimit(1)
         .padding(.horizontal, 10)
-        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .foregroundStyle(on ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-        .background(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary.opacity(0.6)), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .foregroundStyle(on ? .white : .primary)
+        .background(on ? tint : tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle())
+    }
+}
+
+extension View {
+    func closable(_ close: @escaping () -> Void) -> some View {
+        NavigationStack {
+            toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done", action: close)
+                }
+            }
+        }
     }
 }

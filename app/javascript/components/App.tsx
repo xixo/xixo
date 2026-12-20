@@ -25,7 +25,7 @@ import { PlayerBar, PlayerProvider } from './Player'
 import { PodcastPage, Podcasts } from './Podcasts'
 import { Resources } from './Resources'
 import { SayProvider } from './Say'
-import { Settings, SignedIn } from './Settings'
+import { Preferences, Settings, SignedIn } from './Settings'
 import { Shared } from './Shared'
 import { Todos } from './Todos'
 import { UploadsProvider } from './Uploads'
@@ -183,7 +183,8 @@ function Shell({
             <Route path="/podcasts/:id" element={<PodcastPage />} />
             <Route path="/podcasts/:id/:episode" element={<EpisodePage />} />
             <Route path="/settings" element={<Settings />}>
-              <Route index element={<Navigate to="account" replace />} />
+              <Route index element={<Navigate to="preferences" replace />} />
+              <Route path="preferences" element={<Preferences />} />
               <Route
                 path="account"
                 element={

@@ -37,14 +37,8 @@ struct SettingsView: View {
                     }
                 }
 
-                Section {
-                    NavigationLink { ResourcesView(connection: connection) } label: {
-                        Label("Resources", systemImage: "externaldrive.connected.to.line.below")
-                    }
-                    NavigationLink { ServerSettingsView(connection: connection) } label: {
-                        Label("Settings", systemImage: "gearshape")
-                    }
-                    if let problems {
+                if let problems {
+                    Section {
                         NavigationLink { HealthView(connection: connection) } label: {
                             LabeledContent {
                                 if problems > 0 {

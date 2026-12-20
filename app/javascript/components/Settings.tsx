@@ -5,6 +5,7 @@ import {
   IconArrowUpRight,
   IconDatabase,
   IconHeartbeat,
+  IconSettings,
   IconUser,
 } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
@@ -21,6 +22,7 @@ import { Failed } from './Failed'
 import { useAloud } from './Say'
 
 const TABS = [
+  { to: '/settings/preferences', label: 'Settings', icon: IconSettings },
   { to: '/settings/account', label: 'Account', icon: IconUser },
   { to: '/settings/resources', label: 'Resources', icon: IconDatabase },
   { to: '/settings/activity', label: 'Activity', icon: IconActivity },
@@ -171,19 +173,19 @@ export function SignedIn({
           </Group>
         </div>
       </div>
-
-      <Preferences />
     </div>
   )
 }
 
 const GROUPS = [
-  { level: 'personal', heading: null },
-  { level: 'shared', heading: 'How xixo behaves for everyone here' },
-  { level: 'server', heading: 'Only for administrators' },
+  { level: 'personal', heading: 'Just you' },
+  { level: 'shared', heading: 'Everyone on this xixo' },
+  { level: 'server', heading: 'This server' },
 ]
 
-function Preferences() {
+export function Preferences() {
+  useTitle('Settings')
+
   const { data, loading, error, refetch } = useQuery(SettingsDocument)
   const save = useAloud(SetSettingDocument, 'That could not be changed.')
 
@@ -191,8 +193,8 @@ function Preferences() {
   const stale = /does not carry settings:/.test(error?.message ?? '')
 
   return (
-    <Stack gap="var(--s5)">
-      <h2 className="section-title">How xixo behaves for you</h2>
+    <div className="settings-page">
+      <Intro title="Settings" lead="How xixo behaves." />
 
       {error &&
         (stale ? (
@@ -242,7 +244,7 @@ function Preferences() {
           </Stack>
         )
       })}
-    </Stack>
+    </div>
   )
 }
 
