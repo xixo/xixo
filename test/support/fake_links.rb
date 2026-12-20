@@ -15,7 +15,7 @@ class FakeLinks
   LinkChannel.singleton_class.prepend(Overheard)
 
   attr_reader :asked
-  attr_accessor :corrupting, :removing
+  attr_accessor :corrupting, :removing, :pages
 
   def initialize(tenant, folders)
     @tenant = tenant
@@ -81,6 +81,8 @@ class FakeLinks
     end
 
     def answered(machine_id, exchange, verb, args)
+      return fetched_page(exchange, args) if verb == "fetch"
+
       folder = @folders.dig(machine_id, args["folder"])
       return exchange.refuse!("this folder is not shared") if folder.nil?
 
@@ -122,6 +124,16 @@ class FakeLinks
       said = { "size" => part.bytesize }
       said = said.merge("offset" => offset, "total" => held.bytes.bytesize) if args.key?("offset")
       exchange.answer!(said)
+    end
+
+    def fetched_page(exchange, args)
+      status, headers, body = pages.to_h[args["url"]]
+      return exchange.refuse!("no such host") if status.nil?
+
+      (0...body.bytesize).step(Resource::Machine::MOST_CHUNKED).each_with_index do |from, seq|
+        exchange.receive!(seq, body.byteslice(from, Resource::Machine::MOST_CHUNKED))
+      end
+      exchange.answer!("status" => status, "headers" => headers, "size" => body.bytesize)
     end
 
     def removed(exchange, folder, args)

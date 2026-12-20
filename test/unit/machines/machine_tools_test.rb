@@ -102,8 +102,8 @@ class MachineToolsTest < ActiveSupport::TestCase
       assert_equal %w[health discover browse search read write extract chat], @machine.commands.keys.map(&:to_s)
       assert @machine.lends?
       assert_equal [ "/srv/notes" ], @machine.writable_folders
-      assert_equal %w[catalog keep extract models], @machine.plan.map(&:key)
-      assert @machine.plan.reject { |line| line.key == "keep" }.all?(&:on)
+      assert_equal %w[catalog keep extract models internet], @machine.plan.map(&:key)
+      assert @machine.plan.reject { |line| line.key.in?(%w[keep internet]) }.all?(&:on)
       assert_match(/online 0 of the last 10 days/, @machine.plan.find { |line| line.key == "keep" }.why)
       assert @machine.reads_for_others?
 

@@ -14,14 +14,15 @@ class Snapshot
 
     DROPPED = %w[connection proxy-connection proxy-authorization keep-alive].freeze
 
-    def self.open
-      egress = new.start
+    def self.open(shut: false)
+      egress = new(shut: shut).start
       yield egress
     ensure
       egress&.stop
     end
 
-    def initialize
+    def initialize(shut: false)
+      @shut = shut
       @sockets = Concurrent::Set.new
       @threads = Concurrent::Set.new
     end
@@ -76,6 +77,8 @@ class Snapshot
       end
 
       def serve(client)
+        return refuse(client, REFUSED) if @shut
+
         head, rest = head_of(client)
         return refuse(client, MALFORMED) if head.nil?
 

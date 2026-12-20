@@ -439,8 +439,8 @@ class LinkChannelTest < ActionCable::Channel::TestCase
 
     Tenant.switch(@tenant) do
       assert_equal 8_589_934_592, fresh.about["gpus"].first["memory"]
-      assert_equal "Run models on its NVIDIA GeForce GTX 1070, 8 GB.", fresh.plan.last.says
-      assert fresh.plan.last.on
+      assert_equal "Run models on its NVIDIA GeForce GTX 1070, 8 GB.", fresh.plan.find { |line| line.key == "models" }.says
+      assert fresh.plan.find { |line| line.key == "models" }.on
     end
 
     perform :hello, HELLO.merge("details" => { "readers" => %w[pdf], "gpus" => [ gpu.merge("model" => "Other", "memory" => 0) ], "services" => [] })
@@ -459,7 +459,7 @@ class LinkChannelTest < ActionCable::Channel::TestCase
                                   "transcription" => { "port" => 11_441, "models" => %w[ggml-small-q8_0.bin] } } } ],
                  ActionCable.server.pubsub.broadcasts(stream).map { |held| JSON.parse(held) }
     Tenant.switch(@tenant) do
-      assert_equal "Run models on its NVIDIA GeForce GTX 1070, 8 GB.", fresh.plan.last.says
+      assert_equal "Run models on its NVIDIA GeForce GTX 1070, 8 GB.", fresh.plan.find { |line| line.key == "models" }.says
       assert_empty Resource::OpenaiCompatible.where(via_id: @machine.id)
     end
 

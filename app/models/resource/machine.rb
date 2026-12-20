@@ -36,6 +36,7 @@ class Resource
     include Updates
     include SharedFolders
     include Repositories
+    include Pages
 
     serves :transport
 
@@ -236,7 +237,7 @@ class Resource
 
     def plan
       Plan.lines(planned_about, folders: planned_folders, writable: planned_writable, off: plan_off,
-                 online: online_days, local: local?, proof: proof_state)
+                 online: online_days, local: local?, proof: proof_state, internet: internet_state)
     end
 
     def online_days

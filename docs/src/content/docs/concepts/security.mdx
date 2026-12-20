@@ -147,6 +147,8 @@ the same check.
 - xixo connects to the checked address without a second lookup. `Host` and TLS still use the name.
 - Each redirect is checked again.
 - Downloads, web APIs, and model servers are read with a size limit.
+- A page opened [through a machine](/guides/add-a-machine/#open-web-pages-from-a-machine) is checked by
+  xixo link on that machine. Private addresses pass only when the machine's own config allows them.
 
 | Opens private addresses for | |
 | --- | --- |

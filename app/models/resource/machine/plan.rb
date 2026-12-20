@@ -1,7 +1,7 @@
 class Resource
   class Machine
     module Plan
-      KEYS = %w[catalog keep extract models].freeze
+      KEYS = %w[catalog keep extract models internet].freeze
       KEEPERS = "a server, or a machine online nine of the last ten days".freeze
       SERVED_AS = { "ollama" => "Ollama", "lmstudio" => "LM Studio", "whisper" => "Whisper" }.freeze
       FOUND_KINDS = %w[ollama lmstudio].freeze
@@ -13,14 +13,26 @@ class Resource
 
       module_function
 
-      def lines(about, folders:, writable:, off: [], online: 0, local: false, proof: :proven)
+      def lines(about, folders:, writable:, off: [], online: 0, local: false, proof: :proven, internet: nil)
         about = about.to_h
         folders = Array(folders)
         writable = Array(writable) & folders
 
-        [ catalog(folders, writable), keep(writable, about, online, local), extract(about, proof), models(about) ].map do |line|
-          line.with(on: line.possible && !Array(off).include?(line.key))
+        [ catalog(folders, writable), keep(writable, about, online, local), extract(about, proof), models(about), internet(internet) ].compact.map do |line|
+          line.with(on: line.on && line.possible && !Array(off).include?(line.key))
         end
+      end
+
+      def internet(state)
+        return if state.nil?
+
+        why = {
+          outdated: "Update xixo link on it first.",
+          locked: "The machine's own config sets internet to false."
+        }.fetch(state, "A site sees this machine's address instead of your server's.")
+
+        Line.new(key: "internet", says: "Internet access: open web pages for you and your agents.", why: why,
+                 on: state == :on, possible: state.in?(%i[on off]))
       end
 
       def catalog(folders, writable)

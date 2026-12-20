@@ -21,6 +21,7 @@ class Snapshot
 
   NAVIGATION = 20
   SETTLE = 3
+  SETTLE_THROUGH = 15
   RENDER = 60
   WHOLE = 120
 
@@ -45,8 +46,8 @@ class Snapshot
   }.freeze
 
   class << self
-    def of(url, width: WIDTH, full_page: true)
-      new(url, width: width, full_page: full_page).take
+    def of(url, width: WIDTH, full_page: true, machine: nil)
+      new(url, width: width, full_page: full_page, machine: machine).take
     end
 
     def browser_path
@@ -77,15 +78,16 @@ class Snapshot
     end
   end
 
-  def initialize(url, width: WIDTH, full_page: true)
+  def initialize(url, width: WIDTH, full_page: true, machine: nil)
     @url = url.to_s
     @width = (width || WIDTH).to_i.clamp(WIDTHS.min, WIDTHS.max)
     @full_page = full_page
+    @machine = machine
     @verdicts = {}
   end
 
   def take
-    target = permitted!(@url)
+    target = @machine ? web!(@url) : permitted!(@url)
 
     unless self.class.available?
       raise Unavailable, "no browser to render with — install chromium or set XIXO_CHROME_PATH"
@@ -114,16 +116,20 @@ class Snapshot
     def full_page? = @full_page
 
     def drive(target)
-      Egress.open do |egress|
+      through = Through.new(@machine) if @machine
+
+      Egress.open(shut: through.present?) do |egress|
         browser = start!(egress)
         page = browser.page
 
-        guard(browser)
+        guard(browser, through)
         visit(page, target)
+        through&.settled!
         gather(page)
       rescue Ferrum::Error => e
         raise Failed, "#{url}: #{e.class.name.demodulize} — #{e.message.to_s.truncate(200)}"
       ensure
+        through&.stop
         shut(browser)
       end
     end
@@ -153,8 +159,10 @@ class Snapshot
     # PublicFetch checks one URL once. A browser resolves again, follows its own
     # redirects and lets the page ask for anything it likes, so the guard has to
     # sit on every request rather than on the one we opened with.
-    def guard(browser)
+    def guard(browser, through = nil)
       browser.on(:request) do |request|
+        next through.answer(request) if through && web?(request.url)
+
         permits?(request.url) ? request.continue : request.abort
       rescue Ferrum::Error
         nil
@@ -163,7 +171,7 @@ class Snapshot
 
     def visit(page, target)
       page.go_to(target.to_s)
-      page.network.wait_idle(timeout: SETTLE)
+      page.network.wait_idle(timeout: @machine ? SETTLE_THROUGH : SETTLE)
     rescue Ferrum::StatusError, Ferrum::TimeoutError
       nil
     end
@@ -224,6 +232,18 @@ class Snapshot
       page.evaluate(script)
     rescue Ferrum::Error
       nil
+    end
+
+    def web?(target)
+      PublicAddress::SCHEMES.include?(URI.parse(target.to_s).scheme.to_s.downcase)
+    rescue URI::InvalidURIError
+      false
+    end
+
+    def web!(target)
+      raise Blocked, "#{target} is not an http or https URL" unless web?(target)
+
+      target
     end
 
     def permitted!(target)

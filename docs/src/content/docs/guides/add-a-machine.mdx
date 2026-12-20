@@ -115,10 +115,38 @@ machine's card shows the plan as switches:
 | **Keep** | writable folders take drops and exports | it shares a folder writable and is the server's own machine, a server, or online nine of the last ten days |
 | **Extract** | it reads text from its own files and from files other machines lend it | it has a reader installed |
 | **Models** | xixo uses or [runs](#run-models-on-a-machine) a model server on it | a model server answers on it, or its GPU is large enough |
+| **Internet access** | xixo opens web pages from it, for you and your agents. Off until you turn it on. | it runs a current xixo link, and its config does not refuse |
 
 A change takes effect at once. xixo plans again each time the machine connects. Its config can set
 `lend` to false to keep whole files on the machine. See
 [what xixo does with a machine](/concepts/resources/#what-xixo-does-with-a-machine).
+
+### Open web pages from a machine
+
+Use this for a page only that machine's network reaches, or a site that should see its address.
+
+1. Open the machine's card in **Resources**.
+2. Turn on **Internet access**.
+3. Ask for the page and name the machine, or run the command yourself:
+
+```yaml
+key: curl
+do: get
+input:
+  url: https://example.com/status
+  machine: media
+```
+
+A `web` resource's `snapshot` takes `machine` too. Only the machine's operators can use it.
+
+Private addresses such as `192.168.1.10` are refused until the machine's own config allows them:
+
+```json
+{ "private_addresses": true }
+```
+
+Set `"internet": false` there to keep the switch off for good. The machine's log lists each address
+it fetched.
 
 ## Folders it shares
 

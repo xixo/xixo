@@ -32,11 +32,19 @@ class Resource
 
     def self.command_schema
       {
-        snapshot: { url: "string", width: "integer?", full_page: "boolean?" },
+        snapshot: { url: "string", width: "integer?", full_page: "boolean?", machine: "string?" },
         list: { limit: "integer?" },
         get: { url: "string" },
         watch: { url: "string" },
         unwatch: { url: "string" }
+      }
+    end
+
+    def self.command_help
+      {
+        snapshot: "Keeps a copy of a web page. machine names a machine running xixo link to open the page from, for a " \
+                  "page only that machine's network reaches or a site that should see its address. It needs Internet " \
+                  "access turned on for the machine, and a token for one of its operators."
       }
     end
 
@@ -110,9 +118,10 @@ class Resource
       found.storage!
     end
 
-    def snapshot!(url, width: nil, full_page: nil)
+    def snapshot!(url, width: nil, full_page: nil, machine: nil)
       capture = Snapshot.of(canonical(url), width: width || details["width"],
-                                            full_page: full_page.nil? ? true : full_page)
+                                            full_page: full_page.nil? ? true : full_page,
+                                            machine: machine)
 
       record!(capture)
     end
@@ -131,8 +140,10 @@ class Resource
       ""
     end
 
-    def command_snapshot(url:, width: nil, full_page: nil)
-      described(snapshot!(url, width: width, full_page: full_page))
+    def command_snapshot(url:, width: nil, full_page: nil, machine: nil)
+      from = Machine.browsing!(machine, Current.grant) if machine.present?
+
+      described(snapshot!(url, width: width, full_page: full_page, machine: from))
     end
 
     def command_list(limit: nil)

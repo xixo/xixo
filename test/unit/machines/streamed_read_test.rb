@@ -72,4 +72,18 @@ class StreamedReadTest < ActiveSupport::TestCase
       assert_empty @links.verbs
     end
   end
+
+  test "a page arrives whole through its machine, and leaves nothing behind" do
+    body = SecureRandom.random_bytes(Resource::Machine::MOST_CHUNKED + 99)
+    @links.pages = { "http://router.home/" => [ 200, { "content-type" => [ "image/png" ], "vary" => %w[a b] }, body ] }
+
+    Tenant.switch(@tenant) do
+      @machine.update!(details: @machine.details.deep_merge("machine" => { "internet" => true }, "plan" => { "internet" => true }))
+      page = @machine.page("http://router.home/", headers: { "Accept" => "*/*" })
+
+      assert_equal [ 200, "image/png", "a, b", body ], [ page.status, page.type, page.headers["vary"], page.body ]
+      assert_match(/no such host/, assert_raises(Resource::Failed) { @machine.page("http://gone.home/") }.message)
+      assert_equal 0, LinkExchange.count + LinkChunk.count
+    end
+  end
 end

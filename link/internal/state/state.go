@@ -26,17 +26,23 @@ const (
 var Parts = []string{PartModels, PartTranscription}
 
 type Config struct {
-	Xixo     string           `json:"xixo"`
-	Issuer   string           `json:"issuer"`
-	Folders  []folders.Shared `json:"folders"`
-	Lend     *bool            `json:"lend"`
-	Parts    []string         `json:"parts"`
-	Releases string           `json:"releases,omitempty"`
-	Sharing  *bool            `json:"writable_from_xixo,omitempty"`
+	Xixo             string           `json:"xixo"`
+	Issuer           string           `json:"issuer"`
+	Folders          []folders.Shared `json:"folders"`
+	Lend             *bool            `json:"lend"`
+	Parts            []string         `json:"parts"`
+	Releases         string           `json:"releases,omitempty"`
+	Sharing          *bool            `json:"writable_from_xixo,omitempty"`
+	Internet         *bool            `json:"internet,omitempty"`
+	PrivateAddresses bool             `json:"private_addresses,omitempty"`
 }
 
 func (c *Config) SharesFromXixo() bool {
 	return c.Sharing == nil || *c.Sharing
+}
+
+func (c *Config) InternetCeiling() bool {
+	return c.Internet == nil || *c.Internet
 }
 
 func (c *Config) Unsigned() bool {

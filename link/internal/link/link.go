@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"math/rand/v2"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -69,12 +70,14 @@ type Link struct {
 	Digests      *digests.Cache
 	Extract      func(context.Context, extract.Input) (*extract.Output, error)
 
-	Lend       bool
-	Notices    []string
-	ModelPorts map[string]int
-	Unwatched  bool
-	Parts      *parts.Keeper
-	loads      loads
+	Lend             bool
+	Internet         bool
+	PrivateAddresses bool
+	Notices          []string
+	ModelPorts       map[string]int
+	Unwatched        bool
+	Parts            *parts.Keeper
+	loads            loads
 
 	Updates  Updater
 	Identity update.Self
@@ -86,6 +89,8 @@ type Link struct {
 	work     sync.WaitGroup
 	quick    lane
 	slow     lane
+	fetches  lane
+	web      *http.Client
 	requests requests
 }
 
@@ -208,6 +213,8 @@ func (a *Link) settle() {
 
 	a.once.Do(func() {
 		a.quick = lane{slots: make(chan struct{}, a.Parallel), pending: make(chan struct{}, a.Parallel+a.Queue)}
+		a.fetches = lane{slots: make(chan struct{}, ParallelFetches), pending: make(chan struct{}, ParallelFetches+QueuedFetches)}
+		a.web = a.fetcher()
 		a.slow = lane{slots: make(chan struct{}, a.Heavy), pending: make(chan struct{}, a.Heavy+a.Backlog)}
 	})
 }
@@ -426,6 +433,7 @@ func (s *session) greet(ctx context.Context) error {
 	hello.Warnings = s.warnings()
 	hello.Writable = s.Folders.Writable()
 	hello.Lend = s.Lend
+	hello.Internet = s.Internet
 	hello.Starts = true
 
 	if err := s.conn.Perform(ctx, "hello", s.greeting(hello)); err != nil {
@@ -647,6 +655,10 @@ func (a *Link) laneFor(verb string) lane {
 		return a.slow
 	}
 
+	if verb == verbFetch {
+		return a.fetches
+	}
+
 	return a.quick
 }
 
@@ -776,6 +788,8 @@ func (a *Link) answer(ctx context.Context, asked *Request) {
 		a.write(ctx, asked)
 	case verbRemove:
 		a.remove(ctx, asked)
+	case verbFetch:
+		a.visit(ctx, asked)
 	case verbGit:
 		a.git(ctx, asked)
 	case verbBrowse, verbFind, verbPeek, verbPlace, verbExamine, verbModel, verbRelay:

@@ -325,18 +325,20 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		run, notices := runner()
 
 		running := &link.Link{
-			Xixo:    config.Xixo,
-			Version: version,
-			Folders: shared,
-			Machine: machine.New(),
-			Tokens:  link.Tokens(client, config),
-			DPoP:    dpop,
-			Log:     slog.New(slog.NewTextHandler(os.Stderr, nil)),
-			Work:    workDir(),
-			Digests: &digests.Cache{Path: digestsFile(*stateDir)},
-			Runner:  run,
-			Notices: notices,
-			Lend:    config.LendCeiling(),
+			Xixo:             config.Xixo,
+			Version:          version,
+			Folders:          shared,
+			Machine:          machine.New(),
+			Tokens:           link.Tokens(client, config),
+			DPoP:             dpop,
+			Log:              slog.New(slog.NewTextHandler(os.Stderr, nil)),
+			Work:             workDir(),
+			Digests:          &digests.Cache{Path: digestsFile(*stateDir)},
+			Runner:           run,
+			Notices:          notices,
+			Lend:             config.LendCeiling(),
+			Internet:         config.InternetCeiling(),
+			PrivateAddresses: config.PrivateAddresses,
 		}
 
 		running.Repositories, running.Git, running.GitProgram = gitRunner(*stateDir, run)

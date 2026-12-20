@@ -280,13 +280,13 @@ The web. Keeps a copy of each web page you save. Pages on its watchlist are save
 
 ### Commands
 
-| Command | Arguments |
-| --- | --- |
-| `snapshot` | `url: string` `width: integer?` `full_page: boolean?` |
-| `list` | `limit: integer?` |
-| `get` | `url: string` |
-| `watch` | `url: string` |
-| `unwatch` | `url: string` |
+| Command | Arguments | Does |
+| --- | --- | --- |
+| `snapshot` | `url: string` `width: integer?` `full_page: boolean?` `machine: string?` | Keeps a copy of a web page. machine names a machine running xixo link to open the page from, for a page only that machine's network reaches or a site that should see its address. It needs Internet access turned on for the machine, and a token for one of its operators. |
+| `list` | `limit: integer?` |  |
+| `get` | `url: string` |  |
+| `watch` | `url: string` |  |
+| `unwatch` | `url: string` |  |
 
 ## openai-compatible
 
@@ -420,9 +420,9 @@ None.
 
 ### Commands
 
-| Command | Arguments |
-| --- | --- |
-| `get` | `url: string` |
+| Command | Arguments | Does |
+| --- | --- | --- |
+| `get` | `url: string` `machine: string?` | Reads a web page as text. machine names a machine running xixo link to open the page from, for a page only that machine's network reaches or a site that should see its address. It needs Internet access turned on for the machine, and a token for one of its operators. Without it, the xixo server opens the page. |
 
 ## mcp
 

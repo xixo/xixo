@@ -31,14 +31,24 @@ class Resource
     end
 
     def self.command_schema
-      { get: { url: "string" } }
+      { get: { url: "string", machine: "string?" } }
+    end
+
+    def self.command_help
+      {
+        get: "Reads a web page as text. machine names a machine running xixo link to open the page from, for a page only " \
+             "that machine's network reaches or a site that should see its address. It needs Internet access turned on " \
+             "for the machine, and a token for one of its operators. Without it, the xixo server opens the page."
+      }
     end
 
     def check!
       true
     end
 
-    def command_get(url:)
+    def command_get(url:, machine: nil)
+      return seen_from(Machine.browsing!(machine, Current.grant), url) if machine.present?
+
       response = over_http(url.to_s.strip) { |uri| Net::HTTP::Get.new(uri, HEADERS) }
       type = response["content-type"].to_s.split(";").first.to_s.strip.downcase
       body = response.body.to_s
@@ -48,6 +58,13 @@ class Resource
     end
 
     private
+
+      def seen_from(machine, url)
+        page = machine.followed(url.to_s.strip, headers: HEADERS)
+
+        { url: url, machine: machine.key, status: page.status, content_type: page.type.presence, bytes: page.body.bytesize }
+          .merge(read(page.body, page.type))
+      end
 
       def read(body, type)
         return { text: nil, note: "this is not text, so it was not read" } unless textual?(body, type)

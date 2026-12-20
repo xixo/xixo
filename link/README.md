@@ -75,7 +75,7 @@ its approval. After that, xixo link [updates itself](#updates).
 
 The machine describes itself when it links up and each time it connects, and
 xixo plans what the machine does from that. An administrator approves the plan
-and changes it on the machine's card. Three keys in the configuration set a limit
+and changes it on the machine's card. Five keys in the configuration set a limit
 xixo cannot cross:
 
 | Key | Allows | Left out |
@@ -83,6 +83,8 @@ xixo cannot cross:
 | `lend` | xixo reading the bytes of a shared file, for a download, a preview, or an extraction on another machine | allowed |
 | `parts` | the parts named, out of `models` and `transcription` | all of them |
 | `writable_from_xixo` | an operator asking from xixo that a shared folder be shared writable, or read-only again | allowed |
+| `internet` | xixo fetching web pages through this machine, once an administrator turns on **Internet access** | allowed |
+| `private_addresses` | those fetches reaching private and local addresses, such as `192.168.1.10` or `localhost` | refused |
 
 ```json
 {
@@ -99,6 +101,8 @@ Without lending, a file's bytes stay on the machine. xixo link still lists,
 hashes, and extracts its own files, and sends xixo only what extraction makes.
 An empty `parts` list runs none. A part name xixo link does not know stops it
 from starting.
+
+Each fetch is written to the log, without the part of the address after `?`.
 
 ## Parts
 
@@ -334,7 +338,7 @@ xixo link speaks the Action Cable protocol on `LinkChannel`. It sends:
 
 | Action | When |
 | --- | --- |
-| `hello` | Once connected: the version, system, folders, the description `up` sends, whether the configuration lends, and warnings. It also names the SHA-256 of its binary, the protocol it speaks, the release it runs with its serial, the releases it holds, and what came of its last update. |
+| `hello` | Once connected: the version, system, folders, the description `up` sends, whether the configuration lends and allows internet access, and warnings. It also names the SHA-256 of its binary, the protocol it speaks, the release it runs with its serial, the releases it holds, and what came of its last update. |
 | `health` | After `hello`, and every minute: uptime, load, memory, and disk space. |
 | `reply` | When a request is answered, with `ok` and a `result` or an `error`. |
 | `chunk` | For each part of a file being read or made, base64 encoded, at most 256 KiB. |
@@ -359,6 +363,7 @@ each naming a verb:
 | `write`, `remove` | Place a file in a writable folder, and remove one whose size and SHA-256 xixo names. |
 | `browse`, `find`, `peek`, `place`, `examine`, `model` | Answer MCP clients. |
 | `relay` | Pass xixo's own requests on to a model server on the machine. A transcription's form is fetched from xixo as an upload of at most 64 MB. |
+| `fetch` | Get one `http` or `https` address, at most 25 MB, and send its status, headers, and bytes. A redirect is sent back, not followed. |
 | `git` | Serve a repository xixo keeps on the machine to git's smart HTTP, run a git command its catalog needs, or delete it. |
 
 A `git` request names the repository by its number and runs git in
