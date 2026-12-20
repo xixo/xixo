@@ -13,7 +13,7 @@ Attach a bucket, a mailbox, a model backend, or another [resource](/concepts/res
 ## Attach it
 
 1. Choose the **xx** logo, then **Resources**.
-2. Choose **Add**, the **+** button in the phone app, then a type. A type you already have shows
+2. Choose **+**, then a type. A type you already have shows
    **Added**.
 3. Answer one question at a time. **Skip** passes over a question you can leave empty.
 4. Under **Who can use it?**, choose **Everyone here** or **Only me**.
@@ -61,7 +61,7 @@ On a machine with git, an administrator adds **A git repository xixo hosts** fro
 
 ## Check it
 
-Choose **Check** from the **⋯** menu on the resource's row.
+Open the resource on **Resources** and choose **Check it answers**.
 
 A row shows **not working**, **offline**, or **checking** only when something needs you. xixo also
 checks each resource every six hours, and a failing or offline one every ten minutes.
@@ -70,25 +70,25 @@ checks each resource every six hours, and a failing or offline one every ten min
 
 | | |
 | --- | --- |
-| **Take drops** | Storage for uploads that name no resource, and for web snapshots. |
-| **Take big files** | Storage for an upload the default storage is too small for. A folder on a machine with room, shared writable, is the usual choice. |
-| **Take questions** | The model backend used when more than one could answer. |
+| **Make it the default storage** | Storage for uploads that name no resource, and for web snapshots. |
+| **Send big files here** | Storage for an upload the default storage is too small for. A folder on a machine with room, shared writable, is the usual choice. |
+| **Use it for models by default** | The model backend used when more than one could answer. |
 
-All three are in the **⋯** menu, and only an administrator sees them. A personal resource cannot be
+All three are on the resource's page, and only an administrator sees them. A personal resource cannot be
 a default.
 
 ## Schedule syncs
 
-1. Choose **Details** on the resource's row.
-2. Choose the schedule, such as **on demand**.
+1. Open the resource.
+2. Beside **Syncs**, choose the schedule, such as **on demand**.
 3. Under **Sync every**, enter a number of minutes. Leave it empty to sync on demand only.
 4. Choose **Keep**.
 
-**Sync now** in the **⋯** menu syncs at once. See [syncing](/concepts/resources/#syncing).
+**Sync now** on the resource's page syncs at once. See [syncing](/concepts/resources/#syncing).
 
 ## Change it
 
-1. Choose **Change** from the **⋯** menu.
+1. Open the resource and choose **Change**.
 2. Edit the name or the other fields. A secret left empty keeps its value.
 3. Choose **Save it**.
 
@@ -114,18 +114,21 @@ Choose **Only me** under **Who can use it?** It cannot be changed later.
 
 See [only mine, or everyone's](/concepts/resources/#only-mine-or-everyones).
 
-## Put it away
+## Archive it
 
-Choose **Put away** from the **⋯** menu. The resource stops syncing and is no longer a default. What
-it cataloged stays searchable.
+Choose the resource in **Resources**, then **Archive**. The resource stops syncing and is no longer a
+default. What it cataloged stays searchable.
 
-To bring it back, choose **Put away** at the top of the page, then **Put back** on its row.
+To bring it back, turn on **Show archived** at the bottom of **Resources**, choose the resource, then
+**Bring it back**.
 
-## Delete it
+## Remove it
 
-1. [Put the resource away](#put-it-away).
-2. Choose **Put away** at the top of the page.
-3. Choose **Delete** on the resource's row, then **Delete it**.
+1. Choose the resource in **Resources**.
+2. Choose **Remove**, then **Remove** again.
+
+A folder that a machine shares can only be archived. To remove it, stop sharing it on the machine, or
+[remove the machine](/guides/add-a-machine/#remove-a-machine).
 
 The files in the source stay where they are. An item found nowhere else is forgotten, unless it has
 a note, a lifetime, or a tag or connection someone made.

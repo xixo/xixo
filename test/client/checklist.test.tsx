@@ -94,8 +94,8 @@ describe('Setup', () => {
       name: 'Music details',
       does: 'Adds missing covers to your albums.',
       sends: 'Sends album titles and artists to MusicBrainz.',
-      state: 'failing',
-      checkError: 'MusicBrainz answered 500',
+      state: 'working',
+      checkError: null,
       resourceId: '12',
     }
     const { client, asked } = fakeClient({
@@ -110,8 +110,8 @@ describe('Setup', () => {
     const held = await screen.findByRole('switch', { name: 'Music details' })
     expect(screen.getByText(/Sends album titles/)).toBeTruthy()
     expect(
-      screen.getByRole('link', { name: 'Not working' }).getAttribute('href'),
-    ).toBe('/settings/resources/12')
+      screen.getByRole('button', { name: 'Open Music details' }),
+    ).toBeTruthy()
 
     await userEvent.click(held)
     await waitFor(() =>

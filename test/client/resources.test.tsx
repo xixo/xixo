@@ -165,7 +165,16 @@ const studio = resource({
 })
 
 const open = async (name: string) => {
-  await userEvent.click(await screen.findByRole('button', { name }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: new RegExp(`^About ${name}`) }),
+  )
+  return screen.findByRole('dialog', { name })
+}
+
+const openRow = async (name: string) => {
+  await userEvent.click(
+    await screen.findByRole('button', { name: new RegExp(`^${name}`) }),
+  )
   return screen.findByRole('dialog', { name })
 }
 
@@ -185,26 +194,110 @@ describe('Resources', () => {
     show(<Resources />, resources(false).client, '/settings/resources')
 
     expect(
-      await screen.findByText(
-        'Places everyone shares are changed by an administrator.',
-      ),
+      await screen.findByText(/change the places everyone shares/),
     ).toBeTruthy()
 
-    await open('xixo server')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'More for household' }),
-    )
-    expect(screen.queryByRole('menuitem', { name: 'Put away' })).toBeNull()
-    expect(screen.queryByRole('menuitem', { name: 'Take drops' })).toBeNull()
-
-    await userEvent.keyboard('{Escape}')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'More for adas-notes' }),
-    )
+    const shared = await openRow('Household')
+    expect(within(shared).queryByRole('button', { name: 'Remove' })).toBeNull()
     expect(
-      await screen.findByRole('menuitem', { name: 'Put away' }),
+      within(shared).getByRole('link', {
+        name: 'Continue as an administrator',
+      }),
     ).toBeTruthy()
-    expect(screen.queryByRole('menuitem', { name: 'Take drops' })).toBeNull()
+    await close('Household')
+
+    const theirs = await openRow("Ada's notes")
+    expect(within(theirs).getByRole('button', { name: 'Archive' })).toBeTruthy()
+    expect(within(theirs).getByRole('button', { name: 'Remove' })).toBeTruthy()
+    expect(
+      within(theirs).queryByRole('button', {
+        name: 'Make it the default storage',
+      }),
+    ).toBeNull()
+  })
+
+  test('removing asks first, then removes in one step', async () => {
+    const { client, asked } = fakeClient({
+      ...QUIET,
+      Resources: () => ({ administrator: true, resources: [notes] }),
+      DeleteResource: () => ({ deleteResource: { id: '2', places: 0 } }),
+    })
+
+    show(<Resources />, client, '/settings/resources')
+
+    const dialog = await openRow("Ada's notes")
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Remove' }),
+    )
+    const sure = await screen.findByRole('dialog', {
+      name: "Remove Ada's notes?",
+    })
+    expect(asked.some((ask) => ask.name === 'DeleteResource')).toBe(false)
+    await userEvent.click(within(sure).getByRole('button', { name: 'Remove' }))
+
+    await waitFor(() =>
+      expect(
+        asked.find((ask) => ask.name === 'DeleteResource')?.variables,
+      ).toEqual({ id: '2' }),
+    )
+  })
+
+  test('a folder its machine still shares is archived, not removed', async () => {
+    const media = resource({
+      id: '22',
+      type: 'filesystem',
+      key: 'studio-media',
+      name: 'media on Studio',
+      defaultStorage: false,
+      manageable: true,
+      via: 'studio',
+      machineId: '7',
+      settings: { folder: '/srv/media' },
+    })
+    const { client } = fakeClient({
+      ...QUIET,
+      Resources: () => ({
+        administrator: true,
+        resources: [local, studio, media],
+      }),
+    })
+
+    show(<Resources />, client, '/settings/resources')
+
+    const dialog = await openRow('media')
+    expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull()
+    expect(
+      within(dialog).getByText(/stop sharing it on its machine first/),
+    ).toBeTruthy()
+  })
+
+  test('Show archived lists what was archived, and brings it back', async () => {
+    const stored = { ...notes, archivedAt: new Date().toISOString() }
+    const { client, asked } = fakeClient({
+      ...QUIET,
+      Resources: ({ archived }) => ({
+        administrator: true,
+        resources: archived ? [stored] : [household],
+      }),
+      ArchiveResource: () => ({ archiveResource: { resource: notes } }),
+    })
+
+    show(<Resources />, client, '/settings/resources')
+
+    await screen.findByRole('button', { name: /^Household/ })
+    expect(screen.queryByRole('button', { name: /^Ada's notes/ })).toBeNull()
+    await userEvent.click(screen.getByRole('switch', { name: 'Show archived' }))
+    const dialog = await openRow("Ada's notes")
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Bring it back' }),
+    )
+
+    await waitFor(() =>
+      expect(
+        asked.find((ask) => ask.name === 'ArchiveResource')?.variables,
+      ).toEqual({ id: '2', archived: false }),
+    )
   })
 
   test('a folder whose last sync came back empty says its items stay', async () => {
@@ -222,7 +315,7 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    await open('xixo server')
+    await openRow('Household')
     expect(
       await screen.findByText(/found nothing here, so its items stay/),
     ).toBeTruthy()
@@ -231,14 +324,11 @@ describe('Resources', () => {
   test('an administrator sees no such notice', async () => {
     show(<Resources />, resources(true).client, '/settings/resources')
 
-    await open('xixo server')
     expect(
-      await screen.findByRole('heading', { name: 'Household' }),
+      await screen.findByRole('button', { name: /^Household/ }),
     ).toBeTruthy()
     expect(
-      screen.queryByText(
-        'Places everyone shares are changed by an administrator.',
-      ),
+      screen.queryByRole('link', { name: 'Continue as an administrator' }),
     ).toBeNull()
   })
 
@@ -247,12 +337,9 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    await open('xixo server')
+    await openRow('Household')
     await userEvent.click(
-      await screen.findByRole('button', { name: 'More for household' }),
-    )
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'What it has done' }),
+      await screen.findByRole('button', { name: 'What it has done' }),
     )
 
     const dialog = await screen.findByRole('dialog', {
@@ -294,14 +381,14 @@ describe('Resources', () => {
     )
     expect(headings).toEqual(['xixo server', 'Studio', 'Organizers'])
 
-    const tile = screen.getByRole('region', { name: 'xixo server' })
-    expect(within(tile).getByText('Where xixo runs')).toBeTruthy()
-    expect(within(tile).getByText('xixo link 0.4.0, up to date')).toBeTruthy()
-    expect(within(tile).getByText('1 folder · Household')).toBeTruthy()
-    expect(within(tile).queryByText('/data/files')).toBeNull()
-    expect(screen.getByText(/Drops land in/).textContent).toBe(
-      'Drops land in Household on xixo server',
-    )
+    const section = screen.getByRole('region', { name: 'xixo server' })
+    expect(
+      within(section).getByText('Connected · xixo link 0.4.0'),
+    ).toBeTruthy()
+    expect(
+      within(section).getByRole('button', { name: /^Household/ }).textContent,
+    ).toContain('Default')
+    expect(within(section).queryByText('/data/files')).toBeNull()
 
     const server = await open('xixo server')
     expect(
@@ -309,15 +396,9 @@ describe('Resources', () => {
         'Reads every kind of file · xixo link 0.4.0, up to date',
       ),
     ).toBeTruthy()
-    expect(within(server).getByText('Folders')).toBeTruthy()
+    expect(within(server).getByText('Shared folders')).toBeTruthy()
     expect(within(server).getByText('/data/files')).toBeTruthy()
-    expect(within(server).queryByText(/Found Ollama/)).toBeNull()
-    expect(within(server).getByText('Storage')).toBeTruthy()
-    expect(within(server).getByText('Household')).toBeTruthy()
-    expect(within(server).getByText('drops land here')).toBeTruthy()
-    expect(
-      within(server).getByRole('button', { name: /Add to xixo server/ }),
-    ).toBeTruthy()
+    expect(within(server).queryByRole('button', { name: 'Remove' })).toBeNull()
   })
 
   test('a model server sits under the machine it is reached through, and anything else sits under this server', async () => {
@@ -353,23 +434,16 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const tile = await screen.findByRole('region', { name: 'Studio' })
-    expect(within(tile).getByText('2 folders · Ollama')).toBeTruthy()
-
-    const machine = await open('Studio')
+    const machine = await screen.findByRole('region', { name: 'Studio' })
     expect(
-      within(machine).getByText('Models', { selector: '.label' }),
-    ).toBeTruthy()
-    expect(within(machine).getByText('Ollama')).toBeTruthy()
-    expect(within(machine).getByText('answers questions')).toBeTruthy()
-    expect(within(machine).queryByText(/Found Ollama/)).toBeNull()
-    await close('Studio')
+      within(machine).getByRole('button', { name: /^Ollama/ }).textContent,
+    ).toContain('Default')
+    const server = screen.getByRole('region', { name: 'xixo server' })
+    expect(within(server).getByText(/^Model server · /)).toBeTruthy()
+    expect(within(server).queryByRole('button', { name: /^Ollama/ })).toBeNull()
 
-    const server = await open('xixo server')
-    expect(within(server).getByText('A model server')).toBeTruthy()
-    expect(screen.getByText(/Questions go to/).textContent).toBe(
-      'Questions go to Ollama on Studio',
-    )
+    const dialog = await openRow('Ollama')
+    expect(within(dialog).getByText('models')).toBeTruthy()
   })
 
   test('adding to a machine says its folders join the catalog by themselves, and that a model server it found is added by the plan', async () => {
@@ -451,7 +525,9 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Add a resource' }),
+    )
     const dialog = await screen.findByRole('dialog', { name: 'Add a resource' })
     const card = (name: RegExp) =>
       within(dialog).findByRole('button', {
@@ -571,7 +647,7 @@ describe('Resources', () => {
     expect(asked.filter((ask) => ask.name === 'AttachResource')).toHaveLength(1)
   })
 
-  test('the built-in tools are switches on the hub, listed once, and a member cannot change them', async () => {
+  test('the built-in tools are switches, listed once, and a member cannot change them', async () => {
     const weather = resource({
       id: '31',
       type: 'weather',
@@ -612,8 +688,8 @@ describe('Resources', () => {
     const { client, asked } = fakeClient(answers(true))
     const shown = show(<Resources />, client, '/settings/resources')
 
-    const hub = await open('xixo server')
-    expect(within(hub).queryByText('Forecasts')).toBeNull()
+    const hub = await screen.findByRole('region', { name: 'Built in' })
+    expect(screen.queryByText('Forecasts')).toBeNull()
     const weatherSwitch = await within(hub).findByRole('switch', {
       name: 'Weather',
     })
@@ -631,7 +707,9 @@ describe('Resources', () => {
       fakeClient(answers(false)).client,
       '/settings/resources',
     )
-    const theirs = within(await open('xixo server'))
+    const theirs = within(
+      await screen.findByRole('region', { name: 'Built in' }),
+    )
     expect(
       (
         (await theirs.findByRole('switch', {
@@ -641,7 +719,7 @@ describe('Resources', () => {
     ).toBe(true)
   })
 
-  test('a machine that went offline stays calm and says when it was last seen', async () => {
+  test('a machine that went offline says when it was last seen', async () => {
     const seenAt = new Date(Date.now() - 3 * 3600 * 1000).toISOString()
     const away = resource({
       ...studio,
@@ -658,9 +736,9 @@ describe('Resources', () => {
     show(<Resources />, client, '/settings/resources')
 
     const card = await screen.findByRole('region', { name: 'Studio' })
-    expect(card.getAttribute('data-away')).toBe('true')
-    expect(card.querySelector('.rrow-error')).toBeNull()
-    expect(within(card).getByText('offline · last seen 3h ago')).toBeTruthy()
+    expect(
+      within(card).getByText('Not connected · last seen 3h ago'),
+    ).toBeTruthy()
   })
 
   test('files waiting to be read are counted on the machine they wait for, and above the cards when any machine that reads for others will do', async () => {
@@ -699,13 +777,14 @@ describe('Resources', () => {
         '12 files wait for a machine that reads audio and video',
       ),
     ).toBeTruthy()
-    const studioCard = screen.getByRole('region', { name: 'Studio' })
     expect(
-      within(studioCard).getByText(/2 files wait for it to come back/),
+      within(await open('Studio')).getByText(
+        /2 files wait for it to come back/,
+      ),
     ).toBeTruthy()
-    const server = screen.getByRole('region', { name: 'xixo server' })
+    await close('Studio')
     expect(
-      within(server).getByText(
+      within(await open('xixo server')).getByText(
         /12 files wait for it to read PDFs or audio and video/,
       ),
     ).toBeTruthy()
@@ -826,23 +905,13 @@ describe('Resources', () => {
     show(<Resources />, client, '/settings/resources')
 
     const card = await open('Studio')
-    const shared = within(card).getByRole('list', {
-      name: 'Folders studio shares',
-    })
-    const rows = within(shared).getAllByRole('listitem')
+    const shared = within(card).getByRole('region', { name: 'Shared folders' })
+    const rows = shared.querySelectorAll('.line')
     expect(rows).toHaveLength(2)
-    expect(within(rows[0]).getByRole('heading').textContent).toBe(
-      'media on Studio',
+    expect(rows[0].textContent).toBe(
+      '/srv/media216 items · only its operatorsRead only',
     )
-    expect(within(rows[0]).getByText('only its operators')).toBeTruthy()
-    expect(rows[0].querySelector('.rrow-says')?.textContent).toBe(
-      '/srv/media · 216 items · Read only',
-    )
-    expect(rows[1].textContent).toBe('/srv/inbox · Read and write')
-    expect(
-      within(card).getAllByRole('heading', { name: 'media on Studio' }),
-    ).toHaveLength(1)
-    expect(within(card).queryByText('Files and writing')).toBeNull()
+    expect(rows[1].textContent).toBe('/srv/inboxRead and write')
     expect(
       within(card).getByText(/Its own config holds back whole files/),
     ).toBeTruthy()
@@ -889,12 +958,9 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    await open('Studio')
+    const dialog = await openRow('media')
     await userEvent.click(
-      await screen.findByRole('button', { name: 'More for studio-media' }),
-    )
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Show to everyone' }),
+      within(dialog).getByRole('switch', { name: 'Show to everyone' }),
     )
 
     expect(
@@ -929,12 +995,12 @@ describe('Resources', () => {
 
     const card = await open('Studio')
     expect(within(card).getByText('/srv/photos')).toBeTruthy()
-    expect(within(card).getByText('Plan')).toBeTruthy()
+    expect(within(card).getByText('What it does')).toBeTruthy()
     expect(within(card).getByText('Catalog media and photos.')).toBeTruthy()
     expect(within(card).queryByRole('switch')).toBeNull()
   })
 
-  test('a machine tile shows its xixo link version, and an administrator pauses its updates', async () => {
+  test('a machine shows its xixo link version, and an administrator pauses its updates', async () => {
     const behind = resource({
       ...studio,
       machine: machineSaid({
@@ -955,15 +1021,13 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const tile = await screen.findByRole('region', { name: 'Studio' })
-    expect(
-      within(tile).getByText(/xixo link 0\.3\.0, updating to 0\.4\.0/),
-    ).toBeTruthy()
-
-    const server = await screen.findByRole('region', { name: 'xixo server' })
-    expect(within(server).queryByText(/updating to/)).toBeNull()
+    const section = await screen.findByRole('region', { name: 'Studio' })
+    expect(within(section).getByText(/update waiting/)).toBeTruthy()
 
     const card = await open('Studio')
+    expect(
+      within(card).getByText(/xixo link 0\.3\.0, updating to 0\.4\.0/),
+    ).toBeTruthy()
     await userEvent.click(
       within(card).getByLabelText(/^Update xixo link automatically/),
     )
@@ -991,15 +1055,13 @@ describe('Resources', () => {
 
     show(<Resources />, client, '/settings/resources')
 
-    const tile = await screen.findByRole('region', { name: 'Studio' })
+    const card = await open('Studio')
     expect(
-      within(tile).getByText(
+      within(card).getByText(
         /xixo link 0\.4\.0\. Run the link-up command again so it updates itself/,
       ),
     ).toBeTruthy()
-    expect(within(tile).queryByText(/up to date/)).toBeNull()
-
-    const card = await open('Studio')
+    expect(within(card).queryByText(/up to date/)).toBeNull()
     expect(
       within(card).queryByLabelText(/^Update xixo link automatically/),
     ).toBeNull()

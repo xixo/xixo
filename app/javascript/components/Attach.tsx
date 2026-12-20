@@ -203,7 +203,8 @@ export function Attach({
                 {section.types.map((kind) => {
                   const Icon = glyphFor(kind.type)
                   const added = held.filter((one) => one.type === kind.type)
-                  const settled = added.length > 0 && kind.fields.length === 0
+                  const settled =
+                    added.length > 0 && kind.fields.length === 0 && !kind.keyed
 
                   return (
                     <button

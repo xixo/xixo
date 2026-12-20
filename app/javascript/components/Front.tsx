@@ -50,7 +50,7 @@ function scaled(value: number, unit: string) {
 export function Front({ account, who }: { account: Account; who: string }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
-  const { page, setPage, filtersOn, setSlot } = useFrontDoor()
+  const { page, setPage, filtersOn, setSlot, clearFilters } = useFrontDoor()
   const close = () => setPage(null)
   const lit = filtersOn ?? 0
   const { data } = useQuery(FrontCountsDocument, { types: KEPT })
@@ -113,7 +113,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
       position="top-start"
       offset={14}
       radius={18}
-      width={`min(${page === 'filters' ? 820 : 420}px, calc(100vw - 24px))`}
+      width={`min(420px, calc(100vw - 24px))`}
       trapFocus
       returnFocus
     >
@@ -145,6 +145,14 @@ export function Front({ account, who }: { account: Account; who: string }) {
                 <IconArrowLeft size={20} />
               </button>
               <h2>Filters</h2>
+              <button
+                type="button"
+                className="token-act"
+                disabled={lit === 0}
+                onClick={clearFilters}
+              >
+                Reset
+              </button>
             </header>
             <div ref={setSlot} />
           </section>

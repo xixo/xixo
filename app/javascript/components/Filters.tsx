@@ -1,10 +1,9 @@
-import { UnstyledButton } from '@mantine/core'
 import {
-  IconCheck,
+  IconArrowsSort,
+  IconCalendar,
   IconFolder,
   IconLayoutGrid,
-  IconServer,
-  IconWorld,
+  IconSparkles,
   IconX,
 } from '@tabler/icons-react'
 import { type ReactNode, useMemo } from 'react'
@@ -19,6 +18,7 @@ import {
 import { useQuery } from 'xixo/react'
 import { glyphOf, headingOf, KEPT, SHORTS, TYPE, typeFrom } from '../looks'
 import { useFilterPage } from './FrontDoor'
+import { Line, PickLine, Section } from './Grouped'
 
 const SLICE_PARAMS = [
   'machine',
@@ -311,27 +311,19 @@ export function Filters({
 }) {
   const { tokens, clear } = held
   const on = tokens.length
-  const { slot, close } = useFilterPage(on)
+  const { slot, close } = useFilterPage(on, clear)
 
   if (!slot) return null
 
   return createPortal(
     <>
-      {views}
       <div className="filter-groups">
+        {views}
         <Groups {...scope} />
+        {tools?.(close)}
       </div>
       <div className="filter-foot">
-        <button
-          type="button"
-          className="token-act"
-          disabled={on === 0}
-          onClick={clear}
-        >
-          Reset
-        </button>
         {total && <span className="filter-total">{total}</span>}
-        {tools?.(close)}
         <button type="button" className="filter-done" onClick={close}>
           Done
         </button>
@@ -389,179 +381,146 @@ function Groups({ query, types, connectedTo, topLevel }: Scope) {
   const onMachine = (machine: string) =>
     holding(machine).reduce((sum, place) => sum + (where.get(place.id) ?? 0), 0)
 
-  const folder = (place: {
-    id: string
-    name?: string | null
-    key: string
-    machineId?: string | null
-  }) => (
-    <Choice
-      key={place.id}
-      label={place.name ?? place.key}
-      icon={<IconFolder size={18} />}
-      count={where.get(place.id) ?? 0}
-      on={slice.resourceId === place.id}
-      onClick={() => change({ resource: place.id, machine: null })}
-    />
-  )
-
   const glyph = (kind: string) => {
     const Glyph = glyphOf(kind)
 
-    return <Glyph size={18} />
+    return <Glyph size={20} />
   }
+
+  const counted = (label: string, count?: number) =>
+    count === undefined ? label : `${label} (${count.toLocaleString()})`
+  const named = (place: { name?: string | null; key: string }) =>
+    place.name ?? place.key
+  const spots = [
+    ...machines
+      .filter(
+        (machine) =>
+          holding(machine.id).length > 0 || slice.machineId === machine.id,
+      )
+      .flatMap((machine) => [
+        {
+          value: `machine:${machine.id}`,
+          label: counted(named(machine), onMachine(machine.id)),
+        },
+        ...holding(machine.id).map((place) => ({
+          value: `resource:${place.id}`,
+          label: counted(named(place), where.get(place.id) ?? 0),
+        })),
+      ]),
+    ...elsewhere.map((place) => ({
+      value: `resource:${place.id}`,
+      label: counted(named(place), where.get(place.id) ?? 0),
+    })),
+  ]
+  const at = slice.resourceId
+    ? `resource:${slice.resourceId}`
+    : slice.machineId
+      ? `machine:${slice.machineId}`
+      : ''
+  const others = typeable
+    ? SHORTS.filter((short) => held.get(TYPE[short]) || type === TYPE[short])
+    : []
 
   return (
     <>
       <Section title="Show">
-        <Choice
+        <Line
+          name="Everything"
           label="Everything"
-          icon={<IconLayoutGrid size={18} />}
+          icon={<IconLayoutGrid size={20} />}
           on={!type && !slice.kind}
           onClick={() => change({ type: null, kind: null })}
         />
         {Object.entries(KINDS)
           .filter(([key]) => (kinds.get(key) ?? 0) > 0 || slice.kind === key)
           .map(([key, label]) => (
-            <Choice
+            <Line
               key={key}
+              name={label}
               label={label}
               icon={glyph(key)}
-              count={kinds.get(key) ?? 0}
+              value={(kinds.get(key) ?? 0).toLocaleString()}
               on={slice.kind === key}
               onClick={() => change({ kind: key, type: null })}
             />
           ))}
-        {typeable &&
-          SHORTS.filter(
-            (short) => held.get(TYPE[short]) || type === TYPE[short],
-          ).map((short) => (
-            <Choice
+      </Section>
+
+      {others.length > 0 && (
+        <Section title="More kinds">
+          {others.map((short) => (
+            <Line
               key={short}
+              name={headingOf(TYPE[short])}
               label={headingOf(TYPE[short])}
               icon={glyph(TYPE[short])}
-              count={topLevel ? (held.get(TYPE[short]) ?? 0) : undefined}
+              value={
+                topLevel
+                  ? (held.get(TYPE[short]) ?? 0).toLocaleString()
+                  : undefined
+              }
               on={type === TYPE[short]}
               onClick={() => change({ type: short, kind: null })}
             />
           ))}
-      </Section>
-
-      <Section title="Where">
-        <Choice
-          label="Anywhere"
-          icon={<IconWorld size={18} />}
-          on={!slice.machineId && !slice.resourceId}
-          onClick={() => change({ machine: null, resource: null })}
-        />
-        {machines
-          .filter(
-            (machine) =>
-              holding(machine.id).length > 0 || slice.machineId === machine.id,
-          )
-          .map((machine) => (
-            <div key={machine.id} className="choice-nest">
-              <Choice
-                label={machine.name ?? machine.key}
-                icon={<IconServer size={18} />}
-                count={onMachine(machine.id)}
-                on={slice.machineId === machine.id}
-                onClick={() => change({ machine: machine.id, resource: null })}
-              />
-              {holding(machine.id).map(folder)}
-            </div>
-          ))}
-        {elsewhere.map(folder)}
-      </Section>
-
-      <div className="filter-column">
-        <Section title="Added">
-          <Choice
-            label="Any time"
-            on={!slice.within}
-            onClick={() => change({ added: null })}
-          />
-          {Object.entries(SPANS).map(([key, span]) => (
-            <Choice
-              key={key}
-              label={span.label}
-              count={spans.get(key) ?? 0}
-              on={slice.within === key}
-              onClick={() => change({ added: key })}
-            />
-          ))}
         </Section>
-
-        <Section title="Analysis">
-          <Choice
-            label="Any analysis"
-            on={!slice.analysis}
-            onClick={() => change({ analysis: null })}
-          />
-          {Object.entries(STATES).map(([key, label]) => (
-            <Choice
-              key={key}
-              label={label}
-              count={analysis.get(key) ?? 0}
-              on={slice.analysis === key}
-              onClick={() => change({ analysis: key })}
-            />
-          ))}
-        </Section>
-
-        {query === null && (
-          <Section title="Sort">
-            {Object.entries(ORDERS).map(([key, label]) => (
-              <Choice
-                key={key}
-                label={label}
-                on={(orderOf(params) ?? 'newest') === key}
-                onClick={() => change({ sort: key === 'oldest' ? key : null })}
-              />
-            ))}
-          </Section>
-        )}
-      </div>
-    </>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title}>
-      <h3 className="label filter-title">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
-function Choice({
-  label,
-  icon,
-  count,
-  on,
-  onClick,
-}: {
-  label: string
-  icon?: ReactNode
-  count?: number
-  on: boolean
-  onClick: () => void
-}) {
-  return (
-    <UnstyledButton
-      className="choice"
-      data-on={on}
-      aria-pressed={on}
-      aria-label={label}
-      onClick={onClick}
-    >
-      {icon}
-      <span className="choice-name">{label}</span>
-      {count !== undefined && (
-        <span className="choice-count">{count.toLocaleString()}</span>
       )}
-      <IconCheck className="choice-check" size={16} stroke={2.6} aria-hidden />
-    </UnstyledButton>
+
+      <Section label="Narrow it down">
+        {query === null && (
+          <PickLine
+            name="Sort"
+            icon={<IconArrowsSort size={20} />}
+            value={orderOf(params) ?? 'newest'}
+            options={Object.entries(ORDERS).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+            onPick={(next) => change({ sort: next === 'oldest' ? next : null })}
+          />
+        )}
+        <PickLine
+          name="Added"
+          icon={<IconCalendar size={20} />}
+          value={slice.within ?? ''}
+          options={[
+            { value: '', label: 'Any time' },
+            ...Object.entries(SPANS).map(([value, span]) => ({
+              value,
+              label: counted(span.label, spans.get(value) ?? 0),
+            })),
+          ]}
+          onPick={(next) => change({ added: next || null })}
+        />
+        {spots.length > 0 && (
+          <PickLine
+            name="Where"
+            icon={<IconFolder size={20} />}
+            value={at}
+            options={[{ value: '', label: 'Anywhere' }, ...spots]}
+            onPick={(next) => {
+              const [kind, id] = next.split(':')
+              change({
+                machine: kind === 'machine' ? id : null,
+                resource: kind === 'resource' ? id : null,
+              })
+            }}
+          />
+        )}
+        <PickLine
+          name="Analysis"
+          icon={<IconSparkles size={20} />}
+          value={slice.analysis ?? ''}
+          options={[
+            { value: '', label: 'Any analysis' },
+            ...Object.entries(STATES).map(([value, label]) => ({
+              value,
+              label: counted(label, analysis.get(value) ?? 0),
+            })),
+          ]}
+          onPick={(next) => change({ analysis: next || null })}
+        />
+      </Section>
+    </>
   )
 }

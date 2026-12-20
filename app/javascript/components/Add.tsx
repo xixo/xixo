@@ -1,13 +1,15 @@
+import { Alert, Button, Textarea, TextInput } from '@mantine/core'
 import {
-  Alert,
-  Button,
-  Group,
-  Modal,
-  Stack,
-  Text,
-  Textarea,
-} from '@mantine/core'
-import { IconArrowBarToDown, IconFolder } from '@tabler/icons-react'
+  IconArrowLeft,
+  IconChevronRight,
+  IconFile,
+  IconFolder,
+  IconLink,
+  IconListCheck,
+  IconNotes,
+  IconPhoto,
+  IconSparkles,
+} from '@tabler/icons-react'
 import {
   type ChangeEvent,
   createContext,
@@ -19,10 +21,11 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { AddNoteDocument, FetchUrlDocument, SnapshotUrlDocument } from 'xixo'
 import { useMutation } from 'xixo/react'
 import { asUrl, type Intent, intentFor, shortly } from '../add'
+import { useSay } from './Say'
 import { useUploads } from './Uploads'
 
 export interface Added {
@@ -36,8 +39,14 @@ export type Outcome =
   | { ok: true; added: Added }
   | { ok: false; refused: string }
 
+type Step = 'pick' | 'note' | 'link'
+
 interface Adding {
   opened: boolean
+  step: Step
+  setStep: (step: Step) => void
+  text: string
+  setText: (text: string) => void
   added: Added[]
   addedAt: number | null
   busy: boolean
@@ -72,7 +81,7 @@ export function AddProvider({ children }: { children: ReactNode }) {
 
   const [opened, setOpened] = useState(false)
   const [text, setText] = useState('')
-  const [refused, setRefused] = useState<string | null>(null)
+  const [step, setStep] = useState<Step>('pick')
   const [added, setAdded] = useState<Added[]>([])
   const [addedAt, setAddedAt] = useState<number | null>(null)
 
@@ -177,8 +186,8 @@ export function AddProvider({ children }: { children: ReactNode }) {
   )
 
   const open = useCallback((seed?: string) => {
-    setRefused(null)
     if (seed !== undefined) setText(seed)
+    setStep(seed === undefined ? 'pick' : asUrl(seed) ? 'link' : 'note')
     setOpened(true)
   }, [])
 
@@ -214,6 +223,10 @@ export function AddProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Adding>(
     () => ({
       opened,
+      step,
+      setStep,
+      text,
+      setText,
       added,
       addedAt,
       busy,
@@ -222,17 +235,50 @@ export function AddProvider({ children }: { children: ReactNode }) {
       keepUrl,
       keepNote,
     }),
-    [opened, added, addedAt, busy, open, keepUrl, keepNote],
+    [opened, step, text, added, addedAt, busy, open, keepUrl, keepNote],
   )
 
-  const found = asUrl(text)
+  return <Context.Provider value={value}>{children}</Context.Provider>
+}
 
-  async function keep() {
+const HINTS = {
+  note: 'Its first line names it.',
+  link: 'xixo keeps the page as it looks now, or the file at that address.',
+}
+
+export function AddPanel() {
+  const { step, setStep, text, setText, close, busy, keepUrl, keepNote } =
+    useAdd()
+  const { add } = useUploads()
+  const say = useSay()
+  const navigate = useNavigate()
+  const photos = useRef<HTMLInputElement>(null)
+  const loose = useRef<HTMLInputElement>(null)
+  const folder = useRef<HTMLInputElement>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+
+  const chosen = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.currentTarget.files?.length) {
+      add(event.currentTarget.files)
+      close()
+    }
+    event.currentTarget.value = ''
+  }
+
+  const write = (next: 'note' | 'link') => {
+    setRefused(null)
+    if (next === 'link' && !asUrl(text)) setText('')
+    setStep(next)
+  }
+
+  const keep = async () => {
     setRefused(null)
 
-    const outcome = found
-      ? await keepUrl(text, intentFor(found))
-      : await keepNote('', text)
+    const found = asUrl(text)
+    const outcome =
+      step === 'link'
+        ? await keepUrl(text, found ? intentFor(found) : 'snapshot')
+        : await keepNote('', text)
 
     if (!outcome.ok) {
       setRefused(outcome.refused)
@@ -240,144 +286,161 @@ export function AddProvider({ children }: { children: ReactNode }) {
     }
 
     setText('')
+    close()
+    say({ text: `${outcome.added.label} is ${outcome.added.detail}.` })
   }
 
-  return (
-    <Context.Provider value={value}>
-      {children}
+  if (step !== 'pick') {
+    const title = step === 'note' ? 'Add a note' : 'Keep a link'
+    const field = {
+      autoFocus: true,
+      'aria-label': step === 'note' ? 'Note' : 'Link',
+      'data-autofocus': true,
+      value: text,
+      disabled: busy,
+      placeholder: step === 'note' ? 'Write a note' : 'https://',
+      onChange: (
+        event: ChangeEvent<HTMLInputElement> | ChangeEvent<HTMLTextAreaElement>,
+      ) => {
+        setText(event.currentTarget.value)
+        setRefused(null)
+      },
+    }
 
-      <Modal
-        opened={opened}
-        onClose={() => setOpened(false)}
-        title="Keep something"
-        size="lg"
+    return (
+      <form
+        className="add-write"
+        aria-label={title}
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (text.trim() && !busy) keep()
+        }}
       >
-        <Stack gap="var(--s4)">
+        <header className="filter-head">
+          <button
+            type="button"
+            className="bar-key"
+            aria-label="Back"
+            onClick={() => setStep('pick')}
+          >
+            <IconArrowLeft size={20} />
+          </button>
+          <h2>{title}</h2>
+          <Button
+            type="submit"
+            size="xs"
+            color="brand"
+            loading={busy}
+            disabled={!text.trim()}
+          >
+            Keep
+          </Button>
+        </header>
+        {step === 'note' ? (
           <Textarea
-            autoFocus
-            autosize
-            minRows={3}
-            maxRows={14}
-            value={text}
-            disabled={busy}
-            aria-label="A link, or a note"
-            placeholder="Paste a link, or write a note."
-            onChange={(event) => {
-              setText(event.currentTarget.value)
-              setRefused(null)
-            }}
+            {...field}
+            rows={7}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault()
-                if (text.trim() && !busy) keep()
-              }
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey))
+                event.currentTarget.form?.requestSubmit()
             }}
           />
+        ) : (
+          <TextInput {...field} inputMode="url" />
+        )}
+        <p className="inset-note">{HINTS[step]}</p>
+        {refused && <Alert color="red">{refused}</Alert>}
+      </form>
+    )
+  }
 
-          <Group justify="space-between" gap="var(--s3)">
-            <Reads text={text} found={found} />
+  const rows: {
+    name: string
+    Icon: typeof IconSparkles
+    act: () => void
+    see?: { to: string; name: string }
+  }[] = [
+    {
+      name: 'Ask xixo',
+      Icon: IconSparkles,
+      act: () => {
+        close()
+        window.setTimeout(
+          () => document.querySelector<HTMLElement>('.hunt input')?.focus(),
+          50,
+        )
+      },
+    },
+    {
+      name: 'Add a todo',
+      Icon: IconListCheck,
+      act: () => {
+        close()
+        navigate('/todos', { state: { adding: Date.now() } })
+      },
+      see: { to: '/todos', name: 'To do' },
+    },
+    {
+      name: 'Choose photos',
+      Icon: IconPhoto,
+      act: () => photos.current?.click(),
+      see: { to: '/?kind=image', name: 'Photos' },
+    },
+    {
+      name: 'Choose files',
+      Icon: IconFile,
+      act: () => loose.current?.click(),
+      see: { to: '/?type=file', name: 'Files' },
+    },
+    {
+      name: 'Choose a folder',
+      Icon: IconFolder,
+      act: () => folder.current?.click(),
+    },
+    {
+      name: 'Add a note',
+      Icon: IconNotes,
+      act: () => write('note'),
+      see: { to: '/?type=note', name: 'Notes' },
+    },
+    {
+      name: 'Keep a link',
+      Icon: IconLink,
+      act: () => write('link'),
+      see: { to: '/?type=address', name: 'Links' },
+    },
+  ]
 
-            <Button
-              onClick={keep}
-              loading={busy}
-              disabled={!text.trim()}
-              color="brand"
+  return (
+    <section className="front" aria-label="Add">
+      {rows.map(({ name, Icon, act, see }) => (
+        <div key={name} className="add-row">
+          <button type="button" className="front-row" onClick={act}>
+            <Icon size={24} />
+            <span>{name}</span>
+          </button>
+          {see && (
+            <Link
+              to={see.to}
+              className="add-see"
+              aria-label={`Open ${see.name}`}
+              onClick={close}
             >
-              Keep it
-            </Button>
-          </Group>
-
-          <Files />
-
-          {refused && <Alert color="red">{refused}</Alert>}
-
-          {added.length > 0 && (
-            <div className="added">
-              {added.map((entry) => (
-                <Link
-                  key={entry.key}
-                  to={entry.to}
-                  className="added-row"
-                  onClick={() => setOpened(false)}
-                >
-                  <span className="added-what">{entry.label}</span>
-                  <span className="added-where">{entry.detail}</span>
-                </Link>
-              ))}
-            </div>
+              {see.name}
+              <IconChevronRight size={16} />
+            </Link>
           )}
-        </Stack>
-      </Modal>
-    </Context.Provider>
-  )
-}
+        </div>
+      ))}
 
-// The box says what it made of what you typed, so nothing has to be chosen.
-function Reads({ text, found }: { text: string; found: URL | null }) {
-  if (!text.trim()) {
-    return (
-      <Text size="xs" c="dimmed">
-        A web address is kept as a page. Anything else is a note.
-      </Text>
-    )
-  }
-
-  if (!found) {
-    return (
-      <Text size="xs" c="dimmed">
-        Kept as a note. Its first line names it.
-      </Text>
-    )
-  }
-
-  return (
-    <Text size="xs" c="dimmed">
-      <span className="mono" style={{ color: 'var(--accent)' }}>
-        {shortly(found)}
-      </span>{' '}
-      {intentFor(found) === 'fetch'
-        ? '— the file at that address'
-        : '— the page as it looks now'}
-    </Text>
-  )
-}
-
-function Files() {
-  const { add } = useUploads()
-  const loose = useRef<HTMLInputElement>(null)
-  const folder = useRef<HTMLInputElement>(null)
-
-  const chosen = (event: ChangeEvent<HTMLInputElement>) => {
-    if (event.currentTarget.files?.length) add(event.currentTarget.files)
-    event.currentTarget.value = ''
-  }
-
-  return (
-    <div className="drop-well">
-      <Text size="sm" c="dimmed" maw="46ch">
-        Files go straight to your default storage. Drop them anywhere on the
-        window, paste them, or choose them here.
-      </Text>
-
-      <Group gap="var(--s2)" wrap="nowrap">
-        <Button
-          size="xs"
-          variant="default"
-          leftSection={<IconArrowBarToDown size={15} />}
-          onClick={() => loose.current?.click()}
-        >
-          Files
-        </Button>
-        <Button
-          size="xs"
-          variant="default"
-          leftSection={<IconFolder size={15} />}
-          onClick={() => folder.current?.click()}
-        >
-          A folder
-        </Button>
-      </Group>
-
+      <input
+        ref={photos}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        hidden
+        onChange={chosen}
+      />
       <input ref={loose} type="file" multiple hidden onChange={chosen} />
       <input
         ref={folder}
@@ -387,6 +450,6 @@ function Files() {
         onChange={chosen}
         {...({ webkitdirectory: '' } as Record<string, string>)}
       />
-    </div>
+    </section>
   )
 }

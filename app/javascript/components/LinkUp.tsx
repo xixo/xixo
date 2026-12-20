@@ -79,15 +79,6 @@ function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`
 }
 
-export function LinkUpTile({ onLinkUp }: { onLinkUp: () => void }) {
-  return (
-    <button type="button" className="linkup-tile" onClick={onLinkUp}>
-      <LinkMark size={26} />
-      <span className="linkup-tile-name">Link up a machine</span>
-    </button>
-  )
-}
-
 export function useLinkRequests(skip = false) {
   const { data, refetch } = useQuery(LinkRequestsDocument, {}, { skip })
   const changed = useSubscription(LinkRequestChangedDocument, {}, { skip })

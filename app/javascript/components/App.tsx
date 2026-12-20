@@ -1,4 +1,4 @@
-import { Button, Loader } from '@mantine/core'
+import { Button, Loader, Popover } from '@mantine/core'
 import type { Account } from '@masks/client'
 import { IconPlus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -6,7 +6,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession } from '../hooks/useSession'
 import { useTitle } from '../hooks/useTitle'
 import { toned, toneOf } from '../looks'
-import { AddProvider, useAdd } from './Add'
+import { AddPanel, AddProvider, useAdd } from './Add'
 import { Audit } from './Audit'
 import { Catalog } from './Catalog'
 import { Connection } from './Connection'
@@ -232,16 +232,32 @@ function Shell({
 }
 
 function AddKey() {
-  const { open } = useAdd()
+  const { opened, open, close } = useAdd()
 
   return (
-    <button
-      type="button"
-      className="bar-key"
-      aria-label="Add"
-      onClick={() => open()}
+    <Popover
+      opened={opened}
+      onChange={(next) => !next && close()}
+      position="top-end"
+      offset={14}
+      radius={18}
+      width="min(420px, calc(100vw - 24px))"
+      trapFocus
+      returnFocus
     >
-      <IconPlus size={22} />
-    </button>
+      <Popover.Target>
+        <button
+          type="button"
+          className="bar-key"
+          aria-label="Add"
+          onClick={() => (opened ? close() : open())}
+        >
+          <IconPlus size={22} />
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown p="var(--s3)">
+        <AddPanel />
+      </Popover.Dropdown>
+    </Popover>
   )
 }

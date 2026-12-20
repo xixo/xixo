@@ -51,10 +51,10 @@ xixo attaches these for everyone the first time a catalog starts. Each one works
 | **Music details** | adds missing years, track numbers, and covers to albums | album titles and artists, to MusicBrainz and the Cover Art Archive |
 | **Feedback** | keeps a note of what an agent could not find or do | nothing |
 
-An administrator turns each one on or off under **Built in**, on the **xixo server** tile on
-**Resources** or in the phone app's **Resources**.
+An administrator turns each one on or off under **Built in** on
+**Resources**.
 Each boot runs `bin/rails xixo:defaults`, which attaches a default once in each catalog. A default
-that someone put away or deleted stays gone, and a resource of the same type that is already shared
+that someone archived or removed stays gone, and a resource of the same type that is already shared
 takes its place. A default that a later release adds arrives with the first boot on that release.
 
 ### Declared by the deployment
@@ -85,8 +85,8 @@ resource, keyed by the machine and the folder, such as `studio-documents`.
 | --- | --- |
 | shares a new folder | attaches it, syncs it at once, then every hour |
 | stops sharing it | puts it away and keeps its items |
-| shares it again | brings it back, unless a person put it away |
-| is put away | puts its folders away |
+| shares it again | brings it back, unless a person archived it |
+| is archived | archives its folders |
 
 A folder is storage only when the machine marks it writable. A walk skips `.git`, `node_modules`,
 `.DS_Store`, and the like, plus **Also skip**. xixo link reports changed paths a couple of seconds
@@ -124,8 +124,8 @@ time.
 
 A type connected through masks starts as **Only me**. A folder a machine shares starts held for its
 operators, and a file one of them adds can land there. An administrator who operates the machine
-switches it with **Show to everyone** or **Keep for its operators**, and making it a default shows
-it to everyone. An administrator who is not an operator does not see the folder.
+switches it with **Show to everyone**, and making it a default shows it to everyone. An administrator
+who is not an operator does not see the folder.
 
 A feed is everyone's when a shared resource holds it, or nothing does. Otherwise only the owners of
 the personal resources holding it read it. xixo checks this on every query, mutation, tool, search,
@@ -136,7 +136,7 @@ export, and subscription. An agent reaches a personal resource only in a run its
 
 | Token | Can |
 | --- | --- |
-| `xixo:settings:admin` | attach, change, put away, delete, connect, and schedule a shared resource, edit a watchlist, and choose the defaults |
+| `xixo:settings:admin` | attach, change, archive, remove, connect, and schedule a shared resource, edit a watchlist, and choose the defaults |
 | `xixo:resources:command` | do the same to its own personal resources, and check or sync any resource it can see |
 
 The `manageable` field says whether the token may change a resource. Signing in never asks for
@@ -256,7 +256,7 @@ model server you pick, and proposes moves into the folder and between folders in
 model is sure of starts on its own, up to a cap on moves and bytes a run. The rest, and every removal
 of a duplicate, wait for a person.
 
-- **Organize…** in a folder's menu, or **New organizer** under **Organizers** on **Resources**, sets
+- **Organize…** on a folder's page, or **New organizer** under **Organizers** on **Resources**, sets
   one up. Only an administrator sets one up, and it speaks for them.
 - It cannot rename, write outside its folder, or reach the web.
 - Each move copies the file, checks hashes on both ends, and removes the original. A file from a
@@ -307,8 +307,8 @@ volume enrolls it again. See [xixo link beside the server](/guides/self-hosting/
 xixo keeps two stores for itself, `children` for extracted files and `derived` for previews. Neither
 takes uploads, syncs, or becomes a default.
 
-**Put away** archives a resource and deletes nothing. It leaves placement, the defaults, and the
-sync schedule. Only an archived resource can be deleted, and not while a run is open.
+**Archive** deletes nothing. The resource leaves placement, the defaults, and the
+sync schedule. **Remove** deletes the resource, and not while a run is open.
 
 Deleting removes the resource's references and runs, and frees its key. A file left with no
 original is forgotten unless a note, an expiry, or an edge someone made keeps it. See

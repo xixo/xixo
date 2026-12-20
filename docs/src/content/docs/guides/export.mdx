@@ -18,7 +18,7 @@ can read.
    default, **Export** stays disabled until you pick one.
 4. Choose **Export**.
 
-To follow the run, open the destination's **⋯** menu on **Resources** and choose **What it has done**.
+To follow the run, open the destination on **Resources** and choose **What it has done**.
 
 ## What an export writes
 
@@ -89,7 +89,7 @@ two machines, see [move files between machines](/guides/move-files/).
 
 | You see | Cause and fix |
 | --- | --- |
-| `this tenant has no default storage resource` | Pick a destination, or choose **Take drops** in a storage resource's **⋯** menu to make it the default. |
+| `this tenant has no default storage resource` | Pick a destination, or open a storage resource and choose **Make it the default storage**. |
 | `<key> is not storage` | Pick an `s3`, `filesystem`, or `webdav` resource. |
 | The run ends `gated`. | An `export` gate is closed, or `XIXO_ITERATORS_DISABLED` is set. |
 | The run ends `failed`. | The destination refused a write five times. Read the error on the run, and choose **Check** on the destination. |

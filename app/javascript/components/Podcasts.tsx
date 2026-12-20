@@ -19,6 +19,7 @@ import { useTitle } from '../hooks/useTitle'
 import { isLink, listened, named } from '../podcasts'
 import { dated } from '../when'
 import { Failed } from './Failed'
+import { Nothing } from './Grouped'
 import { Art, usePlayer } from './Player'
 import { PlayKey } from './PlayKey'
 import { useAloud } from './Say'
@@ -174,10 +175,10 @@ export function Podcasts() {
       )}
 
       {data && all.length === 0 && !wanted && (
-        <Text c="dimmed">
-          No podcasts yet. Find a show by name, or paste its link. xixo saves
-          each new episode to your storage.
-        </Text>
+        <Nothing icon={IconMicrophone} title="No podcasts yet">
+          Find a show by name, or paste its link. xixo saves each new episode to
+          your storage.
+        </Nothing>
       )}
 
       {data && !wanted && (

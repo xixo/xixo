@@ -3,12 +3,13 @@ import {
   IconCalendar,
   IconCheck,
   IconDots,
+  IconListCheck,
   IconPlaylistAdd,
   IconPlus,
   IconSparkles,
 } from '@tabler/icons-react'
-import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import {
   AddTodoDocument,
   ChangeTodoDocument,
@@ -22,6 +23,7 @@ import {
 import { useMutation, useQuery } from 'xixo/react'
 import { useTitle } from '../hooks/useTitle'
 import { Failed } from './Failed'
+import { Nothing } from './Grouped'
 import { useSay } from './Say'
 
 type Todo = TodoFieldsFragment
@@ -70,10 +72,9 @@ export function Todos() {
       {data && lists.length === 0 && (
         <section className="todo-list" aria-label="To do">
           <Adding list={null} added={refetch} />
-          <p className="todos-note">
-            xixo also adds the tasks it finds in your notes and voice memos
-            here.
-          </p>
+          <Nothing icon={IconListCheck} title="Nothing to do">
+            xixo also adds the tasks it finds in your notes and voice memos.
+          </Nothing>
         </section>
       )}
 
@@ -204,9 +205,9 @@ function ListSection({
       <Adding list={list} added={changed} />
 
       {list.inbox && open.length === 0 && (
-        <p className="todos-note">
-          xixo adds the tasks it finds in your notes and voice memos here.
-        </p>
+        <Nothing icon={IconListCheck} title="Nothing to do">
+          xixo also adds the tasks it finds in your notes and voice memos.
+        </Nothing>
       )}
     </section>
   )
@@ -300,6 +301,14 @@ function Adding({ list, added }: { list: List | null; added: () => void }) {
   const say = useSay()
   const { attempt } = useMutation(AddTodoDocument)
   const [text, setText] = useState('')
+  const box = useRef<HTMLInputElement>(null)
+  const { state } = useLocation()
+  const wanted = (state as { adding?: number } | null)?.adding
+  const first = !list || list.inbox
+
+  useEffect(() => {
+    if (wanted && first) box.current?.focus()
+  }, [wanted, first])
 
   const add = async (event: FormEvent) => {
     event.preventDefault()
@@ -319,6 +328,7 @@ function Adding({ list, added }: { list: List | null; added: () => void }) {
     <form className="todo-add" onSubmit={add}>
       <IconPlus size={16} />
       <input
+        ref={box}
         value={text}
         onChange={(event) => setText(event.currentTarget.value)}
         placeholder="Add a todo"

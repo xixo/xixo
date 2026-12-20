@@ -1,47 +1,21 @@
 import {
-  ActionIcon,
   Alert,
   Button,
   CopyButton,
   Loader,
-  Menu,
   Modal,
   NumberInput,
   Popover,
   Switch,
 } from '@mantine/core'
 import {
-  IconArchive,
-  IconArchiveOff,
-  IconArrowBackUp,
-  IconArrowsMove,
-  IconArrowUpRight,
-  IconCheck,
-  IconChevronDown,
   IconClock,
-  IconDots,
   IconFolder,
-  IconHistory,
-  IconLock,
-  IconPencil,
-  IconPlugConnected,
+  IconInfoCircle,
   IconPlus,
-  IconRefresh,
   IconServer,
-  IconShieldLock,
-  IconSparkles,
-  IconStar,
-  IconTrash,
-  IconUsers,
 } from '@tabler/icons-react'
-import {
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArchiveResourceDocument,
@@ -66,12 +40,12 @@ import { useTitle } from '../hooks/useTitle'
 import {
   cannotRead,
   disks,
-  does,
   humane,
   lastSeen,
   memory,
   reads,
   sized,
+  typeName,
   upFor,
   type Waiting,
   waitingForAny,
@@ -85,12 +59,12 @@ import { Attach } from './Attach'
 import { type Editing, glyphFor } from './attaching'
 import { BuiltIn, type BuiltInTool } from './BuiltIn'
 import { Failed } from './Failed'
+import { Line, Page, Section } from './Grouped'
 import {
   AskingLine,
   type Gpu,
   LinkUpDialog,
   type LinkUpInfo,
-  LinkUpTile,
   type PlanLine,
   useLinkRequests,
 } from './LinkUp'
@@ -99,7 +73,6 @@ import { Move, type Moving } from './Move'
 import { type Choice, Organizers } from './Organizer'
 import { RunsDialog } from './Runs'
 import { useAloud, useSay } from './Say'
-import { Intro } from './Settings'
 import { Sure } from './Sure'
 import {
   canGoFirst,
@@ -243,64 +216,6 @@ const THIS_SERVER = 'xixo server'
 
 const CHECKING_POLL = 2000
 
-const SYSTEMS: Record<string, string> = {
-  darwin: 'macOS',
-  linux: 'Linux',
-  windows: 'Windows',
-}
-
-interface Status {
-  tone: string
-  said: string | null
-  busy: boolean
-  wrong: boolean
-}
-
-function status(resource: Resource): Status {
-  const machine = resource.machine
-
-  if (resource.syncing)
-    return { tone: 'var(--busy)', said: 'syncing', busy: true, wrong: false }
-  if (resource.needsConnect)
-    return {
-      tone: 'var(--bad)',
-      said: resource.connectedBy ? 'needs reconnecting' : 'not connected',
-      busy: false,
-      wrong: true,
-    }
-  if (resource.checking)
-    return { tone: 'var(--busy)', said: 'checking', busy: true, wrong: false }
-  if (machine && !machine.linked && resource.key !== LOCAL)
-    return {
-      tone: 'var(--edge)',
-      said: 'not linked',
-      busy: false,
-      wrong: false,
-    }
-  if (machine)
-    return machine.connected
-      ? { tone: 'var(--ok)', said: 'online', busy: false, wrong: false }
-      : {
-          tone: 'var(--away)',
-          said: ['offline', lastSeen(machine)].filter(Boolean).join(' · '),
-          busy: false,
-          wrong: false,
-        }
-  if (resource.offline)
-    return {
-      tone: 'var(--away)',
-      said: resource.offlineLastSeenAt
-        ? `offline · last seen ${ago(resource.offlineLastSeenAt)}`
-        : 'offline',
-      busy: false,
-      wrong: false,
-    }
-  if (resource.checkedAt && !resource.healthy)
-    return { tone: 'var(--bad)', said: 'not working', busy: false, wrong: true }
-
-  return { tone: 'var(--ok)', said: null, busy: false, wrong: false }
-}
-
 function told(resource: Resource) {
   if (resource.offline) {
     const host = resource.offlineHost ?? 'its machine'
@@ -323,19 +238,6 @@ function plural(count: number, one: string, many = `${one}s`) {
 
 function named(resource: Resource) {
   return resource.name || resource.key
-}
-
-function system(machine: Resource) {
-  if (machine.key === LOCAL) return does(machine)
-
-  const held = machine.machine
-  const os = held?.os ? (SYSTEMS[held.os] ?? held.os) : null
-
-  return (
-    [held?.hostname !== machine.key ? held?.hostname : null, os, held?.arch]
-      .filter(Boolean)
-      .join(' · ') || does(machine)
-  )
 }
 
 interface Part {
@@ -475,77 +377,87 @@ function placed(rows: Resource[]) {
   )
 }
 
-const PLAN_KEYS: Record<string, string> = {
-  catalog: 'Catalog',
-  keep: 'Keep',
-  extract: 'Extract',
-  models: 'Models',
-  updates: 'Updates',
+function titled(resource: Resource, group: Group) {
+  const name = named(resource)
+  const ending = ` on ${group.place.name}`
+
+  return name.toLowerCase().endsWith(ending.toLowerCase())
+    ? name.slice(0, -ending.length)
+    : name
 }
 
-const CHIPS: Record<string, [string, string | null]> = {
-  catalog: ['Catalogs', null],
-  keep: ['Keeps files', 'Keeps nothing'],
-  extract: ['Extracts text', null],
-  models: ['Runs models', null],
+function troubled(resource: Resource) {
+  const machine = resource.machine
+
+  if (resource.archivedAt) return null
+  if (resource.needsConnect) return 'Needs connecting'
+  if (resource.offline)
+    return resource.offlineHost
+      ? `${resource.offlineHost} is offline`
+      : 'Offline'
+  if (machine && !machine.connected)
+    return machine.linked || resource.key === LOCAL
+      ? ['Not connected', lastSeen(machine)].filter(Boolean).join(' · ')
+      : 'Not linked'
+
+  return resource.checkError ? humane(resource.checkError) : null
 }
 
-function chips(machine: NonNullable<Resource['machine']>) {
-  return machine.plan.flatMap((line) => {
-    const [on, off] = CHIPS[line.key] ?? [line.says, null]
-    const said = line.on && line.possible ? on : off
+function stated(resource: Resource) {
+  const machine = resource.machine
 
-    return said ? [said] : []
-  })
-}
+  if (resource.archivedAt) return 'Archived'
 
-function sorted(rows: Resource[]) {
-  const folders = rows.filter((resource) => resource.type === 'filesystem')
-  const storage = rows.filter(
-    (resource) =>
-      resource.type !== 'filesystem' &&
-      resource.capabilities.includes('storage'),
-  )
-  const models = rows.filter(
-    (resource) =>
-      !storage.includes(resource) &&
-      resource.type !== 'filesystem' &&
-      resource.capabilities.includes('inference'),
-  )
-  const repositories = rows.filter((resource) => resource.type === REPOSITORY)
-  const agents = rows.filter(
-    (resource) =>
-      !folders.includes(resource) &&
-      !storage.includes(resource) &&
-      !models.includes(resource) &&
-      !repositories.includes(resource) &&
-      resource.type !== MACHINE,
-  )
+  const trouble = troubled(resource)
 
-  return { folders, storage, models, repositories, agents }
-}
-
-function summary(group: Group) {
-  const { folders, storage, models, repositories, agents } = sorted(group.rows)
-  const items = folders.reduce((sum, resource) => sum + resource.itemsCount, 0)
-  const shared = Math.max(
-    group.machine?.machine?.folders.length ?? 0,
-    folders.length,
+  if (trouble) return trouble
+  if (resource.syncing) return 'Syncing now'
+  if (resource.checking) return 'Checking now'
+  if (machine)
+    return [
+      'Connected',
+      machine.version ? `xixo link ${machine.version}` : null,
+      machine.current === false ? 'update waiting' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  if (
+    !resource.capabilities.includes('storage') &&
+    !resource.syncable &&
+    resource.itemsCount === 0
   )
+    return 'Ready'
 
   return [
-    shared > 0
-      ? `${plural(shared, 'folder')}${items > 0 ? `, ${plural(items, 'item')}` : ''}`
-      : null,
-    storage.length > 0 ? storage.map(named).join(', ') : null,
-    models.length > 0 ? models.map(named).join(', ') : null,
-    repositories.length > 0
-      ? plural(repositories.length, 'repository', 'repositories')
-      : null,
-    agents.length > 0 ? `${plural(agents.length, 'tool')} for agents` : null,
+    plural(resource.itemsCount, 'item'),
+    resource.syncedAt
+      ? `synced ${ago(resource.syncedAt)}`
+      : resource.syncable
+        ? 'not synced yet'
+        : null,
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+function shares(machine: Resource | null, resource: Resource) {
+  return Boolean(
+    machine &&
+      !machine.archivedAt &&
+      resource.type === 'filesystem' &&
+      machine.machine?.folders.includes(`${resource.settings.folder ?? ''}`),
+  )
+}
+
+export function removalNote(resource: { type: string }) {
+  if (resource.type === MACHINE)
+    return 'xixo link on it stops, and the folders it shares leave xixo. Nothing on the machine is deleted.'
+  if (resource.type === REPOSITORY)
+    return 'The repository and its files are deleted. Clone it first to keep a copy. This cannot be undone.'
+  if (resource.type === 'database')
+    return 'Its files live in xixo and are deleted with it. This cannot be undone.'
+
+  return 'Items found only here leave xixo. The files themselves are not touched.'
 }
 
 function attention(group: Group) {
@@ -580,8 +492,13 @@ export function Resources() {
   const say = useSay()
   const [shelved, setShelved] = useState(false)
   const { data, loading, error, refetch } = useQuery(ResourcesDocument, {
-    archived: shelved,
+    archived: false,
   })
+  const shelf = useQuery(
+    ResourcesDocument,
+    { archived: true },
+    { skip: !shelved },
+  )
   const sync = useAloud(SyncResourceDocument, 'That resource could not sync.')
   const check = useAloud(
     CheckResourceDocument,
@@ -605,7 +522,7 @@ export function Resources() {
   )
   const archive = useAloud(
     ArchiveResourceDocument,
-    'That resource could not be put away.',
+    'That resource could not be archived.',
   )
   const audience = useAloud(
     SetFolderForEveryoneDocument,
@@ -619,22 +536,21 @@ export function Resources() {
   const [putting, setPutting] = useState<string | null>(null)
   const remove = useAloud(
     DeleteResourceDocument,
-    'That resource could not be deleted.',
+    'That resource could not be removed.',
   )
-  const [deleting, setDeleting] = useState<Resource | null>(null)
+  const [removing, setRemoving] = useState<Resource | null>(null)
 
   const deleteIt = async (resource: Resource) => {
     const answered = await remove.execute({ id: resource.id })
 
     if (!answered) return
 
-    const places = answered.deleteResource?.places ?? 0
-
-    setDeleting(null)
-    say({
-      text: `${resource.key} is deleted. xixo stopped pointing at ${places} ${places === 1 ? 'place' : 'places'} in it.`,
-    })
+    setRemoving(null)
+    closeResource()
+    say({ text: `${named(resource)} is removed.` })
     refetch()
+    if (shelved) shelf.refetch()
+    builtIn.refetch()
   }
 
   const putAway = async (resource: Resource, archived: boolean) => {
@@ -648,10 +564,12 @@ export function Resources() {
 
     say({
       text: archived
-        ? `${resource.key} is put away. What it catalogued stays where it is.`
-        : `${resource.key} is back in use.`,
+        ? `${named(resource)} is archived.`
+        : `${named(resource)} is back in use.`,
     })
+    closeResource()
     refetch()
+    if (shelved) shelf.refetch()
     builtIn.refetch()
   }
   const [params, setParams] = useSearchParams()
@@ -662,6 +580,10 @@ export function Resources() {
   const [form, setForm] = useState<Form | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [linkingUp, setLinkingUp] = useState(false)
+  const closeResource = () => {
+    setOpened({ key: null, landed })
+    if (landed) navigate('/settings/resources', { replace: true })
+  }
   const [history, setHistory] = useState<Resource | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
   const [organizing, setOrganizing] = useState<Resource | null>(null)
@@ -672,7 +594,6 @@ export function Resources() {
   const [backing, setBacking] = useState<Resource | null>(null)
   const updating = useQuery(LinkUpdatesDocument)
   const linked = (updating.data?.linkUpdates ?? null) as LinkUpdates | null
-  const arrived = useRef<HTMLElement | null>(null)
 
   const checking = (data?.resources ?? []).some((resource) => resource.checking)
   const administering = data?.administrator ?? false
@@ -696,17 +617,23 @@ export function Resources() {
   if (loading && !data) return <Loader size="sm" color="var(--accent)" />
   if (error) return <Failed error={error} retry={refetch} />
 
-  const resources = (data?.resources ?? []) as Resource[]
+  const active = (data?.resources ?? []) as Resource[]
+  const resources = shelved
+    ? [
+        ...active,
+        ...((shelf.data?.resources ?? []) as Resource[]).filter(
+          (resource) => !active.some((held) => held.id === resource.id),
+        ),
+      ]
+    : active
   const administrator = data?.administrator ?? false
   const linkUp = (data?.linkUp ?? null) as LinkUpInfo | null
   const transports = resources
     .filter((resource) => resource.capabilities.includes('transport'))
     .sort((one, other) => reachable(other) - reachable(one))
     .map((resource) => resource.key)
-  const groups = shelved ? [] : grouped(resources)
-  const pooled = shelved
-    ? null
-    : waitingForAny((data?.waitingForMachines ?? []) as Waiting[])
+  const groups = grouped(resources)
+  const pooled = waitingForAny((data?.waitingForMachines ?? []) as Waiting[])
   const tools = (builtIn.data?.setup?.defaults ?? []) as BuiltInTool[]
   const addingTo = groups.find(
     (group) => group.place.key === adding && !group.place.local,
@@ -811,7 +738,7 @@ export function Resources() {
         kind: 'folder',
         source: { id: resource.id, key: resource.key },
       }),
-    putAway,
+    archive: putAway,
     organize: (resource) => setOrganizing(resource),
     steer: async (resource, action) => {
       if (action === 'roll_back' && resource) return setBacking(resource)
@@ -825,7 +752,7 @@ export function Resources() {
       refetch()
       updating.refetch()
     },
-    remove: (resource) => setDeleting(resource),
+    remove: (resource) => setRemoving(resource),
     share: async (resource, writable) => {
       const answered = await sharing.execute({ id: resource.id, writable })
 
@@ -849,53 +776,33 @@ export function Resources() {
     },
   }
 
-  const drops = resources.find((resource) => resource.defaultStorage)
-  const questions = resources.find((resource) => resource.defaultInference)
-  const groupOf = (id?: string | null) =>
-    id
-      ? (groups.find(
-          (group) =>
-            group.machine?.id === id ||
-            group.place.key === id ||
-            group.rows.some((held) => held.id === id),
-        ) ?? null)
-      : null
-  const openGroup =
-    opened && opened.landed === landed ? groupOf(opened.key) : groupOf(landed)
-  const openMachine = (key: string) => setOpened({ key, landed })
-  const closeMachine = () => {
-    setOpened({ key: null, landed })
-    if (landed) navigate('/settings/resources', { replace: true })
-  }
-  const goTo = (resource: Resource) =>
-    openMachine(groupOf(resource.id)?.place.key ?? LOCAL)
-
-  const row = (resource: Resource, group?: Group, mode?: Mode) => (
-    <ResourceRow
-      key={resource.id}
-      resource={resource}
-      mode={mode ?? null}
-      through={
-        group?.place.local &&
-        resource.via &&
-        resource.via !== LOCAL &&
-        resource.type !== MACHINE
-          ? resource.via
-          : null
-      }
-      away={Boolean(
-        group?.machine?.machine?.linked && !group.machine.machine.connected,
-      )}
-      landed={resource.id === landed}
-      landedRef={resource.id === landed ? arrived : undefined}
-      putting={putting === resource.id}
-      administrator={administrator}
-      acts={acts}
-    />
-  )
+  const at = opened && opened.landed === landed ? opened.key : landed
+  const openGroup = at
+    ? groups.find((group) => group.machine?.id === at || group.place.key === at)
+    : undefined
+  const openResource = openGroup
+    ? undefined
+    : resources.find((resource) => resource.id === at)
+  const openPlace = openResource
+    ? groups.find((group) => group.rows.includes(openResource))
+    : undefined
+  const openIt = (key: string) => setOpened({ key, landed })
+  const switched = new Set(tools.map((tool) => tool.resourceId))
 
   return (
-    <div className="settings-page">
+    <Page
+      title="Resources"
+      action={
+        <button
+          type="button"
+          className="bar-key"
+          aria-label="Add a resource"
+          onClick={() => setAdding(LOCAL)}
+        >
+          <IconPlus size={22} />
+        </button>
+      }
+    >
       {connectError && (
         <Alert
           color="red"
@@ -910,85 +817,6 @@ export function Resources() {
         </Alert>
       )}
 
-      <Intro
-        title="Resources"
-        lead={
-          shelved
-            ? 'Put away, and still holding everything they ever catalogued.'
-            : 'Each machine, and what lives on it or is reached from it.'
-        }
-      >
-        <div className="switcher" data-wide="true">
-          <button
-            type="button"
-            data-on={!shelved}
-            aria-pressed={!shelved}
-            onClick={() => setShelved(false)}
-          >
-            In use
-          </button>
-          <button
-            type="button"
-            data-on={shelved}
-            aria-pressed={shelved}
-            onClick={() => setShelved(true)}
-          >
-            Put away
-          </button>
-        </div>
-
-        {!shelved && (
-          <Button
-            variant="default"
-            leftSection={<IconPlus size={16} />}
-            onClick={() => setAdding(LOCAL)}
-          >
-            Add
-          </Button>
-        )}
-      </Intro>
-
-      {!administrator && !shelved && (
-        <p className="quiet-note">
-          <IconShieldLock size={15} />
-          <span>Places everyone shares are changed by an administrator.</span>
-          <a href={administratorSignIn()}>Sign in as one</a>
-        </p>
-      )}
-
-      {!shelved && (
-        <p className="defaults-line">
-          <span>
-            <IconStar size={14} />
-            {drops ? (
-              <>
-                Drops land in{' '}
-                <button type="button" onClick={() => goTo(drops)}>
-                  {named(drops)}
-                </button>{' '}
-                on {placeNamed(drops.id)}
-              </>
-            ) : (
-              'Nothing takes drops yet'
-            )}
-          </span>
-          <span>
-            <IconSparkles size={14} />
-            {questions ? (
-              <>
-                Questions go to{' '}
-                <button type="button" onClick={() => goTo(questions)}>
-                  {named(questions)}
-                </button>{' '}
-                on {placeNamed(questions.id)}
-              </>
-            ) : (
-              'Nothing answers questions yet'
-            )}
-          </span>
-        </p>
-      )}
-
       {linkingUp && linkUp && (
         <LinkUpDialog
           info={linkUp}
@@ -1001,15 +829,7 @@ export function Resources() {
         />
       )}
 
-      {!shelved && linked && (
-        <Fleet
-          linked={linked}
-          busy={steering.loading}
-          onSteer={(action) => acts.steer(null, action)}
-        />
-      )}
-
-      {!shelved && administrator && (
+      {administrator && (
         <AskingLine
           requests={asking.requests}
           onReview={() => setLinkingUp(true)}
@@ -1078,18 +898,67 @@ export function Resources() {
 
       {pooled && <p className="machine-waiting">{pooled}</p>}
 
-      {groups.length > 0 && (
-        <div className="machine-grid">
-          {groups.map((group) => (
-            <MachineTile
-              key={group.place.key}
-              group={group}
-              release={linked?.release}
-              onOpen={() => openMachine(group.place.key)}
+      {groups.map((group) => {
+        const rows = placed(
+          group.rows.filter((resource) => !switched.has(resource.id)),
+        )
+        const trouble = [
+          ...attention(group),
+          group.machine ? troubled(group.machine) : null,
+        ].find(Boolean)
+
+        return (
+          <Section
+            key={group.place.key}
+            title={group.place.name}
+            icon={
+              group.place.local ? (
+                <IconServer size={20} />
+              ) : (
+                <MachineIcon
+                  os={group.machine?.machine?.os}
+                  system={group.machine?.machine?.system}
+                  kind={group.machine?.machine?.kind}
+                />
+              )
+            }
+          >
+            <Line
+              icon={<IconInfoCircle size={20} />}
+              name={`About ${group.place.name}`}
+              says={
+                trouble ??
+                (group.machine ? stated(group.machine) : 'Where xixo runs')
+              }
+              trouble={Boolean(trouble)}
+              faded={Boolean(group.machine?.archivedAt)}
+              onClick={() => openIt(group.place.key)}
             />
-          ))}
-        </div>
-      )}
+            {rows.map((resource) => {
+              const Glyph = glyphFor(resource.type)
+              const busy = resource.syncing || resource.checking
+
+              return (
+                <Line
+                  key={resource.id}
+                  icon={<Glyph size={20} />}
+                  name={titled(resource, group)}
+                  badge={
+                    resource.defaultStorage || resource.defaultInference
+                      ? 'Default'
+                      : null
+                  }
+                  says={`${typeName(resource.type)} · ${stated(resource)}`}
+                  trouble={Boolean(troubled(resource))}
+                  faded={Boolean(resource.archivedAt)}
+                  value={busy ? <Loader size={16} color="gray" /> : null}
+                  onClick={() => openIt(resource.id)}
+                />
+              )
+            })}
+          </Section>
+        )
+      })}
 
       {openGroup && (
         <MachineDialog
@@ -1100,26 +969,65 @@ export function Resources() {
           acts={acts}
           release={linked?.release}
           rollout={linked?.rollout}
-          tools={openGroup.place.local ? tools : []}
           onAdd={() => setAdding(openGroup.place.key)}
           onChanged={() => {
             refetch()
             builtIn.refetch()
           }}
-          onClose={closeMachine}
-          row={(resource, mode) => row(resource, openGroup, mode)}
+          onClose={closeResource}
         />
       )}
 
-      {!shelved && (
-        <Organizers
-          folders={folders}
-          models={models}
+      {openResource && (
+        <ResourceDialog
+          key={openResource.id}
+          resource={openResource}
+          title={
+            openPlace ? titled(openResource, openPlace) : named(openResource)
+          }
+          shared={shares(openPlace?.machine ?? null, openResource)}
+          putting={putting === openResource.id}
           administrator={administrator}
-          opening={organizing ? choice(organizing) : null}
-          onOpened={() => setOrganizing(null)}
+          acts={acts}
+          onClose={closeResource}
         />
       )}
+
+      {tools.length > 0 && (
+        <Section
+          title="Built in"
+          note={
+            administrator
+              ? 'These run on the xixo server, for everyone here.'
+              : 'These run on the xixo server, for everyone here. An administrator can turn them off.'
+          }
+        >
+          {tools.map((tool) => (
+            <BuiltIn
+              key={tool.key}
+              tool={tool}
+              locked={!administrator}
+              onOpen={
+                tool.resourceId
+                  ? () => openIt(tool.resourceId as string)
+                  : undefined
+              }
+              onChanged={() => {
+                refetch()
+                builtIn.refetch()
+              }}
+            />
+          ))}
+        </Section>
+      )}
+
+      <Organizers
+        folders={folders}
+        models={models}
+        administrator={administrator}
+        opening={organizing ? choice(organizing) : null}
+        onOpened={() => setOrganizing(null)}
+      />
 
       {backing && (
         <Sure
@@ -1147,16 +1055,38 @@ export function Resources() {
         </Sure>
       )}
 
-      {!shelved && administrator && linkUp && (
-        <LinkUpTile onLinkUp={() => setLinkingUp(true)} />
+      {linked && (
+        <Fleet
+          linked={linked}
+          busy={steering.loading}
+          onSteer={(action) => acts.steer(null, action)}
+        />
       )}
 
-      {shelved && resources.length > 0 && (
-        <section className="machine-card">
-          <ul className="machine-rows">
-            {resources.map((resource) => row(resource))}
-          </ul>
-        </section>
+      <Section label="Archived resources">
+        <Line
+          name="Show archived"
+          value={
+            <Switch
+              aria-label="Show archived"
+              checked={shelved}
+              onChange={(event) => setShelved(event.currentTarget.checked)}
+            />
+          }
+        />
+      </Section>
+
+      {!administrator && (
+        <Section
+          label="Administrator"
+          note="Administrators can link machines, and change the places everyone shares. You stay signed in."
+        >
+          <Line
+            tone="act"
+            name="Continue as an administrator"
+            href={administratorSignIn()}
+          />
+        </Section>
       )}
 
       {history && (
@@ -1165,35 +1095,19 @@ export function Resources() {
 
       <Move moving={moving} onClose={() => setMoving(null)} />
 
-      {deleting && (
+      {removing && (
         <Sure
           opened
-          onClose={() => setDeleting(null)}
-          title={`Delete ${deleting.key}?`}
-          verb="Delete it"
+          onClose={() => setRemoving(null)}
+          title={`Remove ${named(removing)}?`}
+          verb="Remove"
           loading={remove.loading}
-          onSure={() => deleteIt(deleting)}
+          onSure={() => deleteIt(removing)}
         >
-          xixo stops pointing at the{' '}
-          <strong>
-            {deleting.itemsCount.toLocaleString()}{' '}
-            {deleting.itemsCount === 1 ? 'item' : 'items'}
-          </strong>{' '}
-          it catalogued and frees the key <strong>{deleting.key}</strong>. An
-          item found nowhere else is forgotten, unless it has a note, a
-          lifetime, or a tag or connection someone made. What the resource holds
-          is not touched, except a <span className="mono">database</span>{' '}
-          resource, whose files live in xixo and are deleted with it.
+          {removalNote(removing)}
         </Sure>
       )}
-
-      {shelved && resources.length === 0 && (
-        <div className="settings-empty">
-          Nothing has been put away. A resource you stop using goes here, and
-          what it catalogued stays searchable until you delete it.
-        </div>
-      )}
-    </div>
+    </Page>
   )
 }
 
@@ -1218,96 +1132,11 @@ interface Acts {
   history: (resource: Resource) => void
   move: (resource: Resource) => void
   organize: (resource: Resource) => void
-  putAway: (resource: Resource, archived: boolean) => void
+  archive: (resource: Resource, archived: boolean) => void
   remove: (resource: Resource) => void
   share: (resource: Resource, writable: boolean) => void
   showTo: (resource: Resource, everyone: boolean) => void
   steer: (resource: Resource | null, action: string) => void
-}
-
-function MachineTile({
-  group,
-  release,
-  onOpen,
-}: {
-  group: Group
-  release?: string | null
-  onOpen: () => void
-}) {
-  const { machine: resource, place } = group
-  const machine = resource?.machine
-  const state = resource ? status(resource) : null
-  const away = Boolean(machine?.linked && !machine.connected)
-  const said = summary(group)
-  const link = machine
-    ? [
-        waitingOn(machine.waiting, machine.connected),
-        updateFact(machine, release ?? machine.release),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : null
-  const labels = machine ? chips(machine) : []
-
-  return (
-    <section
-      className="machine-tile"
-      data-away={away}
-      aria-labelledby={`machine-${place.key}`}
-      style={{ '--state': state?.tone } as CSSProperties}
-    >
-      <div className="machine-tile-head">
-        <span className="machine-icon">
-          {place.local ? (
-            <IconServer size={20} />
-          ) : (
-            <MachineIcon
-              os={machine?.os}
-              system={machine?.system}
-              kind={machine?.kind}
-            />
-          )}
-        </span>
-        <div className="machine-name">
-          <h2 id={`machine-${place.key}`} className="machine-title">
-            <button type="button" className="machine-open" onClick={onOpen}>
-              {place.name}
-            </button>
-          </h2>
-          <div className="machine-sub">
-            {resource ? system(resource) : 'Where xixo runs'}
-          </div>
-        </div>
-      </div>
-
-      {state?.said && (
-        <span
-          className="machine-state"
-          data-busy={state.busy}
-          title={resource ? told(resource) : undefined}
-        >
-          {state.said}
-        </span>
-      )}
-
-      {attention(group).map((line) => (
-        <div key={line} className="rrow-notice">
-          {line}
-        </div>
-      ))}
-
-      {said && <p className="machine-summary">{said}</p>}
-      {link && <p className="machine-facts">{link}</p>}
-
-      {labels.length > 0 && (
-        <ul className="machine-chips" aria-label={`What ${place.name} does`}>
-          {labels.map((label) => (
-            <li key={label}>{label}</li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
 }
 
 function MachineDialog({
@@ -1315,295 +1144,220 @@ function MachineDialog({
   putting,
   administrator,
   acts,
-  tools,
   release,
   rollout,
   onAdd,
   onChanged,
   onClose,
-  row,
 }: {
   group: Group
   putting: boolean
   administrator: boolean
   acts: Acts
-  tools: BuiltInTool[]
   release?: string | null
   rollout?: Rollout | null
   onAdd: () => void
   onChanged: () => void
   onClose: () => void
-  row: (resource: Resource, mode?: Mode) => ReactNode
 }) {
-  const [open, setOpen] = useState(false)
   const { machine: resource, place } = group
   const machine = resource?.machine
-  const state = resource ? status(resource) : null
-  const away = Boolean(machine?.linked && !machine.connected)
   const said = machine ? facts(machine, release) : []
   const heard = Boolean(
     machine && (machine.linked || machine.connected || machine.seenAt),
   )
   const addable =
-    (administrator || place.local) &&
-    (place.local || place.services.length > 0 || place.git)
+    administrator && (place.services.length > 0 || place.git) && !place.local
   const shared = sharedAs(place.folders, group.rows)
-  const shown = new Set(
-    shared.flatMap(({ held }) => held.map((resource) => resource.id)),
-  )
-  const toolOf = new Map(
-    tools.map((tool) => [
-      tool.key,
-      group.rows.find((resource) => resource.id === tool.resourceId),
-    ]),
-  )
-  for (const resource of toolOf.values()) if (resource) shown.add(resource.id)
-  const rest = sorted(
-    placed(group.rows.filter((resource) => !shown.has(resource.id))),
-  )
   const writable = new Set(machine?.writable ?? [])
-  const folders = shared.length > 0 || rest.folders.length > 0
+  const steers = Boolean(administrator && machine && steerable(machine))
 
   return (
-    <Modal.Root opened onClose={onClose} size={760} radius="lg">
-      <Modal.Overlay />
-      <Modal.Content
-        data-away={away}
-        style={{ '--state': state?.tone } as CSSProperties}
-      >
-        <Modal.Header className="machine-dialog-head">
-          <div className="machine-head">
-            <span className="machine-icon">
-              {place.local ? (
-                <IconServer size={20} />
-              ) : (
-                <MachineIcon
-                  os={machine?.os}
-                  system={machine?.system}
-                  kind={machine?.kind}
-                />
-              )}
-            </span>
+    <Modal
+      opened
+      onClose={onClose}
+      title={place.name}
+      size={620}
+      closeButtonProps={{ 'aria-label': `Close ${place.name}` }}
+    >
+      <div className="inset-page">
+        {attention(group).map((line) => (
+          <p key={line} className="inset-trouble">
+            {line}
+          </p>
+        ))}
 
-            <div className="machine-name">
-              <Modal.Title className="machine-title">{place.name}</Modal.Title>
-              <div className="machine-sub">
-                {resource ? system(resource) : 'Where xixo runs'}
-              </div>
-            </div>
+        {said.length > 0 && <p className="machine-facts">{said.join(' · ')}</p>}
 
-            {state?.said && (
-              <span
-                className="machine-state"
-                data-busy={state.busy}
-                title={resource ? told(resource) : undefined}
-              >
-                {state.said}
-              </span>
+        {resource && <Details resource={resource} acts={acts} />}
+
+        {place.local && administrator && <ServerBuild />}
+
+        {resource && heard && (
+          <Plan
+            resource={resource}
+            administrator={administrator}
+            onChanged={onChanged}
+          />
+        )}
+
+        {resource && heard && (
+          <Section
+            title="Shared folders"
+            note={
+              shared.length > 0
+                ? null
+                : resource.key === LOCAL
+                  ? 'It shares no folders yet.'
+                  : 'It shares no folders yet. Run the link-up command on the machine again with the folders to share.'
+            }
+          >
+            {shared.map(({ folder, held }) => (
+              <Line
+                key={folder}
+                icon={<IconFolder size={20} />}
+                name={<span className="mono">{folder}</span>}
+                says={[
+                  ...held.map((one) => plural(one.itemsCount, 'item')),
+                  held.some((one) => one.forOperators)
+                    ? 'only its operators'
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                value={
+                  MODES[
+                    held.some((one) => one.space)
+                      ? 'space'
+                      : writable.has(folder)
+                        ? 'write'
+                        : 'read'
+                  ]
+                }
+              />
+            ))}
+          </Section>
+        )}
+
+        {resource && (
+          <Section label={`What to do with ${place.name}`}>
+            {addable && (
+              <Line tone="act" name={`Add to ${place.name}`} onClick={onAdd} />
             )}
-
-            <div className="machine-acts">
-              {resource && (
-                <More
-                  resource={resource}
-                  administrator={administrator}
-                  putting={putting}
-                  open={open}
-                  onDetails={() => setOpen((held) => !held)}
-                  acts={acts}
-                  rollout={rollout}
-                />
-              )}
-              <Modal.CloseButton aria-label={`Close ${place.name}`} />
-            </div>
-          </div>
-        </Modal.Header>
-
-        <Modal.Body className="machine-dialog-body">
-          {said.length > 0 && (
-            <p className="machine-facts">{said.join(' · ')}</p>
-          )}
-
-          {attention(group).map((line) => (
-            <div key={line} className="rrow-notice">
-              {line}
-            </div>
-          ))}
-
-          {open && resource && <Details resource={resource} acts={acts} />}
-
-          {place.local && administrator && <ServerBuild />}
-
-          {resource && heard && (
-            <Plan
-              resource={resource}
-              administrator={administrator}
-              onChanged={onChanged}
+            {resource.manageable && resource.changeable && (
+              <Line
+                tone="act"
+                name="Change"
+                onClick={() => acts.change(resource)}
+              />
+            )}
+            <Line
+              tone="act"
+              name="Check it answers"
+              disabled={resource.checking}
+              onClick={() => acts.check(resource)}
             />
-          )}
+            {steers && machine && canUpdateNow(machine) && (
+              <Line
+                tone="act"
+                name="Update xixo link now"
+                onClick={() => acts.steer(resource, 'update_now')}
+              />
+            )}
+            {steers && machine && canGoFirst(machine, rollout) && (
+              <Line
+                tone="act"
+                name="Update it first"
+                onClick={() => acts.steer(resource, 'first')}
+              />
+            )}
+            {steers && (
+              <Line
+                tone="act"
+                name="Roll xixo link back…"
+                onClick={() => acts.steer(resource, 'roll_back')}
+              />
+            )}
+            <Line
+              tone="act"
+              name="What it has done"
+              onClick={() => acts.history(resource)}
+            />
+          </Section>
+        )}
 
-          {resource && heard && (
-            <Grouping label="Folders">
-              {folders ? (
-                <ul
-                  className="machine-rows"
-                  aria-label={`Folders ${resource.key} shares`}
-                >
-                  {shared.map(({ folder, held }) => {
-                    const mode: Mode = writable.has(folder) ? 'write' : 'read'
-
-                    return held.length > 0 ? (
-                      held.map((folderResource) =>
-                        row(
-                          folderResource,
-                          folderResource.space ? 'space' : mode,
-                        ),
-                      )
-                    ) : (
-                      <Unheld key={folder} folder={folder} mode={mode} />
-                    )
-                  })}
-                  {rest.folders.map((resource) => row(resource))}
-                </ul>
-              ) : (
-                <p className="machine-shares-none">
-                  {resource.key === LOCAL
-                    ? 'Shares no folders yet.'
-                    : 'Shares no folders yet. Run the link-up command on the machine again with the folders to share.'}
-                </p>
-              )}
-            </Grouping>
-          )}
-
-          {!resource && rest.folders.length > 0 && (
-            <Grouping label="Folders">
-              <ul className="machine-rows">
-                {rest.folders.map((resource) => row(resource))}
-              </ul>
-            </Grouping>
-          )}
-
-          {rest.storage.length > 0 && (
-            <Grouping label="Storage">
-              <ul className="machine-rows">
-                {rest.storage.map((resource) => row(resource))}
-              </ul>
-            </Grouping>
-          )}
-
-          {rest.models.length > 0 && (
-            <Grouping label="Models">
-              <ul className="machine-rows">
-                {rest.models.map((resource) => row(resource))}
-              </ul>
-            </Grouping>
-          )}
-
-          {rest.repositories.length > 0 && (
-            <Grouping label="Repositories">
-              <ul className="machine-rows">
-                {rest.repositories.map((resource) => row(resource))}
-              </ul>
-            </Grouping>
-          )}
-
-          {tools.length > 0 && (
-            <Grouping label="Built in">
-              <ul className="machine-rows" aria-label="Built-in tools">
-                {tools.map((tool) => {
-                  const resource = toolOf.get(tool.key)
-
-                  return (
-                    <BuiltIn
-                      key={tool.key}
-                      tool={tool}
-                      locked={!administrator}
-                      onChanged={onChanged}
-                      more={
-                        resource && (
-                          <ToolMore
-                            resource={resource}
-                            administrator={administrator}
-                            acts={acts}
-                          />
-                        )
-                      }
-                    />
-                  )
-                })}
-              </ul>
-            </Grouping>
-          )}
-
-          {rest.agents.length > 0 && (
-            <Grouping label="For agents">
-              <ul className="machine-rows">
-                {rest.agents.map((resource) => row(resource))}
-              </ul>
-            </Grouping>
-          )}
-
-          {addable && (
-            <button type="button" className="machine-add" onClick={onAdd}>
-              <IconPlus size={15} />
-              Add to {place.name}
-            </button>
-          )}
-        </Modal.Body>
-      </Modal.Content>
-    </Modal.Root>
+        {resource && (
+          <Leaving
+            resource={resource}
+            removable={resource.key !== LOCAL}
+            administrator={administrator}
+            putting={putting}
+            acts={acts}
+          />
+        )}
+      </div>
+    </Modal>
   )
 }
 
-function ToolMore({
+function Leaving({
   resource,
+  removable,
   administrator,
+  putting,
   acts,
 }: {
   resource: Resource
+  removable: boolean
   administrator: boolean
+  putting: boolean
   acts: Acts
 }) {
-  return (
-    <More
-      resource={resource}
-      administrator={administrator}
-      putting={false}
-      compact
-      open={false}
-      acts={acts}
-    />
-  )
-}
+  if (!resource.manageable)
+    return administrator ? (
+      <p className="inset-note">
+        Only its owner, or someone who operates its machine, can change or
+        remove it.
+      </p>
+    ) : (
+      <Section
+        label="Administrator"
+        note="Administrators can change and remove the places everyone shares."
+      >
+        <Line
+          tone="act"
+          name="Continue as an administrator"
+          href={administratorSignIn()}
+        />
+      </Section>
+    )
 
-function Grouping({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="machine-group">
-      <span className="label">{label}</span>
-      {children}
-    </div>
-  )
-}
-
-function Unheld({ folder, mode }: { folder: string; mode: Mode }) {
-  return (
-    <li className="rrow">
-      <span className="rrow-icon">
-        <IconFolder size={17} />
-      </span>
-      <div className="rrow-main">
-        <div className="rrow-says">
-          <span className="mono">{folder}</span>
-          {' · '}
-          <span
-            className="machine-shared-mode"
-            data-writable={mode === 'write'}
-          >
-            {MODES[mode]}
-          </span>
-        </div>
-      </div>
-    </li>
+    <Section
+      label="Archive or remove"
+      note={
+        removable
+          ? 'Archiving stops syncing and keeps what xixo found. Removing deletes it from xixo.'
+          : resource.type === MACHINE
+            ? 'Archiving stops syncing and keeps what xixo found.'
+            : 'Archiving stops syncing and keeps what xixo found. To remove it, stop sharing it on its machine first.'
+      }
+    >
+      <Line
+        tone="act"
+        name={resource.archivedAt ? 'Bring it back' : 'Archive'}
+        disabled={putting}
+        onClick={() => acts.archive(resource, !resource.archivedAt)}
+      />
+      {removable && (
+        <Line
+          tone="danger"
+          name="Remove"
+          disabled={putting}
+          onClick={() => acts.remove(resource)}
+        />
+      )}
+    </Section>
   )
 }
 
@@ -1655,477 +1409,281 @@ function Plan({
   }
 
   return (
-    <Grouping label="Plan">
-      <ul className="plan-grid" aria-label="What xixo does with it">
-        {lines.map((line) => {
-          const on = line.possible && line.on
+    <Section title="What it does">
+      {lines.map((line) => {
+        const on = line.possible && line.on
 
-          return (
-            <li
-              key={line.key}
-              className="plan-row"
-              data-possible={line.possible}
-              data-on={on}
-            >
-              <span className="plan-key">
-                {PLAN_KEYS[line.key] ?? line.key}
-              </span>
-              <div className="plan-main">
-                <div className="plan-says">{line.says}</div>
-                {line.why && <div className="plan-why">{line.why}</div>}
-              </div>
-              {administrator && machine.linked ? (
+        return (
+          <Line
+            key={line.key}
+            name={line.says}
+            says={line.why}
+            value={
+              administrator && machine.linked ? (
                 <Switch
-                  size="xs"
                   aria-label={line.says}
                   checked={on}
                   disabled={!line.possible || switching === line.key}
                   onChange={(event) => flip(line, event.currentTarget.checked)}
                 />
+              ) : line.possible ? (
+                on ? (
+                  'On'
+                ) : (
+                  'Off'
+                )
               ) : (
-                <span className="plan-state">
-                  {line.possible ? (on ? 'on' : 'off') : 'not possible'}
-                </span>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </Grouping>
+                'Not possible'
+              )
+            }
+          />
+        )
+      })}
+    </Section>
   )
 }
 
-function ResourceRow({
+function ResourceDialog({
   resource,
-  mode,
-  through,
-  away,
-  landed,
-  landedRef,
+  title,
+  shared,
   putting,
   administrator,
   acts,
+  onClose,
 }: {
   resource: Resource
-  mode: Mode | null
-  through: string | null
-  away: boolean
-  landed: boolean
-  landedRef?: RefObject<HTMLElement | null>
+  title: string
+  shared: boolean
   putting: boolean
   administrator: boolean
   acts: Acts
+  onClose: () => void
 }) {
-  const [open, setOpen] = useState(false)
-  const Glyph = glyphFor(resource.type)
-  const state = status(resource)
-  const problem =
-    resource.checkError && !resource.checking && !resource.offline && !away
-      ? humane(resource.checkError)
-      : null
-  const wrong = state.wrong && !away
+  const used = !resource.archivedAt
+  const manages = resource.manageable && used
+  const stores = resource.capabilities.includes('storage')
   const folder =
-    resource.type === 'filesystem' ? `${resource.settings.folder ?? ''}` : null
-  const counted = resource.capabilities.includes('storage')
+    resource.type === 'filesystem' && (resource.movable || resource.copyable)
+  const showable = resource.type === 'filesystem' && !resource.personal
+  const trouble = troubled(resource)
+  const organizes =
+    resource.space ||
+    (administrator && (resource.spacePossible || resource.copyable))
 
   return (
-    <li
-      ref={(node) => {
-        if (!landedRef) return
-        landedRef.current = node
-        node?.scrollIntoView?.({ block: 'center' })
-      }}
-      id={`resource-${resource.id}`}
-      className="rrow"
-      data-landed={landed}
-      data-failing={wrong}
-      style={{ '--state': state.tone } as CSSProperties}
+    <Modal
+      opened
+      onClose={onClose}
+      title={title}
+      size={620}
+      closeButtonProps={{ 'aria-label': `Close ${title}` }}
     >
-      <span className="rrow-icon">
-        <Glyph size={17} />
-      </span>
+      <div className="inset-page">
+        {trouble && <p className="inset-trouble">{trouble}</p>}
 
-      <div className="rrow-main">
-        <div className="rrow-name">
-          <h3>{named(resource)}</h3>
-          {resource.defaultStorage && (
-            <span className="rrow-badge">
-              <IconStar size={11} /> drops land here
-            </span>
-          )}
-          {resource.defaultInference && (
-            <span className="rrow-badge">
-              <IconSparkles size={11} /> answers questions
-            </span>
-          )}
-          {resource.defaultLargeFiles && (
-            <span className="rrow-badge">
-              <IconServer size={11} /> big files land here
-            </span>
-          )}
-          {resource.personal && (
-            <span className="rrow-badge" data-plain="true">
-              <IconLock size={11} /> only you
-            </span>
-          )}
-          {resource.forOperators && (
-            <span className="rrow-badge" data-plain="true">
-              <IconLock size={11} /> only its operators
-            </span>
-          )}
-        </div>
-        <div className="rrow-says">
-          {resource.cloneUrl && (
-            <span className="mono rrow-clone">{resource.cloneUrl}</span>
-          )}
-          {folder === null &&
-            !resource.cloneUrl &&
-            [
-              does(resource),
-              counted ? plural(resource.itemsCount, 'item') : null,
-              through ? `through ${through}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          {folder !== null && (
-            <>
-              <span className="mono">{folder}</span>
-              {counted && ` · ${plural(resource.itemsCount, 'item')}`}
-              {mode && (
-                <>
-                  {' · '}
-                  <span
-                    className="machine-shared-mode"
-                    data-writable={mode !== 'read'}
-                  >
-                    {MODES[mode]}
-                  </span>
-                </>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-
-      {state.said && (wrong || state.busy || resource.offline) && (
-        <span
-          className="rrow-state"
-          data-busy={state.busy}
-          title={told(resource)}
-        >
-          {state.said}
-        </span>
-      )}
-
-      <div className="rrow-acts">
-        {resource.archivedAt ? (
-          resource.manageable && (
-            <>
-              <Button
-                size="compact-sm"
-                variant="subtle"
-                color="red"
-                leftSection={<IconTrash size={14} />}
-                disabled={putting}
-                onClick={() => acts.remove(resource)}
-              >
-                Delete
-              </Button>
-              <Button
-                size="compact-sm"
-                variant="default"
-                leftSection={<IconArchiveOff size={14} />}
-                loading={putting}
-                onClick={() => acts.putAway(resource, false)}
-              >
-                Put back
-              </Button>
-            </>
-          )
-        ) : (
-          <>
-            {resource.cloneUrl && (
-              <CopyButton value={resource.cloneUrl}>
-                {({ copied, copy }) => (
-                  <Button
-                    size="compact-sm"
-                    variant="default"
-                    onClick={copy}
-                    aria-label={`Copy the clone address of ${named(resource)}`}
-                  >
-                    {copied ? 'Copied' : 'Copy'}
-                  </Button>
-                )}
-              </CopyButton>
-            )}
-            {resource.manageable &&
-              resource.delegated &&
-              resource.needsConnect &&
-              resource.connectUrl && (
-                <Button
-                  component="a"
-                  href={resource.connectUrl}
-                  size="compact-sm"
-                  color="brand"
-                  leftSection={<IconPlugConnected size={14} />}
-                >
-                  {resource.connectedBy ? 'Reconnect' : 'Connect'}
-                </Button>
-              )}
-            <More
-              resource={resource}
-              administrator={administrator}
-              putting={putting}
-              compact
-              open={open}
-              onDetails={() => setOpen((held) => !held)}
-              acts={acts}
-            />
-          </>
+        {resource.emptiedAt && (
+          <p className="inset-trouble">
+            The sync {ago(resource.emptiedAt)} found nothing here, so its items
+            stay until a sync finds files again.
+          </p>
         )}
-      </div>
 
-      {problem && <div className="rrow-error">{problem}</div>}
+        <Details resource={resource} acts={acts} />
 
-      {resource.emptiedAt && (
-        <div className="rrow-error">
-          The sync {ago(resource.emptiedAt)} found nothing here, so its items
-          stay until a sync finds files again
-        </div>
-      )}
-
-      {open && <Details resource={resource} acts={acts} />}
-    </li>
-  )
-}
-
-function More({
-  resource,
-  administrator,
-  putting,
-  compact = false,
-  open,
-  onDetails,
-  acts,
-  rollout,
-}: {
-  resource: Resource
-  administrator: boolean
-  putting: boolean
-  compact?: boolean
-  open: boolean
-  onDetails?: () => void
-  acts: Acts
-  rollout?: Rollout | null
-}) {
-  const machine = resource.type === MACHINE ? resource.machine : null
-  const steers = Boolean(administrator && machine && steerable(machine))
-
-  return (
-    <>
-      {onDetails && (
-        <button
-          type="button"
-          className="rrow-more"
-          aria-expanded={open}
-          aria-label={`Details of ${resource.key}`}
-          onClick={onDetails}
-        >
-          {compact ? null : 'Details'}
-          <IconChevronDown size={14} data-open={open} />
-        </button>
-      )}
-      <Menu position="bottom-end" width={220}>
-        <Menu.Target>
-          <ActionIcon
-            size={30}
-            variant="subtle"
-            color="gray"
-            aria-label={`More for ${resource.key}`}
+        {administrator && manages && (folder || showable) && (
+          <Section
+            title="Sharing"
+            note={
+              folder
+                ? 'Take files lets xixo save and move files into this folder. It changes once the machine connects again.'
+                : null
+            }
           >
-            <IconDots size={16} />
-          </ActionIcon>
-        </Menu.Target>
-        <Menu.Dropdown>
-          {resource.syncable && (
-            <Menu.Item
-              leftSection={<IconRefresh size={15} />}
+            {folder && (
+              <Line
+                name="Take files"
+                value={
+                  <Switch
+                    aria-label="Take files"
+                    checked={Boolean(resource.movable)}
+                    onChange={(event) =>
+                      acts.share(resource, event.currentTarget.checked)
+                    }
+                  />
+                }
+              />
+            )}
+            {showable && (
+              <Line
+                name="Show to everyone"
+                value={
+                  <Switch
+                    aria-label="Show to everyone"
+                    checked={!resource.forOperators}
+                    onChange={(event) =>
+                      acts.showTo(resource, event.currentTarget.checked)
+                    }
+                  />
+                }
+              />
+            )}
+          </Section>
+        )}
+
+        <Section label={`What to do with ${title}`}>
+          {manages && resource.delegated && resource.connectUrl && (
+            <Line
+              tone="act"
+              name={
+                resource.needsConnect
+                  ? resource.connectedBy
+                    ? 'Reconnect'
+                    : 'Connect'
+                  : 'Connect again'
+              }
+              href={resource.connectUrl}
+            />
+          )}
+          {manages && resource.changeable && (
+            <Line
+              tone="act"
+              name="Change"
+              onClick={() => acts.change(resource)}
+            />
+          )}
+          {used && resource.syncable && (
+            <Line
+              tone="act"
+              name="Sync now"
               disabled={resource.syncing}
               onClick={() => acts.sync(resource)}
-            >
-              Sync now
-            </Menu.Item>
+            />
           )}
-          <Menu.Item
-            leftSection={<IconCheck size={15} />}
-            onClick={() => acts.check(resource)}
-          >
-            Check
-          </Menu.Item>
-          <Menu.Item
-            leftSection={<IconHistory size={15} />}
-            onClick={() => acts.history(resource)}
-          >
-            What it has done
-          </Menu.Item>
-          {steers && machine && (
-            <>
-              <Menu.Divider />
-              {canUpdateNow(machine) && (
-                <Menu.Item
-                  leftSection={<IconRefresh size={15} />}
-                  onClick={() => acts.steer(resource, 'update_now')}
-                >
-                  Update xixo link now
-                </Menu.Item>
-              )}
-              {canGoFirst(machine, rollout) && (
-                <Menu.Item
-                  leftSection={<IconArrowUpRight size={15} />}
-                  onClick={() => acts.steer(resource, 'first')}
-                >
-                  Update it first
-                </Menu.Item>
-              )}
-              <Menu.Item
-                leftSection={<IconArrowBackUp size={15} />}
-                onClick={() => acts.steer(resource, 'roll_back')}
-              >
-                Roll xixo link back…
-              </Menu.Item>
-            </>
+          {used && (
+            <Line
+              tone="act"
+              name="Check it answers"
+              disabled={resource.checking}
+              onClick={() => acts.check(resource)}
+            />
           )}
-          {resource.movable && (
-            <Menu.Item
-              leftSection={<IconArrowsMove size={15} />}
-              onClick={() => acts.move(resource)}
-            >
-              Move files…
-            </Menu.Item>
+          {administrator && manages && stores && !resource.defaultStorage && (
+            <Line
+              tone="act"
+              name="Make it the default storage"
+              onClick={() => acts.takeDrops(resource)}
+            />
           )}
-          {(resource.space ||
-            (administrator &&
-              (resource.spacePossible || resource.copyable))) && (
-            <Menu.Item
-              leftSection={<IconSparkles size={15} />}
-              onClick={() => acts.organize(resource)}
-            >
-              Organize…
-            </Menu.Item>
-          )}
-          {resource.manageable &&
-            resource.delegated &&
-            !resource.needsConnect &&
-            resource.connectUrl && (
-              <Menu.Item
-                component="a"
-                href={resource.connectUrl}
-                leftSection={<IconPlugConnected size={15} />}
-              >
-                Connect again
-              </Menu.Item>
+          {administrator &&
+            manages &&
+            stores &&
+            !resource.defaultLargeFiles && (
+              <Line
+                tone="act"
+                name="Send big files here"
+                onClick={() => acts.takeBig(resource)}
+              />
             )}
-          {resource.manageable && (
-            <>
-              {administrator && resource.capabilities.includes('storage') && (
-                <Menu.Item
-                  disabled={resource.defaultStorage}
-                  leftSection={<IconStar size={15} />}
-                  onClick={() => acts.takeDrops(resource)}
-                >
-                  Take drops
-                </Menu.Item>
-              )}
-              {administrator && resource.capabilities.includes('storage') && (
-                <Menu.Item
-                  disabled={resource.defaultLargeFiles}
-                  leftSection={<IconServer size={15} />}
-                  onClick={() => acts.takeBig(resource)}
-                >
-                  Take big files
-                </Menu.Item>
-              )}
-              {administrator && resource.capabilities.includes('inference') && (
-                <Menu.Item
-                  disabled={resource.defaultInference}
-                  leftSection={<IconSparkles size={15} />}
-                  onClick={() => acts.takeQuestions(resource)}
-                >
-                  Take questions
-                </Menu.Item>
-              )}
-              {resource.changeable && (
-                <Menu.Item
-                  leftSection={<IconPencil size={15} />}
-                  onClick={() => acts.change(resource)}
-                >
-                  Change
-                </Menu.Item>
-              )}
-              {administrator &&
-                resource.type === 'filesystem' &&
-                (resource.movable || resource.copyable) && (
-                  <Menu.Item
-                    leftSection={<IconPencil size={15} />}
-                    onClick={() => acts.share(resource, !resource.movable)}
-                  >
-                    {resource.movable ? 'Share read only' : 'Take files'}
-                  </Menu.Item>
-                )}
-              {administrator &&
-                resource.type === 'filesystem' &&
-                !resource.personal && (
-                  <Menu.Item
-                    leftSection={
-                      resource.forOperators ? (
-                        <IconUsers size={15} />
-                      ) : (
-                        <IconLock size={15} />
-                      )
-                    }
-                    onClick={() => acts.showTo(resource, resource.forOperators)}
-                  >
-                    {resource.forOperators
-                      ? 'Show to everyone'
-                      : 'Keep for its operators'}
-                  </Menu.Item>
-                )}
-              <Menu.Divider />
-              <Menu.Item
-                leftSection={<IconArchive size={15} />}
-                disabled={putting}
-                onClick={() => acts.putAway(resource, true)}
-              >
-                Put away
-              </Menu.Item>
-            </>
+          {administrator &&
+            manages &&
+            resource.capabilities.includes('inference') &&
+            !resource.defaultInference && (
+              <Line
+                tone="act"
+                name="Use it for models by default"
+                onClick={() => acts.takeQuestions(resource)}
+              />
+            )}
+          {used && resource.movable && (
+            <Line
+              tone="act"
+              name="Move files…"
+              onClick={() => acts.move(resource)}
+            />
           )}
-        </Menu.Dropdown>
-      </Menu>
-    </>
+          {used && organizes && (
+            <Line
+              tone="act"
+              name="Organize…"
+              onClick={() => acts.organize(resource)}
+            />
+          )}
+          <Line
+            tone="act"
+            name="What it has done"
+            onClick={() => acts.history(resource)}
+          />
+        </Section>
+
+        <Leaving
+          resource={resource}
+          removable={!shared || !used}
+          administrator={administrator}
+          putting={putting}
+          acts={acts}
+        />
+      </div>
+    </Modal>
   )
 }
 
 function Details({ resource, acts }: { resource: Resource; acts: Acts }) {
   const machine = resource.machine
+  const folder = resource.settings.folder
+  const defaults = [
+    resource.defaultStorage ? 'new files' : null,
+    resource.defaultLargeFiles ? 'big files' : null,
+    resource.defaultInference ? 'models' : null,
+  ].filter((line): line is string => Boolean(line))
   const rows: [string, ReactNode][] = [
+    ['Type', typeName(resource.type)],
     [
       'Key',
       <span key="key" className="mono">
         {resource.key}
       </span>,
     ],
-    [
-      'Type',
-      <span key="type" className="mono">
-        {resource.type}
-      </span>,
-    ],
-    ...(resource.via && resource.type !== MACHINE
-      ? ([['Reached through', resource.via]] as [string, ReactNode][])
-      : []),
-    ['Does', resource.capabilities.join(', ') || 'nothing on its own'],
+    ...(machine
+      ? []
+      : ([['Items', resource.itemsCount.toLocaleString()]] as [
+          string,
+          ReactNode,
+        ][])),
+    ['State', stated(resource)],
   ]
+
+  if (folder)
+    rows.push([
+      'Folder',
+      <span key="folder" className="mono">{`${folder}`}</span>,
+    ])
+  if (resource.cloneUrl)
+    rows.push([
+      'Clone address',
+      <CopyButton key="clone" value={resource.cloneUrl}>
+        {({ copied, copy }) => (
+          <button
+            type="button"
+            className="line-copy"
+            aria-label={`Copy the clone address of ${named(resource)}`}
+            onClick={copy}
+          >
+            <span className="mono">
+              {copied ? 'Copied' : resource.cloneUrl}
+            </span>
+          </button>
+        )}
+      </CopyButton>,
+    ])
+  if (defaults.length > 0) rows.push(['Default for', defaults.join(', ')])
+  if (resource.personal || resource.forOperators)
+    rows.push([
+      'Who sees it',
+      resource.personal ? 'Only you' : 'Only its operators',
+    ])
+  if (resource.via && resource.type !== MACHINE)
+    rows.push(['Reached through', resource.via])
 
   if (resource.syncable)
     rows.push([
@@ -2186,14 +1744,11 @@ function Details({ resource, acts }: { resource: Resource; acts: Acts }) {
     rows.push(['What it said', unraised(resource.checkError)])
 
   return (
-    <dl className="rdetails">
+    <Section label="Details">
       {rows.map(([term, value]) => (
-        <div key={term}>
-          <dt>{term}</dt>
-          <dd>{value}</dd>
-        </div>
+        <Line key={term} name={term} value={value} />
       ))}
-    </dl>
+    </Section>
   )
 }
 

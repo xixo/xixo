@@ -136,7 +136,7 @@ Every tool call, refused authorization, rate-limited call, and some GraphQL muta
 | Request | IP address, request id, and duration |
 | Arguments | a summary with long strings cut. Keys that name a secret, password, token, credential, authorization, or access key show `[redacted]`. See [errors](/concepts/security/#errors). |
 
-**Settings**, then **Activity**, shows usage over the past 7 or 30 days and the events, newest first,
+**Account**, then **Activity**, shows usage over the past 7 or 30 days and the events, newest first,
 narrowed by result and actor. The `auditEvents` query needs `xixo:catalog:read` and leaves out feeds
 the token cannot read. Events older than `XIXO_AUDIT_RETENTION_DAYS`, 90 by default, are deleted
 daily. `0` keeps them forever.

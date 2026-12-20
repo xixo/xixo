@@ -114,7 +114,9 @@ describe('the Health page', () => {
     expect(within(row).getByText('/podcasts/:id')).toBeTruthy()
     expect(within(row).getByText(/other\.js:9/)).toBeTruthy()
     expect(screen.getByText('1 open problem')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Health\s*1/ })).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Account' }).getAttribute('href'),
+    ).toBe('/settings/account')
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Show closed problems' }),

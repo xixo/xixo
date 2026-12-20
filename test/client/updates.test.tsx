@@ -202,7 +202,9 @@ function updates(serverBuild: unknown, linkUpdates: unknown = null) {
 }
 
 const open = async (name: string) => {
-  await userEvent.click(await screen.findByRole('button', { name }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: new RegExp(`^About ${name}`) }),
+  )
   return screen.findByRole('dialog', { name })
 }
 
@@ -277,8 +279,8 @@ const machineRequests = (asked: { name: string; variables: unknown }[]) =>
     .filter((ask) => ask.name === 'RequestMachineUpdate')
     .map((ask) => ask.variables)
 
-describe('machine updates on the machine tiles', () => {
-  test('the line above the cards says where the rollout is, and each card where its machine stands', async () => {
+describe('machine updates on the Resources page', () => {
+  test('one line says where the rollout is, and each machine says where it stands', async () => {
     updates(null, linked())
 
     const fleet = await screen.findByRole('region', { name: 'Machine updates' })
@@ -290,42 +292,45 @@ describe('machine updates on the machine tiles', () => {
     ).toBeTruthy()
 
     const box = screen.getByRole('region', { name: 'Box' })
-    expect(
-      within(box).getByText(/xixo link 0\.5\.0, up to date\. Updated 12m ago/),
-    ).toBeTruthy()
-    const studio = screen.getByRole('region', { name: 'Studio' })
-    expect(
-      within(studio).getByText(/xixo link 0\.4\.0, updating to 0\.5\.0/),
-    ).toBeTruthy()
+    expect(within(box).getByText(/Connected · xixo link 0\.5\.0$/)).toBeTruthy()
     const attic = screen.getByRole('region', { name: 'Attic' })
-    expect(
-      within(attic).getByText(/xixo link 0\.3\.0, waiting for the rollout/),
-    ).toBeTruthy()
     expect(
       within(attic).getByText(
         /could not update to 0\.4\.0: it did not connect, 3d ago/,
       ),
     ).toBeTruthy()
+
+    expect(
+      within(await open('Box')).getByText(
+        /xixo link 0\.5\.0, up to date\. Updated 12m ago/,
+      ),
+    ).toBeTruthy()
+    await close('Box')
+    expect(
+      within(await open('Studio')).getByText(
+        /xixo link 0\.4\.0, updating to 0\.5\.0/,
+      ),
+    ).toBeTruthy()
+    await close('Studio')
+    expect(
+      within(await open('Attic')).getByText(
+        /xixo link 0\.3\.0, waiting for the rollout/,
+      ),
+    ).toBeTruthy()
   })
 
-  test('an administrator steers a machine from its menu and the rollout from the line', async () => {
+  test('an administrator steers a machine from its page and the rollout from the line', async () => {
     const asked = updates(null, linked())
 
     await screen.findByRole('region', { name: 'Machine updates' })
     await open('Studio')
     await userEvent.click(
-      screen.getByRole('button', { name: 'More for studio' }),
-    )
-    await userEvent.click(
-      screen.getByRole('menuitem', { name: 'Update xixo link now' }),
+      screen.getByRole('button', { name: 'Update xixo link now' }),
     )
     await close('Studio')
     await open('Attic')
     await userEvent.click(
-      screen.getByRole('button', { name: 'More for attic' }),
-    )
-    await userEvent.click(
-      screen.getByRole('menuitem', { name: 'Update it first' }),
+      screen.getByRole('button', { name: 'Update it first' }),
     )
     await close('Attic')
     await userEvent.click(
@@ -339,11 +344,8 @@ describe('machine updates on the machine tiles', () => {
     ])
 
     await open('xixo server')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'More for local' }),
-    )
     expect(
-      screen.queryByRole('menuitem', { name: /Roll xixo link back/ }),
+      screen.queryByRole('button', { name: /Roll xixo link back/ }),
     ).toBeNull()
   })
 
@@ -352,9 +354,8 @@ describe('machine updates on the machine tiles', () => {
 
     await screen.findByRole('region', { name: 'Machine updates' })
     await open('Box')
-    await userEvent.click(screen.getByRole('button', { name: 'More for box' }))
     await userEvent.click(
-      screen.getByRole('menuitem', { name: 'Roll xixo link back…' }),
+      screen.getByRole('button', { name: 'Roll xixo link back…' }),
     )
     expect(machineRequests(asked)).toEqual([])
 

@@ -170,8 +170,8 @@ export function Organizers({
         <p className="organizers-empty">
           An organizer keeps a folder in order. It runs a prompt you write,
           every hour, and proposes where files belong. Moves it is sure of start
-          on their own, and the rest wait for you. Choose Organize… in a
-          folder's menu, or New organizer. A read-only folder is copied from,
+          on their own, and the rest wait for you. Open a folder and choose
+          Organize…, or choose New organizer. A read-only folder is copied from,
           and its originals stay where they are.
         </p>
       )}

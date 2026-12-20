@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
@@ -14,6 +15,8 @@ interface Door {
   setPage: (page: FrontPage | null) => void
   filtersOn: number | null
   setFiltersOn: (on: number | null) => void
+  clearFilters: () => void
+  onClear: (clear: () => void) => void
   slot: HTMLElement | null
   setSlot: (slot: HTMLElement | null) => void
 }
@@ -23,6 +26,8 @@ const FrontDoor = createContext<Door>({
   setPage: () => {},
   filtersOn: null,
   setFiltersOn: () => {},
+  clearFilters: () => {},
+  onClear: () => {},
   slot: null,
   setSlot: () => {},
 })
@@ -31,8 +36,20 @@ export function FrontDoorProvider({ children }: { children: ReactNode }) {
   const [page, setPage] = useState<FrontPage | null>(null)
   const [filtersOn, setFiltersOn] = useState<number | null>(null)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const clearing = useRef(() => {})
   const door = useMemo(
-    () => ({ page, setPage, filtersOn, setFiltersOn, slot, setSlot }),
+    () => ({
+      page,
+      setPage,
+      filtersOn,
+      setFiltersOn,
+      clearFilters: () => clearing.current(),
+      onClear: (clear: () => void) => {
+        clearing.current = clear
+      },
+      slot,
+      setSlot,
+    }),
     [page, filtersOn, slot],
   )
 
@@ -41,8 +58,10 @@ export function FrontDoorProvider({ children }: { children: ReactNode }) {
 
 export const useFrontDoor = () => useContext(FrontDoor)
 
-export function useFilterPage(on: number) {
-  const { slot, setPage, setFiltersOn } = useFrontDoor()
+export function useFilterPage(on: number, clear: () => void) {
+  const { slot, setPage, setFiltersOn, onClear } = useFrontDoor()
+
+  useEffect(() => onClear(clear))
 
   useEffect(() => setFiltersOn(on), [on, setFiltersOn])
   useEffect(

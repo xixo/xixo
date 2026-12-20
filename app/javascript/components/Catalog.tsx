@@ -1,10 +1,11 @@
 import { Button, Group, Loader, Stack, Text } from '@mantine/core'
 import {
   IconFilePlus,
+  IconFilter2,
   IconFolderPlus,
-  IconLayoutGrid,
   IconLayoutList,
   IconLink,
+  IconSearch,
   IconSparkles,
 } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
@@ -39,6 +40,7 @@ import {
   useSlice,
   useTokens,
 } from './Filters'
+import { Line, Nothing, PickLine, Section } from './Grouped'
 import { Lost } from './Lost'
 import { Move, type Moving } from './Move'
 import { type Row, Rows, type View } from './Rows'
@@ -59,7 +61,7 @@ const VIEWS: View[] = ['list', 'cards']
 
 const VIEW_SETTING = 'catalog_view'
 
-const VIEW_ICONS = { list: IconLayoutList, cards: IconLayoutGrid }
+const VIEW_NAMES: Record<View, string> = { list: 'List', cards: 'Grid' }
 
 const OPEN = new Set(['queued', 'running'])
 
@@ -285,14 +287,27 @@ function Listing({
         total={totalled(total, rows.length, searching)}
         tools={(close) => (
           <>
-            <Switcher view={view} onPick={onPick} />
-            <Tools
-              whole={Boolean(feed && !feed.view)}
-              onPick={(next) => {
-                close()
-                setDoing(next)
-              }}
-            />
+            <Section label="Show items as">
+              <PickLine
+                name="Show items as"
+                icon={<IconLayoutList size={20} />}
+                value={view}
+                options={VIEWS.map((value) => ({
+                  value,
+                  label: VIEW_NAMES[value],
+                }))}
+                onPick={(next) => onPick(next as View)}
+              />
+            </Section>
+            <Section label="What to do with these">
+              <Tools
+                whole={Boolean(feed && !feed.view)}
+                onPick={(next) => {
+                  close()
+                  setDoing(next)
+                }}
+              />
+            </Section>
           </>
         )}
       />
@@ -464,14 +479,7 @@ function Tools({
   return tasks
     .filter(([task]) => !whole || task === 'feed')
     .map(([task, name]) => (
-      <button
-        key={task}
-        type="button"
-        className="token-act"
-        onClick={() => onPick(task)}
-      >
-        {name}
-      </button>
+      <Line key={task} tone="act" name={name} onClick={() => onPick(task)} />
     ))
 }
 
@@ -504,35 +512,6 @@ function Doing({
       )}
       <Move moving={moving} onClose={onClose} />
     </>
-  )
-}
-
-function Switcher({
-  view,
-  onPick,
-}: {
-  view: View
-  onPick: (next: View) => void
-}) {
-  return (
-    <div className="switcher">
-      {VIEWS.map((value) => {
-        const Icon = VIEW_ICONS[value]
-
-        return (
-          <button
-            key={value}
-            type="button"
-            data-on={view === value}
-            aria-pressed={view === value}
-            aria-label={value === 'cards' ? 'Cards' : 'List'}
-            onClick={() => onPick(value)}
-          >
-            <Icon size={18} />
-          </button>
-        )
-      })}
-    </div>
   )
 }
 
@@ -595,29 +574,26 @@ function Empty({
 
   if (sliced) {
     return (
-      <Text c="dimmed" size="sm">
-        Nothing matches these filters. Clear one to see more.
-      </Text>
+      <Nothing icon={IconFilter2} title="Nothing matches these filters">
+        Clear one to see more.
+      </Nothing>
     )
   }
 
   if (searching) {
     return (
-      <Text c="dimmed" size="sm">
-        Nothing matches that yet. An item turns up here once it has been
-        analyzed or you have written a note on it, so anything still waiting on
-        both will not.
-      </Text>
+      <Nothing icon={IconSearch} title="Nothing matches that">
+        An item shows up here once xixo has analyzed it, or you wrote a note on
+        it.
+      </Nothing>
     )
   }
 
   if (feed) {
     return (
-      <div className="panel" style={{ padding: 'var(--s6)' }}>
-        <Text c="dimmed" size="sm">
-          Nothing kept yet. What a run connects to this feed shows up here.
-        </Text>
-      </div>
+      <Nothing icon={IconSparkles} title="Nothing kept yet">
+        What a run connects to this feed shows up here.
+      </Nothing>
     )
   }
 

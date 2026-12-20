@@ -8,7 +8,8 @@ import { charted, modelsOf, SPANS } from '../measures'
 import { ago, dated } from '../when'
 import { Bars } from './Bars'
 import { Failed } from './Failed'
-import { Intro } from './Settings'
+import { Page } from './Grouped'
+import { ACCOUNT } from './Settings'
 
 type Problem = NonNullable<HealthQuery['problems']>[number]
 type Check = NonNullable<HealthQuery['health']>['checks'][number]
@@ -39,20 +40,14 @@ export function Health() {
 
   if (data && !data.administrator) {
     return (
-      <div className="settings-page">
-        <Intro title="Health" lead="Whether xixo is working." />
+      <Page title="Health" back={ACCOUNT}>
         <p className="setting-note">Only an administrator can see this page.</p>
-      </div>
+      </Page>
     )
   }
 
   return (
-    <div className="settings-page">
-      <Intro
-        title="Health"
-        lead="Whether xixo is working now, what went wrong, and how it has done over time."
-      />
-
+    <Page title="Health" back={ACCOUNT}>
       {error && <Failed error={error} retry={refetch} />}
       {loading && !data && <Loader size="sm" color="var(--accent)" />}
 
@@ -62,7 +57,7 @@ export function Health() {
 
           {problems.length > 0 && (
             <section aria-label="Open problems">
-              <h2 className="section-title">Open problems</h2>
+              <h2 className="inset-title">Open problems</h2>
               <Rows problems={problems} />
             </section>
           )}
@@ -81,7 +76,7 @@ export function Health() {
 
           <section aria-label="Over time">
             <div className="health-over">
-              <h2 className="section-title">Over time</h2>
+              <h2 className="inset-title">Over time</h2>
               <div className="switcher" data-wide="true">
                 {SPANS.map((span) => (
                   <button
@@ -100,7 +95,7 @@ export function Health() {
           </section>
         </>
       )}
-    </div>
+    </Page>
   )
 }
 

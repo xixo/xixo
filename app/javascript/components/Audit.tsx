@@ -15,7 +15,8 @@ import { usePages } from '../hooks/usePages'
 import { useTitle } from '../hooks/useTitle'
 import { ago, dated } from '../when'
 import { Failed } from './Failed'
-import { Intro } from './Settings'
+import { Page } from './Grouped'
+import { ACCOUNT } from './Settings'
 
 const PAGE = 50
 
@@ -197,12 +198,7 @@ export function Audit() {
   const [actor, setActor] = useState<string | null>(null)
 
   return (
-    <Stack gap="var(--s5)">
-      <Intro
-        title="Activity"
-        lead="How the catalog is used, then everything anyone asked xixo to do that needed permission: who asked, what they asked for, and whether it was allowed. Newest first. An agent's run is one entry, with its steps in the order it took them."
-      />
-
+    <Page title="Activity" back={ACCOUNT}>
       <Going />
 
       <Group gap="var(--s4)" align="center" wrap="wrap">
@@ -226,7 +222,7 @@ export function Audit() {
         status={status}
         actor={actor}
       />
-    </Stack>
+    </Page>
   )
 }
 

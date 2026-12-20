@@ -22,7 +22,7 @@ xixo link dials out to xixo, so the machine opens no port. See
 
 ## Link up a machine
 
-1. On **Resources**, choose **Add**, then **Link up a machine**. In the phone app, choose **+**.
+1. On **Resources**, choose **+**, then **Link up a machine**.
 2. Check the system and the folders. Choose **Change** to edit the folders.
 3. Choose **Copy**, and run the command in a terminal on the machine. In the phone app, **Send
    command** shares it with the machine, such as through AirDrop.
@@ -155,15 +155,15 @@ it fetched.
 | Resource | one per folder, such as `media-documents`, named **Documents on media** |
 | Sync | at once, then every hour. Changes between syncs arrive within seconds. |
 | Unchanged files | not read again. Files of 1 MB or more are hashed once until they change. |
-| No longer shared | put away, with its items kept. Sharing it again puts it back. |
+| No longer shared | archived, with its items kept. Sharing it again brings it back. |
 | Found empty | nothing is marked gone, since an unmounted disk looks the same |
 
 ### Who sees the folders
 
 A folder starts out shown **only its operators**, the people under **Who operates it**. Other
 administrators do not see it. A file an operator adds can still land in the folder, and an operator
-moves files into it. An administrator who operates the machine can choose **Show to everyone** in
-the folder's menu, and **Keep for its operators** to take it back. Making the folder the default
+moves files into it. An administrator who operates the machine can open the folder on **Resources**
+and turn on **Show to everyone**, or turn it off again. Making the folder the default
 storage, or the place big files land, shows it to everyone, since a default is for everyone.
 
 Through MCP, the `resource` tool does the same:
@@ -241,8 +241,8 @@ so there is nothing to approve." xixo cannot add a folder to a machine. To edit 
 
 ### Take files in a folder
 
-A folder shared without `:rw` is read-only. To change that from xixo, open the folder's menu on
-**Resources** and choose **Take files**, or **Share read only** to go back. xixo link rewrites its
+A folder shared without `:rw` is read-only. To change that from xixo, open the folder on
+**Resources** and turn on **Take files**, or turn it off to go back. xixo link rewrites its
 configuration and restarts on the machine, and the folder shows the change once the machine connects
 again, usually within a minute. Only an administrator who operates the machine asks.
 
@@ -300,12 +300,12 @@ A file whose reader is missing, such as a PDF without poppler, waits.
 
 ## Remove a machine
 
-1. Choose **Put away** on each model server under **Models**, then on the machine. Its folders go
-   with it.
-2. To delete it, choose **Put away** at the top of **Resources**, then **Delete** on each folder and on
-   the machine.
+1. Remove each model server and repository listed under the machine.
+2. Choose **About** the machine, then **Remove**. The folders it shares leave xixo with it.
 
-Putting it away revokes the machine's tokens in masks and stops xixo link. See
+To keep what xixo found, choose **Archive** instead.
+
+Either one revokes the machine's tokens in masks and stops xixo link. See
 [uninstalling](https://github.com/xixo/xixo/tree/main/link#uninstalling).
 
 ## If it doesn't work
@@ -318,4 +318,4 @@ Putting it away revokes the machine's tokens in masks and stops xixo link. See
 | "this xixo has no xixo link for Linux on arm64" | Ask the administrator to add that build. |
 | The dialog shows no command | Put the xixo link builds in the folder `XIXO_LINK_DIR` names, `/opt/xixo-link` by default. |
 | The card warns that macOS has not let xixo link read a folder | Grant [Full Disk Access](#folders-a-mac-guards). |
-| Putting away fails because masks cannot be reached | Try again once masks answers. |
+| Archiving or removing fails because masks cannot be reached | Try again once masks answers. |

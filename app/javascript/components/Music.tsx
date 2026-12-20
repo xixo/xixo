@@ -2,6 +2,7 @@ import { Loader, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
   IconArrowsShuffle,
+  IconMusic,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
   IconVolume,
@@ -26,6 +27,7 @@ import {
   playable,
 } from '../music'
 import { Failed } from './Failed'
+import { Nothing } from './Grouped'
 import { Art, usePlayer } from './Player'
 
 export function Music() {
@@ -77,11 +79,16 @@ export function Music() {
         shown.length === 0 &&
         songs.length === 0 &&
         !found.loading && (
-          <Text c="dimmed">
+          <Nothing
+            icon={IconMusic}
+            title={
+              typed.trim() ? 'No song or album matches that' : 'No music yet'
+            }
+          >
             {typed.trim()
-              ? 'No song or album matches that.'
-              : 'No music yet. Songs with an album or artist tag show up here.'}
-          </Text>
+              ? null
+              : 'Songs with an album or artist tag show up here.'}
+          </Nothing>
         )}
     </Stack>
   )

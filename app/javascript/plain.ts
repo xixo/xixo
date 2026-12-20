@@ -61,6 +61,38 @@ export function does(resource: Plain) {
   )
 }
 
+const TYPE_NAMES: Record<string, string> = {
+  filesystem: 'Folder',
+  database: "xixo's own storage",
+  s3: 'S3 bucket',
+  webdav: 'WebDAV',
+  'openai-compatible': 'Model server',
+  musicbrainz: 'Music details',
+  imap: 'Mailbox',
+  web: 'Snapshots',
+  curl: 'Fetch a page',
+  caldav: 'Calendar',
+  carddav: 'Contacts',
+  mcp: 'MCP server',
+  repository: 'Git repository',
+  search: 'Web search',
+  rss: 'Feed',
+  github: 'GitHub',
+  slack: 'Slack',
+  notion: 'Notion',
+  'oauth-google': 'Google',
+  'microsoft-graph': 'Microsoft',
+  machine: 'Machine',
+}
+
+export function typeName(type: string) {
+  const spaced = type.replaceAll('-', ' ')
+
+  return (
+    TYPE_NAMES[type] ?? `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`
+  )
+}
+
 const PLAIN_ERRORS: [RegExp, string][] = [
   [
     /link beside the server has not enrolled yet/,

@@ -1,5 +1,5 @@
 import type { Account } from '@masks/client'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { describe, expect, test } from 'vitest'
 import { AddProvider } from '../../app/javascript/components/Add'
@@ -161,12 +161,16 @@ describe('Filters', () => {
     const { asked } = showFiltered()
 
     await openFilters()
-    const media = await screen.findByRole('button', { name: 'Media' })
-    expect(media.textContent).toContain('7')
-    expect(screen.getByRole('button', { name: 'bucket' })).toBeTruthy()
+    const where = await screen.findByRole('combobox', { name: 'Where' })
+    const media = await within(where).findByRole('option', {
+      name: 'Media (7)',
+    })
+    expect(within(where).getByRole('option', { name: /^bucket/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'PDFs' })).toBeNull()
 
-    fireEvent.click(media)
+    fireEvent.change(where, {
+      target: { value: (media as HTMLOptionElement).value },
+    })
 
     expect(
       await screen.findByRole('button', { name: 'Clear Media' }),
@@ -197,7 +201,9 @@ describe('Filters', () => {
     const { asked } = showFiltered()
 
     await openFilters()
-    fireEvent.click(await screen.findByRole('button', { name: 'Oldest first' }))
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Sort' }), {
+      target: { value: 'oldest' },
+    })
 
     await waitFor(() =>
       expect(
@@ -244,7 +250,9 @@ describe('Filters', () => {
     expect(
       await screen.findByRole('button', { name: 'Go to, 1 filter on' }),
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Past week' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Added' }), {
+      target: { value: 'week' },
+    })
 
     await waitFor(() => {
       const listed = asked.filter((ask) => ask.name === 'Catalog').pop()
@@ -252,6 +260,9 @@ describe('Filters', () => {
       expect(listed?.variables.within).toBe('week')
     })
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(await screen.findByRole('button', { name: 'Go to' })).toBeTruthy()
   })
 
   test('a search can be narrowed to a type, and shows no sort', async () => {

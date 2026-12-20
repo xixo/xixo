@@ -58,7 +58,7 @@ token for xixo as the password. See
 | Clone and fetch | anyone who sees the repository | `xixo:resources:read` |
 | Push | an administrator for an **Everyone here** repository, and the owner for an **Only me** one | `xixo:resources:command` |
 
-A repository you cannot see answers as if it were not there. Settings, then **Activity**, lists each
+A repository you cannot see answers as if it were not there. **Account**, then **Activity**, lists each
 push and each refused push or clone.
 
 ## What the catalog holds
@@ -81,9 +81,8 @@ push and each refused push or clone.
 
 ## Delete a repository
 
-1. Choose **Put away** in the repository's menu.
-2. Choose **Put away** at the top of **Resources**, open the card it lived on, and choose **Delete** on
-   its row.
+1. Choose the repository in **Resources**.
+2. Choose **Remove**, then **Remove** again.
 
 :::caution
 Deleting a repository removes it from disk and its files from the catalog. Clone it first to keep a
@@ -100,7 +99,7 @@ each failure.
 | --- | --- |
 | `error: 403` | Run `xixo-link login` again, or ask an administrator to push. |
 | "the sign-in to … has ended" | Run `xixo-link login` again. |
-| `repository not found` | Check the name. A repository put away is not found. |
+| `repository not found` | Check the name. An archived repository is not found. |
 | `error: 413` | The push is over 1 GB. Push fewer commits at a time. |
 | `error: 503` | Start the machine the repository lives on, or install git on it. |
 

@@ -63,7 +63,7 @@ The masks log shows each step the client took.
 | The client never opens masks. | Turn on dynamic registration. Until then, masks metadata has no `registration_endpoint`. |
 | `invalid_scope` and `this client may not request` | Add the scopes it names to the tenant's limit. |
 | `404` | Add `/mcp` to the address. |
-| `401` after signing in | Open **Settings**, then **Activity**, and choose **refused** to see why xixo refused the token. |
+| `401` after signing in | Open **Account**, then **Activity**, and choose **refused** to see why xixo refused the token. |
 | `503` | masks is not answering. The response body says why. |
 | A tool is missing. | Authenticate again and approve its scope. |
 | `429 too many requests` | Wait. A token may make `XIXO_MCP_LIMIT` calls a minute, 120 by default. |

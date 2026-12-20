@@ -1,7 +1,7 @@
 import { Button, Code, CopyButton, Group, Text } from '@mantine/core'
 import { IconCheck, IconCircleDashed } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { SetSettingDocument, SetupDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
 import { ago } from '../when'
@@ -22,6 +22,7 @@ const GUIDE = 'https://docs.xixo.network/guides/connect-an-agent/'
 
 export function Setup({ onHidden }: { onHidden: () => void }) {
   const say = useSay()
+  const navigate = useNavigate()
   const { data, refetch } = useQuery(SetupDocument)
   const hide = useAloud(
     SetSettingDocument,
@@ -151,16 +152,22 @@ export function Setup({ onHidden }: { onHidden: () => void }) {
                 : 'xixo attached these for everyone. An administrator can turn them off.'}
             </Text>
           </div>
-          <ul className="machine-rows">
+          <div className="inset-rows">
             {setup.defaults.map((held) => (
               <BuiltIn
                 key={held.key}
                 tool={held}
                 locked={!setup.maySwitchDefaults}
+                whole
+                onOpen={
+                  held.resourceId
+                    ? () => navigate(`/settings/resources/${held.resourceId}`)
+                    : undefined
+                }
                 onChanged={refetch}
               />
             ))}
-          </ul>
+          </div>
         </div>
       )}
     </section>

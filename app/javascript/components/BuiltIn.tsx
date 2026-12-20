@@ -1,8 +1,6 @@
 import { Switch } from '@mantine/core'
-import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { type SetupDefaultFragment, SwitchDefaultDocument } from 'xixo'
-import { unraised } from '../shared'
+import { humane } from '../plain'
 import { glyphFor } from './attaching'
 import { useAloud } from './Say'
 
@@ -11,12 +9,14 @@ export type BuiltInTool = SetupDefaultFragment
 export function BuiltIn({
   tool,
   locked,
-  more,
+  whole,
+  onOpen,
   onChanged,
 }: {
   tool: BuiltInTool
   locked: boolean
-  more?: ReactNode
+  whole?: boolean
+  onOpen?: () => void
   onChanged: () => void
 }) {
   const change = useAloud(
@@ -26,39 +26,46 @@ export function BuiltIn({
   const Glyph = glyphFor(tool.key)
   const on = tool.state !== 'off'
   const failing = tool.state === 'failing'
+  const says = failing
+    ? humane(tool.checkError ?? '')
+    : on && !whole
+      ? tool.does
+      : `${tool.does} ${tool.sends}`
+  const inside = (
+    <>
+      <span className="line-icon">
+        <Glyph size={20} />
+      </span>
+      <span className="line-main">
+        <span className="line-name">{tool.name}</span>
+        <span className="line-says">{says}</span>
+      </span>
+    </>
+  )
 
   return (
-    <li className="rrow builtin" data-off={!on} data-failing={failing}>
-      <span className="rrow-icon">
-        <Glyph size={17} />
-      </span>
-      <div className="rrow-main">
-        <div className="rrow-name">
-          <h3>{tool.name}</h3>
-        </div>
-        <div className="rrow-says">
-          {tool.does} {tool.sends}
-        </div>
-      </div>
-      <div className="rrow-acts">
-        {more}
-        <Switch
-          size="sm"
-          aria-label={tool.name}
-          checked={on}
-          disabled={locked || change.loading}
-          onChange={async (event) => {
-            const wanted = event.currentTarget.checked
-            if (await change.execute({ key: tool.key, on: wanted })) onChanged()
-          }}
-        />
-      </div>
-      {failing && (
-        <div className="rrow-error">
-          <Link to={`/settings/resources/${tool.resourceId}`}>Not working</Link>
-          {tool.checkError ? `: ${unraised(tool.checkError)}` : ''}
-        </div>
+    <div className="line line-tool" data-trouble={failing}>
+      {onOpen ? (
+        <button
+          type="button"
+          className="line-open"
+          aria-label={`Open ${tool.name}`}
+          onClick={onOpen}
+        >
+          {inside}
+        </button>
+      ) : (
+        <span className="line-open">{inside}</span>
       )}
-    </li>
+      <Switch
+        aria-label={tool.name}
+        checked={on}
+        disabled={locked || change.loading}
+        onChange={async (event) => {
+          const wanted = event.currentTarget.checked
+          if (await change.execute({ key: tool.key, on: wanted })) onChanged()
+        }}
+      />
+    </div>
   )
 }
