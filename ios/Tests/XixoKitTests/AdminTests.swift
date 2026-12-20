@@ -95,4 +95,12 @@ import Masks
         #expect(scopes.filter { $0 == "xixo:settings:read" }.count == 1)
         #expect(scopes.contains("xixo:settings:write"))
     }
+
+    @Test func signInLeavesOutTheAdministratorScopeTheResourceOffers() {
+        let resource = ResourceMetadata(resource: URL(string: "https://xixo.example.com/mcp")!,
+                                        authorizationServers: [URL(string: "https://id.example.com")!],
+                                        scopesSupported: ["xixo:catalog:read", "xixo:settings:read", "xixo:settings:write", "xixo:settings:admin"])
+
+        #expect(!SignIn.scopes(for: resource).contains(SignIn.administratorScope))
+    }
 }

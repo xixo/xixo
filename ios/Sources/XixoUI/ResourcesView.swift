@@ -6,7 +6,7 @@ struct ResourcesView: View {
 
     @Environment(Store.self) private var store
     @State private var resources: [Resource] = []
-    @State private var administrator = false
+    @State private var administrator: Bool?
     @State private var loaded = false
     @State private var failure: String?
     @State private var showingArchived = false
@@ -66,6 +66,10 @@ struct ResourcesView: View {
                     Toggle("Show archived", isOn: $showingArchived)
                 }
             }
+
+            if administrator == false {
+                AdministratorSection(about: "Administrators can link machines, and change the places everyone shares.", reload: load)
+            }
         }
         .overlay { if !loaded && failure == nil { ProgressView() } }
         .navigationTitle("Resources")
@@ -77,7 +81,7 @@ struct ResourcesView: View {
             }
         }
         .sheet(isPresented: $attaching) {
-            AttachView(connection: connection, administrator: administrator, machines: linked) { await load() }
+            AttachView(connection: connection, administrator: administrator == true, machines: linked) { await load() }
         }
         .refreshable { await load() }
         .task { await load() }
@@ -87,7 +91,7 @@ struct ResourcesView: View {
 
     private func link(_ resource: Resource) -> some View {
         NavigationLink {
-            ResourceDetail(connection: connection, resource: resource, administrator: administrator, machines: linked) { changed in
+            ResourceDetail(connection: connection, resource: resource, administrator: administrator == true, machines: linked) { changed in
                 replace(changed)
             } deleted: {
                 resources.removeAll { $0.id == resource.id }
@@ -112,7 +116,7 @@ struct ResourcesView: View {
             let result = try await active
             resources = result.resources + (try await archived).resources.filter { held in !result.resources.contains { $0.id == held.id } }
             administrator = result.administrator
-            if administrator {
+            if result.administrator {
                 requests = try await connection.run(Operations.linkRequests, Empty()).linkRequests.filter(\.waiting)
             }
             failure = nil

@@ -42,7 +42,7 @@ public struct SignIn: Sendable {
     }
 
     static func scopes(for resource: ResourceMetadata) -> [String] {
-        let offered = Discovery.scopes(for: resource)
+        let offered = Discovery.scopes(for: resource).filter { $0 != administratorScope }
         return offered + settingsScopes.filter { !offered.contains($0) }
     }
 

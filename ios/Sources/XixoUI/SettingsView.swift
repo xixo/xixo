@@ -10,7 +10,6 @@ struct SettingsView: View {
     @State private var account: Account?
     @State private var problems: Int?
     @State private var administrator: Bool?
-    @State private var refused: String?
     @State private var confirming = false
     @AppStorage("catalogGrid") private var grid = false
 
@@ -59,17 +58,7 @@ struct SettingsView: View {
                 }
 
                 if administrator == false {
-                    Section {
-                        Button("Continue as an administrator") {
-                            Task {
-                                refused = await store.gain([SignIn.administratorScope], reason: "Continue as an administrator of this xixo")
-                                await load()
-                            }
-                        }
-                        .disabled(store.busy)
-                    } footer: {
-                        Text(refused ?? "Administrators can see the health of this xixo and change its settings. You stay signed in.")
-                    }
+                    AdministratorSection(about: "Administrators can see the health of this xixo and change its settings.", reload: load)
                 }
 
                 Section {

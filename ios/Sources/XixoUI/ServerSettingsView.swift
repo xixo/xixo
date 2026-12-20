@@ -46,6 +46,10 @@ struct ServerSettingsView: View {
             if let build {
                 buildSection(build)
             }
+
+            if loaded && !settings.isEmpty && !administrator {
+                AdministratorSection(about: "Administrators can change the settings for everyone and for this server.", reload: load)
+            }
         }
         .overlay {
             if needsPermission {
