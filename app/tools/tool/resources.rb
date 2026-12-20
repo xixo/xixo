@@ -136,8 +136,7 @@ module Tool
     end
 
     def self.acted(verb, key, given)
-      resource = ::Resource.visible_to(Current.grant).find_by(key: key) ||
-                 raise(ArgumentError, "no resource called #{key}")
+      resource = named_for(verb, key) || raise(ArgumentError, "no resource called #{key}")
 
       reach!(verb, resource)
       kept!(resource) if KEEPING.include?(verb)
@@ -158,6 +157,11 @@ module Tool
       when "keep", "snapshot", "watch", "unwatch" then kept(resource, verb, given)
       else resource.command(verb, given)
       end
+    end
+
+    def self.named_for(verb, key)
+      called = ::Resource.visible_to(Current.grant).where(key: key).order(:id)
+      called.find { |resource| resource.commands.key?(verb.to_sym) } || called.first
     end
 
     def self.reach!(verb, resource)

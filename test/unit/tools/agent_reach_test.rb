@@ -33,6 +33,20 @@ class AgentReachTest < ActiveSupport::TestCase
     end
   end
 
+  test "of two places with one key, the one that offers the command takes it" do
+    Tenant.switch(@tenant) do
+      snapshots = Resource::Web.create!(key: "web", name: "Snapshots")
+      engine = Resource::Search.create!(key: "web", name: "web", details: { "provider" => "exa" }, credentials: { "api_key" => "k" })
+
+      Current.set(grant: @address.grant(scopes: Feed::AGENT_SCOPES)) do
+        assert_equal engine, Tool::Resources.named_for("search", "web")
+        assert_equal snapshots, Tool::Resources.named_for("snapshot", "web")
+        assert_equal snapshots, Tool::Resources.named_for("describe", "web")
+        assert_nil Tool::Resources.named_for("search", "nowhere")
+      end
+    end
+  end
+
   test "an agent that has read a place's files cannot then reach the web" do
     running(Feed::AGENT_SCOPES) do
       read = called(Tool::Resources, key: "home", do: "get", input: { key: "diary.txt" })
