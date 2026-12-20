@@ -15,6 +15,15 @@ fragment Row on Feed {
     title
     key
   }
+  email {
+    sender
+    senderAddress
+    subject
+    sentAt
+    opening
+    attachments
+    messages
+  }
 }
 
 query Catalog(

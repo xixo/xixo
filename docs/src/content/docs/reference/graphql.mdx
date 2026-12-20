@@ -517,6 +517,20 @@ A well-known port that answered on a node a transport reaches. Resolves only for
 | `port` | `Int!` |  |
 | `type` | `String!` | The type of resource that reaches it. |
 
+### EmailPreview
+
+What a list or a card shows of an email without opening it. Every part comes from the message itself, so a preview never loads a remote image. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `attachments` | `Int!` | How many files are attached to it. |
+| `messages` | `Int!` | How many messages its thread holds that this token can read, this one included. |
+| `opening` | `String` | The first words of the message, without the text it quotes. |
+| `sender` | `String` | The name of who sent it, or their address when the message gives no name. |
+| `senderAddress` | `String` | The address it was sent from. |
+| `sentAt` | `ISO8601DateTime` | When the email says it was sent. |
+| `subject` | `String` | Its subject line. |
+
 ### Episode
 
 One episode of a podcast, and how far the person signed in has listened. Resolves only for a token carrying `xixo:catalog:read`.
@@ -579,6 +593,7 @@ Resolves only for a token carrying `xixo:catalog:read`.
 | `connectedCount` | `Int!` |  |  |
 | `createdAt` | `ISO8601DateTime!` |  |  |
 | `details` | [`[Detail!]!`](#detail) |  | Everything its last analysis read out of it that has a name and a value, such as embedded metadata, dimensions, and document info, grouped by where it came from. |
+| `email` | [`EmailPreview`](#emailpreview) |  | Who sent an email, its subject, its first words, and when it was sent. Null for anything else. |
 | `expiresAt` | `ISO8601DateTime` |  | When it is forgotten, unless it is kept. Null for a feed that lasts forever. |
 | `id` | `ID!` |  |  |
 | `key` | `String!` |  | Its name within its type — README.md, text/markdown, /buy. |

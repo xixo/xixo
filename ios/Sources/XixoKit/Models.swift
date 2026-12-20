@@ -7,6 +7,41 @@ public struct Row: Codable, Identifiable, Hashable, Sendable {
         public let key: String
     }
 
+    public struct Email: Codable, Hashable, Sendable {
+        public let sender: String?
+        public let senderAddress: String?
+        public let subject: String?
+        public let sentAt: Date?
+        public let opening: String?
+        public let attachments: Int
+        public let messages: Int
+
+        public init(sender: String?, senderAddress: String?, subject: String?, sentAt: Date?, opening: String?,
+                    attachments: Int, messages: Int) {
+            self.sender = sender
+            self.senderAddress = senderAddress
+            self.subject = subject
+            self.sentAt = sentAt
+            self.opening = opening
+            self.attachments = attachments
+            self.messages = messages
+        }
+
+        public var from: String {
+            sender ?? senderAddress ?? "Unknown sender"
+        }
+
+        public var initials: String {
+            let name = (sender ?? senderAddress ?? "").split(separator: "@").first.map(String.init) ?? ""
+            let words = name.split(whereSeparator: { " ._-".contains($0) })
+                .map { $0.filter { $0.isLetter || $0.isNumber } }
+                .filter { !$0.isEmpty }
+            let picked = words.count > 1 ? [words[0], words[words.count - 1]] : words
+            let letters = picked.compactMap(\.first).map(String.init).joined().uppercased()
+            return letters.isEmpty ? "?" : letters
+        }
+    }
+
     public let id: String
     public let type: String
     public let key: String
@@ -19,9 +54,10 @@ public struct Row: Codable, Identifiable, Hashable, Sendable {
     public let unsummarized: String?
     public let createdAt: Date
     public let parent: Parent?
+    public let email: Email?
 
     public init(id: String, type: String, key: String, title: String?, mime: String?, summary: String?, thumbnailUrl: String?,
-                staged: Bool, analyzedAt: Date?, unsummarized: String?, createdAt: Date, parent: Parent?) {
+                staged: Bool, analyzedAt: Date?, unsummarized: String?, createdAt: Date, parent: Parent?, email: Email? = nil) {
         self.id = id
         self.type = type
         self.key = key
@@ -34,6 +70,7 @@ public struct Row: Codable, Identifiable, Hashable, Sendable {
         self.unsummarized = unsummarized
         self.createdAt = createdAt
         self.parent = parent
+        self.email = email
     }
 
     public var shown: String {

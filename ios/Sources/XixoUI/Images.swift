@@ -136,9 +136,17 @@ struct Tile: View {
     @State private var image: Image?
 
     var body: some View {
+        if let email = row.email {
+            EmailTile(row: row, email: email)
+        } else {
+            pictured
+        }
+    }
+
+    private var pictured: some View {
         let look = row.look
 
-        Color.clear
+        return Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image {

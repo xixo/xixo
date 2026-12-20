@@ -1,0 +1,121 @@
+import { MantineProvider } from '@mantine/core'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, test } from 'vitest'
+import { initialsOf } from '../../app/javascript/components/EmailRow'
+import { type Row, Rows } from '../../app/javascript/components/Rows'
+import { theme } from '../../app/javascript/theme'
+
+const email = (over: Partial<NonNullable<Row['email']>> = {}) => ({
+  sender: 'Ash Park',
+  senderAddress: 'ash@example.invalid',
+  subject: 'Roof',
+  sentAt: '2026-03-17T10:00:00Z',
+  opening: 'Thursday works.',
+  attachments: 2,
+  messages: 3,
+  ...over,
+})
+
+const row = (over: Partial<Row> = {}): Row => ({
+  id: '7',
+  type: 'xixo:file',
+  key: 'roof.eml',
+  title: 'roof.eml',
+  mime: 'message/rfc822',
+  summary: null,
+  thumbnailUrl: null,
+  staged: false,
+  analyzedAt: '2026-12-20T10:00:00Z',
+  unsummarized: null,
+  createdAt: '2026-12-20T10:00:00Z',
+  parent: null,
+  email: email(),
+  ...over,
+})
+
+function shown(rows: Row[], view: 'list' | 'cards') {
+  render(
+    <MantineProvider theme={theme} env="test">
+      <MemoryRouter>
+        <Rows rows={rows} view={view} />
+      </MemoryRouter>
+    </MantineProvider>,
+  )
+}
+
+describe('email rows', () => {
+  for (const view of ['list', 'cards'] as const) {
+    test(`the ${view} shows who sent it, what about, and its first words`, () => {
+      shown([row()], view)
+
+      expect(screen.getByText('Ash Park')).toBeTruthy()
+      expect(screen.getByText('Roof')).toBeTruthy()
+      expect(screen.getByText('Thursday works.')).toBeTruthy()
+      expect(screen.getByTitle('2 attachments')).toBeTruthy()
+      expect(screen.getByTitle('3 messages in the thread')).toBeTruthy()
+      expect(screen.queryByText('roof.eml')).toBeNull()
+      expect(document.querySelector('time')?.getAttribute('dateTime')).toBe(
+        '2026-03-17T10:00:00Z',
+      )
+    })
+  }
+
+  test('a summary comes before the first words', () => {
+    shown([row({ summary: 'Ash can do Thursday.' })], 'list')
+
+    expect(screen.getByText('Ash can do Thursday.')).toBeTruthy()
+    expect(screen.queryByText('Thursday works.')).toBeNull()
+  })
+
+  test('an email with no name, subject, or text is still clear', () => {
+    shown(
+      [
+        row({
+          email: email({
+            sender: null,
+            senderAddress: null,
+            subject: null,
+            opening: null,
+            sentAt: null,
+            attachments: 0,
+            messages: 1,
+          }),
+        }),
+      ],
+      'list',
+    )
+
+    expect(screen.getByText('Unknown sender')).toBeTruthy()
+    expect(screen.getByText('No subject')).toBeTruthy()
+    expect(screen.getByText('?')).toBeTruthy()
+    expect(screen.queryByTitle(/attachment/)).toBeNull()
+  })
+
+  test('initials come from the name, or from the address', () => {
+    expect(initialsOf(email())).toBe('AP')
+    expect(initialsOf(email({ sender: null }))).toBe('A')
+    expect(
+      initialsOf(
+        email({ sender: null, senderAddress: 'bea.lin@example.invalid' }),
+      ),
+    ).toBe('BL')
+  })
+
+  test('other files keep their own row', () => {
+    shown(
+      [
+        row({
+          mime: 'application/pdf',
+          key: 'lease.pdf',
+          title: 'lease.pdf',
+          email: null,
+        }),
+      ],
+      'list',
+    )
+
+    expect(screen.getByText('lease.pdf')).toBeTruthy()
+    expect(screen.queryByText('No subject')).toBeNull()
+  })
+})

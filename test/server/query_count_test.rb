@@ -14,6 +14,14 @@ class QueryCountTest < ActiveSupport::TestCase
     assert_equal few, many
   end
 
+  test "a page of email costs the same queries however many messages and threads it holds" do
+    row = "#{ROW} email { sender subject sentAt opening attachments messages }"
+    few = counted(2, email: true) { "{ feeds(types: [\"#{Feed::FILE}\"]) { nodes { #{row} } } }" }
+    many = counted(12, email: true) { "{ feeds(types: [\"#{Feed::FILE}\"]) { nodes { #{row} } } }" }
+
+    assert_equal few, many
+  end
+
   test "an item's page costs the same queries however many tags it has" do
     few = counted(2, tagged: true) { |item| "{ feed(id: \"#{item.id}\") { #{ROW} tags { #{ROW} } children { #{ROW} } } }" }
     many = counted(12, tagged: true) { |item| "{ feed(id: \"#{item.id}\") { #{ROW} tags { #{ROW} } children { #{ROW} } } }" }
@@ -55,12 +63,18 @@ class QueryCountTest < ActiveSupport::TestCase
       count
     end
 
-    def counted(rows, tagged: false)
+    def counted(rows, tagged: false, email: false)
       tenant = Tenant.create!(subdomain: "counted-#{SecureRandom.hex(4)}", name: "Counted")
       grant = Grant.new(tenant: tenant, claims: Masks::Client::Claims.new("sub" => "ada", "scope" => Grant::SCOPES.join(" ")))
 
       item = Tenant.switch(tenant) do
-        held = Array.new(rows) { |index| create_feed(mime: "text/plain", locator_key: "#{index}.txt").tap { |feed| analyze(feed) } }
+        held = Array.new(rows) do |index|
+          if email
+            create_feed(mime: "message/rfc822", locator_key: "#{index}.eml").tap { |feed| analyze_email(feed, index) }
+          else
+            create_feed(mime: "text/plain", locator_key: "#{index}.txt").tap { |feed| analyze(feed) }
+          end
+        end
         held.drop(1).each { |tag| held.first.connect!(Feed.create!(type: Feed::TAG, key: "tag #{tag.id}")) } if tagged
         held.first
       end
@@ -80,5 +94,14 @@ class QueryCountTest < ActiveSupport::TestCase
 
     def analyze(feed)
       Analysis.open!(feed: feed, cause: "manual").finished!
+    end
+
+    def analyze_email(feed, index)
+      analysis = Analysis.open!(feed: feed, cause: "manual")
+      analysis.write_step!("headers", { "result" => { "from" => "Ash <ash@example.invalid>", "subject" => "Roof #{index}" } })
+      analysis.write_step!("thread", { "result" => { "ids" => [ "m#{index}@example.invalid", "t#{index / 3}@example.invalid" ] } })
+      analysis.write_step!("attachments", { "result" => [ { "filename" => "#{index}.pdf" } ] })
+      analysis.write_step!("text", { "result" => "From: Ash\n\nMessage #{index}." })
+      analysis.finished!
     end
 end

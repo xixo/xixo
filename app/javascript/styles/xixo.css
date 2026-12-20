@@ -5176,6 +5176,70 @@ a.entry:hover + .entry::before {
   object-fit: cover;
 }
 
+.initials {
+  flex: none;
+  border-radius: 50%;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.entry > .initials {
+  grid-row: span 2;
+}
+
+.email-sender {
+  font-weight: 600;
+}
+
+.email-subject {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--t-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry .email-gist {
+  -webkit-line-clamp: 1;
+}
+
+.email-side {
+  align-items: center;
+  gap: var(--s2);
+}
+
+.email-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.email-from {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: auto;
+}
+
+.email-from .tile-title {
+  -webkit-line-clamp: 1;
+}
+
+.email-poster .email-subject {
+  display: -webkit-box;
+  flex: none;
+  color: var(--bright);
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.email-poster .tile-summary {
+  -webkit-line-clamp: 3;
+}
+
 .thumb-blank {
   display: grid;
   place-items: center;

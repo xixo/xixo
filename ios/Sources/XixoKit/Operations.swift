@@ -5,6 +5,7 @@ public enum Operations {
     fragment Row on Feed {
       id type key title mime summary thumbnailUrl staged analyzedAt unsummarized createdAt
       parent { id title key }
+      email { sender senderAddress subject sentAt opening attachments messages }
     }
     """
 

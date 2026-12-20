@@ -44,6 +44,8 @@ module Types
                        "included. Empty for anything that is not an email with others in its thread."
     field :sent_at, GraphQL::Types::ISO8601DateTime,
           description: "When an email says it was sent."
+    field :email, Types::EmailPreviewType,
+          description: "Who sent an email, its subject, its first words, and when it was sent. Null for anything else."
     field :tags, [ Types::FeedType ], null: false,
           description: "The tags it is filed under: those a person or agent chose, and those its analysis found in it. " \
                        "The tags most items share come first."
@@ -80,7 +82,7 @@ module Types
     end
 
     def summary
-      object.summary || excerpt
+      object.summary || EmailPreview.of(object)&.opening || excerpt
     end
 
     def excerpt
@@ -130,6 +132,10 @@ module Types
 
     def thread
       object.in_thread(context[:grant])
+    end
+
+    def email
+      EmailPreview.of(object)
     end
 
     def connected

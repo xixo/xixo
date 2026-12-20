@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import type { RowFragment } from 'xixo'
 import { hrefFor, lookOf } from '../looks'
 import { dated, dayOf, spanOf } from '../when'
+import { EmailCopy, EmailPoster, EmailSide, Initials } from './EmailRow'
 import { Thumb, Tile } from './Thumb'
 
 export type Row = RowFragment
@@ -102,18 +103,22 @@ export const Rows = memo(function Rows({
                   className="tile"
                   title={named(row)}
                 >
-                  <Tile
-                    url={row.thumbnailUrl}
-                    looked={row}
-                    title={named(row)}
-                    summary={<Gist row={row} className="tile-summary" />}
-                    foot={
-                      <>
-                        <Within row={row} />
-                        <Side row={row} />
-                      </>
-                    }
-                  />
+                  {row.email ? (
+                    <EmailPoster row={row} email={row.email} />
+                  ) : (
+                    <Tile
+                      url={row.thumbnailUrl}
+                      looked={row}
+                      title={named(row)}
+                      summary={<Gist row={row} className="tile-summary" />}
+                      foot={
+                        <>
+                          <Within row={row} />
+                          <Side row={row} />
+                        </>
+                      }
+                    />
+                  )}
                 </Link>
               ) : (
                 <Entry key={row.id} row={row} pick={pick} />
@@ -133,13 +138,23 @@ function Entry({ row, pick }: { row: Row; pick?: Pick }) {
       className="entry"
       data-picked={pick?.chosen.has(row.id) || undefined}
     >
-      <Thumb url={row.thumbnailUrl} looked={row} size={52} />
-      <div className="entry-copy">
-        <div className="entry-title">{named(row)}</div>
-        <Within row={row} />
-        <Gist row={row} className="entry-summary" />
-      </div>
-      <Side row={row} />
+      {row.email ? (
+        <>
+          <Initials row={row} email={row.email} size={52} />
+          <EmailCopy row={row} email={row.email} />
+          <EmailSide row={row} email={row.email} />
+        </>
+      ) : (
+        <>
+          <Thumb url={row.thumbnailUrl} looked={row} size={52} />
+          <div className="entry-copy">
+            <div className="entry-title">{named(row)}</div>
+            <Within row={row} />
+            <Gist row={row} className="entry-summary" />
+          </div>
+          <Side row={row} />
+        </>
+      )}
     </Link>
   )
 

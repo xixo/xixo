@@ -7,6 +7,14 @@ struct RowCell: View {
     let connection: Connection
 
     var body: some View {
+        if let email = row.email {
+            EmailCell(row: row, email: email)
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         HStack(alignment: .center, spacing: 12) {
             Thumbnail(row: row, connection: connection)
 
