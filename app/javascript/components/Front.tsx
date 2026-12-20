@@ -1,4 +1,5 @@
 import { Popover } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import type { Account } from '@masks/client'
 import {
   IconArrowLeft,
@@ -55,6 +56,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
   const { page, setPage, filtersOn, setSlot, clearFilters } = useFrontDoor()
   const close = () => setPage(null)
   const lit = filtersOn ?? 0
+  const onPhone = useMediaQuery('(max-width: 640px)')
   const { data } = useQuery(FrontCountsDocument, { types: KEPT })
   const on = placeAt(pathname, params)
   const counted = (kind: string) =>
@@ -108,6 +110,71 @@ export function Front({ account, who }: { account: Account; who: string }) {
       : []),
   ]
 
+  const entries = [
+    <div key="places" className="front-tiles">
+      {places.map(({ key, tone, to, name, Icon, count }) => (
+        <Link
+          key={key}
+          to={to}
+          className="front-tile"
+          style={toned(tone)}
+          data-on={key === on}
+          onClick={close}
+          aria-current={key === on ? 'page' : undefined}
+        >
+          <Icon size={20} />
+          <span className="front-count">
+            {count === undefined || count === null ? '' : shortCount(count)}
+          </span>
+          <span className="front-name">{name}</span>
+        </Link>
+      ))}
+    </div>,
+    <Link key="everything" to="/" className="front-row" onClick={close}>
+      <IconLayoutGrid size={24} />
+      <span>Everything</span>
+    </Link>,
+    filtersOn !== null && (
+      <button
+        key="filters"
+        type="button"
+        className="front-row"
+        aria-label={lit > 0 ? `Filters, ${lit} on` : 'Filters'}
+        onClick={() => setPage('filters')}
+      >
+        <IconFilter2 size={24} />
+        <span className="front-who">Filters</span>
+        {lit > 0 && <span className="front-badge">{lit}</span>}
+        <IconChevronRight size={18} className="front-onward" />
+      </button>
+    ),
+    ...rows.map(({ to, name, Icon }) => (
+      <Link
+        key={to}
+        to={to}
+        className="front-row"
+        aria-current={pathname.startsWith(to) ? 'page' : undefined}
+        onClick={close}
+      >
+        <Icon size={24} />
+        <span>{name}</span>
+      </Link>
+    )),
+    <Link
+      key="account"
+      to="/settings/account"
+      className="front-row"
+      aria-label={`${who}, account`}
+      aria-current={
+        pathname.startsWith('/settings/account') ? 'page' : undefined
+      }
+      onClick={close}
+    >
+      <Face account={account} size={24} />
+      <span className="front-who">{who}</span>
+    </Link>,
+  ]
+
   return (
     <Popover
       opened={page !== null}
@@ -159,68 +226,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
           </section>
         ) : (
           <nav className="front" aria-label="Go to">
-            <div className="front-tiles">
-              {places.map(({ key, tone, to, name, Icon, count }) => (
-                <Link
-                  key={key}
-                  to={to}
-                  className="front-tile"
-                  style={toned(tone)}
-                  data-on={key === on}
-                  onClick={close}
-                  aria-current={key === on ? 'page' : undefined}
-                >
-                  <Icon size={20} />
-                  <span className="front-count">
-                    {count === undefined || count === null
-                      ? ''
-                      : shortCount(count)}
-                  </span>
-                  <span className="front-name">{name}</span>
-                </Link>
-              ))}
-            </div>
-            <Link to="/" className="front-row" onClick={close}>
-              <IconLayoutGrid size={24} />
-              <span>Everything</span>
-            </Link>
-            {filtersOn !== null && (
-              <button
-                type="button"
-                className="front-row"
-                aria-label={lit > 0 ? `Filters, ${lit} on` : 'Filters'}
-                onClick={() => setPage('filters')}
-              >
-                <IconFilter2 size={24} />
-                <span className="front-who">Filters</span>
-                {lit > 0 && <span className="front-badge">{lit}</span>}
-                <IconChevronRight size={18} className="front-onward" />
-              </button>
-            )}
-            {rows.map(({ to, name, Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                className="front-row"
-                aria-current={pathname.startsWith(to) ? 'page' : undefined}
-                onClick={close}
-              >
-                <Icon size={24} />
-                <span>{name}</span>
-              </Link>
-            ))}
-            <Link
-              to="/settings/account"
-              className="front-row"
-              aria-label={`${who}, account`}
-              aria-current={
-                pathname.startsWith('/settings/account') ? 'page' : undefined
-              }
-              onClick={close}
-            >
-              <Face account={account} size={24} />
-              <span className="front-who">{who}</span>
-            </Link>
+            {onPhone ? entries.toReversed() : entries}
           </nav>
         )}
       </Popover.Dropdown>

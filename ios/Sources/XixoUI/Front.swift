@@ -69,45 +69,78 @@ struct FrontSheet: View {
 
     private var menu: some View {
         VStack(spacing: 4) {
-            FrontRow(cards: cards, chosen: chosen) { filter in
-                open(filter)
-                dismiss()
-            }
-            .padding(.bottom, 4)
-            Button {
-                everything()
-                dismiss()
-            } label: {
-                line("Everything") {
-                    Image(systemName: "square.grid.2x2").font(.title3)
-                }
-            }
-            Button { filtering = true } label: {
-                line("Filters", count: filtersOn, opens: true) {
-                    Image(systemName: "line.3.horizontal.decrease").font(.title3)
-                }
-            }
-            .accessibilityLabel(filtersOn > 0 ? "Filters, \(filtersOn) on" : "Filters")
-            page(.resources) {
-                line("Resources") {
-                    Image(systemName: "externaldrive.connected.to.line.below").font(.title3)
-                }
-            }
-            page(.settings) {
-                line("Settings") {
-                    Image(systemName: "gearshape").font(.title3)
-                }
-            }
-            page(.account) {
-                line(person?.shown ?? "Account") {
-                    PersonBadge(person, size: 28)
-                }
-            }
-            .accessibilityLabel("Account")
+            #if os(iOS)
             Spacer(minLength: 0)
+            account
+            settings
+            resources
+            filters
+            all
+            places.padding(.top, 4)
+            #else
+            places.padding(.bottom, 4)
+            all
+            filters
+            resources
+            settings
+            account
+            Spacer(minLength: 0)
+            #endif
         }
         .padding(.top, 26)
         .buttonStyle(.plain)
+    }
+
+    private var places: some View {
+        FrontRow(cards: cards, chosen: chosen) { filter in
+            open(filter)
+            dismiss()
+        }
+    }
+
+    private var all: some View {
+        Button {
+            everything()
+            dismiss()
+        } label: {
+            line("Everything") {
+                Image(systemName: "square.grid.2x2").font(.title3)
+            }
+        }
+    }
+
+    private var filters: some View {
+        Button { filtering = true } label: {
+            line("Filters", count: filtersOn, opens: true) {
+                Image(systemName: "line.3.horizontal.decrease").font(.title3)
+            }
+        }
+        .accessibilityLabel(filtersOn > 0 ? "Filters, \(filtersOn) on" : "Filters")
+    }
+
+    private var resources: some View {
+        page(.resources) {
+            line("Resources") {
+                Image(systemName: "externaldrive.connected.to.line.below").font(.title3)
+            }
+        }
+    }
+
+    private var settings: some View {
+        page(.settings) {
+            line("Settings") {
+                Image(systemName: "gearshape").font(.title3)
+            }
+        }
+    }
+
+    private var account: some View {
+        page(.account) {
+            line(person?.shown ?? "Account") {
+                PersonBadge(person, size: 28)
+            }
+        }
+        .accessibilityLabel("Account")
     }
 
     private func page(_ page: AccountPage, @ViewBuilder label: () -> some View) -> some View {

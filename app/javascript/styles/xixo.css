@@ -4602,6 +4602,13 @@ a.player-title:hover {
   scrollbar-width: none;
 }
 
+@media (max-width: 640px) {
+  .front-tiles {
+    margin-top: var(--s1);
+    margin-bottom: 0;
+  }
+}
+
 .front-tile {
   display: grid;
   grid-template-columns: auto 1fr;

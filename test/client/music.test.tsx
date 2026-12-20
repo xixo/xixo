@@ -416,4 +416,51 @@ describe('the logo menu', () => {
       expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull(),
     )
   })
+
+  test('puts the places nearest the thumb on a phone', async () => {
+    const wide = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(max-width: 640px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia
+
+    try {
+      const { client } = fakeClient({
+        FrontCounts: () => ({
+          todoLists: [],
+          podcasts: [],
+          albums: [],
+          sliceCounts: { kind: [] },
+        }),
+      })
+      show(
+        <FrontDoorProvider>
+          <Front account={{ subject: '1' } as Account} who="Ana" />
+        </FrontDoorProvider>,
+        client,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
+
+      const order = screen
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+      expect(order).toEqual([
+        '/settings/account',
+        '/settings/preferences',
+        '/settings/resources',
+        '/ask',
+        '/',
+        '/todos',
+        '/music',
+        '/podcasts',
+        '/?kind=image',
+      ])
+    } finally {
+      window.matchMedia = wide
+    }
+  })
 })
