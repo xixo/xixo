@@ -1,6 +1,6 @@
 import { Button, Loader, Popover } from '@mantine/core'
 import type { Account } from '@masks/client'
-import { IconPlus } from '@tabler/icons-react'
+import { IconMicrophone, IconPlus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSession } from '../hooks/useSession'
@@ -21,7 +21,7 @@ import { LinkApproval } from './LinkApproval'
 import { Lost } from './Lost'
 import { Mark } from './Mark'
 import { AlbumPage, Music } from './Music'
-import { PlayerBar, PlayerProvider } from './Player'
+import { Art, PlayerBar, PlayerProvider, usePlayer } from './Player'
 import { PodcastPage, Podcasts } from './Podcasts'
 import { Resources } from './Resources'
 import { SayProvider } from './Say'
@@ -218,16 +218,46 @@ function Shell({
           </Fallen>
         </main>
 
-        <div className="dock">
-          <PlayerBar />
-          <header className="bar">
-            <Front account={account} who={who} />
-            <Hunt />
-            <AddKey />
-          </header>
-        </div>
+        <Dock account={account} who={who} />
       </div>
     </FrontDoorProvider>
+  )
+}
+
+export function Dock({ account, who }: { account: Account; who: string }) {
+  const { pathname } = useLocation()
+  const { track, playing, failure } = usePlayer()
+  const [openedOn, setOpenedOn] = useState<string | null>(null)
+  const section = track?.episode ? '/podcasts' : '/music'
+  const inside = pathname === section || pathname.startsWith(`${section}/`)
+  const opened = openedOn === pathname
+
+  return (
+    <div className="dock">
+      {(inside || opened || failure) && <PlayerBar />}
+      <header className="bar">
+        <Front account={account} who={who} />
+        <Hunt />
+        {track && !inside && (
+          <button
+            type="button"
+            className="bar-key bar-playing"
+            data-paused={!playing}
+            aria-label={`${playing ? 'Playing' : 'Paused'}: ${track.title}`}
+            title={track.title}
+            aria-expanded={opened}
+            onClick={() => setOpenedOn(opened ? null : pathname)}
+          >
+            <Art
+              url={track.art}
+              size={32}
+              blank={track.episode ? IconMicrophone : undefined}
+            />
+          </button>
+        )}
+        <AddKey />
+      </header>
+    </div>
   )
 }
 

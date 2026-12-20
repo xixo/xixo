@@ -82,4 +82,36 @@ describe('Add', () => {
     )
     expect(await screen.findByText('Tea is kept.')).toBeTruthy()
   })
+
+  test('a draft note is still there after looking at Keep a link', async () => {
+    const { asked } = await adding({
+      AddNote: () => ({
+        addNote: { feed: { id: '5', key: 'tea', title: 'Tea' } },
+      }),
+    })
+    const press = (name: string) =>
+      userEvent.click(screen.getByRole('button', { name }))
+
+    await press('Add a note')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Tea')
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Note' }),
+      'Buy green tea',
+    )
+    expect(screen.getByText('3 words')).toBeTruthy()
+    await press('Back')
+    await press('Keep a link')
+    expect(
+      (screen.getByRole('textbox', { name: 'Link' }) as HTMLInputElement).value,
+    ).toBe('')
+    await press('Back')
+    await press('Add a note')
+    await press('Keep')
+
+    await waitFor(() =>
+      expect(
+        asked.find((ask) => ask.name === 'AddNote')?.variables,
+      ).toMatchObject({ title: 'Tea', body: 'Buy green tea' }),
+    )
+  })
 })

@@ -472,6 +472,19 @@ pre,
   background: var(--fill);
 }
 
+.bar-playing .art {
+  border-radius: 8px;
+  transition: opacity var(--quick);
+}
+
+.bar-playing[data-paused="true"] .art {
+  opacity: 0.5;
+}
+
+.bar-playing[aria-expanded="true"] {
+  background: var(--fill);
+}
+
 .bar-key[data-on="true"] {
   background: var(--text);
   color: var(--base);
@@ -5380,6 +5393,38 @@ a.entry:hover + .entry::before {
 .add-write {
   display: grid;
   gap: var(--s3);
+}
+.add-note {
+  display: grid;
+  gap: var(--s2);
+  padding: 0 var(--s3) var(--s2);
+}
+.add-title,
+.add-body {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.add-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.add-body {
+  resize: none;
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+.add-title::placeholder,
+.add-body::placeholder {
+  color: var(--muted);
+}
+.add-count {
+  color: var(--muted);
+  font-size: var(--t-small);
 }
 .filter-head h2 {
   flex: 1;

@@ -1,9 +1,10 @@
 import type { Account } from '@masks/client'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { AddProvider } from '../../app/javascript/components/Add'
+import { Dock } from '../../app/javascript/components/App'
 import { Front, shortCount } from '../../app/javascript/components/Front'
 import { FrontDoorProvider } from '../../app/javascript/components/FrontDoor'
 import { Hunt } from '../../app/javascript/components/Hunt'
@@ -195,6 +196,54 @@ describe('the player', () => {
         .getByRole('button', { name: 'Next song' })
         .hasAttribute('disabled'),
     ).toBe(true)
+  })
+
+  test('outside Music, the player is a button on the bar that opens it', async () => {
+    const { client } = fakeClient({
+      Album: () => ({ album: { ...album, tracks: songs } }),
+      FrontCounts: () => ({
+        podcasts: [],
+        todoLists: [],
+        albums: [{ key: 'kob' }],
+        sliceCounts: { kind: [] },
+      }),
+    })
+
+    show(
+      <PlayerProvider>
+        <UploadsProvider>
+          <AddProvider>
+            <FrontDoorProvider>
+              <Link to="/todos">Leave</Link>
+              <Routes>
+                <Route path="/music/:key" element={<AlbumPage />} />
+                <Route path="*" element={null} />
+              </Routes>
+              <Dock account={{ subject: '1' } as Account} who="Ana" />
+            </FrontDoorProvider>
+          </AddProvider>
+        </UploadsProvider>
+      </PlayerProvider>,
+      client,
+      '/music/kob',
+    )
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Freddie Freeloader/ }),
+    )
+    expect(screen.getByLabelText('Music player')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Playing:/ })).toBeNull()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Leave' }))
+    expect(screen.queryByLabelText('Music player')).toBeNull()
+
+    const key = screen.getByRole('button', {
+      name: 'Playing: Freddie Freeloader',
+    })
+    await userEvent.click(key)
+    expect(screen.getByLabelText('Music player')).toBeTruthy()
+    await userEvent.click(key)
+    expect(screen.queryByLabelText('Music player')).toBeNull()
   })
 
   test('says so when the browser cannot play a file, and closes cleanly', async () => {

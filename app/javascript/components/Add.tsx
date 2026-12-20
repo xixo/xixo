@@ -1,4 +1,4 @@
-import { Alert, Button, Textarea, TextInput } from '@mantine/core'
+import { Alert, Button, TextInput } from '@mantine/core'
 import {
   IconArrowLeft,
   IconChevronRight,
@@ -39,14 +39,23 @@ export type Outcome =
   | { ok: true; added: Added }
   | { ok: false; refused: string }
 
+interface Note {
+  title: string
+  body: string
+}
+
+const EMPTY: Note = { title: '', body: '' }
+
 type Step = 'pick' | 'note' | 'link'
 
 interface Adding {
   opened: boolean
   step: Step
   setStep: (step: Step) => void
-  text: string
-  setText: (text: string) => void
+  note: Note
+  setNote: (note: Note) => void
+  link: string
+  setLink: (link: string) => void
   added: Added[]
   addedAt: number | null
   busy: boolean
@@ -80,16 +89,17 @@ export function AddProvider({ children }: { children: ReactNode }) {
   const uploads = useUploads()
 
   const [opened, setOpened] = useState(false)
-  const [text, setText] = useState('')
+  const [note, setNote] = useState(EMPTY)
+  const [link, setLink] = useState('')
   const [step, setStep] = useState<Step>('pick')
   const [added, setAdded] = useState<Added[]>([])
   const [addedAt, setAddedAt] = useState<number | null>(null)
 
-  const note = useMutation(AddNoteDocument)
+  const noted = useMutation(AddNoteDocument)
   const snapshot = useMutation(SnapshotUrlDocument)
   const fetched = useMutation(FetchUrlDocument)
 
-  const busy = note.loading || snapshot.loading || fetched.loading
+  const busy = noted.loading || snapshot.loading || fetched.loading
 
   const remember = useCallback((entry: Added) => {
     setAdded((held) => [entry, ...held].slice(0, 6))
@@ -159,7 +169,7 @@ export function AddProvider({ children }: { children: ReactNode }) {
       if (!written.trim())
         return { ok: false, refused: 'A note needs something in it.' }
 
-      const { data: answered, error } = await note.attempt({
+      const { data: answered, error } = await noted.attempt({
         title: given.trim() || null,
         body: written,
       })
@@ -182,12 +192,15 @@ export function AddProvider({ children }: { children: ReactNode }) {
 
       return { ok: true, added: entry }
     },
-    [note, remember],
+    [noted, remember],
   )
 
   const open = useCallback((seed?: string) => {
-    if (seed !== undefined) setText(seed)
-    setStep(seed === undefined ? 'pick' : asUrl(seed) ? 'link' : 'note')
+    const address = seed !== undefined && asUrl(seed) !== null
+
+    if (address) setLink(seed)
+    else if (seed !== undefined) setNote({ title: '', body: seed })
+    setStep(seed === undefined ? 'pick' : address ? 'link' : 'note')
     setOpened(true)
   }, [])
 
@@ -225,8 +238,10 @@ export function AddProvider({ children }: { children: ReactNode }) {
       opened,
       step,
       setStep,
-      text,
-      setText,
+      note,
+      setNote,
+      link,
+      setLink,
       added,
       addedAt,
       busy,
@@ -235,27 +250,40 @@ export function AddProvider({ children }: { children: ReactNode }) {
       keepUrl,
       keepNote,
     }),
-    [opened, step, text, added, addedAt, busy, open, keepUrl, keepNote],
+    [opened, step, note, link, added, addedAt, busy, open, keepUrl, keepNote],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
 
-const HINTS = {
-  note: 'Its first line names it.',
-  link: 'xixo keeps the page as it looks now, or the file at that address.',
-}
-
 export function AddPanel() {
-  const { step, setStep, text, setText, close, busy, keepUrl, keepNote } =
-    useAdd()
+  const {
+    step,
+    setStep,
+    note,
+    setNote,
+    link,
+    setLink,
+    close,
+    busy,
+    keepUrl,
+    keepNote,
+  } = useAdd()
   const { add } = useUploads()
   const say = useSay()
   const navigate = useNavigate()
   const photos = useRef<HTMLInputElement>(null)
   const loose = useRef<HTMLInputElement>(null)
   const folder = useRef<HTMLInputElement>(null)
+  const body = useRef<HTMLTextAreaElement>(null)
   const [refused, setRefused] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (step !== 'pick')
+      document
+        .querySelector<HTMLElement>('.add-write [data-autofocus]')
+        ?.focus()
+  }, [step])
 
   const chosen = (event: ChangeEvent<HTMLInputElement>) => {
     if (event.currentTarget.files?.length) {
@@ -267,45 +295,33 @@ export function AddPanel() {
 
   const write = (next: 'note' | 'link') => {
     setRefused(null)
-    if (next === 'link' && !asUrl(text)) setText('')
     setStep(next)
   }
 
   const keep = async () => {
     setRefused(null)
 
-    const found = asUrl(text)
+    const found = asUrl(link)
     const outcome =
       step === 'link'
-        ? await keepUrl(text, found ? intentFor(found) : 'snapshot')
-        : await keepNote('', text)
+        ? await keepUrl(link, found ? intentFor(found) : 'snapshot')
+        : await keepNote(note.title, note.body)
 
     if (!outcome.ok) {
       setRefused(outcome.refused)
       return
     }
 
-    setText('')
+    if (step === 'link') setLink('')
+    else setNote(EMPTY)
     close()
     say({ text: `${outcome.added.label} is ${outcome.added.detail}.` })
   }
 
   if (step !== 'pick') {
     const title = step === 'note' ? 'Add a note' : 'Keep a link'
-    const field = {
-      autoFocus: true,
-      'aria-label': step === 'note' ? 'Note' : 'Link',
-      'data-autofocus': true,
-      value: text,
-      disabled: busy,
-      placeholder: step === 'note' ? 'Write a note' : 'https://',
-      onChange: (
-        event: ChangeEvent<HTMLInputElement> | ChangeEvent<HTMLTextAreaElement>,
-      ) => {
-        setText(event.currentTarget.value)
-        setRefused(null)
-      },
-    }
+    const written = step === 'note' ? note.body : link
+    const words = note.body.trim() ? note.body.trim().split(/\s+/).length : 0
 
     return (
       <form
@@ -313,7 +329,7 @@ export function AddPanel() {
         aria-label={title}
         onSubmit={(event) => {
           event.preventDefault()
-          if (text.trim() && !busy) keep()
+          if (written.trim() && !busy) keep()
         }}
       >
         <header className="filter-head">
@@ -326,29 +342,77 @@ export function AddPanel() {
             <IconArrowLeft size={20} />
           </button>
           <h2>{title}</h2>
+          {step === 'note' && words > 0 && (
+            <span className="add-count figure">
+              {words === 1 ? '1 word' : `${words.toLocaleString()} words`}
+            </span>
+          )}
           <Button
             type="submit"
             size="xs"
             color="brand"
             loading={busy}
-            disabled={!text.trim()}
+            disabled={!written.trim()}
           >
             Keep
           </Button>
         </header>
         {step === 'note' ? (
-          <Textarea
-            {...field}
-            rows={7}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey))
-                event.currentTarget.form?.requestSubmit()
-            }}
-          />
+          <div className="add-note">
+            <input
+              className="add-title"
+              aria-label="Title"
+              placeholder="Title"
+              value={note.title}
+              disabled={busy}
+              onChange={(event) =>
+                setNote({ ...note, title: event.currentTarget.value })
+              }
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing)
+                  return
+                event.preventDefault()
+                body.current?.focus()
+              }}
+            />
+            <textarea
+              ref={body}
+              className="add-body"
+              aria-label="Note"
+              placeholder="Write a note"
+              data-autofocus
+              rows={9}
+              value={note.body}
+              disabled={busy}
+              onChange={(event) => {
+                setNote({ ...note, body: event.currentTarget.value })
+                setRefused(null)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey))
+                  event.currentTarget.form?.requestSubmit()
+              }}
+            />
+          </div>
         ) : (
-          <TextInput {...field} inputMode="url" />
+          <>
+            <TextInput
+              data-autofocus
+              aria-label="Link"
+              placeholder="https://"
+              inputMode="url"
+              value={link}
+              disabled={busy}
+              onChange={(event) => {
+                setLink(event.currentTarget.value)
+                setRefused(null)
+              }}
+            />
+            <p className="inset-note">
+              xixo keeps the page as it looks now, or the file at that address.
+            </p>
+          </>
         )}
-        <p className="inset-note">{HINTS[step]}</p>
         {refused && <Alert color="red">{refused}</Alert>}
       </form>
     )
