@@ -212,7 +212,7 @@ class AnalyzeFeedJob < ApplicationJob
       spoken(said)
       drew(feed, Feed.where(id: answered.drew_on).where.not(id: feed.id))
       finish
-      concluded(feed, asking, said)
+      asking.conclude!(said)
     rescue Agent::Refused, Resource::Unusable => e
       analysis.finished!(error: e.message)
     ensure
@@ -221,14 +221,6 @@ class AnalyzeFeedJob < ApplicationJob
       Current.analysis = nil
       Current.confined_to = nil
       Current.kept_for = nil
-    end
-
-    def concluded(feed, asking, said)
-      asking.title!(said)
-      Analyzer::Conversation.new(feed, analysis: analysis).roll_up!
-      analysis.refiled!
-    rescue Resource::Failed, Resource::Unusable, SearchIndex::Failed => e
-      analysis.log_skip("conclude", e.message)
     end
 
     def looked_up(feed, asking)

@@ -52,6 +52,7 @@ class Usage
 
     def asked
       Analysis.where(cause: "ask", created_at: since..)
+              .where("analyses.steps -> 'answer' -> 'result' ->> 'reason' IS DISTINCT FROM ?", AskSession::HOSTED)
     end
 
     def answered

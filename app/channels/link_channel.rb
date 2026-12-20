@@ -6,6 +6,7 @@ class LinkChannel < ApplicationCable::Channel
 
     @session = SecureRandom.uuid
     stream_for machine
+    stream_from AskChannel.asked(machine), coder: AskChannel::Sealed
   end
 
   def hello(data)
@@ -51,6 +52,15 @@ class LinkChannel < ApplicationCable::Channel
       exchange.refuse!("a chunk could not be kept") unless exchange.receive!(seq, bytes)
     rescue ArgumentError
       exchange&.refuse!("a chunk was not base64")
+    end
+  end
+
+  def asked(data)
+    return AskChannel.told(machine, data) unless data["event"] == "turn"
+
+    within do |linked|
+      kept = AskSession.told(linked, data)
+      AskChannel.kept(linked, data["id"], kept) if kept
     end
   end
 

@@ -54,6 +54,8 @@ module Types
           description: "What was extracted from it — the attachments of a message, the files of an archive."
     field :asked, Boolean, null: false,
           description: "A question someone asked the catalog, answered by its analyses."
+    field :ask_session, Types::AskSessionType, grants: "xixo:resources:read",
+          description: "The session of Claude this note keeps, when you can continue it on a machine you linked."
     field :staged, Boolean, null: false,
           description: "Uploaded, and still waiting for the pass to decide where it is stored."
     field :timeout, Integer,
@@ -115,6 +117,12 @@ module Types
     def staged = object.staged?
 
     def asked = object.asked?
+
+    def ask_session
+      held = AskSession.of(object) if object.session
+
+      held if held&.machine&.asked_by?(context[:grant])
+    end
 
     def children
       object.children.readable_by(context[:grant]).for_rows.limit(CONNECTED)

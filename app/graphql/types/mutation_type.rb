@@ -4,6 +4,7 @@ module Types
   class MutationType < Types::BaseObject
     field :add_note, mutation: Mutations::AddNote, grants: "xixo:catalog:write"
     field :ask_catalog, mutation: Mutations::AskCatalog, grants: "xixo:catalog:write"
+    field :open_ask, mutation: Mutations::OpenAsk, grants: "xixo:resources:command"
     field :snapshot_url, mutation: Mutations::SnapshotUrl, grants: "xixo:catalog:write"
     field :fetch_url, mutation: Mutations::FetchUrl, grants: "xixo:catalog:write"
 

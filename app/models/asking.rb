@@ -33,6 +33,14 @@ class Asking
     @analysis&.question.presence || feed.key || feed.title
   end
 
+  def conclude!(said)
+    title!(said)
+    Analyzer::Conversation.new(feed, analysis: @analysis).roll_up!
+    @analysis.refiled!
+  rescue Resource::Failed, Resource::Unusable, SearchIndex::Failed => e
+    @analysis.log_skip("conclude", e.message)
+  end
+
   def title!(answer)
     return if feed.title.present? || answer.blank?
 

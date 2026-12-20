@@ -472,7 +472,8 @@ CREATE TABLE public.feeds (
     passages_digest character varying,
     readers character varying[],
     view jsonb,
-    space_id bigint
+    space_id bigint,
+    session character varying
 );
 
 ALTER TABLE ONLY public.feeds FORCE ROW LEVEL SECURITY;
@@ -2396,6 +2397,13 @@ CREATE INDEX index_feeds_on_tenant_id_and_parent_id ON public.feeds USING btree 
 
 
 --
+-- Name: index_feeds_on_tenant_id_and_session; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_feeds_on_tenant_id_and_session ON public.feeds USING btree (tenant_id, session) WHERE (session IS NOT NULL);
+
+
+--
 -- Name: index_feeds_on_tenant_id_and_space_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3974,6 +3982,7 @@ ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261220190000'),
 ('20261220180000'),
 ('20261219231000'),
 ('20261219230000'),

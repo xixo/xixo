@@ -338,6 +338,12 @@ module Types
       raise GraphQL::ExecutionError, e.message
     end
 
+    field :ask_machines, [ Types::AskMachineType ], null: false, grants: "xixo:resources:read",
+          description: "The machines you linked that have Claude or ChatGPT installed, for asking with them from the " \
+                       "Ask page. Nobody else sees yours."
+
+    def ask_machines = Resource::Machine.asked_by(context[:grant])
+
     field :link_up, Types::LinkUpType, grants: "xixo:resources:read",
           description: "What the command that links up a machine needs. Empty for anyone but an administrator, " \
                        "who alone approves machines."

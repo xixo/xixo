@@ -37,6 +37,7 @@ class Resource
     include SharedFolders
     include Repositories
     include Pages
+    include Asks
 
     serves :transport
 

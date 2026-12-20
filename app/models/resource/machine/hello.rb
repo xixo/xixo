@@ -29,6 +29,7 @@ class Resource
           "lend" => said["lend"] == true,
           "internet" => (said["internet"] if [ true, false ].include?(said["internet"])),
           "git" => said["git"] == true,
+          "asks" => asks(said["asks"]),
           "starts" => said["starts"] == true,
           "protocol" => counted(said["protocol"]),
           "release" => digest(said["release"]),
@@ -36,6 +37,13 @@ class Resource
           "update_result" => result(said["update_result"]),
           "releases" => releases(said["releases"])
         }
+      end
+
+      def asks(value)
+        return nil unless value.is_a?(Hash)
+
+        { "on" => value["on"] == true, "found" => listed(value["found"]) & Asks::PROGRAMS,
+          "dev" => listed(value["dev"]).select { |folder| folder.is_a?(String) && folder.match?(Asks::FOLDER) }.first(Asks::MOST_FOLDERS) }
       end
 
       def counted(value)
