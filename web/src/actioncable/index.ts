@@ -29,6 +29,7 @@ export function actionCableExchange(
   const { channel = 'GraphqlChannel', url, onConnection } = options
   const cable = url ? createConsumer(url) : createConsumer()
   let open: boolean | null = null
+  let opened = 0
   const told = (now: boolean) => {
     if (now === open) return
 
@@ -40,8 +41,9 @@ export function actionCableExchange(
     forwardSubscription(request) {
       return {
         subscribe(sink) {
+          opened += 1
           const subscription = cable.subscriptions.create(
-            { channel },
+            { channel, subscription: String(opened) },
             {
               connected() {
                 told(true)
