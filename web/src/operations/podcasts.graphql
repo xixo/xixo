@@ -173,3 +173,18 @@ mutation ImportPodcasts($opml: String!) {
     count
   }
 }
+
+query TopPodcasts($country: String!, $category: ID) {
+  topPodcasts(country: $country, category: $category) {
+    title
+    author
+    address
+    artUrl
+    podcastId
+  }
+  podcastCategories {
+    id
+    name
+  }
+  podcastCountries
+}

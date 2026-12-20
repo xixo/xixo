@@ -32,6 +32,11 @@ public struct FoundPodcast: Decodable, Identifiable, Hashable, Sendable {
     }
 }
 
+public struct PodcastCategory: Decodable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let name: String
+}
+
 public struct Episode: Codable, Identifiable, Hashable, Sendable {
     public struct Audio: Codable, Hashable, Sendable {
         public let id: String
@@ -116,6 +121,30 @@ extension Operations {
 
     public static let foundPodcasts = Operation<TermVariables, FoundPodcastsResult>(name: "FoundPodcasts", document: """
     query FoundPodcasts($term: String!) { foundPodcasts(term: $term) { title author address artUrl podcastId } }
+    """)
+
+    public struct TopPodcastsVariables: Encodable, Sendable {
+        public var country: String
+        public var category: String?
+
+        public init(country: String, category: String?) {
+            self.country = country
+            self.category = category
+        }
+    }
+
+    public struct TopPodcastsResult: Decodable, Sendable {
+        public let topPodcasts: [FoundPodcast]
+        public let podcastCategories: [PodcastCategory]
+        public let podcastCountries: [String]
+    }
+
+    public static let topPodcasts = Operation<TopPodcastsVariables, TopPodcastsResult>(name: "TopPodcasts", document: """
+    query TopPodcasts($country: String!, $category: ID) {
+      topPodcasts(country: $country, category: $category) { title author address artUrl podcastId }
+      podcastCategories { id name }
+      podcastCountries
+    }
     """)
 
     public struct EpisodesVariables: Encodable, Sendable {

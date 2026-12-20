@@ -267,6 +267,35 @@ module Types
       raise GraphQL::ExecutionError, "Podcast search did not answer. Try again in a minute."
     end
 
+    field :top_podcasts, [ Types::FoundPodcastType ], null: false, grants: "xixo:catalog:write",
+          description: "The most popular shows in the Apple Podcasts directory in one country, " \
+                       "#{Podcast::Directory::MOST_TOP} at most. xixo sends Apple the country and the category, and " \
+                       "keeps each list for six hours." do
+      argument :country, String, required: true,
+               description: "Two letters for the country, one of podcastCountries. Any other value lists the United States."
+      argument :category, ID, required: false, description: "Only shows in this category, one of podcastCategories."
+    end
+
+    def top_podcasts(country:, category: nil)
+      Podcast::Directory.top(country, category: category)
+    rescue Podcast::Source::Unreadable, Download::Failed
+      raise GraphQL::ExecutionError, "The Apple Podcasts directory did not answer. Try again later."
+    end
+
+    field :podcast_categories, [ Types::PodcastCategoryType ], null: false, grants: "xixo:catalog:read",
+          description: "The categories topPodcasts can list, by name."
+
+    def podcast_categories
+      Podcast::Directory.categories
+    end
+
+    field :podcast_countries, [ String ], null: false, grants: "xixo:catalog:read",
+          description: "The countries topPodcasts can list, as two lowercase letters."
+
+    def podcast_countries
+      Podcast::Directory::COUNTRIES
+    end
+
     field :cast_links, [ Types::CastLinkType ], null: false, grants: "xixo:catalog:read",
           description: "Links a speaker or a TV can open without signing in. Each opens one song or one cover, and " \
                        "lasts six hours. xixo checks that the person who asked can still read the file every time " \

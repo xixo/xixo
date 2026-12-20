@@ -9,7 +9,11 @@ import {
   PlayerBar,
   PlayerProvider,
 } from '../../app/javascript/components/Player'
-import { PodcastPage, Podcasts } from '../../app/javascript/components/Podcasts'
+import {
+  homeCountry,
+  PodcastPage,
+  Podcasts,
+} from '../../app/javascript/components/Podcasts'
 import { UploadsProvider } from '../../app/javascript/components/Uploads'
 import {
   isLink,
@@ -138,6 +142,21 @@ describe('podcasts', () => {
           },
         ],
       }),
+      TopPodcasts: ({ category }) => ({
+        topPodcasts: [
+          {
+            title: category ? 'Byte Talk' : 'Top Tea',
+            author: 'Lu Park',
+            address: category
+              ? 'https://byte.example/feed'
+              : 'https://top.example/feed',
+            artUrl: null,
+            podcastId: null,
+          },
+        ],
+        podcastCategories: [{ id: '1318', name: 'Technology' }],
+        podcastCountries: ['de', 'us'],
+      }),
       Podcast: () => ({
         podcast: {
           ...card,
@@ -253,6 +272,36 @@ describe('podcasts', () => {
     expect(
       asked.find((ask) => ask.name === 'FollowPodcast')?.variables.address,
     ).toBe('https://talk.example/feed')
+  })
+
+  test('top shows are listed before anything is typed, by category and country', async () => {
+    localStorage.removeItem('xixo.podcast-country')
+    const { asked } = open('/podcasts')
+    expect(
+      await screen.findByRole('button', { name: 'Follow Top Tea' }),
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Technology' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Follow Byte Talk' }),
+    )
+    await screen.findByRole('heading', { name: 'Tea Time', level: 1 })
+
+    const tops = asked.filter((ask) => ask.name === 'TopPodcasts')
+    expect(tops.map(({ variables }) => variables.category ?? null)).toEqual([
+      null,
+      '1318',
+    ])
+    expect(tops[0].variables.country).toBe(homeCountry(navigator.languages))
+    expect(
+      asked.find((ask) => ask.name === 'FollowPodcast')?.variables.address,
+    ).toBe('https://byte.example/feed')
+  })
+
+  test('the home country comes from the first language, or its usual region', () => {
+    expect(homeCountry(['de-AT', 'fr-FR'])).toBe('at')
+    expect(homeCountry(['fr'])).toBe('fr')
+    expect(homeCountry([])).toBe('us')
   })
 
   test('a show that was stopped is followed again by its id', async () => {

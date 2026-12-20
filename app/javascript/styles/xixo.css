@@ -4021,6 +4021,24 @@ a.tag:hover {
   flex: 1;
 }
 
+.top-shows-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.top-shows-head .mantine-Select-root {
+  width: 12rem;
+}
+
+.top-categories {
+  flex-wrap: nowrap;
+  margin-bottom: var(--s3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
 .found-shows {
   display: grid;
   gap: var(--s4);

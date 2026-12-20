@@ -1,7 +1,7 @@
-import { Button, Loader, Stack, Text } from '@mantine/core'
+import { Button, Loader, Select, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconDownload, IconMicrophone, IconRefresh } from '@tabler/icons-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   type EpisodeFieldsFragment,
@@ -12,6 +12,7 @@ import {
   PodcastDocument,
   PodcastsDocument,
   SaveEpisodeDocument,
+  TopPodcastsDocument,
   UnfollowPodcastDocument,
 } from 'xixo'
 import { useQuery } from 'xixo/react'
@@ -129,49 +130,25 @@ export function Podcasts() {
                 : 'No show matches that.'}
             </Text>
           )}
-          <ul className="found-shows">
-            {results.map((show) => (
-              <li key={show.address}>
-                <button
-                  type="button"
-                  className="found-open"
-                  aria-label={`Open ${show.title}`}
-                  aria-busy={opening === show.address}
-                  disabled={open.loading}
-                  onClick={() =>
-                    show.podcastId
-                      ? navigate(`/podcasts/${show.podcastId}`)
-                      : look(show.address)
-                  }
-                >
-                  <Art
-                    url={show.artUrl ?? null}
-                    size={56}
-                    blank={IconMicrophone}
-                  />
-                  <span className="found-names">
-                    <span className="episode-title">{show.title}</span>
-                    <span className="song-by">{show.author}</span>
-                  </span>
-                  {opening === show.address && (
-                    <Loader size={16} color="var(--accent)" />
-                  )}
-                </button>
-                {!show.podcastId && (
-                  <Button
-                    variant="default"
-                    loading={asked === show.address}
-                    disabled={follow.loading}
-                    aria-label={`Follow ${show.title}`}
-                    onClick={() => start(show.address)}
-                  >
-                    Follow
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <FoundShows
+            shows={results}
+            asked={asked}
+            opening={opening}
+            busy={open.loading || follow.loading}
+            onOpen={look}
+            onFollow={start}
+          />
         </section>
+      )}
+
+      {data && !wanted && (
+        <TopShows
+          asked={asked}
+          opening={opening}
+          busy={open.loading || follow.loading}
+          onOpen={look}
+          onFollow={start}
+        />
       )}
 
       {data && all.length === 0 && !wanted && (
@@ -187,6 +164,167 @@ export function Podcasts() {
         </div>
       )}
     </Stack>
+  )
+}
+
+type Found = {
+  title: string
+  author?: string | null
+  address: string
+  artUrl?: string | null
+  podcastId?: string | null
+}
+
+function FoundShows({
+  shows,
+  asked,
+  opening,
+  busy,
+  onOpen,
+  onFollow,
+}: {
+  shows: Found[]
+  asked: string | null
+  opening: string | null
+  busy: boolean
+  onOpen: (address: string) => void
+  onFollow: (address: string) => void
+}) {
+  const navigate = useNavigate()
+
+  return (
+    <ul className="found-shows">
+      {shows.map((show) => (
+        <li key={show.address}>
+          <button
+            type="button"
+            className="found-open"
+            aria-label={`Open ${show.title}`}
+            aria-busy={opening === show.address}
+            disabled={busy}
+            onClick={() =>
+              show.podcastId
+                ? navigate(`/podcasts/${show.podcastId}`)
+                : onOpen(show.address)
+            }
+          >
+            <Art url={show.artUrl ?? null} size={56} blank={IconMicrophone} />
+            <span className="found-names">
+              <span className="episode-title">{show.title}</span>
+              <span className="song-by">{show.author}</span>
+            </span>
+            {opening === show.address && (
+              <Loader size={16} color="var(--accent)" />
+            )}
+          </button>
+          {!show.podcastId && (
+            <Button
+              variant="default"
+              loading={asked === show.address}
+              disabled={busy}
+              aria-label={`Follow ${show.title}`}
+              onClick={() => onFollow(show.address)}
+            >
+              Follow
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const COUNTRY_KEY = 'xixo.podcast-country'
+const REGIONS = new Intl.DisplayNames(['en'], { type: 'region' })
+
+export function homeCountry(languages: readonly string[]) {
+  const region = languages
+    .map((language) => new Intl.Locale(language).maximize().region)
+    .find(Boolean)
+  return region?.toLowerCase() ?? 'us'
+}
+
+function countryOptions(codes: readonly string[]) {
+  return codes
+    .map((code) => ({
+      value: code,
+      label: REGIONS.of(code.toUpperCase()) ?? code,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+function TopShows(props: {
+  asked: string | null
+  opening: string | null
+  busy: boolean
+  onOpen: (address: string) => void
+  onFollow: (address: string) => void
+}) {
+  const [country, setCountry] = useState(
+    () => localStorage.getItem(COUNTRY_KEY) ?? homeCountry(navigator.languages),
+  )
+  const [category, setCategory] = useState<string | null>(null)
+  const top = useQuery(TopPodcastsDocument, { country, category })
+  const categories = top.data?.podcastCategories ?? []
+  const shows = top.data?.topPodcasts ?? []
+  const codes = top.data?.podcastCountries
+  const countries = useMemo(() => countryOptions(codes ?? []), [codes])
+  const shown = codes && !codes.includes(country) ? 'us' : country
+
+  const choose = (code: string | null) => {
+    if (!code) return
+    localStorage.setItem(COUNTRY_KEY, code)
+    setCountry(code)
+  }
+
+  return (
+    <section className="top-shows">
+      <div className="top-shows-head">
+        <h2 className="music-heading">Top shows</h2>
+        <Select
+          aria-label="Country"
+          size="xs"
+          searchable
+          allowDeselect={false}
+          value={shown}
+          onChange={choose}
+          data={countries}
+        />
+      </div>
+      {categories.length > 0 && (
+        <div className="tokens top-categories">
+          <button
+            type="button"
+            className="chip"
+            data-on={category === null}
+            onClick={() => setCategory(null)}
+          >
+            All
+          </button>
+          {categories.map((kind) => (
+            <button
+              key={kind.id}
+              type="button"
+              className="chip"
+              data-on={category === kind.id}
+              onClick={() => setCategory(kind.id)}
+            >
+              {kind.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {top.loading && shows.length === 0 && (
+        <Loader size="sm" color="var(--accent)" />
+      )}
+      {top.error && !top.loading && (
+        <Failed error={top.error} retry={top.refetch} />
+      )}
+      {!top.loading && !top.error && shows.length === 0 && (
+        <Text c="dimmed">No shows are listed here.</Text>
+      )}
+      <FoundShows shows={shows} {...props} />
+    </section>
   )
 }
 

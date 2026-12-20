@@ -12,6 +12,7 @@ class PodcastsTest < ActionDispatch::IntegrationTest
   GQL
   FOLLOW = "mutation($address: String!) { followPodcast(input: { address: $address }) { podcast { id title following } } }".freeze
   FIND = "query($term: String!) { foundPodcasts(term: $term) { title author address artUrl podcastId } }".freeze
+  TOP = "query($country: String!, $category: ID) { topPodcasts(country: $country, category: $category) { title address podcastId } }".freeze
   OPEN = "mutation($address: String!) { openPodcast(input: { address: $address }) { podcast { id following } } }".freeze
   UNFOLLOW = "mutation($id: ID!) { unfollowPodcast(input: { id: $id }) { podcast { id following } } }".freeze
   NEXT = "mutation($id: ID!) { playNext(input: { id: $id }) { episode { id } } }".freeze
@@ -192,6 +193,70 @@ class PodcastsTest < ActionDispatch::IntegrationTest
     answering(->(url) { raise Download::Failed, "#{url} answered 403" if url.include?("apple.com") }) do
       said = execute(FIND, variables: { term: "quiet #{@tenant.subdomain}" })["errors"].sole["message"]
       assert_equal "Podcast search did not answer. Try again in a minute.", said
+    end
+  end
+
+  test "top shows come in Apple's order, mark the ones already here, and are asked for once" do
+    feed = publish(item("one"))
+    other = @web.url_for("/other.xml")
+    asked = []
+    looked_up = [ { collectionId: 7, collectionName: "Other", feedUrl: other },
+                  { collectionId: 5, collectionName: "Tea Time", artistName: "Ana Leaf", feedUrl: feed } ]
+    country = "de"
+    %w[de/ de/1318 us/].each { |key| Rails.cache.delete("podcast_directory/top/#{key}") }
+
+    answering(lambda do |url|
+      next unless url.include?("apple.com")
+
+      asked.push(url)
+      if url.include?("/lookup?") then { results: looked_up }.to_json
+      elsif url.include?("genre=1318") then { feed: { entry: [ { id: { attributes: { "im:id": "7" } } } ] } }.to_json
+      else { feed: { results: [ { id: "5" }, { id: "9" }, { id: "7" }, { id: "x" } ] } }.to_json
+      end
+    end) do
+      id = follow!(feed)
+      top = execute(TOP, variables: { country: country.upcase }).dig("data", "topPodcasts")
+      assert_equal [ [ "Tea Time", feed, id ], [ "Other", other, nil ] ], top.map { |show| show.values_at("title", "address", "podcastId") }
+      assert_includes asked.first, "/#{country}/podcasts/top/50/podcasts.json"
+      assert_includes asked.second, "id=5%2C9%2C7"
+
+      execute(TOP, variables: { country: country })
+      assert_equal 2, asked.size
+
+      inside = execute(TOP, variables: { country: country, category: "1318" }).dig("data", "topPodcasts")
+      assert_equal [ "Other" ], inside.pluck("title")
+      assert_includes asked.third, "/#{country}/rss/toppodcasts/limit=50/genre=1318/json"
+
+      assert_empty execute(TOP, variables: { country: country, category: "99" }).dig("data", "topPodcasts")
+      execute(TOP, variables: { country: "zz" })
+      assert_includes asked[-2], "/us/podcasts/top/"
+    end
+
+    listed = execute("{ podcastCountries }").dig("data", "podcastCountries")
+    assert_includes listed, "de"
+    names = execute("{ podcastCategories { id name } }").dig("data", "podcastCategories")
+    assert_includes names, { "id" => "1318", "name" => "Technology" }
+    assert_equal names.pluck("name").sort, names.pluck("name")
+  end
+
+  test "a top list that comes back empty is not kept" do
+    Rails.cache.delete("podcast_directory/top/fr/")
+    answers = [ { feed: {} }.to_json, { feed: { results: [ { id: "5" } ] } }.to_json,
+                { results: [ { collectionId: 5, collectionName: "Tea Time", feedUrl: @web.url_for("/feed.xml") } ] }.to_json ]
+
+    answering(->(url) { answers.shift if url.include?("apple.com") }) do
+      assert execute(TOP, variables: { country: "fr" })["errors"]
+      assert_equal [ "Tea Time" ], execute(TOP, variables: { country: "fr" }).dig("data", "topPodcasts").pluck("title")
+    end
+  end
+
+  test "top shows that get no answer say so, and the shows you follow still load" do
+    follow!(publish(item("one")))
+
+    answering(->(url) { raise Download::Failed, "#{url} answered 503" if url.include?("apple.com") }) do
+      said = execute(TOP, variables: { country: "zz" })["errors"].sole["message"]
+      assert_equal "The Apple Podcasts directory did not answer. Try again later.", said
+      assert_equal 1, execute(SHOWS).dig("data", "podcasts").size
     end
   end
 

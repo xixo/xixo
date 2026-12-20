@@ -36,6 +36,8 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `linkUpdates` | [`LinkUpdates`](#linkupdates) | `xixo:settings:read` | How xixo link on each machine is kept on the release this xixo ships. Empty for anyone but an administrator. |
 | `organizers` | [`[Organizer!]!`](#organizer) | `xixo:resources:read` | Every folder xixo organizes, with its prompt, its schedule, and how many proposals wait. |
 | `podcast`<br />`id: ID!` | [`Podcast`](#podcast) | `xixo:catalog:read` |  |
+| `podcastCategories` | [`[PodcastCategory!]!`](#podcastcategory) | `xixo:catalog:read` | The categories topPodcasts can list, by name. |
+| `podcastCountries` | `[String!]!` | `xixo:catalog:read` | The countries topPodcasts can list, as two lowercase letters. |
 | `podcasts` | [`[Podcast!]!`](#podcast) | `xixo:catalog:read` | The shows this xixo follows, and the ones with saved episodes, by title. |
 | `problems`<br />`closed: Boolean` | [`[Problem!]`](#problem) | `xixo:settings:read` | What went wrong inside xixo, latest first. Empty for anyone but an administrator. |
 | `proposals`<br />`spaceId: ID!`<br />`status: String` | [`[Proposal!]!`](#proposal) | `xixo:resources:read` | The moves an organizer proposed, newest first, open ones and the last decided ones. |
@@ -51,6 +53,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `sliceCounts`<br />`query: String`<br />`types: [String!]`<br />`connectedTo: ID`<br />`topLevel: Boolean`<br />`slice: SliceInput` | [`SliceCounts!`](#slicecounts) | `xixo:catalog:read` | How many feeds each choice of a slice would list, for the same listing or search the slice narrows. A search counts among its best 200 matches. |
 | `tenant` | [`Tenant`](#tenant) | `xixo:catalog:read` |  |
 | `todoLists` | [`[TodoList!]!`](#todolist) | `xixo:catalog:read` | The todo lists of the person signed in, "To do" first, then by title. |
+| `topPodcasts`<br />`country: String!`<br />`category: ID` | [`[FoundPodcast!]!`](#foundpodcast) | `xixo:catalog:write` | The most popular shows in the Apple Podcasts directory in one country, 50 at most. xixo sends Apple the country and the category, and keeps each list for six hours. |
 | `tracks`<br />`query: String!`<br />`limit: Int` | [`[Track!]!`](#track) | `xixo:catalog:read` | The tracks whose title, artist, or album holds every word of the query, by artist, then by album. |
 | `types` | [`[TypeCount!]!`](#typecount) | `xixo:catalog:read` |  |
 | `upNext` | [`[Episode!]!`](#episode) | `xixo:catalog:read` | What the person signed in can play next: what they put there, what they started, then new episodes of every show this xixo follows, newest first. 50 at most. |
@@ -1056,6 +1059,15 @@ A podcast. xixo checks each show it follows every hour, and saves the audio of n
 | `latestAt` | `ISO8601DateTime` | When its newest episode came out. |
 | `title` | `String!` |  |
 | `website` | `String` |  |
+
+### PodcastCategory
+
+A category of shows in the Apple Podcasts directory. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type |
+| --- | --- |
+| `id` | `ID!` |
+| `name` | `String!` |
 
 ### Problem
 

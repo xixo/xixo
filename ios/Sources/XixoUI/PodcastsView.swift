@@ -20,6 +20,12 @@ struct PodcastsView: View {
     @State private var coming: [Episode] = []
     @State private var said: [Moment] = []
     @State private var importing = false
+    @State private var top: [FoundPodcast] = []
+    @State private var categories: [PodcastCategory] = []
+    @State private var category: String?
+    @State private var countries: [(code: String, name: String)] = []
+    @State private var topFailure: String?
+    @AppStorage("podcastCountry") private var country = Locale.current.region?.identifier.lowercased() ?? "us"
 
     private static let shortList = 4
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)]
@@ -62,6 +68,7 @@ struct PodcastsView: View {
                                 .buttonStyle(.plain)
                         }
                     }
+                    if typed.isEmpty { topShows }
                 }
                 if loaded, typed.isEmpty { start }
             }
@@ -83,6 +90,7 @@ struct PodcastsView: View {
         .onChange(of: Music.shared.kept) { Task { await loadComing() } }
         .refreshable { await load() }
         .task(id: searching ? typed : "") { await search() }
+        .task(id: "\(country)|\(category ?? "")") { await loadTop() }
     }
 
     @ViewBuilder
@@ -123,6 +131,72 @@ struct PodcastsView: View {
             }
         }
         .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private var topShows: some View {
+        HStack {
+            heading("Top shows")
+            Spacer()
+            Menu {
+                Picker("Country", selection: $country) {
+                    ForEach(countries, id: \.code) { held in
+                        Text(held.name).tag(held.code)
+                    }
+                }
+            } label: {
+                label(countryName(country), symbol: "globe")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Country, \(countryName(country))")
+        }
+        .padding(.top, 8)
+        if !categories.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Choice(name: "All", on: category == nil) { category = nil }
+                    ForEach(categories) { kind in
+                        Choice(name: kind.name, on: category == kind.id) { category = kind.id }
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+        if let topFailure {
+            note(topFailure)
+        } else if top.isEmpty, categories.isEmpty {
+            ProgressView().frame(maxWidth: .infinity)
+        }
+        ForEach(top) { show in foundLine(show) }
+    }
+
+    private func foundLine(_ show: FoundPodcast) -> some View {
+        line(show.title, by: show.author, art: show.artUrl, busy: opening == show.address) {
+            if let held = shows.first(where: { $0.id == show.podcastId }) { opened = held } else { Task { await open(show.address) } }
+        } action: {
+            if !shows.contains(where: { $0.id == show.podcastId }) { follow(show.address, name: show.title) }
+        }
+    }
+
+    private func countryName(_ code: String) -> String {
+        Locale.current.localizedString(forRegionCode: code.uppercased()) ?? code.uppercased()
+    }
+
+    private func loadTop() async {
+        do {
+            let answer = try await connection.run(Operations.topPodcasts, .init(country: country, category: category))
+            top = answer.topPodcasts
+            categories = answer.podcastCategories
+            if countries.isEmpty {
+                countries = answer.podcastCountries.map { ($0, countryName($0)) }.sorted { $0.name < $1.name }
+            }
+            if !answer.podcastCountries.contains(country) { country = "us" }
+            topFailure = nil
+        } catch is CancellationError {
+        } catch {
+            top = []
+            topFailure = error.localizedDescription
+        }
     }
 
     @ViewBuilder
@@ -171,14 +245,7 @@ struct PodcastsView: View {
         } else if elsewhere.isEmpty {
             note(found.isEmpty ? "No show matches that." : "No other show matches that.")
         } else {
-            ForEach(elsewhere) { show in
-                let held = shows.first { $0.id == show.podcastId }
-                line(show.title, by: show.author, art: show.artUrl, busy: opening == show.address) {
-                    if let held { opened = held } else { Task { await open(show.address) } }
-                } action: {
-                    if held == nil { follow(show.address, name: show.title) }
-                }
-            }
+            ForEach(elsewhere) { show in foundLine(show) }
         }
     }
 
