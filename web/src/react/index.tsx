@@ -66,7 +66,6 @@ export function useQuery<TData, TVariables extends Record<string, unknown>>(
       setLoading(true)
       client
         .query(query, variablesRef.current ?? ({} as TVariables), {
-          preferGetMethod: false,
           requestPolicy: 'network-only',
         })
         .toPromise()

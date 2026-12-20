@@ -68,6 +68,7 @@ export function createXixo(options: XixoOptions): XixoClient {
       ...(subscriptions ? [subscriptions] : []),
     ],
     fetchOptions: sent,
+    preferGetMethod: false,
   })
 }
 
