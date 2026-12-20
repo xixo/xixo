@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.39.0](https://github.com/xixo/xixo/compare/server-v0.38.0...server-v0.39.0) (2026-12-20)
+
+
+### Features
+
+* **ios:** a resource can be removed, and a second git repository added ([d25ea70](https://github.com/xixo/xixo/commit/d25ea70bee7ccb3aa29c1729cc6b1a8147ec7f9a))
+* **ios:** linking a Mac offers to keep its Voice Memos ([f197da6](https://github.com/xixo/xixo/commit/f197da648399709d558cc116ab0621523492014c)), refs [#113](https://github.com/xixo/xixo/issues/113)
+* **server:** a machine can open web pages, with a switch for each machine ([b19fa96](https://github.com/xixo/xixo/commit/b19fa96f9c968b3d7f7dc6b8e54054f39dab489b)), refs [#112](https://github.com/xixo/xixo/issues/112)
+* **server:** a resource is removed in one step ([c6019a0](https://github.com/xixo/xixo/commit/c6019a0e6e44ad50d7ec2ca881444d9518b52e07))
+* **web:** the web app looks and works like the phone app ([b8096b5](https://github.com/xixo/xixo/commit/b8096b57363134d8491d0477bdffeaec22e862f4))
+
+
+### Fixes
+
+* **server:** a prompt longer than the model's context fails at once and says what to change ([e9db24d](https://github.com/xixo/xixo/commit/e9db24d2c8746a99937838442c6353fea89627e4))
+* **server:** a question that needs a web search says so when none is attached ([af2cb23](https://github.com/xixo/xixo/commit/af2cb235ee0a783d0edee189aaf548e44e486f71))
+* **server:** of two resources with one key, the one that offers the command takes it ([33c1faf](https://github.com/xixo/xixo/commit/33c1fafbc08f5d8649fa8f666a549da94dc9e1ec))
+* **web:** an update reaches only the subscription it was sent to ([6b51b47](https://github.com/xixo/xixo/commit/6b51b477ee12ca549a56617ae36e21c2e966508c))
+
 ## [0.38.0](https://github.com/xixo/xixo/compare/server-v0.37.0...server-v0.38.0) (2026-12-20)
 
 
