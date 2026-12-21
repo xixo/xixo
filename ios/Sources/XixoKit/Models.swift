@@ -180,7 +180,6 @@ public struct Reference: Decodable, Identifiable, Hashable, Sendable {
     public let contentUrl: String
     public let thumbnailUrl: String?
     public let hiresUrl: String?
-    public let streamUrl: String?
     public let analyzedAt: Date?
     public let goneAt: Date?
     public let resource: Place
@@ -352,7 +351,16 @@ public struct Media: Identifiable, Hashable, Sendable {
     public let filename: String
     public let contentType: String
     public let gone: Bool
-    public var streamUrl: String? = nil
+
+    public static let cut: Set<String> = ["video/x-matroska", "video/x-msvideo", "video/avi", "video/x-ms-wmv", "video/x-flv"]
+
+    public var streamPath: String? {
+        let parts = contentUrl.split(separator: "/")
+        guard Media.cut.contains(contentType), parts.count == 3, parts[0] == "references", parts[2] == "content",
+              !parts[1].isEmpty, parts[1].allSatisfy(\.isNumber) else { return nil }
+
+        return "/references/\(parts[1])/stream"
+    }
 
     public var plays: Bool {
         contentType.hasPrefix("video/") || contentType.hasPrefix("audio/")
@@ -366,7 +374,7 @@ public struct Media: Identifiable, Hashable, Sendable {
 public extension Reference {
     var media: Media {
         Media(id: id, contentUrl: contentUrl, thumbnailUrl: thumbnailUrl, hiresUrl: hiresUrl,
-              filename: filename, contentType: contentType, gone: goneAt != nil, streamUrl: streamUrl)
+              filename: filename, contentType: contentType, gone: goneAt != nil)
     }
 }
 

@@ -22,6 +22,7 @@ const (
 
 	MostKeyframes = 50000
 	MostCut       = 60.0
+	MostTracks    = 64
 	KeyframesIn   = 80 * time.Second
 	CutIn         = 2 * time.Minute
 	cutReadPast   = 5.0
@@ -32,6 +33,7 @@ const (
 var (
 	ErrCutSpan  = fmt.Errorf("a cut names a start before its end, at most %v seconds apart", MostCut)
 	ErrCutAudio = errors.New("a cut copies its sound or converts it to aac")
+	ErrCutTrack = fmt.Errorf("a cut names one of a video's first %d sound tracks", MostTracks)
 	ErrNoCuts   = errors.New("xixo link needs ffmpeg and ffprobe on this machine to cut video")
 )
 
@@ -40,6 +42,7 @@ type Keyframes struct {
 	Duration  float64   `json:"duration"`
 	Video     string    `json:"video"`
 	Audio     string    `json:"audio"`
+	Track     int       `json:"track"`
 	Pixels    string    `json:"pixels"`
 	Keyframes []float64 `json:"keyframes"`
 }
@@ -50,6 +53,7 @@ type Cutting struct {
 	From   float64 `json:"from"`
 	To     float64 `json:"to"`
 	Audio  string  `json:"audio"`
+	Track  int     `json:"track"`
 }
 
 func Cuts(run extract.Runner) bool {
@@ -82,7 +86,7 @@ func (a *Link) keyframed(ctx context.Context, wanted Read) (Keyframes, error) {
 	defer done()
 
 	said, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error",
-		"-show_entries", "format=start_time,duration:stream=codec_type,codec_name,pix_fmt", "-of", "json", path)
+		"-show_entries", "format=start_time,duration:stream=codec_type,codec_name,pix_fmt:stream_disposition=default", "-of", "json", path)
 	if err != nil {
 		return Keyframes{}, fmt.Errorf("ffprobe could not read the video: %w", err)
 	}
@@ -162,6 +166,9 @@ func probedStreams(said []byte) (Keyframes, error) {
 			Type   string `json:"codec_type"`
 			Name   string `json:"codec_name"`
 			Pixels string `json:"pix_fmt"`
+			Marked struct {
+				Default int `json:"default"`
+			} `json:"disposition"`
 		} `json:"streams"`
 	}{}
 
@@ -177,13 +184,20 @@ func probedStreams(said []byte) (Keyframes, error) {
 		found.Start = 0
 	}
 
+	sounds, chosen := 0, false
+
 	for _, stream := range held.Streams {
 		switch {
 		case stream.Type == "video" && found.Video == "":
 			found.Video = stream.Name
 			found.Pixels = stream.Pixels
-		case stream.Type == "audio" && found.Audio == "":
-			found.Audio = stream.Name
+		case stream.Type == "audio":
+			if sounds < MostTracks && !chosen && (found.Audio == "" || stream.Marked.Default == 1) {
+				found.Audio, found.Track = stream.Name, sounds
+				chosen = stream.Marked.Default == 1
+			}
+
+			sounds++
 		}
 	}
 
@@ -270,6 +284,10 @@ func cutArgs(wanted Cutting) ([]string, error) {
 		return nil, ErrCutSpan
 	}
 
+	if wanted.Track < 0 || wanted.Track >= MostTracks {
+		return nil, ErrCutTrack
+	}
+
 	sound := []string{"-c:a", "copy"}
 
 	switch wanted.Audio {
@@ -285,7 +303,7 @@ func cutArgs(wanted Cutting) ([]string, error) {
 	pictures := fmt.Sprintf("noise=drop=st(0\\,if(key*gte(pts*tb\\,%s)\\,2\\,if(key*gte(pts*tb\\,%s)*eq(ld(0)\\,0)\\,1\\,ld(0))))*0+not(eq(ld(0)\\,1))", to, from)
 	args := []string{"-v", "error", "-nostdin", "-copyts",
 		"-ss", seconds(wanted.From), "-i", sourceMark, "-to", seconds(wanted.To + cutReadPast),
-		"-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy"}
+		"-map", "0:v:0", "-map", "0:a:" + strconv.Itoa(wanted.Track) + "?", "-c:v", "copy"}
 	args = append(args, sound...)
 
 	return append(args, "-bsf:v", pictures, "-bsf:a", sounds, "-sn", "-dn", "-f", "mpegts", "pipe:1"), nil

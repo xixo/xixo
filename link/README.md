@@ -394,10 +394,12 @@ send the file's bytes.
 
 - `keyframes` asks the file's index for one keyframe every two seconds or
   more. It reads the whole file only when the index leaves a gap longer than
-  60 seconds. Its answer also names the time the video starts at and the
-  picture's pixel format.
-- `cut` names `from` and `to` in seconds, at most 60 seconds apart, and
-  `audio`, `copy` or `aac`. It copies the picture as it is, and copies the
+  60 seconds. Its answer also names the time the video starts at, the
+  picture's pixel format, and the sound track marked as the default, or the
+  first one when none is marked.
+- `cut` names `from` and `to` in seconds, at most 60 seconds apart,
+  `audio`, `copy` or `aac`, and `track`, the number of the sound track
+  counted from zero. It copies the picture as it is, and copies the
   sound or converts it to stereo AAC. The picture runs from the first keyframe
   at or after `from` up to the first keyframe at or after `to`, with every
   frame that needs that first keyframe. The sound is what plays from `from` up

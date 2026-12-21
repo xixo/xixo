@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -209,6 +210,36 @@ func TestACutNamesAShortSpanAndHowToCarryTheSound(t *testing.T) {
 
 	if _, err := cutArgs(Cutting{From: 0, To: 6, Audio: "flac"}); !errors.Is(err, ErrCutAudio) {
 		t.Fatalf("a flac cut answered %v", err)
+	}
+
+	for _, track := range []int{-1, MostTracks} {
+		if _, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Track: track}); !errors.Is(err, ErrCutTrack) {
+			t.Fatalf("track %d answered %v", track, err)
+		}
+	}
+
+	args, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Track: 2})
+	if err != nil || !slices.Contains(args, "0:a:2?") {
+		t.Fatalf("track 2 is cut with %v, %v", args, err)
+	}
+}
+
+func TestTheSoundTrackMarkedDefaultIsChosenAndTheFirstOtherwise(t *testing.T) {
+	stream := func(kind, name string, marked int) string {
+		return fmt.Sprintf(`{"codec_type":%q,"codec_name":%q,"pix_fmt":"yuv420p","disposition":{"default":%d}}`, kind, name, marked)
+	}
+	said := func(streams ...string) []byte {
+		return []byte(`{"format":{"start_time":"0.5","duration":"20"},"streams":[` + strings.Join(streams, ",") + `]}`)
+	}
+
+	found, err := probedStreams(said(stream("video", "h264", 1), stream("audio", "dts", 0), stream("audio", "ac3", 1), stream("audio", "aac", 1)))
+	if err != nil || found.Audio != "ac3" || found.Track != 1 || found.Start != 0.5 || found.Pixels != "yuv420p" {
+		t.Fatalf("found %+v, %v", found, err)
+	}
+
+	found, err = probedStreams(said(stream("video", "h264", 1), stream("audio", "dts", 0), stream("audio", "ac3", 0)))
+	if err != nil || found.Audio != "dts" || found.Track != 0 {
+		t.Fatalf("found %+v, %v", found, err)
 	}
 }
 

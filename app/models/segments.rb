@@ -6,6 +6,7 @@ class Segments
   SOUNDS = %w[aac ac3 eac3 mp3].freeze
   PIXELS = %w[yuv420p yuvj420p].freeze
   TAIL = 1.0
+  MOST_TRACKS = 64
   SHORTEST = 6.0
   LONGEST = 60.0
   BEFORE = 0.0005
@@ -39,12 +40,18 @@ class Segments
   def segment(index)
     from, to = spans.fetch(index) { raise Unplayable, "This video has no part #{index}." }
 
-    cut = reference.resource.reading do
-      reference.resource.cut(reference.locator, from: from, to: to, audio: sound).to_a.join
-    end
-    raise Resource::Failed, "#{reference.resource.key}: xixo link sent nothing for part #{index}" if cut.empty?
+    held = Tempfile.new("xixo-part", binmode: true)
 
-    cut
+    reference.resource.reading do
+      reference.resource.cut(reference.locator, from: from, to: to, audio: sound, track: track).each { |bytes| held.write(bytes) }
+    end
+    raise Resource::Failed, "#{reference.resource.key}: xixo link sent nothing for part #{index}" if held.size.zero?
+
+    held.rewind
+    held
+  rescue StandardError
+    held&.close!
+    raise
   end
 
   def spans
@@ -82,8 +89,12 @@ class Segments
       @found ||= Rails.cache.fetch([ "segments", reference.id, reference.size, reference.changed_at&.to_i ], expires_in: KEPT) do
         held = reference.resource.reading { reference.resource.keyframes(reference.locator) }
 
-        held.slice("start", "duration", "video", "audio", "pixels", "keyframes")
+        held.slice("start", "duration", "video", "audio", "track", "pixels", "keyframes")
       end
+    end
+
+    def track
+      found["track"].to_i.clamp(0, MOST_TRACKS - 1)
     end
 
     def sound

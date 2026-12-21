@@ -75,9 +75,22 @@ struct Player: View {
         try? audio.setActive(true)
         #endif
 
+        var path = media.contentUrl
+
+        if let parts = media.streamPath {
+            do {
+                _ = try await connection.data(at: parts)
+                path = parts
+            } catch XixoError.unexpectedStatus(422, let said) {
+                failure = said
+                return
+            } catch {
+                guard !error.isCancellation else { return }
+            }
+        }
+
         do {
             while !Task.isCancelled {
-                let path = media.streamUrl ?? media.contentUrl
                 let opening = try await connection.opening(for: "GET", path)
                 let item = AVPlayerItem(asset: AVURLAsset(url: connection.url(at: path),
                                                           options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": opening.authorization]]))

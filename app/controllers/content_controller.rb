@@ -29,7 +29,7 @@ class ContentController < ApplicationController
     if params[:part].nil?
       render plain: held.playlist, content_type: Segments::TYPE
     elsif params[:part].to_s.match?(/\A\d{1,6}\z/)
-      send_data held.segment(params[:part].to_i), type: Segments::SEGMENT, disposition: "inline"
+      send_part held.segment(params[:part].to_i)
     else
       head :not_found
     end
@@ -85,6 +85,20 @@ class ContentController < ApplicationController
       response.headers["X-Content-Type-Options"] = "nosniff"
       response.headers["Content-Security-Policy"] = SANDBOX
       send_data body, type: type, disposition: "inline"
+    end
+
+    def send_part(part)
+      response.headers["Content-Type"] = Segments::SEGMENT
+      response.headers["Content-Length"] = part.size.to_s
+      response.headers["Content-Disposition"] = "inline"
+
+      self.response_body = Enumerator.new do |yielder|
+        while (bytes = part.read(CHUNK))
+          yielder << bytes
+        end
+      ensure
+        part.close!
+      end
     end
 
     def chunks(blob, span)

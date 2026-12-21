@@ -51,6 +51,16 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     assert_equal "cut movie.mkv 7.9995-15.9995 aac", response.body
   end
 
+  test "the sound track the video marks as its default is the one cut" do
+    FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("track" => 2)
+
+    get "/references/#{@movie.id}/stream?part=0", headers: reader
+
+    assert_response :success
+    assert_equal 2, FakeDisk.tracks.last
+    assert_equal response.body.bytesize.to_s, response.headers["Content-Length"]
+  end
+
   test "sound a phone can play is copied" do
     FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("audio" => "ac3")
 

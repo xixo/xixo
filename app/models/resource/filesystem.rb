@@ -206,9 +206,9 @@ class Resource
       machine.keyframes(folder, relative!(locator.to_h["path"]))
     end
 
-    def cut(locator, from:, to:, audio:)
+    def cut(locator, from:, to:, audio:, track: 0)
       shared!
-      machine.cut(folder, relative!(locator.to_h["path"]), from: from, to: to, audio: audio)
+      machine.cut(folder, relative!(locator.to_h["path"]), from: from, to: to, audio: audio, track: track)
     end
 
     def digest_of(locator)
