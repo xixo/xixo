@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.28.0](https://github.com/xixo/xixo/compare/client-v0.27.0...client-v0.28.0) (2026-12-21)
+
+
+### Features
+
+* Email is a page of its own, and a message opens in a reader that holds back remote images ([32af364](https://github.com/xixo/xixo/commit/32af364381eb58776d44514e3fa30ef692c916de)), refs [#119](https://github.com/xixo/xixo/issues/119)
+* xixo counts what each person plays, and Music shows them their plays beside what was added ([11833f2](https://github.com/xixo/xixo/commit/11833f218c9f2f1e6ab93efac9f37c4c54dc2447)), refs [#123](https://github.com/xixo/xixo/issues/123)
+
 ## [0.27.0](https://github.com/xixo/xixo/compare/client-v0.26.0...client-v0.27.0) (2026-12-20)
 
 

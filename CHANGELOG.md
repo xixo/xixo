@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.45.0](https://github.com/xixo/xixo/compare/server-v0.44.1...server-v0.45.0) (2026-12-21)
+
+
+### Features
+
+* Email is a page of its own, and a message opens in a reader that holds back remote images ([32af364](https://github.com/xixo/xixo/commit/32af364381eb58776d44514e3fa30ef692c916de)), refs [#119](https://github.com/xixo/xixo/issues/119)
+* xixo counts what each person plays, and Music shows them their plays beside what was added ([11833f2](https://github.com/xixo/xixo/commit/11833f218c9f2f1e6ab93efac9f37c4c54dc2447)), refs [#123](https://github.com/xixo/xixo/issues/123)
+
+
+### Fixes
+
+* an Ask that says to search the web goes to the web, and the web lookup crawls a named site ([4d0037f](https://github.com/xixo/xixo/commit/4d0037fe5322f3b80586585f1d4c5d9704e68736))
+* Follow keeps the list of shows open and changes to Following ([609fd5a](https://github.com/xixo/xixo/commit/609fd5a519380cb67012dc009281a1fe89dca86c))
+* **ios:** the email reader runs its web view on the main actor ([1dd0f6d](https://github.com/xixo/xixo/commit/1dd0f6d43cac3698dfda43e8733fbdd7753a3568))
+* **server:** the server starts without warning that the slice counts' when field hides a built-in method ([b7649d1](https://github.com/xixo/xixo/commit/b7649d15a814f140b78d8d82ad9ca345a0c99750))
+
 ## [0.44.1](https://github.com/xixo/xixo/compare/server-v0.44.0...server-v0.44.1) (2026-12-21)
 
 
