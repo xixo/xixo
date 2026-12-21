@@ -34,8 +34,8 @@ class Answering
     one month, work it out over those rows. %<compute>sWhen the parts bear on only part of the
     question, say what they do show and what they do not, and cite them. When nothing in them bears on
     it, say plainly that the catalog does not have it, and set "world" to true when the
-    question is about the world as it is now, such as the weather, a price, or the news, or asks for
-    a search of the web. When the parts
+    question is about the world as it is now, such as the weather, a price, or the news, asks for
+    a search of the web, or asks to read, open, or crawl a web site. When the parts
     do not answer it, set "wanted" to what would have: a file, a resource, or a way of looking it up.
     Set "todo" to true, and leave "answer" empty, when the question asks to see, add to, change, or
     check off what is on their todo lists, such as "add milk to my shopping list" or "what do I still
@@ -155,8 +155,9 @@ class Answering
 
     heard(replied["wanted"])
 
-    Answer.new(said: said, reason: replied["world"] == true ? :world : :answered, drew_on: drawn_on(said),
-               unsupported: unsupported)
+    return Answer.new(said: said, reason: :world, drew_on: [], unsupported: unsupported) if worldly?(replied, said)
+
+    Answer.new(said: said, reason: :answered, drew_on: drawn_on(said), unsupported: unsupported)
   end
 
   private
@@ -278,6 +279,10 @@ class Answering
     def normalized(number)
       held = number.delete(",").delete_prefix("-")
       held.include?(".") ? held.sub(/\.?0+\z/, "") : held
+    end
+
+    def worldly?(replied, said)
+      replied["world"] == true || (Reach.web_meant?(@question) && Citation.ids(said).empty?)
     end
 
     def drawn_on(said)

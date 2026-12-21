@@ -622,6 +622,46 @@ class AskingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a web search the catalog cannot answer goes to the web even when the model misses it" do
+    Tenant.switch(@tenant) do
+      Resource::Search.create!(key: "exa", details: { "provider" => "exa" }, credentials: { "api_key" => "k" })
+    end
+    @server.answer_json(answer: "The catalog does not contain anything about mr it.", world: false)
+    @server.answer("Mr IT is a computer repair shop.")
+
+    asked = ask("Search web fo mr it")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal "Mr IT is a computer repair shop.", Analysis.find(asked.dig("analysis", "id")).step_result("text")
+      assert_empty Feed.find(asked.dig("feed", "id")).connected
+    end
+  end
+
+  test "a request to crawl a site reads the site" do
+    Tenant.switch(@tenant) { Resource::Curl.create!(key: "curl", name: "Curl") }
+    stub_request(:get, "https://example.com/").to_return(status: 200, headers: { "Content-Type" => "text/html" },
+                                                          body: "<html><body>Tea from Kyoto</body></html>")
+    @server.answer_json(answer: "The catalog does not contain anything about example.com.", world: false)
+    @server.answer_tool_call("resource", do: "get", key: "curl", input: { url: "https://example.com/" })
+    @server.answer("example.com sells tea from Kyoto.")
+
+    asked = ask("crawl example.com")
+    perform_enqueued_jobs(only: AnalyzeFeedJob)
+
+    Tenant.switch(@tenant) do
+      assert_equal "example.com sells tea from Kyoto.", Analysis.find(asked.dig("analysis", "id")).step_result("text")
+    end
+    assert_requested :get, "https://example.com/"
+  end
+
+  test "only a question that names a site or asks for the web is taken as one for the web" do
+    [ "crawl obasan.ca", "Search web fo mr it", "read https://example.com/a", "go to www.example.org" ]
+      .each { |asked| assert Reach.web_meant?(asked), asked }
+    [ "read report.pdf", "what did I keep about obasan?", "open my invoice" ]
+      .each { |asked| assert_not Reach.web_meant?(asked), asked }
+  end
+
   test "only a question that asks for a web search is taken as one" do
     [ "Search the web for gifts", "can you please search the internet for gifts", "Search online for gifts",
       "look up gift ideas on the web" ].each { |asked| assert Reach.web_search_meant?(asked), asked }

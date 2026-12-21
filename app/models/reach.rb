@@ -8,10 +8,15 @@ class Reach
       | (?:search|look\s+up)\b.{1,200}\bon\s+the\s+(?:web|internet)\b
     )
   /imx
+  WEB_PAGE = %r{
+    \b(?:crawl|scrape|fetch|open|visit|read|snapshot|go\s+to|look\s+at)\b.{0,40}?
+    (?:https?://\S+|\bwww\.\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|ca|org|net|io|dev|co|app|ai|uk|de|fr|info|me|xyz|edu|gov)\b)
+  }imx
   NO_ENGINE = "No web search is attached, so xixo cannot search the web. Attach Web search under Resources, " \
               "with a key from Exa, Brave, or Tavily.".freeze
 
   def self.web_search_meant?(question) = WEB_SEARCH.match?(question.to_s)
+  def self.web_meant?(question) = web_search_meant?(question) || WEB_PAGE.match?(question.to_s)
 
   def initialize(grant)
     @grant = grant
