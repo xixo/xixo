@@ -146,19 +146,6 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     Rails.cache = kept
   end
 
-  test "the reference names its playlist only when the machine can cut it" do
-    post "/graphql", params: { query: "{ feed(id: #{@movie.feed_id}) { references { id streamUrl } } }" }.to_json,
-                     headers: reader.merge("Content-Type" => "application/json")
-
-    assert_response :success
-    assert_equal "/references/#{@movie.id}/stream", response.parsed_body.dig("data", "feed", "references", 0, "streamUrl")
-
-    post "/graphql", params: { query: "{ feed(id: #{@clip.feed_id}) { references { id streamUrl } } }" }.to_json,
-                     headers: reader.merge("Content-Type" => "application/json")
-
-    assert_nil response.parsed_body.dig("data", "feed", "references", 0, "streamUrl")
-  end
-
   test "a playlist needs a reader of the catalog" do
     get "/references/#{@movie.id}/stream", headers: host_for(@tenant)
 

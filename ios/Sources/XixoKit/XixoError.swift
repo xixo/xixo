@@ -8,6 +8,12 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
     case decoding(String)
     case noData
 
+    public static func words(_ body: String) -> String? {
+        let said = body.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return said.isEmpty || said.hasPrefix("<") ? nil : said
+    }
+
     public var errorDescription: String? {
         switch self {
         case .invalidAddress(let typed):
@@ -18,8 +24,7 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
             if status >= 500 {
                 return "xixo had a problem and could not answer (error \(status)). Try again in a moment."
             }
-            let said = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !said.isEmpty, !said.hasPrefix("<"), said.count <= 200 else {
+            guard let said = Self.words(body), said.count <= 200 else {
                 return "xixo could not answer (error \(status))."
             }
             return "xixo could not answer (error \(status)). \(said)"

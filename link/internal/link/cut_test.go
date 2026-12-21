@@ -203,22 +203,22 @@ func TestACutNamesAShortSpanAndHowToCarryTheSound(t *testing.T) {
 		{From: -1, To: 8, Audio: "copy"},
 		{From: 0, To: MostCut + 1, Audio: "copy"},
 	} {
-		if _, err := cutArgs(wanted); !errors.Is(err, ErrCutSpan) {
+		if _, err := cutArgs(wanted, "movie.mkv"); !errors.Is(err, ErrCutSpan) {
 			t.Fatalf("%v cut with %v", wanted, err)
 		}
 	}
 
-	if _, err := cutArgs(Cutting{From: 0, To: 6, Audio: "flac"}); !errors.Is(err, ErrCutAudio) {
+	if _, err := cutArgs(Cutting{From: 0, To: 6, Audio: "flac"}, "movie.mkv"); !errors.Is(err, ErrCutAudio) {
 		t.Fatalf("a flac cut answered %v", err)
 	}
 
 	for _, track := range []int{-1, MostTracks} {
-		if _, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Track: track}); !errors.Is(err, ErrCutTrack) {
+		if _, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Track: track}, "movie.mkv"); !errors.Is(err, ErrCutTrack) {
 			t.Fatalf("track %d answered %v", track, err)
 		}
 	}
 
-	args, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Track: 2})
+	args, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Track: 2}, "movie.mkv")
 	if err != nil || !slices.Contains(args, "0:a:2?") {
 		t.Fatalf("track 2 is cut with %v, %v", args, err)
 	}

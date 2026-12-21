@@ -21,20 +21,12 @@ module Types
     field :mime, String
     field :size, GraphQL::Types::BigInt
     field :content_url, String, null: false
-    field :stream_url, String,
-          description: "An HLS playlist for a video file that phones and browsers cannot open as it is, such as a " \
-                       "Matroska file. The machine that holds the file cuts each part of it as it plays, so any point " \
-                       "can be reached. Null when the file needs no playlist or its machine cannot cut it."
     field :thumbnail_url, String
     field :hires_url, String,
           description: "The large image rendered from it, no longer on its longest edge than the hi-res size setting."
 
     def content_url
       "/references/#{object.id}/content"
-    end
-
-    def stream_url
-      "/references/#{object.id}/stream" if Segments.cuts?(object)
     end
 
     def thumbnail_url

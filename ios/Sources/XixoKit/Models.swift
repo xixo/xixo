@@ -363,9 +363,7 @@ public struct Media: Identifiable, Hashable, Sendable {
     }
 
     public static func refused(_ status: Int, _ said: String) -> Bool {
-        let words = said.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        return (status == 422 || status == 502) && !words.isEmpty && !words.hasPrefix("<")
+        (status == 422 || status == 502) && XixoError.words(said) != nil
     }
 
     public var plays: Bool {

@@ -18,6 +18,8 @@ class Resource
       rescue Refusal
         @settled = true
         raise
+      ensure
+        close if block_given?
       end
 
       def close

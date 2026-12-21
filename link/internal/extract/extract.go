@@ -196,13 +196,7 @@ func AvailableTo(run Runner) []string {
 }
 
 func usable(e Extractor) bool {
-	for _, program := range e.Needs() {
-		if _, err := lookPath(program); err != nil {
-			return false
-		}
-	}
-
-	return true
+	return CanRun(nil, e.Needs()...)
 }
 
 func (o *Output) Set(name string, result any) {

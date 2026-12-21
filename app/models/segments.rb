@@ -6,7 +6,6 @@ class Segments
   SOUNDS = %w[aac ac3 eac3 mp3].freeze
   PIXELS = %w[yuv420p yuvj420p].freeze
   TAIL = 1.0
-  MOST_TRACKS = 64
   SHORTEST = 6.0
   LONGEST = 60.0
   BEFORE = 0.0005
@@ -87,7 +86,7 @@ class Segments
     end
 
     def track
-      found["track"].to_i.clamp(0, MOST_TRACKS - 1)
+      found["track"].to_i
     end
 
     def sound

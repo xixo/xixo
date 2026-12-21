@@ -123,23 +123,23 @@ func sought(ctx context.Context, run extract.Runner, path string, start, duratio
 		intervals = append(intervals, seconds(start+at)+"%+#1")
 	}
 
-	listed, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error", "-select_streams", "v:0",
-		"-read_intervals", strings.Join(intervals, ","), "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", path)
-	if err != nil {
-		return nil, fmt.Errorf("ffprobe could not find the video's keyframes: %w", err)
-	}
-
-	return keyframeTimes(string(listed)), nil
+	return listed(ctx, run, path, "-read_intervals", strings.Join(intervals, ","))
 }
 
 func scanned(ctx context.Context, run extract.Runner, path string) ([]float64, error) {
-	listed, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error", "-select_streams", "v:0",
-		"-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", path)
+	return listed(ctx, run, path)
+}
+
+func listed(ctx context.Context, run extract.Runner, path string, only ...string) ([]float64, error) {
+	args := append([]string{"-v", "error", "-select_streams", "v:0"}, only...)
+	args = append(args, "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", path)
+
+	said, err := run.Run(ctx, KeyframesIn, "ffprobe", args...)
 	if err != nil {
 		return nil, fmt.Errorf("ffprobe could not list the video's keyframes: %w", err)
 	}
 
-	return keyframeTimes(string(listed)), nil
+	return keyframeTimes(string(said)), nil
 }
 
 func sparse(times []float64, start, duration float64) bool {
@@ -239,35 +239,20 @@ func (a *Link) cut(ctx context.Context, asked *Request) {
 		return
 	}
 
-	out := &chunked{ctx: ctx, link: a, request: asked.Request, held: make([]byte, 0, a.Chunk)}
-
-	if err := a.cutTo(ctx, wanted, out); err != nil {
-		a.refuse(ctx, asked.Request, err)
-
-		return
-	}
-
-	if err := out.flush(); err != nil {
-		return
-	}
-
-	a.reply(ctx, asked.Request, Size{Size: out.sent})
+	a.sent(ctx, asked.Request, func(out io.Writer) error { return a.cutTo(ctx, wanted, out) })
 }
 
 func (a *Link) cutTo(ctx context.Context, wanted Cutting, out io.Writer) error {
-	args, err := cutArgs(wanted)
-	if err != nil {
-		return err
-	}
-
 	run, path, done, err := a.cutSource(wanted.Folder, wanted.Path)
 	if err != nil {
 		return err
 	}
 	defer done()
 
-	at := slices.Index(args, sourceMark)
-	args = slices.Replace(args, at, at+1, path)
+	args, err := cutArgs(wanted, path)
+	if err != nil {
+		return err
+	}
 
 	if err := run.RunTo(ctx, CutIn, out, "ffmpeg", args...); err != nil {
 		return fmt.Errorf("ffmpeg could not cut the video: %w", err)
@@ -276,9 +261,7 @@ func (a *Link) cutTo(ctx context.Context, wanted Cutting, out io.Writer) error {
 	return nil
 }
 
-const sourceMark = "\x00source"
-
-func cutArgs(wanted Cutting) ([]string, error) {
+func cutArgs(wanted Cutting, path string) ([]string, error) {
 	span := wanted.To - wanted.From
 	if math.IsNaN(span) || wanted.From < 0 || span <= 0 || span > MostCut {
 		return nil, ErrCutSpan
@@ -302,7 +285,7 @@ func cutArgs(wanted Cutting) ([]string, error) {
 	sounds := fmt.Sprintf("noise=drop=lt(pts*tb\\,%s)+gte(pts*tb\\,%s)", from, to)
 	pictures := fmt.Sprintf("noise=drop=st(0\\,if(key*gte(pts*tb\\,%s)\\,2\\,if(key*gte(pts*tb\\,%s)*eq(ld(0)\\,0)\\,1\\,ld(0))))*0+not(eq(ld(0)\\,1))", to, from)
 	args := []string{"-v", "error", "-nostdin", "-copyts",
-		"-ss", seconds(wanted.From), "-i", sourceMark, "-to", seconds(wanted.To + cutReadPast),
+		"-ss", from, "-i", path, "-to", seconds(wanted.To + cutReadPast),
 		"-map", "0:v:0", "-map", "0:a:" + strconv.Itoa(wanted.Track) + "?", "-c:v", "copy"}
 	args = append(args, sound...)
 

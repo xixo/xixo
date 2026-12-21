@@ -133,10 +133,14 @@ func (a *Link) git(ctx context.Context, asked *Request) {
 		return
 	}
 
-	out := &chunked{ctx: ctx, link: a, request: asked.Request, held: make([]byte, 0, a.Chunk)}
+	a.sent(ctx, asked.Request, func(out io.Writer) error { return a.gitted(ctx, wanted, out) })
+}
 
-	if err := a.gitted(ctx, wanted, out); err != nil {
-		a.refuse(ctx, asked.Request, err)
+func (a *Link) sent(ctx context.Context, request string, write func(io.Writer) error) {
+	out := &chunked{ctx: ctx, link: a, request: request, held: make([]byte, 0, a.Chunk)}
+
+	if err := write(out); err != nil {
+		a.refuse(ctx, request, err)
 
 		return
 	}
@@ -145,7 +149,7 @@ func (a *Link) git(ctx context.Context, asked *Request) {
 		return
 	}
 
-	a.reply(ctx, asked.Request, Size{Size: out.sent})
+	a.reply(ctx, request, Size{Size: out.sent})
 }
 
 func (a *Link) gitted(ctx context.Context, wanted Gitting, out io.Writer) error {
