@@ -19,13 +19,13 @@ The page has these controls:
   counts them.
 - **Erase** closes the page and clears what the browser holds.
 - **Keep** saves the page to your catalog.
-- **Share** sends the address to another app.
-- **More** holds **Reload**, **Open in Safari**, and **Privacy**.
+- **More** holds **Reload**, **Open in Safari**, and **Share**.
 
 ## Browse privately
 
 The browser blocks requests to a list of ad and tracking companies when another site makes them. It
-also moves a page to HTTPS when the site supports it. Both are on from the start.
+also moves a page to HTTPS when the site supports it, and it cuts tracking codes such as
+`utm_source` and `fbclid` from the address of each page it opens. All three are on from the start.
 
 The page keeps no cookies or sign-ins after you close it. Choose **Erase** to clear them sooner and
 start again with an empty page.
@@ -50,6 +50,11 @@ DuckDuckGo. Tap the site's name at the top of any page to type a new address or 
 1. Open the page.
 2. Choose **Keep**.
 
-The button turns into a check mark. Your xixo server loads the page with its web resource and keeps
-a snapshot, so search and Ask find it later. A page needs a web resource that can render pages. See
-[Attach a resource](/guides/attach-a-resource/).
+The button turns into a check mark. The phone saves the page as you see it, which includes a page
+behind a sign-in, and sends your xixo server two files:
+
+- a PDF of the whole page, which search and Ask read
+- a web archive, which holds the page's HTML with its images and styles
+
+Both files go to the place your phone sends uploads, in `iPhone/Pages` under the month. Keep waits
+for a page that is still loading.

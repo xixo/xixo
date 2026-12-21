@@ -3,6 +3,17 @@ import Testing
 @testable import XixoKit
 
 struct WebAddressTests {
+    @Test func aLinkLosesTheNamesThatFollowAReader() {
+        let given = URL(string: "https://example.com/a?id=7&utm_source=mail&FBCLID=abc&q=a%20b&gclid=1#top")!
+        #expect(WebAddress.cleaned(given).absoluteString == "https://example.com/a?id=7&q=a%20b#top")
+
+        let only = URL(string: "https://example.com/a?utm_medium=x")!
+        #expect(WebAddress.cleaned(only).absoluteString == "https://example.com/a")
+
+        let plain = URL(string: "https://example.com/a?id=7&utmost=1")!
+        #expect(WebAddress.cleaned(plain) == plain)
+    }
+
     @Test func anAddressOpensAsItIs() {
         #expect(WebAddress.url(for: "https://example.com/a?b=1")?.absoluteString == "https://example.com/a?b=1")
         #expect(WebAddress.url(for: " http://example.com ")?.absoluteString == "http://example.com")

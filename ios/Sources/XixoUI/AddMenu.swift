@@ -301,6 +301,7 @@ enum Phone {
         case scans = "Scans"
         case shared = "Shared"
         case memos = "Voice Memos"
+        case pages = "Pages"
     }
 
     static let root = "iPhone"

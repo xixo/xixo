@@ -109,7 +109,15 @@ final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func load(_ url: URL) {
         failure = nil
-        view.load(URLRequest(url: url))
+        view.load(URLRequest(url: WebAddress.cleaned(url)))
+    }
+
+    func captured() async throws -> (archive: Data, picture: Data) {
+        let archive: Data = try await withCheckedThrowingContinuation { answer in
+            view.createWebArchiveData { answer.resume(with: $0) }
+        }
+
+        return (archive, try await view.pdf())
     }
 
     func block() async {
@@ -132,6 +140,11 @@ final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return .cancel }
+        if ["http", "https"].contains(scheme), action.targetFrame?.isMainFrame == true,
+           (action.request.httpMethod ?? "GET") == "GET", case let clean = WebAddress.cleaned(url), clean != url {
+            webView.load(URLRequest(url: clean))
+            return .cancel
+        }
         if ["http", "https", "about", "blob", "data"].contains(scheme) { return .allow }
         Browser.outside(url)
         return .cancel
@@ -271,7 +284,7 @@ struct WebPageView: View {
                     Toggle("Block trackers", isOn: $blocksTrackers)
                     Toggle("Remember sign-ins", isOn: $keepsSignIns)
                 } footer: {
-                    Text("Blocking stops ad and tracking companies from following you across sites. Without Remember sign-ins, every site forgets you when you close the browser.")
+                    Text("Trackers are blocked, tracking codes are cut from links, and pages use HTTPS when they can. Every site forgets you when you close the browser, unless you turn on Remember sign-ins.")
                 }
                 if blocksTrackers, let model, !model.blocked.isEmpty {
                     Section("Blocked on this page") {
@@ -332,7 +345,7 @@ struct WebPageView: View {
                     close()
                 }
                 .disabled(current == nil)
-                Button("Privacy", systemImage: "shield") { showingShield = true }
+                if let current { ShareLink("Share", item: current) }
             }
         }
         ToolbarItemGroup(placement: .bottomBar) {
@@ -351,7 +364,6 @@ struct WebPageView: View {
             Button("Erase", systemImage: "trash", action: erase)
                 .disabled(current == nil)
             keep
-            if let current { ShareLink(item: current) } else { Button("Share", systemImage: "square.and.arrow.up") {}.disabled(true) }
         }
     }
 
@@ -392,7 +404,17 @@ struct WebPageView: View {
         keeping = .working
         Task {
             do {
-                _ = try await connection.run(Operations.snapshotUrl, .init(url: page.absoluteString))
+                guard let model, !model.loading else {
+                    keeping = .failed("The page is still loading. Wait for it to finish, then choose Keep.")
+                    return
+                }
+                let made = try await model.captured()
+                let stem = Capture.stem(title: model.title, host: page.host())
+                let into = Destination.current(for: connection.origin)?.id
+                _ = try await connection.upload(made.picture, named: "\(stem).pdf", type: Capture.pictureType,
+                                                at: Phone.path(.pages, "\(stem).pdf"), into: into)
+                _ = try await connection.upload(made.archive, named: "\(stem).webarchive", type: Capture.archiveType,
+                                                at: Phone.path(.pages, "\(stem).webarchive"), into: into)
                 keeping = .kept
             } catch {
                 keeping = .failed(error.localizedDescription)
