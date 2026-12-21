@@ -8,6 +8,7 @@ enum CategoryCards {
             case music
             case videos
             case podcasts
+            case browser
             case family([String])
             case kind(String)
         }
@@ -30,6 +31,7 @@ enum CategoryCards {
             case .music: "music"
             case .videos: "videos"
             case .podcasts: "podcasts"
+            case .browser: "browser"
             case .family(let keys): "family:\(keys.joined(separator: ","))"
             case .kind(let type): "kind:\(type)"
             }
@@ -41,6 +43,7 @@ enum CategoryCards {
             case .music: return "music.note"
             case .videos: return "film"
             case .podcasts: return "mic"
+            case .browser: return "safari"
             case .kind(let type):
                 switch Kind(type: type) {
                 case .note: return "note.text"
@@ -74,6 +77,7 @@ enum CategoryCards {
             case .music: .music
             case .videos: .videos
             case .podcasts: .podcasts
+            case .browser: .browser
             case .family(let keys): .family(keys: keys, name: name)
             case .kind(let type): .kind(type: type, name: name)
             }
@@ -85,6 +89,14 @@ enum CategoryCards {
     }
 
     static let documents = ["pdf", "doc", "xlsx"]
+
+    static var browser: Card? {
+        #if os(iOS)
+        Card(opens: .browser, name: "Browser", count: nil, main: true, featured: true)
+        #else
+        nil
+        #endif
+    }
 
     static func todos(_ connection: Connection) async -> Todos? {
         guard let lists = try? await connection.run(Operations.todoLists, Empty()).todoLists else { return nil }
@@ -112,6 +124,7 @@ enum CategoryCards {
             Card(opens: .podcasts, name: "Podcasts", count: podcasts, main: true, featured: true),
             Card(opens: .family(["image"]), name: Family.named("image"), count: families.map { _ in counted["image"] ?? 0 }, main: true, featured: true),
             family("email", main: true, featured: true),
+            browser,
             family("video", main: true),
             family("audio", main: true),
             documentCount > 0 ? Card(opens: .family(documents), name: "Documents", count: documentCount, main: true) : nil,

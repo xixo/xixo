@@ -17,8 +17,21 @@ final class Browser {
     }
 
     func open(_ url: URL) {
-        guard takes(url), let top = Self.topmost() else {
+        guard takes(url) else {
             Self.outside(url)
+            return
+        }
+
+        show(url)
+    }
+
+    func browse() {
+        show(nil)
+    }
+
+    private func show(_ url: URL?) {
+        guard let top = Self.topmost() else {
+            if let url { Self.outside(url) }
             return
         }
 
@@ -128,11 +141,13 @@ private struct WebSurface: UIViewRepresentable {
 }
 
 struct WebPageView: View {
-    let start: URL
+    let start: URL?
     let connection: Connection?
     let close: () -> Void
 
     @AppStorage("web.keepsSignIns") private var keepsSignIns = false
+    @State private var typed = ""
+    @FocusState private var typing: Bool
     @State private var model: WebModel?
     @State private var keeping = Keeping.ready
 
@@ -159,17 +174,22 @@ struct WebPageView: View {
                                 } description: {
                                     Text(failure)
                                 } actions: {
-                                    Button("Try again") { model.load(model.url ?? start) }
+                                    Button("Try again") { if let current { model.load(current) } }
                                 }
                                 .background(.background)
+                            } else if current == nil {
+                                ContentUnavailableView("Browse the web", systemImage: "safari",
+                                                       description: Text("Enter an address or a search above. Keep saves a page to your xixo."))
+                                    .background(.background)
                             }
                         }
                 }
             }
-            .navigationTitle(heading)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
         }
+        .onChange(of: model?.url) { if !typing { typed = WebAddress.shown(current) } }
+        .onChange(of: typing) { typed = typing ? current?.absoluteString ?? "" : WebAddress.shown(current) }
         .task(id: keepsSignIns) {
             if !keepsSignIns {
                 await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
@@ -184,22 +204,37 @@ struct WebPageView: View {
         }
     }
 
-    private var current: URL { model?.url ?? start }
+    private var current: URL? { model?.url ?? start }
 
-    private var heading: String {
-        current.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
+    private func went() {
+        guard let url = WebAddress.url(for: typed) else { return }
+        typing = false
+        if Browser.shared.takes(url) { model?.load(url) } else { Browser.outside(url) }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Button("Close", systemImage: "xmark", action: close)
         }
+        ToolbarItem(placement: .principal) {
+            TextField("Search or enter an address", text: $typed)
+                .focused($typing)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.webSearch)
+                .submitLabel(.go)
+                .multilineTextAlignment(typing ? .leading : .center)
+                .onSubmit(went)
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                Button("Reload", systemImage: "arrow.clockwise") { model?.view.reload() }
+                    .disabled(current == nil)
                 Button("Open in Safari", systemImage: "safari") {
-                    Browser.outside(current)
+                    if let current { Browser.outside(current) }
                     close()
                 }
+                .disabled(current == nil)
                 Toggle("Remember sign-ins", systemImage: "person.badge.key", isOn: $keepsSignIns)
             }
         }
@@ -210,7 +245,7 @@ struct WebPageView: View {
                 .disabled(!(model?.forward ?? false))
             Spacer()
             keep
-            ShareLink(item: current)
+            if let current { ShareLink(item: current) } else { Button("Share", systemImage: "square.and.arrow.up") {}.disabled(true) }
         }
     }
 
@@ -222,20 +257,20 @@ struct WebPageView: View {
             Label("Kept", systemImage: "checkmark.circle.fill")
         default:
             Button("Keep", systemImage: "tray.and.arrow.down") { kept() }
-                .disabled(connection == nil)
+                .disabled(connection == nil || current == nil)
         }
     }
 
     private func started() {
-        let place = model?.url ?? start
+        let place = current
         let made = WebModel(keepsSignIns: keepsSignIns)
         model = made
-        made.load(place)
+        if let place { made.load(place) } else { typing = true }
+        typed = typing ? "" : WebAddress.shown(place)
     }
 
     private func kept() {
-        guard let connection else { return }
-        let page = current
+        guard let connection, let page = current else { return }
         keeping = .working
         Task {
             do {

@@ -38,6 +38,7 @@ struct CatalogView: View {
     @State private var albums: [Album]?
     @State private var albumsFailure: String?
     @State private var podcasts: Int?
+    @State private var browseNext = false
     @State private var videos: Int?
     @State private var person: Person?
 
@@ -88,6 +89,10 @@ struct CatalogView: View {
             .sheet(isPresented: $showingFront, onDismiss: {
                 visiting = visitNext
                 visitNext = nil
+                #if os(iOS)
+                if browseNext { Browser.shared.browse() }
+                #endif
+                browseNext = false
             }) {
                 FrontSheet(cards: featured, chosen: filters, filtersOn: filtersOn, form: filterForm, person: person, open: turn) {
                     query = ""
@@ -323,6 +328,10 @@ struct CatalogView: View {
     }
 
     private func turn(_ filter: Filter) {
+        if filter == .browser {
+            browseNext = true
+            return
+        }
         if filters.contains(filter) { filters.removeAll { $0 == filter } } else { go(filter) }
     }
 
