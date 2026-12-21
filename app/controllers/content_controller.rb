@@ -89,16 +89,9 @@ class ContentController < ApplicationController
 
     def send_part(part)
       response.headers["Content-Type"] = Segments::SEGMENT
-      response.headers["Content-Length"] = part.size.to_s
       response.headers["Content-Disposition"] = "inline"
 
-      self.response_body = Enumerator.new do |yielder|
-        while (bytes = part.read(CHUNK))
-          yielder << bytes
-        end
-      ensure
-        part.close!
-      end
+      self.response_body = part
     end
 
     def chunks(blob, span)

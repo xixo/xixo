@@ -40,18 +40,11 @@ class Segments
   def segment(index)
     from, to = spans.fetch(index) { raise Unplayable, "This video has no part #{index}." }
 
-    held = Tempfile.new("xixo-part", binmode: true)
-
-    reference.resource.reading do
-      reference.resource.cut(reference.locator, from: from, to: to, audio: sound, track: track).each { |bytes| held.write(bytes) }
+    chunks = reference.resource.reading do
+      reference.resource.cut(reference.locator, from: from, to: to, audio: sound, track: track)
     end
-    raise Resource::Failed, "#{reference.resource.key}: xixo link sent nothing for part #{index}" if held.size.zero?
 
-    held.rewind
-    held
-  rescue StandardError
-    held&.close!
-    raise
+    Part.new(chunks, missing: "#{reference.resource.key}: xixo link sent nothing for part #{index}")
   end
 
   def spans

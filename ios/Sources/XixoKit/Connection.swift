@@ -77,8 +77,9 @@ public actor Connection {
     }
 
     public func send(_ path: String, method: String = "GET", body: Data? = nil, contentType: String? = nil,
-                     accept: String = "application/json") async throws -> (Data, HTTPURLResponse) {
+                     accept: String = "application/json", within: TimeInterval? = nil) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: url(at: path))
+        if let within { request.timeoutInterval = within }
         request.httpMethod = method
         request.httpBody = body
         request.setValue(accept, forHTTPHeaderField: "Accept")
@@ -117,8 +118,8 @@ public actor Connection {
         return Opening(authorization: try answer(Pass.self, data, response).authorization, endsAt: endsAt)
     }
 
-    public func data(at path: String) async throws -> Data {
-        let (data, response) = try await send(path, accept: "*/*")
+    public func data(at path: String, within: TimeInterval? = nil) async throws -> Data {
+        let (data, response) = try await send(path, accept: "*/*", within: within)
 
         guard (200..<300).contains(response.statusCode) else {
             throw XixoError.unexpectedStatus(response.statusCode, String(decoding: data.prefix(200), as: UTF8.self))

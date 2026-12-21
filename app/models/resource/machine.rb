@@ -481,8 +481,8 @@ class Resource
     end
 
     def cut(folder, path, from:, to:, audio:, track: 0)
-      streamed("cut", { "folder" => folder, "path" => path, "from" => from.to_f, "to" => to.to_f, "audio" => audio,
-                        "track" => track.to_i })
+      Stream.new(self, asked("cut", { "folder" => folder, "path" => path, "from" => from.to_f, "to" => to.to_f,
+                                      "audio" => audio, "track" => track.to_i }))
     end
 
     def streamed(verb, args)

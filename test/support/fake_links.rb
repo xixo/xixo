@@ -90,6 +90,7 @@ class FakeLinks
       when "list" then exchange.answer!("entries" => listed(folder, args))
       when "hash" then hashed(exchange, folder, args)
       when "read" then sent(exchange, folder, args)
+      when "cut" then sent(exchange, folder, args.slice("path"))
       when "remove" then removed(exchange, folder, args)
       else exchange.refuse!("xixo link does not know the verb #{verb.inspect}")
       end

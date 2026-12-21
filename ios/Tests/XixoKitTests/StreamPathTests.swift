@@ -16,6 +16,14 @@ import Testing
         #expect(media("/references/42/content", "audio/mpeg").streamPath == nil)
     }
 
+    @Test func theServersWordsAreShownOnlyWhenItGaveSome() {
+        #expect(Media.refused(422, "Phones play 8-bit H.264 only, and this picture is yuv420p10le."))
+        #expect(Media.refused(502, "media: xixo link is not connected"))
+        #expect(!Media.refused(502, ""))
+        #expect(!Media.refused(502, "<html><body>Bad Gateway</body></html>"))
+        #expect(!Media.refused(404, "Not Found"))
+    }
+
     @Test func onlyAReferencesOwnContentHasOne() {
         #expect(media("/feeds/42/content", "video/x-matroska").streamPath == nil)
         #expect(media("/references/42/content/extra", "video/x-matroska").streamPath == nil)

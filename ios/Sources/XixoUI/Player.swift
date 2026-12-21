@@ -79,9 +79,9 @@ struct Player: View {
 
         if let parts = media.streamPath {
             do {
-                _ = try await connection.data(at: parts)
+                _ = try await connection.data(at: parts, within: Self.indexed)
                 path = parts
-            } catch XixoError.unexpectedStatus(422, let said) {
+            } catch XixoError.unexpectedStatus(let status, let said) where Media.refused(status, said) {
                 failure = said
                 return
             } catch {
@@ -126,6 +126,7 @@ struct Player: View {
     }
 
     private static let settled: TimeInterval = 30
+    private static let indexed: TimeInterval = 120
 }
 
 extension View {

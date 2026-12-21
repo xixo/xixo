@@ -25,6 +25,10 @@ class StreamedReadTest < ActiveSupport::TestCase
     end
   end
 
+  def cancelled
+    ActionCable.server.pubsub.broadcasts(LinkChannel.broadcasting_for(@machine)).map { |raw| JSON.parse(raw)["cancel"] }.compact
+  end
+
   teardown do
     @links&.stop
     Tenant.switch(@tenant) do
@@ -62,6 +66,49 @@ class StreamedReadTest < ActiveSupport::TestCase
       error = assert_raises(Resource::Failed) { gone.content.to_a }
 
       assert_match(/no such file/, error.message)
+      assert_equal 0, LinkExchange.count + LinkChunk.count
+    end
+  end
+
+  test "a part of a video streams as it is cut, and leaves nothing behind" do
+    Tenant.switch(@tenant) do
+      part = Segments::Part.new(@folder.cut({ "path" => "clip.mp4" }, from: 0, to: 8, audio: "copy", track: 1), missing: "nothing")
+      sent = []
+      part.each { |bytes| sent << bytes }
+
+      assert_operator sent.size, :>, 1
+      assert_equal @clip, sent.join
+      assert_equal [ "media", "cut", { "folder" => FOLDER, "path" => "clip.mp4", "from" => 0.0, "to" => 8.0, "audio" => "copy", "track" => 1 } ],
+                   @links.verbs.last
+      assert_equal 0, LinkExchange.count + LinkChunk.count
+      assert_empty cancelled
+    end
+  end
+
+  test "a part the player stops reading is cancelled on the machine" do
+    Tenant.switch(@tenant) do
+      part = Segments::Part.new(@folder.cut({ "path" => "clip.mp4" }, from: 0, to: 8, audio: "copy"), missing: "nothing")
+      request = LinkExchange.sole.request
+
+      assert_raises(IOError) { part.each { raise IOError, "the player went away" } }
+
+      assert_equal 0, LinkExchange.count
+      assert_equal [ request ], cancelled
+    end
+  end
+
+  test "a part the machine refuses, or sends nothing for, fails before anything is sent" do
+    Tenant.switch(@tenant) do
+      error = assert_raises(Resource::Failed) do
+        Segments::Part.new(@folder.cut({ "path" => "gone.mkv" }, from: 0, to: 8, audio: "copy"), missing: "nothing")
+      end
+      assert_match(/no such file/, error.message)
+
+      @links.files(@machine, FOLDER)["empty.mkv"] = FakeLinks::Held.new("".b, Time.utc(2026, 1, 2))
+      error = assert_raises(Resource::Failed) do
+        Segments::Part.new(@folder.cut({ "path" => "empty.mkv" }, from: 0, to: 8, audio: "copy"), missing: "xixo link sent nothing")
+      end
+      assert_equal "xixo link sent nothing", error.message
       assert_equal 0, LinkExchange.count + LinkChunk.count
     end
   end

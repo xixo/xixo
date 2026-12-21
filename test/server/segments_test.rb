@@ -10,6 +10,7 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     @root.join("movie.mkv").binwrite("not really a movie")
     @root.join("clip.mp4").binwrite("not really a clip")
     FakeDisk.cuts.clear
+    FakeDisk.tracks.clear
     FakeDisk.videos["movie.mkv"] = { "duration" => 20.5, "video" => "h264", "audio" => "dts",
                                      "keyframes" => [ 0.0, 4.0, 8.0, 12.0, 16.0, 20.0 ] }
 
@@ -58,7 +59,6 @@ class SegmentsTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal 2, FakeDisk.tracks.last
-    assert_equal response.body.bytesize.to_s, response.headers["Content-Length"]
   end
 
   test "sound a phone can play is copied" do

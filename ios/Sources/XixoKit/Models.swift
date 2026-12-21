@@ -362,6 +362,12 @@ public struct Media: Identifiable, Hashable, Sendable {
         return "/references/\(parts[1])/stream"
     }
 
+    public static func refused(_ status: Int, _ said: String) -> Bool {
+        let words = said.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return (status == 422 || status == 502) && !words.isEmpty && !words.hasPrefix("<")
+    }
+
     public var plays: Bool {
         contentType.hasPrefix("video/") || contentType.hasPrefix("audio/")
     }

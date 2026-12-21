@@ -1,0 +1,32 @@
+class Resource
+  class Machine
+    class Stream
+      include Enumerable
+
+      def initialize(machine, exchange)
+        @machine = machine
+        @exchange = exchange
+        @settled = false
+        @closed = false
+      end
+
+      def each
+        return enum_for(:each) unless block_given?
+
+        Reading.new(@machine, @exchange, size: nil).each { |bytes| yield bytes }
+        @settled = true
+      rescue Refusal
+        @settled = true
+        raise
+      end
+
+      def close
+        return if @closed
+
+        @closed = true
+        LinkExchange.apart { LinkExchange.where(id: @exchange.id).delete_all }
+        @machine.abandon(@exchange) unless @settled
+      end
+    end
+  end
+end
