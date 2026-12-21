@@ -159,3 +159,7 @@ func TestAMissingDatabaseIsNamed(t *testing.T) {
 		t.Errorf("a missing database gave %v", err)
 	}
 }
+
+func execSQL(database, script string) ([]byte, error) {
+	return exec.Command("sqlite3", database, script).CombinedOutput()
+}
