@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.1](https://github.com/xixo/xixo/compare/server-v0.44.0...server-v0.44.1) (2026-12-21)
+
+
+### Fixes
+
+* an Ask that names a site or asks for the web goes to the web when the catalog cites nothing ([987696c](https://github.com/xixo/xixo/commit/987696c64ea8d3eb03b6cf64ffe6dbec69da5c61))
+
 ## [0.44.0](https://github.com/xixo/xixo/compare/server-v0.43.0...server-v0.44.0) (2026-12-20)
 
 
