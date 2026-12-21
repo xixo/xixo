@@ -14,6 +14,10 @@ class Resource
       and the change you propose, most asked first. Connect that note to feed #{SHELF}.
     TEXT
     QUESTION = 500
+    FILLER = [
+      "what would have helped", "what is the question asking about", "the question", "question", "wanted",
+      "the resource or file that would have answered it", "the question as it was asked", "string"
+    ].freeze
     CONTEXT = 4_000
 
     SAID = "Nothing here can answer that yet. It was kept as feedback, so whoever builds this " \
@@ -51,7 +55,9 @@ class Resource
 
     def command_ask(question:, context: nil, wanted: nil)
       asked = question.to_s.squish.truncate(QUESTION)
-      raise ArgumentError, "ask needs a question" if asked.blank?
+      raise ArgumentError, "ask needs a question" if filler?(asked)
+
+      wanted = nil if filler?(wanted)
 
       kept = kept!(asked, context, wanted)
       { answered: false, said: SAID, feedback: kept.id.to_s }
@@ -66,6 +72,11 @@ class Resource
     end
 
     private
+
+      def filler?(said)
+        words = said.to_s.downcase.gsub(/[^a-z ]/, " ").squish
+        words.empty? || FILLER.include?(words)
+      end
 
       def written(question, context, wanted)
         [

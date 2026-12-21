@@ -15,6 +15,9 @@ class Reach
   NO_ENGINE = "No web search is attached, so xixo cannot search the web. Attach Web search under Resources, " \
               "with a key from Exa, Brave, or Tavily.".freeze
 
+  SEARCH_WEB = /\bsearch\s+(?:on\s+)?(?:the\s+)?(?:web|internet)\b(?!\s*(?:page|site|bill|history))/i
+
+  def self.web_search_asked?(question) = SEARCH_WEB.match?(question.to_s)
   def self.web_search_meant?(question) = WEB_SEARCH.match?(question.to_s)
   def self.web_meant?(question) = web_search_meant?(question) || WEB_PAGE.match?(question.to_s)
 
@@ -56,11 +59,11 @@ class Reach
 
   def told
     [
-      (%(If nothing here can answer or do what is needed, say so with resource, do=ask, key #{quoted(listeners)}, input {"question": "...", "wanted": "what would have helped"}, and carry on.) if listeners.any?),
       (%(Search it with resource, do=search, key #{quoted(engines)}, input {"query": "..."}.) if engines.any?),
       (%(Read a page with resource, do=get, key #{quoted(fetchers)}, input {"url": "https://..."}.) if fetchers.any?),
       (%(Look up the weather with resource, do=forecast, key #{quoted(forecasters)}, input {"place": "..."}.) if forecasters.any?),
-      (%(Find a place or address with resource, do=find, key #{quoted(mappers)}, input {"query": "..."}, and what is near it with do=nearby, input {"place": "...", "kind": "cafe"}.) if mappers.any?)
+      (%(Find a place or address with resource, do=find, key #{quoted(mappers)}, input {"query": "..."}, and what is near it with do=nearby, input {"place": "...", "kind": "cafe"}.) if mappers.any?),
+      (%(Only when none of these can answer it, tell the builders with resource, do=ask, key #{quoted(listeners)}: set "question" to the question as it was asked and "wanted" to the resource or file that would have answered it.) if listeners.any?)
     ].compact.join(" ").presence
   end
 
