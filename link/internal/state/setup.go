@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -29,6 +30,22 @@ func unshareable(path string) error {
 	}
 
 	return nil
+}
+
+const KeepPrefix = "keep:"
+
+func Named(args []string) ([]string, []string) {
+	shared, kinds := []string{}, []string{}
+
+	for _, arg := range args {
+		if kind, ok := strings.CutPrefix(arg, KeepPrefix); ok && slices.Contains(Kept, kind) {
+			kinds = append(kinds, kind)
+		} else {
+			shared = append(shared, arg)
+		}
+	}
+
+	return shared, kinds
 }
 
 func Folder(arg string) (folders.Shared, error) {
@@ -73,6 +90,23 @@ func Setup(path, xixo, issuer string, args []string) (*Config, error) {
 
 	raw["xixo"], _ = json.Marshal(xixo)
 	raw["issuer"], _ = json.Marshal(issuer)
+
+	args, kinds := Named(args)
+
+	if len(kinds) > 0 {
+		held := []string{}
+		json.Unmarshal(raw["keep"], &held)
+
+		kept := []string{}
+
+		for _, kind := range Kept {
+			if slices.Contains(kinds, kind) || slices.Contains(held, kind) {
+				kept = append(kept, kind)
+			}
+		}
+
+		raw["keep"], _ = json.Marshal(kept)
+	}
 
 	if len(args) > 0 {
 		listed := []any{}

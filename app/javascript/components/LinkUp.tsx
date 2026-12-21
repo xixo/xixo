@@ -22,10 +22,14 @@ import {
   detected,
   FOLDERS,
   folderList,
+  KEEP_CALLS,
+  KEEP_MESSAGES,
+  keeps,
   keepsVoiceMemos,
   SYSTEMS,
   sharing,
   systemOf,
+  withKept,
   withVoiceMemos,
 } from '../linkup'
 import { LinkMark } from './Mark'
@@ -187,6 +191,38 @@ export function LinkUpDialog({
                   onChange={(event) =>
                     setFolders(
                       withVoiceMemos(shared, event.currentTarget.checked),
+                    )
+                  }
+                />
+              )}
+              {system === 'darwin' && (
+                <Switch
+                  size="xs"
+                  className="linkup-memos"
+                  label="Keep my Messages"
+                  description="Keeps the conversations in the Messages app on this Mac, iPhone texts included when iCloud syncs them. Only you see them. macOS asks for Full Disk Access."
+                  checked={keeps(shared, KEEP_MESSAGES)}
+                  onChange={(event) =>
+                    setFolders(
+                      withKept(
+                        shared,
+                        KEEP_MESSAGES,
+                        event.currentTarget.checked,
+                      ),
+                    )
+                  }
+                />
+              )}
+              {system === 'darwin' && (
+                <Switch
+                  size="xs"
+                  className="linkup-memos"
+                  label="Keep my call history"
+                  description="Keeps the list of phone and FaceTime calls on this Mac. Only you see it. macOS asks for Full Disk Access."
+                  checked={keeps(shared, KEEP_CALLS)}
+                  onChange={(event) =>
+                    setFolders(
+                      withKept(shared, KEEP_CALLS, event.currentTarget.checked),
                     )
                   }
                 />

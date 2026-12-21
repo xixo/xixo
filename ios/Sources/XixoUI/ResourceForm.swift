@@ -230,6 +230,17 @@ struct LinkUpView: View {
                     } footer: {
                         Text("Shares the Voice Memos app's recordings on this Mac, with iPhone memos when iCloud syncs them. macOS asks for Full Disk Access.")
                     }
+
+                    Section {
+                        Toggle("Keep my Messages", isOn: Binding(
+                            get: { LinkUp.keeps(LinkUp.keepMessages, in: folders) }, set: { folders = LinkUp.keep(LinkUp.keepMessages, $0, in: folders) }
+                        ))
+                        Toggle("Keep my call history", isOn: Binding(
+                            get: { LinkUp.keeps(LinkUp.keepCalls, in: folders) }, set: { folders = LinkUp.keep(LinkUp.keepCalls, $0, in: folders) }
+                        ))
+                    } footer: {
+                        Text("Keeps the Messages app's conversations and the list of calls on this Mac, with iPhone texts when iCloud syncs them. Only you see them. macOS asks for Full Disk Access.")
+                    }
                 }
             }
 

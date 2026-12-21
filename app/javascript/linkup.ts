@@ -61,14 +61,40 @@ export function withVoiceMemos(folders: readonly string[], kept: boolean) {
   return kept ? [...others, VOICE_MEMOS] : others
 }
 
+export const KEEP_MESSAGES = 'keep:messages'
+export const KEEP_CALLS = 'keep:calls'
+
+export function keeps(folders: readonly string[], kept: string) {
+  return folders.includes(kept)
+}
+
+export function withKept(
+  folders: readonly string[],
+  kept: string,
+  on: boolean,
+) {
+  const others = folders.filter((folder) => folder !== kept)
+
+  return on ? [...others, kept] : others
+}
+
 export function listed(items: readonly string[]) {
   if (items.length <= 2) return items.join(' and ')
 
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
 }
 
-export function sharing(folders: readonly string[]) {
-  if (folders.length === 0) return 'Shares no folders yet.'
+export function sharing(given: readonly string[]) {
+  const folders = given.filter(
+    (folder) => folder !== KEEP_MESSAGES && folder !== KEEP_CALLS,
+  )
+  const kept = [
+    given.includes(KEEP_MESSAGES) ? 'Messages' : null,
+    given.includes(KEEP_CALLS) ? 'call history' : null,
+  ].filter((held): held is string => held !== null)
+  const keeping = kept.length > 0 ? ` Keeps your ${listed(kept)}.` : ''
+
+  if (folders.length === 0) return `Shares no folders yet.${keeping}`
 
   const named = folders.map((folder) =>
     folder.endsWith(WRITABLE)
@@ -76,7 +102,7 @@ export function sharing(folders: readonly string[]) {
       : folder,
   )
 
-  return `Shares ${listed(named)}.`
+  return `Shares ${listed(named)}.${keeping}`
 }
 
 export function detected(systems: readonly string[], agent: string) {

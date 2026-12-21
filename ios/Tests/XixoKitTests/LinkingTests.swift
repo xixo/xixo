@@ -19,6 +19,13 @@ import Testing
         return try GraphQLJSON.decoder.decode(Resource.self, from: Data(text.utf8))
     }
 
+    @Test func messagesAndCallsAreKeptThroughTheCommand() {
+        let kept = LinkUp.keep(LinkUp.keepCalls, true, in: LinkUp.keep(LinkUp.keepMessages, true, in: "~/Documents"))
+        #expect(kept == "~/Documents keep:messages keep:calls")
+        #expect(LinkUp.keeps(LinkUp.keepMessages, in: kept))
+        #expect(LinkUp.keep(LinkUp.keepMessages, false, in: kept) == "~/Documents keep:calls")
+    }
+
     @Test func voiceMemosAreAddedOnceAndTakenAwayAgain() {
         let kept = LinkUp.voiceMemos(true, in: LinkUp.voiceMemos(true, in: "~/Documents '/srv/a b'"))
         #expect(LinkUp.keepsVoiceMemos(kept))

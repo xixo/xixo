@@ -4,14 +4,39 @@ import {
   command,
   detected,
   folderList,
+  KEEP_CALLS,
+  KEEP_MESSAGES,
+  keeps,
   keepsVoiceMemos,
   quoted,
   sharing,
   VOICE_MEMOS,
+  withKept,
   withVoiceMemos,
 } from '../../app/javascript/linkup'
 
 describe('linking up a machine', () => {
+  test('keeps messages and calls through the command and says so', () => {
+    const kept = withKept(
+      withKept(['~/Documents'], KEEP_MESSAGES, true),
+      KEEP_CALLS,
+      true,
+    )
+
+    expect(kept).toEqual(['~/Documents', 'keep:messages', 'keep:calls'])
+    expect(keeps(kept, KEEP_MESSAGES)).toBe(true)
+    expect(sharing(kept)).toBe(
+      'Shares ~/Documents. Keeps your Messages and call history.',
+    )
+    expect(sharing([KEEP_CALLS])).toBe(
+      'Shares no folders yet. Keeps your call history.',
+    )
+    expect(withKept(kept, KEEP_MESSAGES, false)).toEqual([
+      '~/Documents',
+      'keep:calls',
+    ])
+  })
+
   test('the command is one line, with the folders after it', () => {
     expect(command('https://xixo.example.com', [])).toBe(
       'curl -fsSL https://xixo.example.com/link.sh | sh',

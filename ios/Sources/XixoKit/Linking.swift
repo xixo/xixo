@@ -45,6 +45,20 @@ public struct LinkUp: Decodable, Hashable, Sendable {
             .joined(separator: " ")
     }
 
+    public static let keepMessages = "keep:messages"
+    public static let keepCalls = "keep:calls"
+
+    public static func keeps(_ kept: String, in folders: String) -> Bool {
+        read(folders).contains(kept)
+    }
+
+    public static func keep(_ kept: String, _ on: Bool, in folders: String) -> String {
+        let others = read(folders).filter { $0 != kept }
+        return (others + (on ? [kept] : []))
+            .map { $0.contains(where: \.isWhitespace) ? "\"\($0)\"" : $0 }
+            .joined(separator: " ")
+    }
+
     static func argument(_ folder: String) -> String {
         if folder == "~" || plain(folder) { return folder }
         if folder.hasPrefix("~/") {

@@ -234,6 +234,10 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 			config.Folders = nil
 
 			for _, arg := range set.Args() {
+				if _, kinds := state.Named([]string{arg}); len(kinds) > 0 {
+					continue
+				}
+
 				folder, err := state.Folder(arg)
 				if err != nil {
 					return err

@@ -99,3 +99,29 @@ func TestAnUnknownKindInTheConfigurationIsRefused(t *testing.T) {
 		t.Error("a configuration that keeps photos loaded")
 	}
 }
+
+func TestSetupTakesWhatToKeepBesideTheFolders(t *testing.T) {
+	path, shared := filepath.Join(t.TempDir(), "config.json"), t.TempDir()
+
+	if _, err := state.Setup(path, "https://xixo.example", "https://id.example", []string{shared, "keep:calls"}); err != nil {
+		t.Fatal(err)
+	}
+
+	held, err := state.LoadConfig(path)
+	if err != nil || len(held.Folders) != 1 || held.Folders[0].Path != shared || len(held.Keep) != 1 || held.Keep[0] != state.KeepCalls {
+		t.Fatalf("setup left folders %v and keep %v: %v", held.Folders, held.Keep, err)
+	}
+
+	if _, err := state.Setup(path, "https://xixo.example", "https://id.example", []string{"keep:messages"}); err != nil {
+		t.Fatal(err)
+	}
+
+	held, _ = state.LoadConfig(path)
+	if len(held.Folders) != 1 || len(held.Keep) != 2 || held.Keep[0] != state.KeepMessages {
+		t.Errorf("a second setup left folders %v and keep %v", held.Folders, held.Keep)
+	}
+
+	if _, err := state.Setup(path, "https://xixo.example", "https://id.example", []string{"keep:photos"}); err == nil {
+		t.Error("keep:photos was taken as something to keep or as a folder that exists")
+	}
+}

@@ -64,7 +64,7 @@ struct PhoneSettings: View {
         } header: {
             Text("Phone sync")
         } footer: {
-            Text("What you pick from this phone goes to \(Phone.root)/ in this folder, in the background. Recordings made in xixo upload as soon as you save them. Recordings from the Voice Memos app arrive through the share sheet, or through a Mac that keeps them. Uploads use Wi-Fi only, unless Use cellular data is on. Nothing is uploaded twice.")
+            Text("What you pick from this phone goes to \(Phone.root)/ in this folder, in the background. Recordings made in xixo upload as soon as you save them. Recordings from the Voice Memos app arrive through the share sheet, or through a Mac that keeps them. Uploads use Wi-Fi only, unless Use cellular data is on. Nothing is uploaded twice. An iPhone lets no app read your messages or calls. A Mac you link can keep them: turn on Keep my Messages or Keep my call history when you link it up.")
         }
         .task { await load() }
         .sheet(isPresented: $editing) { promptSheet }
