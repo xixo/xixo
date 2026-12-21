@@ -11,12 +11,12 @@ module Types
           description: "By analysis state: analyzed, waiting, parked, failed."
     field :kind, [ Types::SliceCountType ], null: false,
           description: "By kind of file."
-    field :when, [ Types::SliceCountType ], null: false,
+    field :when, [ Types::SliceCountType ], null: false, resolver_method: :added,
           description: "Added in the past day, week, month, and year."
 
     def where = object.where
     def analysis = object.analysis
     def kind = object.kind
-    def when = object.when
+    def added = object.when
   end
 end
