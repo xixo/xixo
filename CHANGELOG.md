@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.48.0](https://github.com/xixo/xixo/compare/server-v0.47.0...server-v0.48.0) (2026-12-21)
+
+
+### Features
+
+* a linked Mac keeps your Messages and call history in xixo, where only you see them ([d12a30c](https://github.com/xixo/xixo/commit/d12a30caeb6b4b22c486efef53ac06aea77202a1)), refs [#124](https://github.com/xixo/xixo/issues/124)
+* **ios:** Keep in the Browser saves the page on screen as a PDF and a web archive ([a45189d](https://github.com/xixo/xixo/commit/a45189d06f1f8d375021cd04933d30bc5ea14040))
+* **ios:** the Browser blocks trackers, counts them, and erases a session in one tap ([ba57965](https://github.com/xixo/xixo/commit/ba57965d1f8b229c6d7bd9e124626579bfbf50a7))
+* **ios:** the phone app has a Browser, with an address field that also searches ([0b84590](https://github.com/xixo/xixo/commit/0b845906955bd1b59f2cc27cf219a0045595fb76))
+* Keep my Messages and Keep my call history are switches when you link up a Mac ([fd45aa2](https://github.com/xixo/xixo/commit/fd45aa2ff3dbc7a4559a55a13d2bc9540d702846)), refs [#124](https://github.com/xixo/xixo/issues/124)
+
+
+### Fixes
+
+* the xx menu on a wide screen puts Filters, Ask, Resources, Settings, and the account in one row ([c23026e](https://github.com/xixo/xixo/commit/c23026e6a0da82b532071d020af3017a080c8e9f))
+
+
+### Refactoring
+
+* a file read from a machine and a part cut on one stream through the same class ([ebf55ce](https://github.com/xixo/xixo/commit/ebf55ce39042ebc93d54594c1e68554585a5a323))
+* **ios:** the phone drops the snapshot operation that Keep no longer calls ([e71096b](https://github.com/xixo/xixo/commit/e71096bc3cc1be94bc72d15a103e7658f5157c1b))
+
 ## [0.47.0](https://github.com/xixo/xixo/compare/server-v0.46.0...server-v0.47.0) (2026-12-21)
 
 
