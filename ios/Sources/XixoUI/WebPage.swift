@@ -16,15 +16,14 @@ final class Browser {
         return url.host()?.lowercased() != home.lowercased()
     }
 
-    func open(_ url: URL, story: Int? = nil) {
+    func open(_ url: URL) {
         guard takes(url), let top = Self.topmost() else {
             Self.outside(url)
             return
         }
 
-        if let story { HackerNews.Marks.shared.open(story) }
         let page = UIHostingController(rootView: AnyView(EmptyView()))
-        page.rootView = AnyView(WebPageView(start: url, story: story, connection: connection) { [weak page] in
+        page.rootView = AnyView(WebPageView(start: url, connection: connection) { [weak page] in
             page?.dismiss(animated: true)
         })
         top.present(page, animated: true)
@@ -130,7 +129,6 @@ private struct WebSurface: UIViewRepresentable {
 
 struct WebPageView: View {
     let start: URL
-    let story: Int?
     let connection: Connection?
     let close: () -> Void
 
@@ -243,7 +241,6 @@ struct WebPageView: View {
             do {
                 _ = try await connection.run(Operations.snapshotUrl, .init(url: page.absoluteString))
                 keeping = .kept
-                if let story { HackerNews.Marks.shared.keep(story) }
             } catch {
                 keeping = .failed(error.localizedDescription)
             }

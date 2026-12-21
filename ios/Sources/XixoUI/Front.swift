@@ -208,7 +208,6 @@ private extension CategoryCards.Card {
         case .music: .orange
         case .videos: .indigo
         case .podcasts: .purple
-        case .news: .red
         case .family(let keys, _) where keys == ["email"]: .pink
         default: .cyan
         }
