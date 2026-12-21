@@ -230,7 +230,7 @@ describe('podcasts', () => {
     return { asked, kept }
   }
 
-  test('following a link opens the show', async () => {
+  test('following a link keeps the page and says Following', async () => {
     const { asked } = open('/podcasts')
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Find a show, or paste its link' }),
@@ -241,8 +241,9 @@ describe('podcasts', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Follow' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Tea Time' }),
+      await screen.findByRole('button', { name: 'Following' }),
     ).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Tea Time' })).toBeNull()
     expect(
       asked.find((ask) => ask.name === 'FollowPodcast')?.variables.address,
     ).toBe('https://tea.example/feed')
@@ -268,6 +269,11 @@ describe('podcasts', () => {
     ).toEqual(['tea t'])
 
     fireEvent.click(follow)
+    expect(
+      await screen.findByRole('button', { name: 'Following' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Tea Talk' }))
     await screen.findByRole('heading', { name: 'Tea Time', level: 1 })
     expect(
       asked.find((ask) => ask.name === 'FollowPodcast')?.variables.address,
@@ -285,7 +291,9 @@ describe('podcasts', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Follow Byte Talk' }),
     )
-    await screen.findByRole('heading', { name: 'Tea Time', level: 1 })
+    expect(
+      await screen.findByRole('button', { name: 'Following' }),
+    ).toBeTruthy()
 
     const tops = asked.filter((ask) => ask.name === 'TopPodcasts')
     expect(tops.map(({ variables }) => variables.category ?? null)).toEqual([

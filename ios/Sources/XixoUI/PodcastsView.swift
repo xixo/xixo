@@ -17,6 +17,7 @@ struct PodcastsView: View {
     @State private var failure: String?
     @State private var refused: String?
     @State private var opened: Podcast?
+    @State private var followed: [String: Podcast] = [:]
     @State private var coming: [Episode] = []
     @State private var said: [Moment] = []
     @State private var importing = false
@@ -172,7 +173,11 @@ struct PodcastsView: View {
 
     private func foundLine(_ show: FoundPodcast) -> some View {
         line(show.title, by: show.author, art: show.artUrl, busy: opening == show.address) {
-            if let held = shows.first(where: { $0.id == show.podcastId }) { opened = held } else { Task { await open(show.address) } }
+            if let held = shows.first(where: { $0.id == show.podcastId }) ?? followed[show.address] {
+                opened = held
+            } else {
+                Task { await open(show.address) }
+            }
         } action: {
             if !shows.contains(where: { $0.id == show.podcastId }) { follow(show.address, name: show.title) }
         }
@@ -277,6 +282,10 @@ struct PodcastsView: View {
         Group {
             if asked == address {
                 ProgressView().frame(width: 72, height: 36)
+            } else if followed[address] != nil {
+                pill("Following") {}
+                    .disabled(true)
+                    .accessibilityLabel("Following \(name)")
             } else {
                 pill("Follow") { Task { await follow(address) } }
                     .disabled(asked != nil)
@@ -352,7 +361,8 @@ struct PodcastsView: View {
         asked = address
         defer { asked = nil }
         do {
-            opened = try await connection.run(Operations.followPodcast, .init(address: address)).followPodcast.podcast
+            followed[address] = try await connection.run(Operations.followPodcast, .init(address: address)).followPodcast.podcast
+            await load()
         } catch {
             refused = error.localizedDescription
         }

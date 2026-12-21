@@ -46,6 +46,9 @@ export function Podcasts() {
   const open = useAloud(OpenPodcastDocument, 'That show could not be opened.')
   const [asked, setAsked] = useState<string | null>(null)
   const [opening, setOpening] = useState<string | null>(null)
+  const [followed, setFollowed] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  )
 
   const all = data?.podcasts ?? []
   const shows = link ? all : named(all, wanted)
@@ -62,7 +65,9 @@ export function Podcasts() {
     const answer = await follow.execute({ address })
     setAsked(null)
     const id = answer?.followPodcast?.podcast.id
-    if (id) navigate(`/podcasts/${id}`)
+    if (!id) return
+    setFollowed((was) => new Map(was).set(address, id))
+    refetch()
   }
 
   const look = async (address: string) => {
@@ -88,8 +93,12 @@ export function Podcasts() {
           >
             Open
           </Button>
-          <Button loading={asked === wanted} onClick={() => start(wanted)}>
-            Follow
+          <Button
+            loading={asked === wanted}
+            disabled={followed.has(wanted)}
+            onClick={() => start(wanted)}
+          >
+            {followed.has(wanted) ? 'Following' : 'Follow'}
           </Button>
         </div>
       )}
@@ -135,6 +144,7 @@ export function Podcasts() {
             asked={asked}
             opening={opening}
             busy={open.loading || follow.loading}
+            followed={followed}
             onOpen={look}
             onFollow={start}
           />
@@ -146,6 +156,7 @@ export function Podcasts() {
           asked={asked}
           opening={opening}
           busy={open.loading || follow.loading}
+          followed={followed}
           onOpen={look}
           onFollow={start}
         />
@@ -180,6 +191,7 @@ function FoundShows({
   asked,
   opening,
   busy,
+  followed,
   onOpen,
   onFollow,
 }: {
@@ -187,6 +199,7 @@ function FoundShows({
   asked: string | null
   opening: string | null
   busy: boolean
+  followed: ReadonlyMap<string, string>
   onOpen: (address: string) => void
   onFollow: (address: string) => void
 }) {
@@ -202,11 +215,11 @@ function FoundShows({
             aria-label={`Open ${show.title}`}
             aria-busy={opening === show.address}
             disabled={busy}
-            onClick={() =>
-              show.podcastId
-                ? navigate(`/podcasts/${show.podcastId}`)
-                : onOpen(show.address)
-            }
+            onClick={() => {
+              const kept = show.podcastId ?? followed.get(show.address)
+              if (kept) navigate(`/podcasts/${kept}`)
+              else onOpen(show.address)
+            }}
           >
             <Art url={show.artUrl ?? null} size={56} blank={IconMicrophone} />
             <span className="found-names">
@@ -217,17 +230,22 @@ function FoundShows({
               <Loader size={16} color="var(--accent)" />
             )}
           </button>
-          {!show.podcastId && (
-            <Button
-              variant="default"
-              loading={asked === show.address}
-              disabled={busy}
-              aria-label={`Follow ${show.title}`}
-              onClick={() => onFollow(show.address)}
-            >
-              Follow
-            </Button>
-          )}
+          {!show.podcastId &&
+            (followed.has(show.address) ? (
+              <Button variant="default" disabled>
+                Following
+              </Button>
+            ) : (
+              <Button
+                variant="default"
+                loading={asked === show.address}
+                disabled={busy}
+                aria-label={`Follow ${show.title}`}
+                onClick={() => onFollow(show.address)}
+              >
+                Follow
+              </Button>
+            ))}
         </li>
       ))}
     </ul>
@@ -257,6 +275,7 @@ function TopShows(props: {
   asked: string | null
   opening: string | null
   busy: boolean
+  followed: ReadonlyMap<string, string>
   onOpen: (address: string) => void
   onFollow: (address: string) => void
 }) {
