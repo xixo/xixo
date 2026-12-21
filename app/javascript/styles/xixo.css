@@ -5769,3 +5769,22 @@ a.entry:hover + .entry::before {
     padding-top: 48px;
   }
 }
+
+.played {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+
+.played li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.played .figure {
+  color: var(--muted);
+  white-space: nowrap;
+}

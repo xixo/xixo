@@ -72,3 +72,54 @@ query FrontCounts($types: [String!]) {
     }
   }
 }
+
+mutation RecordPlay(
+  $key: ID!
+  $trackId: ID
+  $episodeId: ID
+  $startedAt: ISO8601DateTime!
+  $seconds: Float!
+  $length: Float
+  $finished: Boolean
+) {
+  recordPlay(
+    input: {
+      key: $key
+      trackId: $trackId
+      episodeId: $episodeId
+      startedAt: $startedAt
+      seconds: $seconds
+      length: $length
+      finished: $finished
+    }
+  ) {
+    counted
+  }
+}
+
+query Listening($days: Int) {
+  listening(days: $days) {
+    days
+    plays
+    seconds
+    added
+    mostPlayed {
+      plays
+      feed {
+        id
+        title
+        key
+      }
+      episode {
+        id
+        title
+      }
+    }
+  }
+}
+
+mutation ClearPlays {
+  clearPlays(input: {}) {
+    cleared
+  }
+}

@@ -151,7 +151,8 @@ describe('the player', () => {
   afterEach(() => vi.restoreAllMocks())
 
   const open = (at: string, held = songs) => {
-    const { client } = fakeClient({
+    const { client, asked } = fakeClient({
+      RecordPlay: () => ({ recordPlay: { counted: true } }),
       Albums: () => ({ albums: [album] }),
       Album: () => ({ album: { ...album, tracks: held } }),
       Songs: () => ({ tracks: [held[1]] }),
@@ -180,7 +181,41 @@ describe('the player', () => {
       client,
       at,
     )
+    return asked
   }
+
+  const hear = (seconds: number) => {
+    Object.defineProperty(audio, 'duration', { value: 200, configurable: true })
+    for (let at = 1; at <= seconds; at += 1) {
+      Object.defineProperty(audio, 'currentTime', {
+        value: at,
+        configurable: true,
+        writable: true,
+      })
+      act(() => void audio.dispatchEvent(new Event('timeupdate')))
+    }
+  }
+
+  test('a song heard for half its length counts as a play, and a skipped one does not', async () => {
+    const asked = open('/music/kob')
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Freddie Freeloader/ }),
+    )
+    hear(120)
+    act(() => void audio.dispatchEvent(new Event('ended')))
+
+    hear(10)
+    await userEvent.click(screen.getByRole('button', { name: 'Previous song' }))
+
+    const plays = asked.filter((ask) => ask.name === 'RecordPlay')
+    expect(plays).toHaveLength(1)
+    expect(plays[0].variables).toMatchObject({
+      trackId: songs[1].id,
+      seconds: 120,
+      finished: true,
+    })
+    expect(String(plays[0].variables.key)).toMatch(/^[\w-]{8,64}$/)
+  })
 
   test('plays an album, goes on to the next song, and stops at the end', async () => {
     open('/music/kob')

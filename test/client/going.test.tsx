@@ -19,6 +19,8 @@ const used = (days: number) => ({
   toolCallsFailed: 2,
   toolMedianMs: 320,
   toolSlowestMs: 31_000,
+  plays: 48,
+  secondsPlayed: 3 * 3600,
   added: 230,
   parked: 4,
   parkedOldestAt: '2026-11-20T10:00:00Z',
@@ -40,6 +42,9 @@ describe('how it is going', () => {
       '9 answered from the catalog, 2 found nothing here, 1 failed. A typical answer took 14 s, the slowest 2 min.',
     )
     expect(going.textContent).toContain('6 found nothing.')
+    expect(going.textContent).toContain(
+      '3 hours of listening and watching, by everyone here.',
+    )
     expect(going.textContent).toContain(
       '3 refused, 2 failed. A typical call took 320 ms, the slowest 31.0 s.',
     )

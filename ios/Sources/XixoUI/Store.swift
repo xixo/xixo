@@ -83,6 +83,7 @@ public final class Store {
         Reports.shared.forget()
         CatalogCache.forget()
         Shelf.forget()
+        Plays.forget()
         await Images.shared.forget()
         #if os(iOS)
         Spotlight.forget()

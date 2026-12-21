@@ -16,6 +16,7 @@ import { useTitle } from '../hooks/useTitle'
 import { ago, dated } from '../when'
 import { Failed } from './Failed'
 import { Page } from './Grouped'
+import { listened } from './Played'
 import { ACCOUNT } from './Settings'
 
 const PAGE = 50
@@ -175,6 +176,11 @@ export function Going() {
             {use.toolMedianMs != null && use.toolSlowestMs != null
               ? ` A typical call took ${millis(use.toolMedianMs)}, the slowest ${millis(use.toolSlowestMs)}.`
               : ''}
+          </Figure>
+          <Figure number={use.plays} label="Plays">
+            {use.plays === 0
+              ? 'Nothing played.'
+              : `${listened(use.secondsPlayed)} of listening and watching, by everyone here.`}
           </Figure>
           <Figure number={use.added} label="Added">
             Files and notes that joined the catalog.

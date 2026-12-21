@@ -41,6 +41,7 @@ final class Music {
         var spot: Spot?
         var albumKey: String?
         var show: Podcast?
+        var song: String?
 
         var symbol: String { spot == nil ? "music.note" : "mic" }
 
@@ -59,6 +60,7 @@ final class Music {
             self.init(media: media, title: song.title, artist: song.artist, album: song.album,
                       thumbnail: art ?? song.feed.thumbnailUrl)
             albumKey = song.albumKey
+            self.song = song.id
         }
 
         init(_ episode: Episode, of show: Podcast, art: String?) {
@@ -69,6 +71,7 @@ final class Music {
     }
 
     private(set) var track: Track?
+    private var hearing: Hearing?
     private(set) var lined = PlayQueue<Track>()
     private(set) var time = 0.0
     private(set) var duration = 0.0
@@ -203,6 +206,20 @@ final class Music {
         publish()
     }
 
+    private func tell(finished: Bool = false) {
+        guard let held = hearing, let connection else { return }
+        hearing = nil
+        guard held.counts(length: duration) else { return }
+        let play = held.play(length: duration, finished: finished)
+        Task { await Plays.shared.keep(play, connection: connection) }
+    }
+
+    private func hear(_ chosen: Track, at moment: Double) {
+        tell()
+        hearing = chosen.song == nil && chosen.spot == nil ? nil
+            : Hearing(trackId: chosen.song, episodeId: chosen.spot?.episode, at: moment)
+    }
+
     private func remember(finished: Bool = false) {
         guard let spot = track?.spot, let connection else { return }
         let episode = spot.episode
@@ -220,6 +237,7 @@ final class Music {
     }
 
     private func passed() {
+        hearing?.moved(to: time)
         guard let spot = track?.spot, !loading else { return }
         if abs(time - reached(spot)) >= Self.keepEvery { remember() }
     }
@@ -231,6 +249,7 @@ final class Music {
 
     private func start(_ place: Int, from asked: Double = 0, again: Bool = false) async {
         guard queue.indices.contains(place), let connection else { return }
+        tell()
         unload()
         lined.move(to: place)
         let mine = turn
@@ -238,6 +257,7 @@ final class Music {
         let resumed = asked > 0 ? asked : wanted ?? chosen.spot.map(reached) ?? 0
         wanted = nil
         let media = chosen.media
+        hear(chosen, at: resumed)
         track = chosen
         loading = true
         prepareCommands()
@@ -508,6 +528,7 @@ final class Music {
     }
 
     func stop() {
+        tell()
         leaveSpeaker()
         unload()
         nap(nil)
@@ -552,6 +573,7 @@ final class Music {
     }
 
     private func finished() {
+        tell(finished: true)
         if track?.spot != nil {
             remember(finished: true)
             playing = false
@@ -562,6 +584,7 @@ final class Music {
             return
         }
         if lined.repeats == .one {
+            if let track { hear(track, at: 0) }
             player?.seek(to: .zero)
             time = 0
             player?.play()
@@ -750,6 +773,7 @@ final class Music {
         guard let url = status.url, let place = castPlaces[url], queue.indices.contains(place) else { return }
         if place != index {
             lined.move(to: place)
+            hear(queue[place], at: 0)
             track = queue[place]
             duration = 0
             dress(queue[place])
@@ -760,6 +784,7 @@ final class Music {
         if status.state == .idle {
             if status.idleReason == "ERROR" { failure = "\(speaker?.name ?? "The speaker") could not play this." }
             if status.idleReason == "FINISHED" {
+                tell(finished: true)
                 castDone = true
                 remember(finished: true)
                 time = 0

@@ -23,6 +23,8 @@ module Types
     field :tool_calls_failed, Integer, null: false, description: "Calls that ended in an error."
     field :tool_median_ms, Integer, description: "The typical time a call took, in milliseconds."
     field :tool_slowest_ms, Integer, description: "The slowest call, in milliseconds."
+    field :plays, Integer, null: false, description: "Songs, videos, recordings, and episodes played, by everyone here."
+    field :seconds_played, Integer, null: false, description: "How long everyone here listened or watched, in seconds."
     field :added, Integer, null: false, description: "Files and notes that joined the catalog."
     field :parked, Integer, null: false, description: "Files waiting right now for a machine or a model server to read them."
     field :parked_oldest_at, GraphQL::Types::ISO8601DateTime, description: "Since when the longest-waiting file has waited."

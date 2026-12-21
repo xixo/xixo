@@ -43,6 +43,8 @@ class Usage
 
   def tool_slowest_ms = called.maximum(:duration_ms)
 
+  def plays = Play.since(since).count
+  def seconds_played = Play.since(since).sum(:seconds).to_f.round
   def added = Feed.where(type: Feed::LISTED, created_at: since..).count
   def parked = Analysis.parked.count
   def parked_oldest_at = Analysis.parked.minimum(:updated_at)

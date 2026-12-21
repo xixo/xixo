@@ -47,6 +47,7 @@ import {
 } from '../music'
 import { Failed } from './Failed'
 import { Nothing } from './Grouped'
+import { Played } from './Played'
 import { Art, usePlayer } from './Player'
 
 const ORDER = 'xixo.music.order'
@@ -69,7 +70,9 @@ export function Music() {
 
   const albums = held.data?.albums ?? []
   const searching = typed.trim() !== ''
-  const byArtist = params.get('by') === 'artist'
+  const by = params.get('by')
+  const byArtist = by === 'artist'
+  const played = by === 'played'
   const artists = useMemo(() => artistsIn(albums), [albums])
   const shelves = useMemo(
     () => shelved(sorted(albums, order), albumLetter(order)),
@@ -92,10 +95,10 @@ export function Music() {
         .slice(0, FEW)
     : []
 
-  const show = (by: 'album' | 'artist') =>
+  const show = (chosen: 'album' | 'artist' | 'played') =>
     setParams(
       (now) => {
-        if (by === 'artist') now.set('by', by)
+        if (chosen !== 'album') now.set('by', chosen)
         else now.delete('by')
         return now
       },
@@ -114,8 +117,8 @@ export function Music() {
             <button
               type="button"
               className="chip"
-              aria-pressed={!byArtist}
-              data-on={!byArtist}
+              aria-pressed={!byArtist && !played}
+              data-on={!byArtist && !played}
               onClick={() => show('album')}
             >
               Albums
@@ -129,7 +132,16 @@ export function Music() {
             >
               Artists
             </button>
-            {!byArtist && (
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={played}
+              data-on={played}
+              onClick={() => show('played')}
+            >
+              Played
+            </button>
+            {!byArtist && !played && (
               <label className="music-order">
                 <IconArrowsSort size={18} aria-hidden />
                 <select
@@ -151,7 +163,9 @@ export function Music() {
             )}
           </div>
 
-          {byArtist ? (
+          {played ? (
+            <Played />
+          ) : byArtist ? (
             <Shelves
               shelves={artistShelves}
               className="artists"

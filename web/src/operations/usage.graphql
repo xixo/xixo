@@ -14,6 +14,8 @@ query Usage($days: Int) {
     toolCallsFailed
     toolMedianMs
     toolSlowestMs
+    plays
+    secondsPlayed
     added
     parked
     parkedOldestAt

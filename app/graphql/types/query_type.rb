@@ -229,6 +229,17 @@ module Types
       Podcast.listed.find_by(id: id)
     end
 
+    field :listening, Types::ListeningType, null: false, grants: "xixo:catalog:read",
+          description: "What the person signed in played, beside what was added in the same days. Nobody else's plays " \
+                       "are counted or shown." do
+      argument :days, Integer, required: false, description: "7, the default, or 30."
+    end
+
+    def listening(days: nil)
+      context[:grant].speaks_for.presence || raise(GraphQL::ExecutionError, "This token does not speak for a person.")
+      Listening.new(context[:grant], days: days || 7)
+    end
+
     field :up_next, [ Types::EpisodeType ], null: false, grants: "xixo:catalog:read",
           description: "What the person signed in can play next: what they put there, what they started, then new " \
                        "episodes of every show this xixo follows, newest first. #{Episode::UP_NEXT} at most."

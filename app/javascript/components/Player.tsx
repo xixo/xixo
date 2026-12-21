@@ -28,10 +28,16 @@ import {
   useState,
 } from 'react'
 import { Link } from 'react-router-dom'
-import { EpisodeTimesDocument, KeepPlaceDocument, UpNextDocument } from 'xixo'
+import {
+  EpisodeTimesDocument,
+  KeepPlaceDocument,
+  RecordPlayDocument,
+  UpNextDocument,
+} from 'xixo'
 import { useXixo } from 'xixo/react'
 import { artistPath } from '../library'
 import { clock, type Playable } from '../music'
+import { counts, type Heard, heardFrom, moved, playOf } from '../plays'
 import {
   type Kept,
   keptAt,
@@ -127,6 +133,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [skipped, setSkipped] = useState<Jump | null>(null)
   const [sleep, setSleep] = useState<Nap>(null)
   const spared = useRef(new Set<number>())
+  const heard = useRef<Heard | null>(null)
   const turn = useRef(0)
   const jumps = useMemo(() => jumpsIn(times, skips), [times, skips])
 
@@ -170,6 +177,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [audio, client],
   )
 
+  const tell = useCallback(
+    (finished = false, ending = true) => {
+      const held = heard.current
+      if (!held) return
+      if (ending) heard.current = null
+      if (!counts(held.seconds, audio.duration)) return
+
+      client
+        .mutation(RecordPlayDocument, playOf(held, audio.duration, finished), {
+          outlivesPage: true,
+          quiet: true,
+        })
+        .toPromise()
+    },
+    [audio, client],
+  )
+
   const learn = useCallback(
     async (track: Playable) => {
       const mine = ++turn.current
@@ -197,6 +221,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!track) return
 
       remember()
+      tell()
+      heard.current = heardFrom(track)
       keep(next)
       setFailure(null)
       const { episode } = track
@@ -210,7 +236,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.playbackRate = rate
       resume()
     },
-    [audio, keep, resume, remember, speed, learn],
+    [audio, keep, resume, remember, tell, speed, learn],
   )
 
   const skip = useCallback(
@@ -345,6 +371,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setSkipped(null)
     setSleep(null)
     remember()
+    tell()
     audio.pause()
     audio.removeAttribute('src')
     audio.load()
@@ -354,7 +381,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       shuffled: held.current.shuffled,
       repeats: held.current.repeats,
     })
-  }, [audio, keep, remember])
+  }, [audio, keep, remember, tell])
 
   useEffect(() => {
     const on = () => setPlaying(true)
@@ -367,13 +394,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       begin.current = null
     }
     const passed = () => {
+      if (heard.current) heard.current = moved(heard.current, audio.currentTime)
       const episode = currentOf(held.current)?.episode
       if (!episode) return
 
       const last = placeOf(episode, places.current.get(episode.id))
       if (Math.abs(audio.currentTime - last) >= KEEP_EVERY) remember()
     }
-    const leaving = () => remember()
+    const leaving = () => {
+      remember()
+      tell(false, false)
+    }
+    const sought = () => {
+      if (heard.current)
+        heard.current = { ...heard.current, at: audio.currentTime }
+    }
     const failed = () => {
       if (!audio.getAttribute('src')) return
       setPlaying(false)
@@ -384,6 +419,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       )
     }
     const ended = () => {
+      tell(true)
       if (currentOf(held.current)?.episode) {
         remember(true)
         follow().catch(() => setPlaying(false))
@@ -391,6 +427,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
 
       if (held.current.repeats === 'one') {
+        const again = currentOf(held.current)
+        if (again) heard.current = heardFrom(again)
         audio.currentTime = 0
         resume()
         return
@@ -405,6 +443,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener('ended', ended)
     audio.addEventListener('loadedmetadata', ready)
     audio.addEventListener('timeupdate', passed)
+    audio.addEventListener('seeked', sought)
     window.addEventListener('pagehide', leaving)
 
     return () => {
@@ -414,9 +453,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('ended', ended)
       audio.removeEventListener('loadedmetadata', ready)
       audio.removeEventListener('timeupdate', passed)
+      audio.removeEventListener('seeked', sought)
       window.removeEventListener('pagehide', leaving)
     }
-  }, [audio, move, resume, remember, follow])
+  }, [audio, move, resume, remember, tell, follow])
 
   useEffect(() => () => audio.pause(), [audio])
 
