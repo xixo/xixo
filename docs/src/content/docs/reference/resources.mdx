@@ -35,6 +35,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | [`weather`](#weather) | `weather` |  |
 | [`places`](#places) | `places` |  |
 | [`musicbrainz`](#musicbrainz) | `music` |  |
+| [`video-details`](#video-details) | `video` |  |
 | [`feedback`](#feedback) | `feedback` |  |
 | [`machine`](#machine) | `transport` |  |
 
@@ -716,6 +717,34 @@ Music details. Fills in what your albums are missing: the year, track numbers, a
 | Command | Arguments |
 | --- | --- |
 | `release` | `album: string` `artist: string` |
+
+## video-details
+
+Movie and TV details. Fills in what your movies and TV episodes are missing: the title, year, summary, cast, and a poster. xixo sends each show's name to TVmaze, and each movie's title and year to Wikidata and Wikipedia. Attached for everyone, it looks up every video in the catalog, whoever the files belong to. Attached for you alone, it looks up the videos you can see. No file is changed.
+
+|  |  |
+| --- | --- |
+| Serves | `video` |
+| Accepts | — |
+| Up to | — |
+| Syncs | no |
+| Connected through masks | no |
+| Reached through a transport | no |
+| Attached from the app | yes |
+
+### Fields
+
+| Field | Label | Kind | Required | Held | Asked when | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `provider` | Provider | choice of `open` |  |  |  |  |
+| `posters` | Fetch posters | boolean |  |  |  | Fetches a poster for each show from TVmaze and for each movie from Wikipedia. |
+
+### Commands
+
+| Command | Arguments |
+| --- | --- |
+| `movie` | `title: string` `year: integer?` |
+| `show` | `name: string` `year: integer?` `country: string?` |
 
 ## feedback
 

@@ -160,6 +160,8 @@ describe('the player', () => {
         podcasts: [],
         todoLists: [{ id: '1', openCount: 4 }],
         albums: [{ key: 'kob' }],
+        movies: [],
+        tv: [],
         sliceCounts: { kind: [{ key: 'image', count: 12 }] },
       }),
     })
@@ -246,6 +248,8 @@ describe('the player', () => {
         podcasts: [],
         todoLists: [],
         albums: [{ key: 'kob' }],
+        movies: [],
+        tv: [],
         sliceCounts: { kind: [] },
       }),
     })
@@ -390,6 +394,8 @@ describe('the logo menu', () => {
           { id: '2', openCount: 3 },
         ],
         albums: [],
+        movies: [],
+        tv: [],
         sliceCounts: { kind: [{ key: 'image', count: 12 }] },
       }),
     })
@@ -430,6 +436,8 @@ describe('the logo menu', () => {
         podcasts: [],
         todoLists: [],
         albums: [{ key: 'kob' }],
+        movies: [],
+        tv: [],
         sliceCounts: { kind: [{ key: 'image', count: 12 }] },
       }),
     })
@@ -469,6 +477,8 @@ describe('the logo menu', () => {
           todoLists: [],
           podcasts: [],
           albums: [],
+          movies: [],
+          tv: [],
           sliceCounts: { kind: [] },
         }),
       })

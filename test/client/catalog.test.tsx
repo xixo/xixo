@@ -33,6 +33,8 @@ function showCatalog(
       podcasts: [],
       todoLists: [],
       albums: [],
+      movies: [],
+      tv: [],
       sliceCounts: { kind: [] },
     }),
     Catalog: () => ({ feeds }),

@@ -103,6 +103,8 @@ function showFiltered(at = '/', feeds: unknown[] = []) {
       podcasts: [],
       todoLists: [],
       albums: [],
+      movies: [],
+      tv: [],
       sliceCounts: { kind: [] },
     }),
     SliceCounts: () => ({ sliceCounts: counts }),

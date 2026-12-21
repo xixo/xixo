@@ -213,7 +213,7 @@ module SearchIndex
         title: feed.title,
         note: feed.note,
         locator_key: originals(feed).map(&:locator_key).compact.join(" "),
-        summary: [ *feed.summaries, feed.described_text ].compact_blank.join("\n"),
+        summary: [ *feed.summaries, feed.described_text, feed.video&.said ].compact_blank.join("\n"),
         body: feed.readable_text,
         resource_ids: originals(feed).map(&:resource_id),
         readers: feed.readers.presence || [ EVERYONE ],

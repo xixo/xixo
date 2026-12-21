@@ -12,6 +12,10 @@ const SCOPES: Record<string, { hint: string; label: string }> = {
     hint: 'Find a show',
     label: 'Find a show, or paste its link',
   },
+  '/videos': {
+    hint: 'Find a movie or a show',
+    label: 'Find a movie or a show',
+  },
   '/music': {
     hint: 'Find a song or an album',
     label: 'Find a song or an album',

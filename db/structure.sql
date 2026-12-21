@@ -1540,6 +1540,97 @@ ALTER SEQUENCE public.update_checks_id_seq OWNED BY public.update_checks.id;
 
 
 --
+-- Name: video_details; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.video_details (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    key character varying NOT NULL,
+    kind character varying NOT NULL,
+    source character varying NOT NULL,
+    source_id character varying,
+    title character varying,
+    year integer,
+    summary text,
+    genres jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "cast" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    directors jsonb DEFAULT '[]'::jsonb NOT NULL,
+    runtime integer,
+    episodes jsonb DEFAULT '[]'::jsonb NOT NULL,
+    poster bytea,
+    poster_type character varying,
+    looked_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.video_details FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: video_details_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.video_details_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: video_details_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.video_details_id_seq OWNED BY public.video_details.id;
+
+
+--
+-- Name: videos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.videos (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    feed_id bigint NOT NULL,
+    kind character varying NOT NULL,
+    name character varying NOT NULL,
+    year integer,
+    country character varying,
+    season integer,
+    episode integer,
+    episode_title character varying,
+    detail_key character varying NOT NULL,
+    seconds double precision,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.videos FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: videos_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.videos_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: videos_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.videos_id_seq OWNED BY public.videos.id;
+
+
+--
 -- Name: active_storage_attachments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1782,6 +1873,20 @@ ALTER TABLE ONLY public.tracks ALTER COLUMN id SET DEFAULT nextval('public.track
 --
 
 ALTER TABLE ONLY public.update_checks ALTER COLUMN id SET DEFAULT nextval('public.update_checks_id_seq'::regclass);
+
+
+--
+-- Name: video_details id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.video_details ALTER COLUMN id SET DEFAULT nextval('public.video_details_id_seq'::regclass);
+
+
+--
+-- Name: videos id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.videos ALTER COLUMN id SET DEFAULT nextval('public.videos_id_seq'::regclass);
 
 
 --
@@ -2086,6 +2191,22 @@ ALTER TABLE ONLY public.tracks
 
 ALTER TABLE ONLY public.update_checks
     ADD CONSTRAINT update_checks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: video_details video_details_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.video_details
+    ADD CONSTRAINT video_details_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: videos videos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.videos
+    ADD CONSTRAINT videos_pkey PRIMARY KEY (id);
 
 
 --
@@ -3076,6 +3197,35 @@ CREATE UNIQUE INDEX index_update_checks_on_tenant_id_and_version ON public.updat
 
 
 --
+-- Name: index_video_details_on_tenant_id_and_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_video_details_on_tenant_id_and_key ON public.video_details USING btree (tenant_id, key);
+
+
+--
+-- Name: index_videos_on_feed_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_videos_on_feed_id ON public.videos USING btree (feed_id);
+
+
+--
+-- Name: index_videos_on_tenant_id_and_detail_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_videos_on_tenant_id_and_detail_key ON public.videos USING btree (tenant_id, detail_key);
+
+
+--
+-- Name: videos fk_rails_06bbebc98b; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.videos
+    ADD CONSTRAINT fk_rails_06bbebc98b FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
 -- Name: resource_blobs fk_rails_0740d6922f; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3404,6 +3554,14 @@ ALTER TABLE ONLY public.feed_edges
 
 
 --
+-- Name: videos fk_rails_9125d2f0e5; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.videos
+    ADD CONSTRAINT fk_rails_9125d2f0e5 FOREIGN KEY (feed_id) REFERENCES public.feeds(id) ON DELETE CASCADE;
+
+
+--
 -- Name: listens fk_rails_957a700e57; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3513,6 +3671,14 @@ ALTER TABLE ONLY public.episodes
 
 ALTER TABLE ONLY public.tracks
     ADD CONSTRAINT fk_rails_b495fb8f80 FOREIGN KEY (feed_id) REFERENCES public.feeds(id) ON DELETE CASCADE;
+
+
+--
+-- Name: video_details fk_rails_b5af389ed4; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.video_details
+    ADD CONSTRAINT fk_rails_b5af389ed4 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
 
 
 --
@@ -4094,6 +4260,20 @@ CREATE POLICY tenant_isolation ON public.update_checks USING ((tenant_id = (NULL
 
 
 --
+-- Name: video_details tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.video_details USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
+-- Name: videos tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.videos USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: todo_lists; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4118,12 +4298,25 @@ ALTER TABLE public.tracks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.update_checks ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: video_details; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.video_details ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: videos; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261221020000'),
 ('20261221010000'),
 ('20261220210000'),
 ('20261220190000'),

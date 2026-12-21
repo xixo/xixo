@@ -134,7 +134,10 @@ class Analysis < ApplicationRecord
 
   def refiled!(tagged: true)
     feed.tag_with!(tags) if tagged
-    Track.file!(feed, self) if step("probe").present?
+    if step("probe").present?
+      Track.file!(feed, self)
+      Video.file!(feed, self)
+    end
     Feed.where(id: feed_id).where.not(embedded_at: nil).update_all(embedded_at: nil)
     sent = Feed.sent_from(step_result("headers"))
     Feed.where(id: feed_id).update_all(sent_at: sent) if sent

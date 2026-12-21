@@ -38,6 +38,7 @@ struct CatalogView: View {
     @State private var albums: [Album]?
     @State private var albumsFailure: String?
     @State private var podcasts: Int?
+    @State private var videos: Int?
     @State private var person: Person?
 
     var body: some View {
@@ -47,6 +48,8 @@ struct CatalogView: View {
                     TodosView(connection: connection, embedded: true) { todos = .init(open: $0) }
                 } else if showsMusic {
                     AlbumsView(albums: albums, failure: albumsFailure, query: query, connection: connection, reload: loadAlbums)
+                } else if showsVideos {
+                    VideosView(query: query, connection: connection) { videos = $0 }
                 } else if showsPodcasts {
                     PodcastsView(query: query, connection: connection, find: { searchOpen = true }) { podcasts = $0 }
                 } else if showsTags {
@@ -67,8 +70,8 @@ struct CatalogView: View {
                         .padding(.bottom, 8)
                 }
             }
-            .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts ? 0.4 : 1)
-            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
+            .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts && !showsVideos ? 0.4 : 1)
+            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts && !showsVideos { empty } }
             .modifier(PlayerBar(place: nil, overToolbar: true, open: $showingPlayer))
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle(showsEmail ? "Email" : "xixo")
@@ -124,6 +127,9 @@ struct CatalogView: View {
             .task { await loadAlbums() }
             .task {
                 if let found = try? await connection.run(Operations.podcasts, Empty()).podcasts { podcasts = found.count }
+            }
+            .task {
+                if let counted = try? await connection.run(Operations.showCounts) { videos = counted.movies.count + counted.tv.count }
             }
             .task { await followView() }
             .task(id: narrowed) {
@@ -241,16 +247,21 @@ struct CatalogView: View {
 
     private var prompt: String {
         if showsEmail { return "Search email" }
+        if showsVideos { return "Find a movie or a show" }
         guard showsPodcasts else { return "Search or ask" }
         return searchOpen ? "Find a show, or paste its link" : "Find a show"
     }
 
     private var asks: Bool {
-        !showsPodcasts && !showsEmail && Prompt.reads(query)
+        !showsPodcasts && !showsEmail && !showsVideos && Prompt.reads(query)
     }
 
     private var showsPodcasts: Bool {
         filters.contains(.podcasts)
+    }
+
+    private var showsVideos: Bool {
+        filters.contains(.videos)
     }
 
     private func loadAlbums() async {
@@ -283,7 +294,7 @@ struct CatalogView: View {
     }
 
     private var categories: [CategoryCards.Card] {
-        CategoryCards.cards(todos: todos, albums: albums?.count, podcasts: podcasts, families: familyCounts, kinds: kinds)
+        CategoryCards.cards(todos: todos, albums: albums?.count, videos: videos, podcasts: podcasts, families: familyCounts, kinds: kinds)
     }
 
     private var filterForm: FilterForm {
@@ -332,7 +343,7 @@ struct CatalogView: View {
     }
 
     private func pick(_ filter: Filter) {
-        filters.removeAll { $0.group == filter.group || $0 == .todos || $0 == .music || $0 == .podcasts }
+        filters.removeAll { $0.group == filter.group || $0 == .todos || $0 == .music || $0 == .videos || $0 == .podcasts }
         filters.append(filter)
     }
 

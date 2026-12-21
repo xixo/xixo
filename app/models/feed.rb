@@ -30,7 +30,7 @@ class Feed < ApplicationRecord
   RESERVED = %w[
     mcp graphql graphiql auth connect references feeds resources runs settings
     jobs up assets vite rails cable audit uploads share analyses link
-    recede resume refresh git albums cast music podcasts episodes passes
+    recede resume refresh git albums cast music podcasts episodes passes videos
   ].freeze
 
   ADDRESS_KEY = %r{\A/[a-z0-9][a-z0-9-]{0,62}\z}
@@ -38,6 +38,7 @@ class Feed < ApplicationRecord
   include TenantScoped
 
   has_one :track, dependent: :delete
+  has_one :video, dependent: :delete
   has_many :references, -> { oldest_first }, class_name: "Reference", dependent: :destroy,
                                              inverse_of: :feed
   has_many :resources, through: :references
@@ -268,7 +269,7 @@ class Feed < ApplicationRecord
   end
 
   def self.for_indexing
-    includes(:references, :analyses, children: :analyses)
+    includes(:references, :analyses, children: :analyses, video: :detail)
   end
 
   def self.for_rows

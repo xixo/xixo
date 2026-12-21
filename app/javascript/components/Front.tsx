@@ -9,6 +9,7 @@ import {
   IconListCheck,
   IconMail,
   IconMicrophone,
+  IconMovie,
   IconMusic,
   IconPhoto,
   IconSettings,
@@ -22,10 +23,11 @@ import { Face } from './Face'
 import { useFrontDoor } from './FrontDoor'
 import { LinkMark, Mark } from './Mark'
 
-type Place = 'everything' | 'todos' | 'music' | 'podcasts' | 'photos' | 'email'
+type Place =
+  'everything' | 'todos' | 'music' | 'videos' | 'podcasts' | 'photos' | 'email'
 
 function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
-  for (const place of ['todos', 'music', 'podcasts'] as const) {
+  for (const place of ['todos', 'music', 'videos', 'podcasts'] as const) {
     if (pathname === `/${place}` || pathname.startsWith(`/${place}/`))
       return place
   }
@@ -63,6 +65,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
   const counted = (kind: string) =>
     data?.sliceCounts.kind.find((held) => held.key === kind)?.count ?? 0
   const email = counted('email')
+  const videos = (data?.movies.length ?? 0) + (data?.tv.length ?? 0)
 
   const places = [
     {
@@ -89,6 +92,18 @@ export function Front({ account, who }: { account: Account; who: string }) {
       Icon: IconMusic,
       count: data?.albums.length,
     },
+    ...(videos > 0 || on === 'videos'
+      ? [
+          {
+            key: 'videos',
+            tone: 'var(--k-video)',
+            to: '/videos',
+            name: 'Watch',
+            Icon: IconMovie,
+            count: videos,
+          },
+        ]
+      : []),
     {
       key: 'podcasts',
       tone: 'var(--k-pkpass)',

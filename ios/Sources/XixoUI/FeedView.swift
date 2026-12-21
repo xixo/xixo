@@ -486,6 +486,9 @@ extension View {
         .navigationDestination(for: Artist.self) { artist in
             MusicPageView(page: .artist(artist), connection: connection)
         }
+        .navigationDestination(for: Shown.self) { item in
+            ShownView(asked: item, connection: connection).playerBar()
+        }
         .podcastDestinations(connection)
         .navigationDestination(for: ConnectedRoute.self) { route in
             ConnectedView(route: route, connection: connection).playerBar()

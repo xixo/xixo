@@ -18,6 +18,7 @@ Rails.application.routes.draw do
   get "/references/:id/content", to: "content#show", as: :reference_content
   get "/feeds/:id/content", to: "content#staged", as: :feed_content
   get "/albums/:key/cover", to: "content#cover", as: :album_cover
+  get "/videos/:key/poster", to: "content#poster", as: :video_poster
   get "/episodes/:id/audio", to: "content#episode_audio", as: :episode_audio, constraints: { id: /\d{1,18}/ }
   get "/podcasts/:id/cover", to: "content#podcast_cover", as: :podcast_cover, constraints: { id: /\d{1,18}/ }
   get "/podcasts/found/:token/cover", to: "content#found_podcast_cover", as: :found_podcast_cover, constraints: { token: /[\w=-]{1,2000}/ }

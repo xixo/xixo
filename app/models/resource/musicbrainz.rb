@@ -1,22 +1,14 @@
-require "net/http"
-require "json"
-
 class Resource
   class Musicbrainz < Resource
-    include PublicFetch
+    include PoliteLookup
 
     MUSICBRAINZ = "musicbrainz".freeze
     PROVIDERS = [ MUSICBRAINZ ].freeze
     SERVER = "https://musicbrainz.org".freeze
     COVERS = "https://coverartarchive.org".freeze
-    AGENT = "xixo/1 ( https://github.com/xixo/xixo )".freeze
     SPACING = 1.1
-    BUSY = /answered 503\z/
-    TRIES = 3
     SURE = 90
     CANDIDATES = 8
-    PICTURES = %w[image/jpeg image/png].freeze
-    MOST_COVER = 2.megabytes
     MOST_TRACKS = 400
     VARIOUS = "various artists".freeze
 
@@ -45,20 +37,6 @@ class Resource
 
       def command_schema
         { release: { album: "string", artist: "string" } }
-      end
-
-      attr_writer :spacing
-
-      def spacing
-        @spacing || SPACING
-      end
-
-      def turn
-        @turn ||= Mutex.new
-      end
-
-      def last_asked
-        @last_asked ||= {}
       end
 
       def pick(candidates, album:, artist:, tracks: nil)
@@ -141,60 +119,11 @@ class Resource
       end
 
       def cover(id)
-        return nil unless id.to_s.match?(/\A[0-9a-f-]{36}\z/)
-
-        response = patiently(COVERS) do
-          over_http("#{COVERS}/release/#{id}/front-500", redirects: 4) { |uri| Net::HTTP::Get.new(uri, "User-Agent" => AGENT) }
-        end
-        type = response["content-type"].to_s.split(";").first.to_s.strip.downcase
-        body = response.body.to_s
-        return nil unless PICTURES.include?(type) && body.bytesize.between?(1, MOST_COVER)
-
-        { type: type, body: body }
-      rescue Resource::Failed
-        nil
+        id.to_s.match?(/\A[0-9a-f-]{36}\z/) ? picture("#{COVERS}/release/#{id}/front-500") : nil
       end
 
       def quoted(said)
         said.gsub(/["\\]/) { |held| "\\#{held}" }
-      end
-
-      def asked(address, params)
-        response = patiently(address) do
-          over_http("#{address}?#{URI.encode_www_form(params)}") do |uri|
-            Net::HTTP::Get.new(uri, "Accept" => "application/json", "User-Agent" => AGENT)
-          end
-        end
-
-        JSON.parse(response.body.to_s)
-      rescue JSON::ParserError
-        raise Resource::Unusable, "#{key}: #{provider} did not answer with JSON"
-      end
-
-      def patiently(address)
-        tried = 0
-
-        begin
-          spaced(address)
-          yield
-        rescue Resource::Failed => e
-          tried += 1
-          raise unless e.message.match?(BUSY) && tried < TRIES
-
-          sleep(self.class.spacing * 2 * tried)
-          retry
-        end
-      end
-
-      def spaced(address)
-        host = URI.parse(address).host
-
-        self.class.turn.synchronize do
-          waited = self.class.last_asked[host]
-          pause = waited ? self.class.spacing - (Process.clock_gettime(Process::CLOCK_MONOTONIC) - waited) : 0
-          sleep(pause) if pause.positive?
-          self.class.last_asked[host] = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        end
       end
 
       def it_names_a_provider

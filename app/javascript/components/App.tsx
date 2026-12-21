@@ -31,6 +31,7 @@ import { Preferences, Settings, SignedIn } from './Settings'
 import { Shared } from './Shared'
 import { Todos } from './Todos'
 import { UploadsProvider } from './Uploads'
+import { ShownPage, Videos } from './Videos'
 
 const BEAT = 2100
 
@@ -185,6 +186,8 @@ function Shell({
               <Route path="/music" element={<Music />} />
               <Route path="/music/:key" element={<AlbumPage />} />
               <Route path="/music/artist/:name" element={<ArtistPage />} />
+              <Route path="/videos" element={<Videos />} />
+              <Route path="/videos/:key" element={<ShownPage />} />
               <Route path="/podcasts" element={<Podcasts />} />
               <Route path="/podcasts/:id" element={<PodcastPage />} />
               <Route path="/podcasts/:id/:episode" element={<EpisodePage />} />

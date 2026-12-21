@@ -52,6 +52,14 @@ shared: &shared
     class: LookUpAlbumsJob
     queue: sync
     schedule: every 10 minutes
+  file_videos:
+    class: FileVideosJob
+    queue: sync
+    schedule: every 10 minutes
+  look_up_videos:
+    class: LookUpVideosJob
+    queue: sync
+    schedule: every 10 minutes
 
   forget_expired:
     class: ForgetExpiredJob

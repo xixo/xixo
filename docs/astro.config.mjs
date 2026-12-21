@@ -57,6 +57,7 @@ export default defineConfig({
             { label: "Ask the catalog", slug: "guides/ask" },
             { label: "Tag items", slug: "guides/tag" },
             { label: "Play music", slug: "guides/play-music" },
+            { label: "Watch movies and TV", slug: "guides/watch-movies-and-tv" },
             { label: "Follow podcasts", slug: "guides/follow-podcasts" },
             { label: "Read email", slug: "guides/read-email" },
             { label: "Export your catalog", slug: "guides/export" },

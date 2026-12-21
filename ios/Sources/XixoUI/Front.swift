@@ -206,6 +206,7 @@ private extension CategoryCards.Card {
         switch filter {
         case .todos: .green
         case .music: .orange
+        case .videos: .indigo
         case .podcasts: .purple
         case .family(let keys, _) where keys == ["email"]: .pink
         default: .cyan

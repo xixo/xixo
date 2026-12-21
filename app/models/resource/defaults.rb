@@ -40,6 +40,9 @@ class Resource
       Default.new(key: "musicbrainz", name: "Music details", details: { "provider" => "musicbrainz", "covers" => "true" },
                   does: "Adds missing years, track numbers, and covers to your albums.",
                   sends: "Sends album titles and artists to MusicBrainz, and gets covers from the Cover Art Archive."),
+      Default.new(key: "video-details", name: "Movie and TV details", details: { "provider" => "open", "posters" => "true" },
+                  does: "Adds titles, years, summaries, cast, and posters to your movies and TV episodes.",
+                  sends: "Sends show names to TVmaze, and movie titles and years to Wikidata and Wikipedia."),
       Default.new(key: "feedback", name: "Feedback", details: {},
                   does: "Keeps a note of each question xixo could not answer, and reviews them every week.",
                   sends: "Nothing leaves your server.")

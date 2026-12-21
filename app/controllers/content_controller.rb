@@ -32,6 +32,12 @@ class ContentController < ApplicationController
     draw held.cover, held.cover_type
   end
 
+  def poster
+    held = Shown.poster(params[:key].to_s, grant) or return head :not_found
+
+    draw held.poster, held.poster_type
+  end
+
   def episode_audio
     episode = Episode.find_by(id: params[:id]) or return head :not_found
 

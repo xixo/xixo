@@ -17,7 +17,7 @@ struct AttachView: View {
 
     private static let groups: [(name: String, types: [String])] = [
         ("Where your files live", ["s3", "webdav", "filesystem", "oauth-google", "microsoft-graph"]),
-        ("The web", ["search", "curl", "web", "rss", "weather", "places", "musicbrainz"]),
+        ("The web", ["search", "curl", "web", "rss", "weather", "places", "musicbrainz", "video-details"]),
         ("Mail, calendars and contacts", ["imap", "caldav", "carddav"]),
         ("Models and tools", ["openai-compatible", "mcp", "feedback"]),
         ("Where you work", ["github", "notion", "slack", "git", "repository"]),

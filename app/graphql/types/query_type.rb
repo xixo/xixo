@@ -214,6 +214,27 @@ module Types
       Album.find(key, context[:grant])
     end
 
+    field :shows, [ Types::ShownType ], null: false, grants: "xixo:catalog:read",
+          description: "The movies or the TV shows the person signed in can watch, by title." do
+      argument :kind, String, required: true, description: "movie or episode."
+      argument :limit, Integer, required: false, default_value: Shown::MOST
+    end
+
+    def shows(kind:, limit:)
+      raise GraphQL::ExecutionError, "kind must be movie or episode" unless Video::KINDS.include?(kind)
+
+      Shown.listed(context[:grant], kind: kind, limit: limit)
+    end
+
+    field :shown, Types::ShownType, grants: "xixo:catalog:read",
+          description: "One movie or TV show and its files, by the key the shows query gives." do
+      argument :key, ID, required: true
+    end
+
+    def shown(key:)
+      Shown.find(key, context[:grant])
+    end
+
     field :podcasts, [ Types::PodcastType ], null: false, grants: "xixo:catalog:read",
           description: "The shows this xixo follows, and the ones with saved episodes, by title."
 

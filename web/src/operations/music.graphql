@@ -65,6 +65,12 @@ query FrontCounts($types: [String!]) {
   albums {
     key
   }
+  movies: shows(kind: "movie") {
+    key
+  }
+  tv: shows(kind: "episode") {
+    key
+  }
   sliceCounts(types: $types, topLevel: true) {
     kind {
       key

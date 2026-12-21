@@ -6,6 +6,7 @@ enum CategoryCards {
         enum Opens: Equatable {
             case todos
             case music
+            case videos
             case podcasts
             case family([String])
             case kind(String)
@@ -27,6 +28,7 @@ enum CategoryCards {
             switch opens {
             case .todos: "todos"
             case .music: "music"
+            case .videos: "videos"
             case .podcasts: "podcasts"
             case .family(let keys): "family:\(keys.joined(separator: ","))"
             case .kind(let type): "kind:\(type)"
@@ -37,6 +39,7 @@ enum CategoryCards {
             switch opens {
             case .todos: return "checklist"
             case .music: return "music.note"
+            case .videos: return "film"
             case .podcasts: return "mic"
             case .kind(let type):
                 switch Kind(type: type) {
@@ -69,6 +72,7 @@ enum CategoryCards {
             switch opens {
             case .todos: .todos
             case .music: .music
+            case .videos: .videos
             case .podcasts: .podcasts
             case .family(let keys): .family(keys: keys, name: name)
             case .kind(let type): .kind(type: type, name: name)
@@ -88,7 +92,7 @@ enum CategoryCards {
         return Todos(open: lists.reduce(0) { $0 + $1.openCount })
     }
 
-    static func cards(todos: Todos?, albums: Int? = nil, podcasts: Int? = nil, families: [Operations.SliceCount]?, kinds: [Operations.TypesResult.Count]) -> [Card] {
+    static func cards(todos: Todos?, albums: Int? = nil, videos: Int? = nil, podcasts: Int? = nil, families: [Operations.SliceCount]?, kinds: [Operations.TypesResult.Count]) -> [Card] {
         let counted = Dictionary((families ?? []).map { ($0.key, $0.count) }, uniquingKeysWith: +)
         let typed = Dictionary(kinds.map { (Kind(type: $0.type), $0) }, uniquingKeysWith: { first, _ in first })
 
@@ -104,6 +108,7 @@ enum CategoryCards {
         let main: [Card?] = [
             Card(opens: .todos, name: "To do", count: todos?.open, main: true, featured: true),
             Card(opens: .music, name: "Music", count: albums, main: true, featured: true),
+            videos.flatMap { $0 > 0 ? Card(opens: .videos, name: "Watch", count: $0, main: true, featured: true) : nil },
             Card(opens: .podcasts, name: "Podcasts", count: podcasts, main: true, featured: true),
             Card(opens: .family(["image"]), name: Family.named("image"), count: families.map { _ in counted["image"] ?? 0 }, main: true, featured: true),
             family("email", main: true, featured: true),

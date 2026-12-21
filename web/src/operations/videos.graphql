@@ -1,0 +1,45 @@
+fragment ShownCard on Shown {
+  key
+  kind
+  title
+  year
+  count
+  found
+  posterUrl
+  feed {
+    id
+    thumbnailUrl
+  }
+}
+
+query Shows($kind: String!) {
+  shows(kind: $kind) {
+    ...ShownCard
+  }
+}
+
+query Shown($key: ID!) {
+  shown(key: $key) {
+    ...ShownCard
+    summary
+    genres
+    runtime
+    directors
+    cast {
+      name
+      as
+    }
+    episodes {
+      id
+      season
+      episode
+      title
+      aired
+      summary
+      seconds
+      feed {
+        id
+      }
+    }
+  }
+}
