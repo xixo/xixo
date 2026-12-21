@@ -59,6 +59,7 @@ export default defineConfig({
             { label: "Play music", slug: "guides/play-music" },
             { label: "Watch movies and TV", slug: "guides/watch-movies-and-tv" },
             { label: "Follow podcasts", slug: "guides/follow-podcasts" },
+            { label: "Read Hacker News", slug: "guides/read-hacker-news" },
             { label: "Read email", slug: "guides/read-email" },
             { label: "Export your catalog", slug: "guides/export" },
             { label: "Move files between machines", slug: "guides/move-files" },

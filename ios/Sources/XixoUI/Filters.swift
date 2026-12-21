@@ -6,6 +6,7 @@ enum Filter: Identifiable, Hashable {
     case music
     case videos
     case podcasts
+    case news
     case kind(type: String, name: String)
     case family(keys: [String], name: String)
     case within(String)
@@ -25,6 +26,7 @@ enum Filter: Identifiable, Hashable {
         case .music: "music"
         case .videos: "videos"
         case .podcasts: "podcasts"
+        case .news: "news"
         case .kind(let type, _): "kind:\(type)"
         case .family(let keys, _): "family:\(keys.joined(separator: ","))"
         case .within(let key): "within:\(key)"
@@ -35,7 +37,7 @@ enum Filter: Identifiable, Hashable {
 
     var group: Int {
         switch self {
-        case .todos, .music, .videos, .podcasts, .kind, .family: 0
+        case .todos, .music, .videos, .podcasts, .news, .kind, .family: 0
         case .within: 1
         case .folder: 2
         case .analysis: 3
@@ -48,6 +50,7 @@ enum Filter: Identifiable, Hashable {
         case .music: "Music"
         case .videos: "Watch"
         case .podcasts: "Podcasts"
+        case .news: "Hacker News"
         case .kind(_, let name), .family(_, let name): name
         case .within(let key): Self.spans.first { $0.key == key }?.name ?? key
         case .analysis(let key): Self.states.first { $0.key == key }?.name ?? key
@@ -61,6 +64,7 @@ enum Filter: Identifiable, Hashable {
         case .music: "music.note"
         case .videos: "film"
         case .podcasts: "mic"
+        case .news: "newspaper"
         case .kind, .family: "square.grid.2x2"
         case .within: "calendar"
         case .analysis: "sparkles"

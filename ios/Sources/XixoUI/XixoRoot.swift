@@ -59,6 +59,10 @@ public struct XixoRoot: View {
             case .signedIn(let connection):
                 CatalogView(connection: connection)
                     .id(ObjectIdentifier(connection))
+                    #if os(iOS)
+                    .onAppear { Browser.shared.connection = connection }
+                    .opensLinksInside()
+                    #endif
             }
         }
         #if !os(iOS)

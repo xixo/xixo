@@ -50,6 +50,10 @@ struct CatalogView: View {
                     AlbumsView(albums: albums, failure: albumsFailure, query: query, connection: connection, reload: loadAlbums)
                 } else if showsVideos {
                     VideosView(query: query, connection: connection) { videos = $0 }
+                } else if showsNews {
+                    #if os(iOS)
+                    HackerNewsView(query: query)
+                    #endif
                 } else if showsPodcasts {
                     PodcastsView(query: query, connection: connection, find: { searchOpen = true }) { podcasts = $0 }
                 } else if showsTags {
@@ -70,8 +74,8 @@ struct CatalogView: View {
                         .padding(.bottom, 8)
                 }
             }
-            .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts && !showsVideos ? 0.4 : 1)
-            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts && !showsVideos { empty } }
+            .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts && !showsVideos && !showsNews ? 0.4 : 1)
+            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts && !showsVideos && !showsNews { empty } }
             .modifier(PlayerBar(place: nil, overToolbar: true, open: $showingPlayer))
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle(showsEmail ? "Email" : "xixo")
@@ -248,12 +252,13 @@ struct CatalogView: View {
     private var prompt: String {
         if showsEmail { return "Search email" }
         if showsVideos { return "Find a movie or a show" }
+        if showsNews { return "Find a story" }
         guard showsPodcasts else { return "Search or ask" }
         return searchOpen ? "Find a show, or paste its link" : "Find a show"
     }
 
     private var asks: Bool {
-        !showsPodcasts && !showsEmail && !showsVideos && Prompt.reads(query)
+        !showsPodcasts && !showsEmail && !showsVideos && !showsNews && Prompt.reads(query)
     }
 
     private var showsPodcasts: Bool {
@@ -262,6 +267,10 @@ struct CatalogView: View {
 
     private var showsVideos: Bool {
         filters.contains(.videos)
+    }
+
+    private var showsNews: Bool {
+        filters.contains(.news)
     }
 
     private func loadAlbums() async {
@@ -343,7 +352,7 @@ struct CatalogView: View {
     }
 
     private func pick(_ filter: Filter) {
-        filters.removeAll { $0.group == filter.group || $0 == .todos || $0 == .music || $0 == .videos || $0 == .podcasts }
+        filters.removeAll { $0.group == filter.group || $0 == .todos || $0 == .music || $0 == .videos || $0 == .podcasts || $0 == .news }
         filters.append(filter)
     }
 

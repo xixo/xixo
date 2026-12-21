@@ -73,7 +73,7 @@ private final class MessageNavigator: NSObject, WKNavigationDelegate {
 
     private static func open(_ url: URL) {
         #if os(iOS)
-        UIApplication.shared.open(url)
+        Browser.shared.open(url)
         #else
         NSWorkspace.shared.open(url)
         #endif
