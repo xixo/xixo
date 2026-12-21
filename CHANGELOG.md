@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.46.0](https://github.com/xixo/xixo/compare/server-v0.45.0...server-v0.46.0) (2026-12-21)
+
+
+### Features
+
+* **ios:** the phone app opens links in its own browser and reads Hacker News ([325e931](https://github.com/xixo/xixo/commit/325e931567d1212a416d1ca7b03b7c8180941482)), refs [#131](https://github.com/xixo/xixo/issues/131)
+* Watch lists the movies and TV shows in the catalog, with posters, cast, and episodes from TVmaze and Wikidata ([27f5ba9](https://github.com/xixo/xixo/commit/27f5ba99379bc2395aac67119a2e241a428b3e3c)), refs [#121](https://github.com/xixo/xixo/issues/121)
+
 ## [0.45.0](https://github.com/xixo/xixo/compare/server-v0.44.1...server-v0.45.0) (2026-12-21)
 
 

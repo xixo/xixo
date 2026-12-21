@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/xixo/xixo/compare/client-v0.28.0...client-v0.29.0) (2026-12-21)
+
+
+### Features
+
+* Watch lists the movies and TV shows in the catalog, with posters, cast, and episodes from TVmaze and Wikidata ([27f5ba9](https://github.com/xixo/xixo/commit/27f5ba99379bc2395aac67119a2e241a428b3e3c)), refs [#121](https://github.com/xixo/xixo/issues/121)
+
 ## [0.28.0](https://github.com/xixo/xixo/compare/client-v0.27.0...client-v0.28.0) (2026-12-21)
 
 
