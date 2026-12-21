@@ -2,6 +2,11 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore:
+      - .release-please-manifest.json
+      - CHANGELOG.md
+      - web/CHANGELOG.md
+      - web/package.json
   push:
     branches: [main]
 
