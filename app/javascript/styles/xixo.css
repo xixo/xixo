@@ -4626,6 +4626,30 @@ a.player-title:hover {
   }
 }
 
+@media (min-width: 641px) {
+  .front {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .front-tiles {
+    flex: 0 0 100%;
+  }
+
+  .front-row,
+  button.front-row {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    padding: 8px 10px;
+    gap: var(--s2);
+  }
+
+  .front-row > .front-onward {
+    display: none;
+  }
+}
+
 .front-tile {
   display: grid;
   grid-template-columns: auto 1fr;
