@@ -532,6 +532,15 @@ A well-known port that answered on a node a transport reaches. Resolves only for
 | `port` | `Int!` |  |
 | `type` | `String!` | The type of resource that reaches it. |
 
+### EmailMessage
+
+An email made ready to read. xixo reads the message from its mailbox, removes scripts, forms, and anything else that could run or send data, and keeps remote images out unless they are asked for. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `html` | `String!` | A whole HTML page to show in a sandbox. Its Content-Security-Policy lets it load nothing from the network, except remote images when they were asked for. |
+| `remoteImages` | `Int!` | How many images the email loads from the web. |
+
 ### EmailPreview
 
 What a list or a card shows of an email without opening it. Every part comes from the message itself, so a preview never loads a remote image. Resolves only for a token carrying `xixo:catalog:read`.
@@ -612,6 +621,7 @@ Resolves only for a token carrying `xixo:catalog:read`.
 | `expiresAt` | `ISO8601DateTime` |  | When it is forgotten, unless it is kept. Null for a feed that lasts forever. |
 | `id` | `ID!` |  |  |
 | `key` | `String!` |  | Its name within its type — README.md, text/markdown, /buy. |
+| `message`<br />`remoteImages: Boolean` | [`EmailMessage`](#emailmessage) |  | An email ready to read, with its HTML cleaned. Null for anything else. |
 | `mime` | `String` |  | The content type of the bytes, when it has any. |
 | `mimes` | [`[Feed!]!`](#feed) |  | The content types it was filed under, as feeds of their own. |
 | `note` | `String` |  | What you wrote about it, in your own words. |

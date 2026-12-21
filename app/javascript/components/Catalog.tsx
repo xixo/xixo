@@ -233,7 +233,15 @@ function Listing({
     analyses.some((analysis) => analysis.id === streamed.id)
 
   useTitle(
-    feed ? feed.key : term ? `${term} — search` : type ? pluralOf(type) : null,
+    feed
+      ? feed.key
+      : term
+        ? `${term} — search`
+        : type
+          ? pluralOf(type)
+          : slice.kind === 'email'
+            ? 'Email'
+            : null,
   )
 
   useEffect(() => {

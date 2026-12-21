@@ -137,6 +137,10 @@ struct FeedView: View {
                 }
             }
 
+            if feed.mime == "message/rfc822" {
+                EmailReader(id: feed.id, connection: connection)
+            }
+
             if let summary = feed.summary, !summary.isEmpty {
                 Section("Summary") {
                     Text(summary)

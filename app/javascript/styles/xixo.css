@@ -5788,3 +5788,24 @@ a.entry:hover + .entry::before {
   color: var(--muted);
   white-space: nowrap;
 }
+
+.email-reader {
+  display: grid;
+  gap: var(--s3);
+}
+
+.email-remote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.email-frame {
+  width: 100%;
+  min-height: 240px;
+  border: 0;
+  border-radius: var(--radius, 12px);
+  background: #fff;
+}

@@ -50,6 +50,7 @@ import { useTitle } from '../hooks/useTitle'
 import { hrefFor, lookOf, TYPE, toned } from '../looks'
 import { Connections } from './Connections'
 import { Conversation } from './Conversation'
+import { EmailReader } from './EmailReader'
 import { Failed } from './Failed'
 import { Move, type Moving } from './Move'
 import { OneLine } from './OneLine'
@@ -488,6 +489,8 @@ export function ItemDetail() {
       {!facet && !item.asked && item.unsummarized && (
         <p className="item-unsummarized">{item.unsummarized}</p>
       )}
+
+      {!facet && item.email && <EmailReader id={item.id} />}
 
       {item.children.length > 0 && (
         <Stack gap="var(--s3)">

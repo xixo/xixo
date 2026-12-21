@@ -18,6 +18,8 @@ const SCOPES: Record<string, { hint: string; label: string }> = {
   },
 }
 
+const EMAIL = { hint: 'Search email', label: 'Search email' }
+
 const OFFERS: { intent: Intent; what: string; where: string }[] = [
   { intent: 'snapshot', what: 'Keep the page', where: 'as it looks now' },
   { intent: 'fetch', what: 'Keep the file', where: 'at that address' },
@@ -37,7 +39,9 @@ export function Hunt() {
   const box = useRef<HTMLInputElement | null>(null)
   const sought = useRef(term)
   const { pathname } = useLocation()
-  const scope = SCOPES[pathname]
+  const scope =
+    SCOPES[pathname] ??
+    (pathname === '/' && params.get('kind') === 'email' ? EMAIL : undefined)
 
   useEffect(() => {
     if (term === sought.current) return

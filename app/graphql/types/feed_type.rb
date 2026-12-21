@@ -46,6 +46,11 @@ module Types
           description: "When an email says it was sent."
     field :email, Types::EmailPreviewType,
           description: "Who sent an email, its subject, its first words, and when it was sent. Null for anything else."
+    field :message, Types::EmailMessageType,
+          description: "An email ready to read, with its HTML cleaned. Null for anything else." do
+      argument :remote_images, Boolean, required: false, default_value: false,
+               description: "Load the images the email keeps on the web. Their senders can see when it was read."
+    end
     field :tags, [ Types::FeedType ], null: false,
           description: "The tags it is filed under: those a person or agent chose, and those its analysis found in it. " \
                        "The tags most items share come first."
@@ -136,6 +141,14 @@ module Types
 
     def email
       EmailPreview.of(object)
+    end
+
+    def message(remote_images:)
+      return unless object.mime == EmailPreview::MIME
+
+      EmailReading.of(object, context[:grant], remote: remote_images)
+    rescue EmailReading::Unreadable => e
+      raise GraphQL::ExecutionError, e.message
     end
 
     def connected

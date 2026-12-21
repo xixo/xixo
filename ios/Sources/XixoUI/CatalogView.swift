@@ -71,7 +71,7 @@ struct CatalogView: View {
             .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts { empty } }
             .modifier(PlayerBar(place: nil, overToolbar: true, open: $showingPlayer))
             .animation(.easeInOut(duration: 0.15), value: loading)
-            .navigationTitle("xixo")
+            .navigationTitle(showsEmail ? "Email" : "xixo")
             .inlineTitle()
             .searchable(text: $query, isPresented: $searchOpen, prompt: prompt)
             .modifier(HomeBar(
@@ -235,13 +235,18 @@ struct CatalogView: View {
         filters.contains(.music)
     }
 
+    private var showsEmail: Bool {
+        scope == ["email"]
+    }
+
     private var prompt: String {
+        if showsEmail { return "Search email" }
         guard showsPodcasts else { return "Search or ask" }
         return searchOpen ? "Find a show, or paste its link" : "Find a show"
     }
 
     private var asks: Bool {
-        !showsPodcasts && Prompt.reads(query)
+        !showsPodcasts && !showsEmail && Prompt.reads(query)
     }
 
     private var showsPodcasts: Bool {

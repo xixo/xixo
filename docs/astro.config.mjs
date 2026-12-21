@@ -58,6 +58,7 @@ export default defineConfig({
             { label: "Tag items", slug: "guides/tag" },
             { label: "Play music", slug: "guides/play-music" },
             { label: "Follow podcasts", slug: "guides/follow-podcasts" },
+            { label: "Read email", slug: "guides/read-email" },
             { label: "Export your catalog", slug: "guides/export" },
             { label: "Move files between machines", slug: "guides/move-files" },
             { label: "Organize a folder", slug: "guides/organize-a-folder" },
