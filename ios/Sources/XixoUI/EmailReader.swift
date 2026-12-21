@@ -49,6 +49,7 @@ struct EmailReader: View {
     }
 }
 
+@MainActor
 private final class MessageNavigator: NSObject, WKNavigationDelegate {
     var measured: (CGFloat) -> Void = { _ in }
     var shown: String?
@@ -57,7 +58,7 @@ private final class MessageNavigator: NSObject, WKNavigationDelegate {
         guard action.navigationType == .other, action.request.url?.absoluteString == "about:blank" else {
             if action.navigationType == .linkActivated, let url = action.request.url,
                ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
-                await Self.open(url)
+                Self.open(url)
             }
             return .cancel
         }
@@ -70,7 +71,6 @@ private final class MessageNavigator: NSObject, WKNavigationDelegate {
         }
     }
 
-    @MainActor
     private static func open(_ url: URL) {
         #if os(iOS)
         UIApplication.shared.open(url)
@@ -80,6 +80,7 @@ private final class MessageNavigator: NSObject, WKNavigationDelegate {
     }
 }
 
+@MainActor
 private struct MessagePage {
     let html: String
     @Binding var height: CGFloat
@@ -101,7 +102,7 @@ private struct MessagePage {
 
     func show(_ view: WKWebView, _ navigator: MessageNavigator) {
         navigator.measured = { tall in
-            Task { @MainActor in height = max(120, tall) }
+            height = max(120, tall)
         }
         guard navigator.shown != html else { return }
         navigator.shown = html
