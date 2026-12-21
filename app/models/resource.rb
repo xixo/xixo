@@ -765,6 +765,10 @@ class Resource < ApplicationRecord
     yield
   end
 
+  def cuts?
+    false
+  end
+
   def stream(locator, offset: 0, length: nil)
     io = download(locator)
 

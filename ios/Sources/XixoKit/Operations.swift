@@ -125,7 +125,7 @@ public enum Operations {
         tags { ...Row }
         mimes { ...Row }
         references {
-          id role locatorKey filename contentType size contentUrl thumbnailUrl hiresUrl analyzedAt goneAt
+          id role locatorKey filename contentType size contentUrl thumbnailUrl hiresUrl streamUrl analyzedAt goneAt
           resource { id key type }
         }
       }

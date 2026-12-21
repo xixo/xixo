@@ -180,6 +180,7 @@ public struct Reference: Decodable, Identifiable, Hashable, Sendable {
     public let contentUrl: String
     public let thumbnailUrl: String?
     public let hiresUrl: String?
+    public let streamUrl: String?
     public let analyzedAt: Date?
     public let goneAt: Date?
     public let resource: Place
@@ -351,6 +352,7 @@ public struct Media: Identifiable, Hashable, Sendable {
     public let filename: String
     public let contentType: String
     public let gone: Bool
+    public var streamUrl: String? = nil
 
     public var plays: Bool {
         contentType.hasPrefix("video/") || contentType.hasPrefix("audio/")
@@ -364,7 +366,7 @@ public struct Media: Identifiable, Hashable, Sendable {
 public extension Reference {
     var media: Media {
         Media(id: id, contentUrl: contentUrl, thumbnailUrl: thumbnailUrl, hiresUrl: hiresUrl,
-              filename: filename, contentType: contentType, gone: goneAt != nil)
+              filename: filename, contentType: contentType, gone: goneAt != nil, streamUrl: streamUrl)
     }
 }
 

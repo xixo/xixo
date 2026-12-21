@@ -31,6 +31,7 @@ class Resource
           "git" => said["git"] == true,
           "asks" => asks(said["asks"]),
           "starts" => said["starts"] == true,
+          "cuts" => said["cuts"] == true,
           "protocol" => counted(said["protocol"]),
           "release" => digest(said["release"]),
           "serial" => counted(said["serial"]),

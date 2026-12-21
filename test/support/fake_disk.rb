@@ -50,6 +50,16 @@ module FakeDisk
       FakeDisk.stream(self, folder, path, offset, length)
     end
 
+    def cuts?
+      fake_disk? ? machine["cuts"] != false : super
+    end
+
+    def cut(folder, path, from:, to:, audio:)
+      return super unless fake_disk?
+
+      FakeDisk.cut(self, folder, path, from, to, audio)
+    end
+
     def glimpse(folder, path, limit:, **)
       return super unless fake_disk?
 
@@ -106,6 +116,21 @@ module FakeDisk
       @staged ||= {}
     end
 
+    def videos
+      @videos ||= {}
+    end
+
+    def cuts
+      @cuts ||= []
+    end
+
+    def cut(machine, folder, path, from, to, audio)
+      confined(machine, folder, path)
+      cuts << [ path, from, to, audio ]
+
+      [ format("cut %s %.4f-%.4f %s", path, from, to, audio) ].each
+    end
+
     def stage(io)
       id = SecureRandom.uuid
       staged[id] = io.read.to_s.b
@@ -118,6 +143,9 @@ module FakeDisk
       when "list" then listed(machine, args)
       when "write" then written(machine, args)
       when "hash" then hashed(machine, args)
+      when "keyframes"
+        confined(machine, args["folder"], args["path"])
+        videos.fetch(args["path"]) { refuse(machine, "ffprobe could not read the video") }
       when "health" then {}
       else refuse(machine, "xixo link does not know the verb #{verb.inspect}")
       end

@@ -77,8 +77,9 @@ struct Player: View {
 
         do {
             while !Task.isCancelled {
-                let opening = try await connection.opening(for: "GET", media.contentUrl)
-                let item = AVPlayerItem(asset: AVURLAsset(url: connection.url(at: media.contentUrl),
+                let path = media.streamUrl ?? media.contentUrl
+                let opening = try await connection.opening(for: "GET", path)
+                let item = AVPlayerItem(asset: AVURLAsset(url: connection.url(at: path),
                                                           options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": opening.authorization]]))
                 guard !Task.isCancelled else { return }
                 made.replaceCurrentItem(with: item)

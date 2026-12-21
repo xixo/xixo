@@ -7,6 +7,7 @@ class Resource
     QUIET_AFTER = 3.minutes
     CARRIED_KEPT = 30
     ANSWERED_WITHIN = 30.seconds
+    KEYFRAMES_WITHIN = 90.seconds
     ASKED_AGAIN_AFTER = 10.seconds
     READ_STALLS_AFTER = 60.seconds
     POLLED_EVERY = 0.05
@@ -468,7 +469,23 @@ class Resource
     def stream(folder, path, offset: 0, length: nil)
       args = { "folder" => folder, "path" => path }
       args = args.merge("offset" => offset.to_i, "length" => length.to_i) if offset.to_i.positive? || length
-      exchange = asked("read", args)
+      streamed("read", args)
+    end
+
+    def cuts?
+      machine["cuts"] == true
+    end
+
+    def keyframes(folder, path)
+      ask("keyframes", { "folder" => folder, "path" => path }, within: KEYFRAMES_WITHIN).to_h
+    end
+
+    def cut(folder, path, from:, to:, audio:)
+      streamed("cut", { "folder" => folder, "path" => path, "from" => from.to_f, "to" => to.to_f, "audio" => audio })
+    end
+
+    def streamed(verb, args)
+      exchange = asked(verb, args)
 
       Enumerator.new do |yielder|
         settled = false

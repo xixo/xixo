@@ -439,6 +439,7 @@ func (s *session) greet(ctx context.Context) error {
 	hello.Lend = s.Lend
 	hello.Internet = s.Internet
 	hello.Starts = true
+	hello.Cuts = Cuts(s.Runner)
 	hello.Asks = s.offer()
 	s.offered = hello.Asks
 
@@ -816,6 +817,10 @@ func (a *Link) answer(ctx context.Context, asked *Request) {
 		a.visit(ctx, asked)
 	case verbGit:
 		a.git(ctx, asked)
+	case verbKeyframes:
+		a.keyframes(ctx, asked)
+	case verbCut:
+		a.cut(ctx, asked)
 	case verbBrowse, verbFind, verbPeek, verbPlace, verbExamine, verbModel, verbRelay:
 		a.tool(ctx, asked)
 	default:

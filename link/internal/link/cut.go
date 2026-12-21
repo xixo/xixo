@@ -1,0 +1,333 @@
+package link
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/xixo/xixo/link/internal/extract"
+)
+
+const (
+	verbKeyframes = "keyframes"
+	verbCut       = "cut"
+
+	MostKeyframes = 50000
+	MostCut       = 60.0
+	KeyframesIn   = 80 * time.Second
+	CutIn         = 2 * time.Minute
+	cutReadPast   = 5.0
+	keyframeStep  = 2.0
+	mostSought    = 4000
+)
+
+var (
+	ErrCutSpan  = fmt.Errorf("a cut names a start before its end, at most %v seconds apart", MostCut)
+	ErrCutAudio = errors.New("a cut copies its sound or converts it to aac")
+	ErrNoCuts   = errors.New("xixo link needs ffmpeg and ffprobe on this machine to cut video")
+)
+
+type Keyframes struct {
+	Start     float64   `json:"start"`
+	Duration  float64   `json:"duration"`
+	Video     string    `json:"video"`
+	Audio     string    `json:"audio"`
+	Pixels    string    `json:"pixels"`
+	Keyframes []float64 `json:"keyframes"`
+}
+
+type Cutting struct {
+	Folder string  `json:"folder"`
+	Path   string  `json:"path"`
+	From   float64 `json:"from"`
+	To     float64 `json:"to"`
+	Audio  string  `json:"audio"`
+}
+
+func Cuts(run extract.Runner) bool {
+	return extract.CanRun(run, "ffmpeg", "ffprobe")
+}
+
+func (a *Link) keyframes(ctx context.Context, asked *Request) {
+	wanted := Read{}
+	if err := strictly(asked.Args, &wanted); err != nil {
+		a.refuse(ctx, asked.Request, err)
+
+		return
+	}
+
+	found, err := a.keyframed(ctx, wanted)
+	if err != nil {
+		a.refuse(ctx, asked.Request, err)
+
+		return
+	}
+
+	a.reply(ctx, asked.Request, found)
+}
+
+func (a *Link) keyframed(ctx context.Context, wanted Read) (Keyframes, error) {
+	run, path, done, err := a.cutSource(wanted.Folder, wanted.Path)
+	if err != nil {
+		return Keyframes{}, err
+	}
+	defer done()
+
+	said, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error",
+		"-show_entries", "format=start_time,duration:stream=codec_type,codec_name,pix_fmt", "-of", "json", path)
+	if err != nil {
+		return Keyframes{}, fmt.Errorf("ffprobe could not read the video: %w", err)
+	}
+
+	found, err := probedStreams(said)
+	if err != nil {
+		return Keyframes{}, err
+	}
+
+	found.Keyframes, err = sought(ctx, run, path, found.Start, found.Duration)
+	if err != nil {
+		return Keyframes{}, err
+	}
+
+	if sparse(found.Keyframes, found.Start, found.Duration) {
+		found.Keyframes, err = scanned(ctx, run, path)
+		if err != nil {
+			return Keyframes{}, err
+		}
+	}
+
+	return found, nil
+}
+
+func sought(ctx context.Context, run extract.Runner, path string, start, duration float64) ([]float64, error) {
+	if duration <= 0 || math.IsNaN(duration) || math.IsInf(duration, 0) {
+		return []float64{}, nil
+	}
+
+	step := math.Max(keyframeStep, duration/mostSought)
+	intervals := []string{}
+
+	for at := 0.0; at < duration; at += step {
+		intervals = append(intervals, seconds(start+at)+"%+#1")
+	}
+
+	listed, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error", "-select_streams", "v:0",
+		"-read_intervals", strings.Join(intervals, ","), "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", path)
+	if err != nil {
+		return nil, fmt.Errorf("ffprobe could not find the video's keyframes: %w", err)
+	}
+
+	return keyframeTimes(string(listed)), nil
+}
+
+func scanned(ctx context.Context, run extract.Runner, path string) ([]float64, error) {
+	listed, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error", "-select_streams", "v:0",
+		"-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", path)
+	if err != nil {
+		return nil, fmt.Errorf("ffprobe could not list the video's keyframes: %w", err)
+	}
+
+	return keyframeTimes(string(listed)), nil
+}
+
+func sparse(times []float64, start, duration float64) bool {
+	last := start
+
+	for _, at := range append(slices.Clone(times), start+duration) {
+		if at-last > MostCut {
+			return true
+		}
+
+		last = at
+	}
+
+	return false
+}
+
+func probedStreams(said []byte) (Keyframes, error) {
+	held := struct {
+		Format struct {
+			Start    string `json:"start_time"`
+			Duration string `json:"duration"`
+		} `json:"format"`
+		Streams []struct {
+			Type   string `json:"codec_type"`
+			Name   string `json:"codec_name"`
+			Pixels string `json:"pix_fmt"`
+		} `json:"streams"`
+	}{}
+
+	if err := json.Unmarshal(said, &held); err != nil {
+		return Keyframes{}, fmt.Errorf("ffprobe answered with something other than json: %w", err)
+	}
+
+	found := Keyframes{Keyframes: []float64{}}
+	found.Duration, _ = strconv.ParseFloat(held.Format.Duration, 64)
+	found.Start, _ = strconv.ParseFloat(held.Format.Start, 64)
+
+	if math.IsNaN(found.Start) || math.IsInf(found.Start, 0) || found.Start < 0 {
+		found.Start = 0
+	}
+
+	for _, stream := range held.Streams {
+		switch {
+		case stream.Type == "video" && found.Video == "":
+			found.Video = stream.Name
+			found.Pixels = stream.Pixels
+		case stream.Type == "audio" && found.Audio == "":
+			found.Audio = stream.Name
+		}
+	}
+
+	return found, nil
+}
+
+func keyframeTimes(listed string) []float64 {
+	times := []float64{}
+
+	for line := range strings.Lines(listed) {
+		at, flags, ok := strings.Cut(strings.TrimSpace(line), ",")
+		if !ok || !strings.HasPrefix(flags, "K") {
+			continue
+		}
+
+		seconds, err := strconv.ParseFloat(at, 64)
+		if err != nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds < 0 {
+			continue
+		}
+
+		times = append(times, seconds)
+	}
+
+	slices.Sort(times)
+	times = slices.Compact(times)
+
+	if len(times) > MostKeyframes {
+		times = times[:MostKeyframes]
+	}
+
+	return times
+}
+
+func (a *Link) cut(ctx context.Context, asked *Request) {
+	wanted := Cutting{}
+	if err := strictly(asked.Args, &wanted); err != nil {
+		a.refuse(ctx, asked.Request, err)
+
+		return
+	}
+
+	out := &chunked{ctx: ctx, link: a, request: asked.Request, held: make([]byte, 0, a.Chunk)}
+
+	if err := a.cutTo(ctx, wanted, out); err != nil {
+		a.refuse(ctx, asked.Request, err)
+
+		return
+	}
+
+	if err := out.flush(); err != nil {
+		return
+	}
+
+	a.reply(ctx, asked.Request, Size{Size: out.sent})
+}
+
+func (a *Link) cutTo(ctx context.Context, wanted Cutting, out io.Writer) error {
+	args, err := cutArgs(wanted)
+	if err != nil {
+		return err
+	}
+
+	run, path, done, err := a.cutSource(wanted.Folder, wanted.Path)
+	if err != nil {
+		return err
+	}
+	defer done()
+
+	at := slices.Index(args, sourceMark)
+	args = slices.Replace(args, at, at+1, path)
+
+	if err := run.RunTo(ctx, CutIn, out, "ffmpeg", args...); err != nil {
+		return fmt.Errorf("ffmpeg could not cut the video: %w", err)
+	}
+
+	return nil
+}
+
+const sourceMark = "\x00source"
+
+func cutArgs(wanted Cutting) ([]string, error) {
+	span := wanted.To - wanted.From
+	if math.IsNaN(span) || wanted.From < 0 || span <= 0 || span > MostCut {
+		return nil, ErrCutSpan
+	}
+
+	sound := []string{"-c:a", "copy"}
+
+	switch wanted.Audio {
+	case "copy":
+	case "aac":
+		sound = []string{"-c:a", "aac", "-ac", "2", "-b:a", "192k"}
+	default:
+		return nil, ErrCutAudio
+	}
+
+	from, to := seconds(wanted.From), seconds(wanted.To)
+	sounds := fmt.Sprintf("noise=drop=lt(pts*tb\\,%s)+gte(pts*tb\\,%s)", from, to)
+	pictures := fmt.Sprintf("noise=drop=st(0\\,if(key*gte(pts*tb\\,%s)\\,2\\,if(key*gte(pts*tb\\,%s)*eq(ld(0)\\,0)\\,1\\,ld(0))))*0+not(eq(ld(0)\\,1))", to, from)
+	args := []string{"-v", "error", "-nostdin", "-copyts",
+		"-ss", seconds(wanted.From), "-i", sourceMark, "-to", seconds(wanted.To + cutReadPast),
+		"-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy"}
+	args = append(args, sound...)
+
+	return append(args, "-bsf:v", pictures, "-bsf:a", sounds, "-sn", "-dn", "-f", "mpegts", "pipe:1"), nil
+}
+
+func seconds(value float64) string {
+	return strconv.FormatFloat(value, 'f', 6, 64)
+}
+
+func (a *Link) cutSource(folder, path string) (extract.Runner, string, func(), error) {
+	if err := a.lent(); err != nil {
+		return nil, "", nil, err
+	}
+
+	if !Cuts(a.Runner) {
+		return nil, "", nil, ErrNoCuts
+	}
+
+	opened, err := a.Folders.Open(folder, path)
+	if err != nil {
+		return nil, "", nil, err
+	}
+
+	work, err := os.MkdirTemp(a.Work, "cut-*")
+	if err != nil {
+		opened.Close()
+
+		return nil, "", nil, err
+	}
+
+	done := func() {
+		opened.Forget()
+		opened.Close()
+		os.RemoveAll(work)
+	}
+
+	from, err := extract.InPlace(opened.File(), work, safeExtension(path))
+	if err != nil {
+		done()
+
+		return nil, "", nil, err
+	}
+
+	return extract.Reading(extract.Within(a.Runner, work, MostWork), from), from.Path, done, nil
+}

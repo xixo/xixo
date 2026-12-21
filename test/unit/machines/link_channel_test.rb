@@ -61,6 +61,19 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     assert_equal 8_000_000_000, held.machine.dig("health", "memory", "total")
   end
 
+  test "hello says whether the machine cuts a video into parts, and only a plain true counts" do
+    connected
+
+    perform :hello, HELLO.merge("cuts" => true)
+    assert fresh.cuts?
+
+    perform :hello, HELLO.merge("cuts" => "yes")
+    assert_not fresh.cuts?
+
+    perform :hello, HELLO
+    assert_not fresh.cuts?
+  end
+
   test "hello and health carry the machine's warnings and whether it lends, kept plain and few" do
     connected
 

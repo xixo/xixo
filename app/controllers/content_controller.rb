@@ -18,6 +18,27 @@ class ContentController < ApplicationController
     render plain: Redaction.scrub(e.message), status: :bad_gateway
   end
 
+  def segments
+    reference = find_reference or return head :not_found
+    return head :not_found unless Segments.cuts?(reference)
+
+    held = Segments.new(reference)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+
+    if params[:part].nil?
+      render plain: held.playlist, content_type: Segments::TYPE
+    elsif params[:part].to_s.match?(/\A\d{1,6}\z/)
+      send_data held.segment(params[:part].to_i), type: Segments::SEGMENT, disposition: "inline"
+    else
+      head :not_found
+    end
+  rescue Segments::Unplayable => e
+    render plain: e.message, status: :unprocessable_entity
+  rescue Resource::Failed => e
+    render plain: Redaction.scrub(e.message), status: :bad_gateway
+  end
+
   def staged
     staged = find_feed&.staged or return head :not_found
 

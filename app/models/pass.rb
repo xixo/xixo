@@ -5,7 +5,7 @@ class Pass
   PRESENTED = /\APass (\S+)\z/
 
   OPENS = {
-    "GET" => [ "xixo:catalog:read", %r{\A/(?:references/\d{1,18}/content|feeds/\d{1,18}/content|episodes/\d{1,18}/audio)\z} ],
+    "GET" => [ "xixo:catalog:read", %r{\A/(?:references/\d{1,18}/(?:content|stream)|feeds/\d{1,18}/content|episodes/\d{1,18}/audio)\z} ],
     "POST" => [ "xixo:catalog:write", %r{\A/(?:uploads|share)\z} ]
   }.freeze
 

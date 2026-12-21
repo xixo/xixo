@@ -52,6 +52,7 @@ type Hello struct {
 	Lend     bool     `json:"lend"`
 	Internet bool     `json:"internet"`
 	Starts   bool     `json:"starts"`
+	Cuts     bool     `json:"cuts"`
 	Warnings []string `json:"warnings"`
 
 	Asks *asking.Offer `json:"asks,omitempty"`

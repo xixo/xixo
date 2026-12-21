@@ -236,3 +236,17 @@ func (o *Output) Attach(f File) {
 func (in Input) Skipped(step string) bool {
 	return in.Skip[step]
 }
+
+func CanRun(run Runner, programs ...string) bool {
+	if held, limited := run.(Limited); limited && held.Refused != nil {
+		return false
+	}
+
+	for _, program := range programs {
+		if _, err := lookPath(program); err != nil {
+			return false
+		}
+	}
+
+	return true
+}

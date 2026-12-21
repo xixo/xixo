@@ -1,0 +1,92 @@
+class Segments
+  class Unplayable < StandardError; end
+
+  CUT = %w[video/x-matroska video/x-msvideo video/avi video/x-ms-wmv video/x-flv].freeze
+  PICTURES = %w[h264].freeze
+  SOUNDS = %w[aac ac3 eac3 mp3].freeze
+  PIXELS = %w[yuv420p yuvj420p].freeze
+  TAIL = 1.0
+  SHORTEST = 6.0
+  LONGEST = 60.0
+  BEFORE = 0.0005
+  KEPT = 30.days
+  TYPE = "application/vnd.apple.mpegurl".freeze
+  SEGMENT = "video/mp2t".freeze
+
+  attr_reader :reference
+
+  def self.cuts?(reference)
+    reference.role == Reference::ORIGINAL && CUT.include?(reference.content_type) && reference.resource.cuts?
+  end
+
+  def initialize(reference)
+    @reference = reference
+  end
+
+  def playlist
+    parts = spans
+
+    lines = [ "#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:VOD", "#EXT-X-MEDIA-SEQUENCE:0",
+              "#EXT-X-TARGETDURATION:#{parts.map { |from, to| to - from }.max.round}" ]
+
+    parts.each_with_index do |(from, to), index|
+      lines << format("#EXTINF:%.3f,", to - from) << "stream?part=#{index}"
+    end
+
+    (lines << "#EXT-X-ENDLIST").join("\n") + "\n"
+  end
+
+  def segment(index)
+    from, to = spans.fetch(index) { raise Unplayable, "This video has no part #{index}." }
+
+    cut = reference.resource.reading do
+      reference.resource.cut(reference.locator, from: from, to: to, audio: sound).to_a.join
+    end
+    raise Resource::Failed, "#{reference.resource.key}: xixo link sent nothing for part #{index}" if cut.empty?
+
+    cut
+  end
+
+  def spans
+    @spans ||= begin
+      held = found
+      picture = held["video"].to_s
+      raise Unplayable, "xixo plays this video's picture only when it is H.264, and it is #{picture.presence || "missing"}." unless PICTURES.include?(picture)
+
+      pixels = held["pixels"].to_s
+      raise Unplayable, "Phones play 8-bit H.264 only, and this picture is #{pixels}." unless pixels.empty? || PIXELS.include?(pixels)
+
+      duration = held["duration"].to_f
+      raise Unplayable, "xixo could not tell how long this video is." unless duration.positive?
+
+      start = [ held["start"].to_f, 0.0 ].max
+      finish = start + duration
+
+      boundaries = [ start ]
+      Array(held["keyframes"]).map(&:to_f).each do |at|
+        boundaries << at - BEFORE if at - BEFORE >= boundaries.last + SHORTEST && at < finish
+      end
+      boundaries.pop if boundaries.size > 1 && finish - boundaries.last < TAIL
+      boundaries << finish
+
+      parts = boundaries.each_cons(2).to_a
+      raise Unplayable, "This video has too few keyframes to play in parts." if parts.any? { |from, to| to - from > LONGEST }
+
+      parts
+    end
+  end
+
+  private
+
+    def found
+      @found ||= Rails.cache.fetch([ "segments", reference.id, reference.size, reference.changed_at&.to_i ], expires_in: KEPT) do
+        held = reference.resource.reading { reference.resource.keyframes(reference.locator) }
+
+        held.slice("start", "duration", "video", "audio", "pixels", "keyframes")
+      end
+    end
+
+    def sound
+      SOUNDS.include?(found["audio"].to_s) ? "copy" : "aac"
+    end
+end

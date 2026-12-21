@@ -80,7 +80,7 @@ xixo cannot cross:
 
 | Key | Allows | Left out |
 | --- | --- | --- |
-| `lend` | xixo reading the bytes of a shared file, for a download, a preview, or an extraction on another machine | allowed |
+| `lend` | xixo reading the bytes of a shared file, for a download, a preview, a video played in parts, or an extraction on another machine | allowed |
 | `parts` | the parts named, out of `models` and `transcription` | all of them |
 | `writable_from_xixo` | an operator asking from xixo that a shared folder be shared writable, or read-only again | allowed |
 | `internet` | xixo fetching web pages through this machine, once an administrator turns on **Internet access** | allowed |
@@ -365,6 +365,7 @@ each naming a verb:
 | `relay` | Pass xixo's own requests on to a model server on the machine. A transcription's form is fetched from xixo as an upload of at most 64 MB. |
 | `fetch` | Get one `http` or `https` address, at most 25 MB, and send its status, headers, and bytes. A redirect is sent back, not followed. |
 | `git` | Serve a repository xixo keeps on the machine to git's smart HTTP, run a git command its catalog needs, or delete it. |
+| `keyframes`, `cut` | Name a shared video's codecs, length, and keyframe times, and send one part of it as MPEG-TS for a player to stream. |
 
 A `git` request names the repository by its number and runs git in
 `repositories/` under the state folder, never in a shared folder. `hello`
@@ -385,6 +386,22 @@ and `cat-file`, each with only the options xixo uses, and `diff` with
 like an extraction program, with the repositories folder as its work folder,
 and xixo link prefers Homebrew's git, since the one in `/usr/bin` cannot run
 there.
+
+`keyframes` and `cut` let a phone play a video it cannot open as a file, such
+as a Matroska file, and reach any point in it. `hello` says `"cuts": true` when
+`ffmpeg` and `ffprobe` run on the machine. Both verbs need `lend`, since they
+send the file's bytes.
+
+- `keyframes` asks the file's index for one keyframe every two seconds or
+  more. It reads the whole file only when the index leaves a gap longer than
+  60 seconds. Its answer also names the time the video starts at and the
+  picture's pixel format.
+- `cut` names `from` and `to` in seconds, at most 60 seconds apart, and
+  `audio`, `copy` or `aac`. It copies the picture as it is, and copies the
+  sound or converts it to stereo AAC. The picture runs from the first keyframe
+  at or after `from` up to the first keyframe at or after `to`, with every
+  frame that needs that first keyframe. The sound is what plays from `from` up
+  to `to`. Parts cut at keyframes join without a gap.
 
 A `model` request to Ollama asks `/api/ps` first. When the model is not loaded,
 xixo link starts loading it with `/api/generate` in the background and answers

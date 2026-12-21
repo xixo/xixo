@@ -197,6 +197,20 @@ class Resource
       machine.stream(folder, relative!(locator.to_h["path"]), offset: offset, length: length)
     end
 
+    def cuts?
+      machine&.cuts? == true && machine.lends?
+    end
+
+    def keyframes(locator)
+      shared!
+      machine.keyframes(folder, relative!(locator.to_h["path"]))
+    end
+
+    def cut(locator, from:, to:, audio:)
+      shared!
+      machine.cut(folder, relative!(locator.to_h["path"]), from: from, to: to, audio: audio)
+    end
+
     def digest_of(locator)
       shared!
       Fingerprint.reported(machine.ask("hash", { "folder" => folder, "path" => relative!(locator.to_h["path"]) },
