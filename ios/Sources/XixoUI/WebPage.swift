@@ -78,18 +78,25 @@ final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
     var progress = 0.0
     var loading = false
     var failure: String?
+    var blocked: [String] = []
 
     private var watching: [NSKeyValueObservation] = []
+    private let listener = BlockedListener()
 
     init(keepsSignIns: Bool) {
         let settings = WKWebViewConfiguration()
         settings.websiteDataStore = keepsSignIns ? .default() : .nonPersistent()
         settings.allowsInlineMediaPlayback = true
+        settings.upgradeKnownHostsToHTTPS = true
         view = WKWebView(frame: .zero, configuration: settings)
         view.allowsBackForwardNavigationGestures = true
         super.init()
         view.navigationDelegate = self
         view.uiDelegate = self
+        listener.heard = { [weak self] hosts in
+            guard let self else { return }
+            blocked = Trackers.counted(blocked + hosts, on: view.url?.host())
+        }
         watching = [
             view.observe(\.title) { [weak self] view, _ in Task { @MainActor in self?.title = view.title ?? "" } },
             view.observe(\.url) { [weak self] view, _ in Task { @MainActor in self?.url = view.url } },
@@ -103,6 +110,24 @@ final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
     func load(_ url: URL) {
         failure = nil
         view.load(URLRequest(url: url))
+    }
+
+    func block() async {
+        let store = WKContentRuleListStore.default()
+        var rules = try? await store?.contentRuleList(forIdentifier: Trackers.identifier)
+        if rules == nil {
+            rules = try? await store?.compileContentRuleList(forIdentifier: Trackers.identifier, encodedContentRuleList: Trackers.rules)
+        }
+        guard let rules else { return }
+
+        let held = view.configuration.userContentController
+        held.add(rules)
+        held.addUserScript(WKUserScript(source: Trackers.finder, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        held.add(listener, name: "blocked")
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        blocked = []
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
@@ -133,6 +158,16 @@ final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 }
 
+@MainActor
+final class BlockedListener: NSObject, WKScriptMessageHandler {
+    var heard: (([String]) -> Void)?
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let hosts = message.body as? [String] else { return }
+        heard?(Array(hosts.prefix(500)))
+    }
+}
+
 private struct WebSurface: UIViewRepresentable {
     let view: WKWebView
 
@@ -146,7 +181,11 @@ struct WebPageView: View {
     let close: () -> Void
 
     @AppStorage("web.keepsSignIns") private var keepsSignIns = false
+    @AppStorage("web.blocksTrackers") private var blocksTrackers = true
     @State private var typed = ""
+    @State private var erased = false
+    @State private var showingShield = false
+    @State private var notice: String?
     @FocusState private var typing: Bool
     @State private var model: WebModel?
     @State private var keeping = Keeping.ready
@@ -179,8 +218,19 @@ struct WebPageView: View {
                                 .background(.background)
                             } else if current == nil {
                                 ContentUnavailableView("Browse the web", systemImage: "safari",
-                                                       description: Text("Enter an address or a search above. Keep saves a page to your xixo."))
+                                                       description: Text(welcome))
                                     .background(.background)
+                            }
+                        }
+                        .overlay(alignment: .bottom) {
+                            if let notice {
+                                Text(notice)
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 10)
+                                    .background(.regularMaterial, in: Capsule())
+                                    .padding(.bottom, 24)
+                                    .transition(.opacity)
                             }
                         }
                 }
@@ -190,12 +240,13 @@ struct WebPageView: View {
         }
         .onChange(of: model?.url) { if !typing { typed = WebAddress.shown(current) } }
         .onChange(of: typing) { typed = typing ? current?.absoluteString ?? "" : WebAddress.shown(current) }
-        .task(id: keepsSignIns) {
+        .task(id: [keepsSignIns, blocksTrackers]) {
             if !keepsSignIns {
                 await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
             }
-            started()
+            await started()
         }
+        .sheet(isPresented: $showingShield) { shield }
         .alert("The page was not kept", isPresented: Binding(get: { if case .failed = keeping { true } else { false } },
                                                             set: { if !$0 { keeping = .ready } })) {
             Button("OK", role: .cancel) {}
@@ -204,7 +255,53 @@ struct WebPageView: View {
         }
     }
 
-    private var current: URL? { model?.url ?? start }
+    private var current: URL? { model?.url ?? (erased ? nil : start) }
+
+    private var welcome: String {
+        let kept = keepsSignIns ? "Sign-ins are remembered." : "Nothing is remembered after you close."
+        let guarded = blocksTrackers ? "Trackers are blocked. " : ""
+
+        return "Type an address or a search above. \(guarded)\(kept)"
+    }
+
+    private var shield: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Toggle("Block trackers", isOn: $blocksTrackers)
+                    Toggle("Remember sign-ins", isOn: $keepsSignIns)
+                } footer: {
+                    Text("Blocking stops ad and tracking companies from following you across sites. Without Remember sign-ins, every site forgets you when you close the browser.")
+                }
+                if blocksTrackers, let model, !model.blocked.isEmpty {
+                    Section("Blocked on this page") {
+                        ForEach(model.blocked, id: \.self) { Text($0) }
+                    }
+                }
+            }
+            .navigationTitle("Privacy")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { showingShield = false } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func erase() {
+        Task {
+            if !keepsSignIns {
+                await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+            }
+            erased = true
+            model = nil
+            keeping = .ready
+            await started()
+            withAnimation { notice = keepsSignIns ? "Pages erased" : "Browsing erased" }
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation { notice = nil }
+        }
+    }
 
     private func went() {
         guard let url = WebAddress.url(for: typed) else { return }
@@ -235,7 +332,7 @@ struct WebPageView: View {
                     close()
                 }
                 .disabled(current == nil)
-                Toggle("Remember sign-ins", systemImage: "person.badge.key", isOn: $keepsSignIns)
+                Button("Privacy", systemImage: "shield") { showingShield = true }
             }
         }
         ToolbarItemGroup(placement: .bottomBar) {
@@ -244,6 +341,15 @@ struct WebPageView: View {
             Button("Forward", systemImage: "chevron.forward") { model?.view.goForward() }
                 .disabled(!(model?.forward ?? false))
             Spacer()
+            Button { showingShield = true } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: blocksTrackers ? "shield.lefthalf.filled" : "shield.slash")
+                    if !guarded.isEmpty { Text(guarded).font(.footnote.weight(.semibold)).monospacedDigit() }
+                }
+            }
+            .accessibilityLabel(guarded.isEmpty ? "Privacy" : "Privacy, \(guarded) trackers blocked")
+            Button("Erase", systemImage: "trash", action: erase)
+                .disabled(current == nil)
             keep
             if let current { ShareLink(item: current) } else { Button("Share", systemImage: "square.and.arrow.up") {}.disabled(true) }
         }
@@ -261,12 +367,24 @@ struct WebPageView: View {
         }
     }
 
-    private func started() {
+    private var guarded: String {
+        let count = model?.blocked.count ?? 0
+
+        return blocksTrackers && count > 0 ? "\(count)" : ""
+    }
+
+    private func started() async {
         let place = current
         let made = WebModel(keepsSignIns: keepsSignIns)
+        if blocksTrackers { await made.block() }
         model = made
-        if let place { made.load(place) } else { typing = true }
-        typed = typing ? "" : WebAddress.shown(place)
+        typed = WebAddress.shown(place)
+        if let place {
+            made.load(place)
+        } else {
+            try? await Task.sleep(for: .milliseconds(450))
+            typing = true
+        }
     }
 
     private func kept() {
