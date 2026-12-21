@@ -268,6 +268,21 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		}
 
 		return asks(*configPath, words, stdout)
+	case "keep":
+		words, rest := []string{}, args[1:]
+		for len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
+			words, rest = append(words, rest[0]), rest[1:]
+		}
+
+		if err := parsed(set, append([]string{args[0]}, rest...), stdout); err != nil {
+			return err
+		}
+
+		if set.NArg() > 0 {
+			return errKeepTakes
+		}
+
+		return keeps(ctx, *configPath, *stateDir, words, stdout)
 	case "update":
 		requests := set.String("requests", updateRequests, "the directory xixo link leaves update requests in")
 		results := set.String("results", runtimeDir(updateResults), "the directory this command leaves its result in")
@@ -334,6 +349,11 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 			return err
 		}
 
+		kept := keptFolders(*stateDir, config)
+		for _, path := range kept {
+			config.Folders = append(config.Folders, folders.Shared{Path: path})
+		}
+
 		shared := folders.New(config.Folders)
 		shared.Pin()
 
@@ -357,6 +377,8 @@ func command(ctx context.Context, args []string, stdin io.Reader, stdout io.Writ
 		}
 
 		running.Asking = asker(*configPath, *stateDir, config, running)
+		running.Kept = kept
+		running.Trouble = keeping(ctx, *stateDir, filepath.Join(running.Work, "kept"), config.Keep, run, running.Log)
 
 		running.Repositories, running.Git, running.GitProgram = gitRunner(*stateDir, run)
 		if err := running.GitWorks(ctx); err != nil {

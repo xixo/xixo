@@ -180,6 +180,14 @@ func AskDev(path string, folders []string) error {
 	return keep(path, "ask_dev", folders)
 }
 
+func Keeping(path string, kinds []string) error {
+	if len(kinds) == 0 {
+		return keep(path, "keep", nil)
+	}
+
+	return keep(path, "keep", kinds)
+}
+
 func Ask(path string, on bool) error {
 	return keep(path, "ask", on)
 }

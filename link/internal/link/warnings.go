@@ -33,6 +33,10 @@ func (a *Link) warnings() []string {
 
 	held = append(held, a.updateWarnings()...)
 
+	if a.Trouble != nil {
+		held = append(held, a.Trouble()...)
+	}
+
 	unreadable := a.Folders.Unreadable()
 
 	for _, folder := range a.Folders.Names() {

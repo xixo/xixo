@@ -18,8 +18,14 @@ class Resource
 
         held = Filesystem.where(via_id: id).order(:id).to_a
         cataloged = plans?("catalog") ? offered_folders : []
-        cataloged.each { |path| cataloged!(path, held) }
+        kept = kept_folders
+        held.each { |folder| unshared!(folder) if kept.include?(folder.folder) && folder.owner_subject != kept_for }
+        cataloged.each { |path| cataloged!(path, held, keeper: (kept_for if kept.include?(path))) }
         held.each { |folder| cataloged.include?(folder.folder) ? missed!(folder) : unshared!(folder) }
+      end
+
+      def kept_for
+        operators.one? ? operators.first : nil
       end
 
       def shared_folder_name(path)
@@ -100,14 +106,16 @@ class Resource
           super.where.not(id: shared_through_it.select(:id))
         end
 
-        def cataloged!(path, held)
+        def cataloged!(path, held, keeper: nil)
+          kept = kept_folders.include?(path)
           same = held.select { |folder| folder.folder == path }
+          same = same.select { |folder| folder.owner_subject == keeper && keeper.present? } if kept
           return same.each { |folder| reshared!(folder) } if same.any?
           return if held.any? { |folder| overlapping?(folder.folder, path) }
-          return if operators.empty?
+          return if operators.empty? || (kept && keeper.nil?)
 
           made = Filesystem.new(key: shared_folder_key(path), name: shared_folder_name(path), via: self,
-                                for_operators: true, sync_interval: SYNCED_EVERY,
+                                for_operators: !kept, owner_subject: keeper, sync_interval: SYNCED_EVERY,
                                 details: { "folder" => path, SHARED => true })
           return Rails.logger.warn("#{key} could not catalog #{path}: #{made.errors.full_messages.to_sentence}") unless made.save
 

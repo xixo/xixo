@@ -180,6 +180,10 @@ class Resource
       Array(machine["writable"]) & offered_folders
     end
 
+    def kept_folders
+      Array(machine["kept"]) & offered_folders
+    end
+
     def spaces
       Filesystem.active.where(via_id: id).where("resources.details ->> 'space' = 'true'")
                 .pluck(Arel.sql("resources.details ->> 'folder'")) & writable_folders

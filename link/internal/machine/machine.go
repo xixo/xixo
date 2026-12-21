@@ -48,6 +48,7 @@ type Hello struct {
 	Hostname string   `json:"hostname"`
 	Folders  []string `json:"folders"`
 	Writable []string `json:"writable"`
+	Kept     []string `json:"kept,omitempty"`
 	Details  About    `json:"details"`
 	Lend     bool     `json:"lend"`
 	Internet bool     `json:"internet"`

@@ -50,6 +50,8 @@ type Link struct {
 	Xixo         string
 	Version      string
 	Folders      *folders.Folders
+	Kept         []string
+	Trouble      func() []string
 	Machine      *machine.Machine
 	Tokens       masks.TokenSource
 	DPoP         *masks.Key
@@ -436,6 +438,7 @@ func (s *session) greet(ctx context.Context) error {
 	hello := s.Machine.Hello(ctx, s.Version, s.Folders.Names(), extract.AvailableTo(s.Runner))
 	hello.Warnings = s.warnings()
 	hello.Writable = s.Folders.Writable()
+	hello.Kept = s.Kept
 	hello.Lend = s.Lend
 	hello.Internet = s.Internet
 	hello.Starts = true

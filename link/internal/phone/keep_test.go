@@ -100,7 +100,14 @@ INSERT INTO chat_message_join VALUES (1, 1), (1, 2), (2, 3);
 		t.Fatal(err)
 	}
 
-	keeper := Keeper{Home: home, Out: out, Work: t.TempDir(), Run: extract.Limited{}, Zone: time.UTC}
+	work := t.TempDir()
+	run := extract.Runner(extract.Limited{})
+
+	if confine, err := extract.Sandbox(); err == nil {
+		run = extract.Within(extract.Limited{Confine: confine}, work, 1<<30)
+	}
+
+	keeper := Keeper{Home: home, Out: out, Work: work, Run: run, Zone: time.UTC}
 
 	if changed, err := keeper.Messages(context.Background()); err != nil || changed != 2 {
 		t.Fatalf("the first pass changed %d files: %v", changed, err)

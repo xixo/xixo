@@ -174,6 +174,33 @@ Through MCP, the `resource` tool does the same:
 
 `{ "to": "operators" }` takes it back.
 
+### Keep your messages and calls
+
+A Mac signed in to your Apple account holds your Messages and your call history. xixo link can keep
+a copy of each in xixo, where only you see it. Both start off.
+
+1. On the Mac, turn on what you want:
+
+   ```sh
+   xixo-link keep messages on
+   xixo-link keep calls on
+   ```
+
+2. Give `xixo-link` Full Disk Access, as in [Folders a Mac guards](#folders-a-mac-guards). macOS
+   guards both databases.
+
+Two folders appear on **Resources**, **Messages** and **Calls**. Each conversation is one file for
+each month, and calls are one file for each month. xixo link reads the Mac every 15 minutes. An
+edited message shows its newest text, and a message you unsend or delete leaves xixo. Texts from
+short codes, such as sign-in codes, are left out.
+
+The folders belong to the one person under **Who operates it**. Nobody else sees them, an
+administrator included, and nobody can show them to everyone. A Mac with two or more operators
+keeps the folders for no one.
+
+To stop, run the command with `off`. xixo link removes its copies from the Mac, and xixo puts the
+folder away.
+
 ## Run models on a machine
 
 With no model server running, and an NVIDIA GPU of 4 GB or more (driver other than nouveau) or an

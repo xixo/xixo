@@ -25,6 +25,13 @@ const (
 
 var Parts = []string{PartModels, PartTranscription}
 
+const (
+	KeepMessages = "messages"
+	KeepCalls    = "calls"
+)
+
+var Kept = []string{KeepMessages, KeepCalls}
+
 type Config struct {
 	Xixo             string           `json:"xixo"`
 	Issuer           string           `json:"issuer"`
@@ -37,6 +44,7 @@ type Config struct {
 	PrivateAddresses bool             `json:"private_addresses,omitempty"`
 	Ask              bool             `json:"ask,omitempty"`
 	AskDev           []string         `json:"ask_dev,omitempty"`
+	Keep             []string         `json:"keep,omitempty"`
 }
 
 func (c *Config) SharesFromXixo() bool {
@@ -96,6 +104,12 @@ func (c *Config) check() error {
 	for _, part := range c.Parts {
 		if !slices.Contains(Parts, part) {
 			return fmt.Errorf("the part %q is not one xixo link runs: name any of %s", part, strings.Join(Parts, ", "))
+		}
+	}
+
+	for _, kept := range c.Keep {
+		if !slices.Contains(Kept, kept) {
+			return fmt.Errorf("xixo link keeps %s, and %q is neither", strings.Join(Kept, " and "), kept)
 		}
 	}
 

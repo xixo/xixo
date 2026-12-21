@@ -21,6 +21,7 @@ type about struct {
 var commands = []about{
 	{"status", "", "Show this machine's name in xixo, its folders, and whether xixo link is running.", true},
 	{"ask", "on|off|dev FOLDER ...|dev off", "Let the person who linked this Mac use its Claude and ChatGPT from the Ask page in xixo, or stop it. It starts off. With dev, an administrator can have them run commands and change files in the folders named, and nowhere else.", true},
+	{"keep", "messages|calls on|off", "Keep your Messages or your call history in xixo, where only you see them, or stop and remove the copies. Both start off.", true},
 	{"version", "", "Print the version of xixo link.", true},
 	{"help", "", "Show this list.", true},
 	{"login", "--xixo URL", "Sign in to xixo from this computer, to add machines over ssh and to push to its repositories.", true},
