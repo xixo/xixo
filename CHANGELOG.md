@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.47.0](https://github.com/xixo/xixo/compare/server-v0.46.0...server-v0.47.0) (2026-12-21)
+
+
+### Features
+
+* the phone plays Matroska and other videos it cannot open, in parts cut on the machine as they play ([90b8ce4](https://github.com/xixo/xixo/commit/90b8ce44697092a67805435f3efd62ba5fc4625c))
+
+
+### Fixes
+
+* a part of a video streams as it is cut, and a part the player drops stops on the machine ([daa40cc](https://github.com/xixo/xixo/commit/daa40cc8c8b19c0317c9afaed73b2c77cb8ec42a))
+* a video played in parts uses its default sound track, is sent from disk, and plays on a phone ahead of its server ([a5b4f11](https://github.com/xixo/xixo/commit/a5b4f11b4630cac8956c3b5192b173a5c7627e5c))
+
+
+### Refactoring
+
+* **ios:** the phone app no longer reads Hacker News ([7d9e931](https://github.com/xixo/xixo/commit/7d9e93165b4c034823d5f61ec0c570266391f6d3))
+
 ## [0.46.0](https://github.com/xixo/xixo/compare/server-v0.45.0...server-v0.46.0) (2026-12-21)
 
 
