@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.30.0](https://github.com/xixo/xixo/compare/client-v0.29.0...client-v0.30.0) (2026-12-22)
+
+
+### Features
+
+* a saved podcast episode in the catalog shows its show's cover and opens as an episode ([bb6085e](https://github.com/xixo/xixo/commit/bb6085e738303283e3ab192ff195a37736dc1683))
+* the web plays movies and episodes on the page, in parts when the file needs them ([f561e3d](https://github.com/xixo/xixo/commit/f561e3ddbd7dd3b8f1fe4e8ce9c253ca0dd6441a))
+* the web plays music and video on a TV or a speaker ([6b3f16d](https://github.com/xixo/xixo/commit/6b3f16d354994bc910abb3539a497816d322c737))
+
 ## [0.29.0](https://github.com/xixo/xixo/compare/client-v0.28.0...client-v0.29.0) (2026-12-21)
 
 

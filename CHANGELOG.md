@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.49.0](https://github.com/xixo/xixo/compare/server-v0.48.1...server-v0.49.0) (2026-12-22)
+
+
+### Features
+
+* a saved podcast episode in the catalog shows its show's cover and opens as an episode ([bb6085e](https://github.com/xixo/xixo/commit/bb6085e738303283e3ab192ff195a37736dc1683))
+* a video plays on a Chromecast from the phone ([703dd55](https://github.com/xixo/xixo/commit/703dd55adfbdd44865e1ce2e1fe558dc2f6d9cf7))
+* the web plays movies and episodes on the page, in parts when the file needs them ([f561e3d](https://github.com/xixo/xixo/commit/f561e3ddbd7dd3b8f1fe4e8ce9c253ca0dd6441a))
+* the web plays music and video on a TV or a speaker ([6b3f16d](https://github.com/xixo/xixo/commit/6b3f16d354994bc910abb3539a497816d322c737))
+
+
+### Fixes
+
+* **ios:** Play on a movie or a show starts the video ([8e92823](https://github.com/xixo/xixo/commit/8e92823bca4a676ec8e234cbcd0946d4076b7251))
+
 ## [0.48.1](https://github.com/xixo/xixo/compare/server-v0.48.0...server-v0.48.1) (2026-12-22)
 
 
