@@ -473,7 +473,7 @@ class Resource
     def stream(folder, path, offset: 0, length: nil)
       args = { "folder" => folder, "path" => path }
       args = args.merge("offset" => offset.to_i, "length" => length.to_i) if offset.to_i.positive? || length
-      Stream.new(self, asked("read", args))
+      streamed("read", args)
     end
 
     def cuts?
@@ -485,8 +485,8 @@ class Resource
     end
 
     def cut(folder, path, from:, to:, audio:, track: 0)
-      Stream.new(self, asked("cut", { "folder" => folder, "path" => path, "from" => from.to_f, "to" => to.to_f,
-                                      "audio" => audio, "track" => track.to_i }))
+      streamed("cut", { "folder" => folder, "path" => path, "from" => from.to_f, "to" => to.to_f,
+                        "audio" => audio, "track" => track.to_i })
     end
 
     def glimpse(folder, path, limit:, within: ANSWERED_WITHIN)
@@ -722,6 +722,12 @@ class Resource
         end
         tell(exchange, verb, args, within)
         exchange
+      end
+
+      def streamed(verb, args)
+        exchange = asked(verb, args)
+
+        Stream.new(self, exchange) { tell(exchange, verb, args, nil) }
       end
 
       def tell(exchange, verb, args, within)

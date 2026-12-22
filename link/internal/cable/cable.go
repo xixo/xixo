@@ -55,7 +55,10 @@ func (d *Disconnected) Withdrawn() bool {
 	return d.Reason == UnknownMachine && !d.Reconnect
 }
 
-const Handshake = 30 * time.Second
+const (
+	Handshake = 30 * time.Second
+	Written   = 30 * time.Second
+)
 
 type Conn struct {
 	ws         *websocket.Conn
@@ -232,5 +235,12 @@ func (c *Conn) send(ctx context.Context, sent command) error {
 		return err
 	}
 
-	return c.ws.Write(ctx, websocket.MessageText, raw)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	whole, cancel := context.WithTimeout(context.WithoutCancel(ctx), Written)
+	defer cancel()
+
+	return c.ws.Write(whole, websocket.MessageText, raw)
 }

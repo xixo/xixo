@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -378,4 +380,60 @@ func TestADeadlineFarAwayIsHeldToADay(t *testing.T) {
 	if !ok || time.Until(deadline) > 24*time.Hour || time.Until(deadline) < 23*time.Hour {
 		t.Fatalf("the deadline is %v away", time.Until(deadline))
 	}
+}
+
+func TestACancelDuringAChunkKeepsTheConnection(t *testing.T) {
+	folder, _ := shared(t)
+	finished := make(chan struct{})
+	sockets := 0
+
+	if err := os.Truncate(filepath.Join(folder, "big.bin"), 256<<20); err != nil {
+		t.Fatal(err)
+	}
+
+	cable := fake.NewCable(t, "link-token", "", func(socket *fake.Socket) {
+		sockets++
+		if sockets > 1 {
+			t.Error("xixo link dialled again after a cancel")
+
+			return
+		}
+
+		defer close(finished)
+
+		socket.Subscribe(identifier)
+		socket.Next()
+		socket.Next()
+
+		socket.Ask(identifier, map[string]any{"request": "dropped", "verb": "read", "args": map[string]any{"folder": folder, "path": "big.bin"}})
+		socket.Next()
+		time.Sleep(500 * time.Millisecond)
+		socket.Ask(identifier, map[string]any{"cancel": "dropped"})
+		time.Sleep(200 * time.Millisecond)
+		socket.Ask(identifier, map[string]any{"request": "next", "verb": "read", "args": map[string]any{"folder": folder, "path": "small.txt"}})
+
+		for {
+			raw, err := socket.Read()
+			if err != nil {
+				t.Errorf("the connection ended after the cancel: %v", err)
+
+				return
+			}
+
+			if strings.Contains(string(raw), `\"action\":\"reply\"`) && strings.Contains(string(raw), `\"request\":\"next\"`) {
+				break
+			}
+		}
+
+		socket.Close()
+	})
+
+	held, dpop := linkFor(t, cable.URL, folder, time.Now().Add(time.Hour))
+	cable.Thumbprint = dpop.Thumbprint()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	held.Session(ctx)
+	<-finished
 }

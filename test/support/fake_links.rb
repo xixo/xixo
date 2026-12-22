@@ -15,7 +15,7 @@ class FakeLinks
   LinkChannel.singleton_class.prepend(Overheard)
 
   attr_reader :asked
-  attr_accessor :corrupting, :removing, :pages
+  attr_accessor :corrupting, :removing, :pages, :deaf_to
 
   def initialize(tenant, folders)
     @tenant = tenant
@@ -43,6 +43,8 @@ class FakeLinks
 
   def heard(machine, message)
     @asked << [ machine.key, message["verb"], message["args"] ]
+    return @deaf_to -= 1 if @deaf_to.to_i.positive?
+
     @inbox << [ machine.id, message ]
   end
 

@@ -3,15 +3,17 @@ class Resource
     class Reading
       TAKEN = 16
 
-      def initialize(machine, exchange, size:, request: nil, parent: nil)
+      def initialize(machine, exchange, size:, request: nil, parent: nil, again: nil)
         @machine = machine
         @exchange = exchange
         @size = size
         @request = request
         @parent = parent
+        @again = again
         @next = 0
         @written = 0
         @moved_at = Time.current
+        @asked_at = Time.current
       end
 
       def file
@@ -45,6 +47,7 @@ class Resource
             break if finished?
 
             stalled! if Time.current - @moved_at > READ_STALLS_AFTER
+            asked_again
             @machine.waiting
           end
         end
@@ -100,6 +103,13 @@ class Resource
           raise Resource::Failed, "#{@machine.key}: xixo link sent more than it said it would" if @written > said
 
           @written == said
+        end
+
+        def asked_again
+          return if @again.nil? || @next.positive? || Time.current - @asked_at < @machine.asked_again_after
+
+          @again.call
+          @asked_at = Time.current
         end
 
         def stalled!

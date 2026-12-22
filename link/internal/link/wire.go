@@ -13,9 +13,8 @@ import (
 var ErrApart = errors.New("this machine is not connected to xixo")
 
 const (
-	rejoin  = time.Minute
-	written = 30 * time.Second
-	kept    = 4096
+	rejoin = time.Minute
+	kept   = 4096
 )
 
 type wire struct {
@@ -87,9 +86,6 @@ func (l *wire) perform(ctx context.Context, action string, payload any) error {
 		return err
 	}
 	defer release()
-
-	ctx, cancel := context.WithTimeout(ctx, written)
-	defer cancel()
 
 	return conn.Perform(ctx, action, payload)
 }

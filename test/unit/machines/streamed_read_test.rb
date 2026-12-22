@@ -59,6 +59,19 @@ class StreamedReadTest < ActiveSupport::TestCase
     end
   end
 
+  test "a read the machine never heard is asked again, and still streams" do
+    @links.deaf_to = 1
+
+    Tenant.switch(@tenant) do
+      held = @reference.content
+      held.instance_variable_get(:@machine).define_singleton_method(:asked_again_after) { 0.2.seconds }
+
+      assert_equal @clip, held.to_a.join
+      assert_equal 2, @links.verbs.size
+      assert_equal 0, LinkExchange.count + LinkChunk.count
+    end
+  end
+
   test "a file the machine does not have is refused, and the question is cleared" do
     Tenant.switch(@tenant) do
       gone = create_feed(mime: "text/plain", resource: @folder, locator_key: "gone.txt", locator: { "path" => "gone.txt" }).references.first

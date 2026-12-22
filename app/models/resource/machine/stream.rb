@@ -3,9 +3,10 @@ class Resource
     class Stream
       include Enumerable
 
-      def initialize(machine, exchange)
+      def initialize(machine, exchange, &again)
         @machine = machine
         @exchange = exchange
+        @again = again
         @settled = false
         @closed = false
       end
@@ -13,7 +14,7 @@ class Resource
       def each
         return enum_for(:each) unless block_given?
 
-        Reading.new(@machine, @exchange, size: nil).each { |bytes| yield bytes }
+        Reading.new(@machine, @exchange, size: nil, again: @again).each { |bytes| yield bytes }
         @settled = true
       rescue Refusal
         @settled = true
