@@ -1,6 +1,7 @@
 import { ActionIcon, Popover, Slider } from '@mantine/core'
 import {
   IconArrowsShuffle,
+  IconCast,
   IconMicrophone,
   IconMusic,
   IconPlayerPauseFilled,
@@ -35,6 +36,13 @@ import {
   UpNextDocument,
 } from 'xixo'
 import { useXixo } from 'xixo/react'
+import {
+  type Casting,
+  castFrom,
+  castLink,
+  remoteOf,
+  useCasting,
+} from '../casting'
 import { artistPath } from '../library'
 import { clock, type Playable } from '../music'
 import { counts, type Heard, heardFrom, moved, playOf } from '../plays'
@@ -100,6 +108,8 @@ interface Player {
   playSkipped: () => void
   sleep: Nap
   nap: (chosen: Nap) => void
+  casting: { offered: boolean; state: Casting }
+  cast: () => void
   shuffle: () => void
   repeat: () => void
   close: () => void
@@ -233,12 +243,39 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       learn(track).catch(() => setTimes(null))
       const rate = episode ? speed : 1
       audio.defaultPlaybackRate = rate
+
+      if (remoteOf(audio)?.state === 'connected') {
+        castLink(client, track.url)
+          .catch(() => null)
+          .then((link) => {
+            if (currentOf(held.current)?.id !== track.id) return
+            audio.src = link ?? track.url
+            audio.playbackRate = rate
+            resume()
+          })
+        return
+      }
+
       audio.src = track.url
       audio.playbackRate = rate
       resume()
     },
-    [audio, keep, resume, remember, tell, speed, learn],
+    [audio, client, keep, resume, remember, tell, speed, learn],
   )
+
+  const { offered, state: castState } = useCasting(audio)
+  const casting = useMemo(
+    () => ({ offered, state: castState }),
+    [offered, castState],
+  )
+  const cast = useCallback(() => {
+    const track = currentOf(held.current)
+    if (!track) return
+
+    castFrom(audio, client, track.url).then((told) => {
+      if (told) setFailure(told)
+    })
+  }, [audio, client])
 
   const skip = useCallback(
     (seconds: number) => {
@@ -493,6 +530,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playSkipped,
       sleep,
       nap: setSleep,
+      casting,
+      cast,
       shuffle: () => keep(shuffled(held.current)),
       repeat: () =>
         keep({ ...held.current, repeats: AFTER[held.current.repeats] }),
@@ -518,6 +557,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       skipped,
       playSkipped,
       sleep,
+      casting,
+      cast,
       keep,
       close,
     ],
@@ -760,6 +801,19 @@ export function PlayerBar() {
       <div className="player-end">
         {track.episode ? <Listening /> : <Upcoming />}
         <Volume audio={player.audio} />
+        {player.casting.offered && (
+          <Key
+            label={
+              player.casting.state === 'disconnected'
+                ? 'Play on a speaker or a TV'
+                : 'Playing on a speaker or a TV'
+            }
+            on={player.casting.state !== 'disconnected'}
+            onClick={player.cast}
+          >
+            <IconCast size={18} />
+          </Key>
+        )}
         <Key label="Close the player" onClick={player.close}>
           <IconX size={18} />
         </Key>

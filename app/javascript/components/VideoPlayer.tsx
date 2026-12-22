@@ -1,6 +1,8 @@
-import { IconX } from '@tabler/icons-react'
-import { useEffect, useRef, useState } from 'react'
+import { IconCast, IconX } from '@tabler/icons-react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useXixo } from 'xixo/react'
+import { castFrom, useCasting } from '../casting'
 
 export interface Video {
   id: string
@@ -66,8 +68,12 @@ export function VideoPlayer({
   video: Video
   onClose: () => void
 }) {
-  const screen = useRef<HTMLVideoElement>(null)
+  const client = useXixo()
+  const [shown, setShown] = useState<HTMLVideoElement | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [direct, setDirect] = useState(false)
+  const [told, setTold] = useState<string | null>(null)
+  const casting = useCasting(shown)
 
   useEffect(() => {
     const leave = (event: KeyboardEvent) => {
@@ -78,7 +84,6 @@ export function VideoPlayer({
   }, [onClose])
 
   useEffect(() => {
-    const shown = screen.current
     if (!shown) return
 
     let ended = false
@@ -105,6 +110,7 @@ export function VideoPlayer({
       const stream = streamOf(video)
       if (!stream) {
         shown.src = video.contentUrl
+        setDirect(true)
         return
       }
 
@@ -121,6 +127,7 @@ export function VideoPlayer({
 
       if (!answered.ok || native) {
         shown.src = answered.ok ? address : video.contentUrl
+        setDirect(true)
         return
       }
 
@@ -156,7 +163,7 @@ export function VideoPlayer({
       shown.removeAttribute('src')
       shown.load()
     }
-  }, [video])
+  }, [video, shown])
 
   return createPortal(
     <div
@@ -167,6 +174,25 @@ export function VideoPlayer({
     >
       <header className="video-bar">
         <span className="video-name">{video.title}</span>
+        {direct && casting.offered && (
+          <button
+            type="button"
+            className="video-close"
+            aria-label={
+              casting.state === 'disconnected'
+                ? 'Play on a TV'
+                : 'Playing on a TV'
+            }
+            aria-pressed={casting.state !== 'disconnected'}
+            data-on={casting.state !== 'disconnected'}
+            onClick={() => {
+              setTold(null)
+              if (shown) castFrom(shown, client, video.contentUrl).then(setTold)
+            }}
+          >
+            <IconCast size={20} aria-hidden />
+          </button>
+        )}
         <button
           type="button"
           className="video-close"
@@ -176,6 +202,11 @@ export function VideoPlayer({
           <IconX size={20} aria-hidden />
         </button>
       </header>
+      {told && !failure && (
+        <p className="video-told" role="status">
+          {told}
+        </p>
+      )}
       {failure && (
         <div className="video-failed" role="alert">
           <strong>Could not play this</strong>
@@ -183,7 +214,7 @@ export function VideoPlayer({
         </div>
       )}
       <video
-        ref={screen}
+        ref={setShown}
         className="video-picture"
         controls
         autoPlay

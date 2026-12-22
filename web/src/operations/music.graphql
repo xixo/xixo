@@ -129,3 +129,11 @@ mutation ClearPlays {
     cleared
   }
 }
+
+query CastLinks($paths: [String!]!) {
+  castLinks(paths: $paths) {
+    path
+    url
+    contentType
+  }
+}

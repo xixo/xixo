@@ -6009,6 +6009,23 @@ a.entry:hover + .entry::before {
   cursor: pointer;
 }
 
+.video-close[data-on="true"] {
+  background: #fff;
+  color: #000;
+}
+
+.video-told {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  padding: var(--s2) var(--s4);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  transform: translateX(-50%);
+}
+
 .video-close:hover {
   background: rgb(255 255 255 / 0.24);
 }
