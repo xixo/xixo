@@ -389,6 +389,11 @@ struct FeedView: View {
     private static let readable = 200_000
 
     private func listen(to media: Media) async {
+        if let episode = try? await connection.run(Operations.episodeOf, .init(id: id)).feed?.episode, let show = episode.podcast {
+            await Music.shared.play(episode, of: show, connection: connection)
+            return
+        }
+
         let song = try? await connection.run(Operations.songOf, .init(id: id)).feed?.track
         if let key = song?.albumKey,
            let album = try? await connection.run(Operations.album, .init(key: key)).album {

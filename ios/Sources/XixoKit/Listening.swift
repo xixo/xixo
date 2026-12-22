@@ -119,6 +119,19 @@ extension Operations {
     \(upNextEpisode)
     """)
 
+    public struct EpisodeOfResult: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public let episode: Episode?
+        }
+
+        public let feed: Held?
+    }
+
+    public static let episodeOf = Operation<IdVariables, EpisodeOfResult>(name: "FeedEpisode", document: """
+    query FeedEpisode($id: ID!) { feed(id: $id) { episode { ...UpNextFields } } }
+    \(upNextEpisode)
+    """)
+
     public struct EpisodeDetailResult: Decodable, Sendable {
         public let episode: EpisodeDetail?
     }

@@ -629,6 +629,7 @@ Resolves only for a token carrying `xixo:catalog:read`.
 | `createdAt` | `ISO8601DateTime!` |  |  |
 | `details` | [`[Detail!]!`](#detail) |  | Everything its last analysis read out of it that has a name and a value, such as embedded metadata, dimensions, and document info, grouped by where it came from. |
 | `email` | [`EmailPreview`](#emailpreview) |  | Who sent an email, its subject, its first words, and when it was sent. Null for anything else. |
+| `episode` | [`Episode`](#episode) |  | The podcast episode whose saved audio this is. |
 | `expiresAt` | `ISO8601DateTime` |  | When it is forgotten, unless it is kept. Null for a feed that lasts forever. |
 | `id` | `ID!` |  |  |
 | `key` | `String!` |  | Its name within its type — README.md, text/markdown, /buy. |

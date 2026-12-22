@@ -392,6 +392,18 @@ export function ItemDetail() {
         </Text>
       )}
 
+      {item.episode && (
+        <Text size="sm" c="dimmed">
+          Podcast episode of{' '}
+          <Link
+            to={`/podcasts/${item.episode.podcast.id}/${item.episode.id}`}
+            className="inline-link"
+          >
+            {item.episode.podcast.title}
+          </Link>
+        </Text>
+      )}
+
       {waveforms.map((reference) => (
         <a
           key={reference.id}

@@ -73,6 +73,11 @@ class PodcastsTest < ActionDispatch::IntegrationTest
     get saved.dig("audio", "contentUrl"), headers: host.merge(bearer)
     assert_equal "sound of one", response.body
 
+    Tenant.switch(@tenant) { Podcast.sole.update_columns(art_at: Time.utc(2026, 1, 2)) }
+    filed = execute("query($id: ID!) { feed(id: $id) { thumbnailUrl episode { id title podcast { title } } } }", variables: { id: saved["feedId"] })
+    assert_equal({ "id" => episode["id"], "title" => "Episode one", "podcast" => { "title" => "Tea Time" } }, filed.dig("data", "feed", "episode"))
+    assert_equal "/podcasts/#{id}/cover?v=#{Time.utc(2026, 1, 2).to_i}", filed.dig("data", "feed", "thumbnailUrl")
+
     Tenant.switch(@tenant) do
       feed = Feed.find(saved["feedId"])
       assert_match %r{\APodcasts/tea-time/\d{4}-\d\d-\d\d-episode-one-\d+\.mp3\z}, feed.locator_key

@@ -35,6 +35,7 @@ module Types
           description: "Its length, when it was recorded, and its transcript, for an audio or video file that was read."
     field :thumbnail_url, String
     field :track, Types::TrackType, description: "Its title, artist, and album, when xixo filed it as music."
+    field :episode, Types::EpisodeType, description: "The podcast episode whose saved audio this is."
     field :created_at, GraphQL::Types::ISO8601DateTime, null: false
 
     field :connected_count, Integer, null: false
@@ -77,6 +78,10 @@ module Types
     field :analyses, [ Types::AnalysisType ], null: false
 
     def time_allowed = object.time_allowed.to_i
+
+    def episode
+      dataloader.with(Sources::EpisodeOf).load(object.id) if MimeType.audio?(object.mime.to_s)
+    end
 
     def view = object.view? ? object.view.deep_symbolize_keys : nil
 
@@ -171,7 +176,10 @@ module Types
       thumbnail = object.references.find { |held| held.role == Reference::THUMBNAIL } ||
                   object.references.find { |held| held.role == Reference::PREVIEW }
 
-      "/references/#{thumbnail.id}/content" if thumbnail
+      return "/references/#{thumbnail.id}/content" if thumbnail
+
+      show = episode&.podcast_id
+      dataloader.with(GraphQL::Dataloader::ActiveRecordSource, Podcast.listed).load(show)&.art_url if show
     end
   end
 end

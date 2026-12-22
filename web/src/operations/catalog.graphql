@@ -259,6 +259,13 @@ query FeedDetail($id: ID!) {
       key
       title
     }
+    episode {
+      id
+      podcast {
+        id
+        title
+      }
+    }
     children {
       ...Row
     }
