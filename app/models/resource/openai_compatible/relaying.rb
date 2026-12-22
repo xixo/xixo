@@ -38,9 +38,9 @@ class Resource
 
           asked = { "port" => uri.port, "method" => request.method, "path" => uri.request_uri,
                     "authorization" => request["Authorization"], "within" => timeout }
-          asked.merge!(carried(machine, request))
+          staged = carried(machine, request)
 
-          answered = machine.ask("relay", asked.compact, within: (timeout + RELAY_SLACK).seconds).to_h
+          answered = machine.ask("relay", asked.merge(staged).compact, within: (timeout + RELAY_SLACK).seconds).to_h
 
           held_response(answered, reading)
         rescue Resource::Machine::Refusal => e
@@ -49,6 +49,8 @@ class Resource
           raise Resource::Unreachable, e.message if e.message.match?(NOT_YET)
 
           raise Resource::Failed, e.message
+        ensure
+          machine.forget(staged["upload"]) if staged && staged["upload"]
         end
 
         def relayable!(machine)

@@ -118,10 +118,18 @@ class ModelRelayTest < ActiveSupport::TestCase
     answered = { "text" => "hello there", "segments" => [ { "start" => 0.0, "text" => "hello there" }, { "start" => 2.5, "text" => "again" } ] }
     @answers["/v1/audio/transcriptions"] = { "status" => 200, "content_type" => "application/json", "body" => answered.to_json }
 
+    answering = RelayingMachine.script
+    fetched = nil
+    RelayingMachine.script = lambda do |verb, args|
+      fetched = fetched_as_the_link_would(args["upload"]) if args["upload"]
+      answering.call(verb, args)
+    end
+
     Tenant.switch(@tenant) do
       listening = server_at("http://127.0.0.1:11441/v1", { "transcription" => "ggml-small-q8_0.bin" }, key: "whisper-studio")
 
       assert_equal "[00:01:00] hello there\n[00:01:02] again", listening.transcribe(Resource::OpenaiCompatible.silence, from: 60)
+      assert_equal 0, LinkExchange.count, "the form is cleared once the model server has answered"
 
       verb, args = @asked.sole
       assert_equal "relay", verb
@@ -129,7 +137,7 @@ class ModelRelayTest < ActiveSupport::TestCase
       assert_nil args["body"], "the form never rides the stream"
       assert_match(/\Amultipart\/form-data; boundary=\h{32}\z/, args["content_type"])
 
-      received, body = fetched_as_the_link_would(args["upload"])
+      received, body = fetched
       assert_equal args["size"], received
       boundary = args["content_type"][/boundary=(\h+)/, 1]
       assert_includes body, "--#{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"heard.wav\"\r\nContent-Type: audio/wav\r\n\r\nRIFF"
@@ -204,7 +212,6 @@ class ModelRelayTest < ActiveSupport::TestCase
             held = LinkExchange.taken!(Resource::Machine.find(@machine.id), upload)
             body = +"".b
             LinkExchange::Sending.new(held).each { |bytes| body << bytes }
-            held.destroy!
             [ held.received, body ]
           end
         end
