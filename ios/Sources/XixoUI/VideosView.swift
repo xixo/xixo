@@ -132,6 +132,8 @@ struct ShownView: View {
 
     @State private var told: Shown?
     @State private var failure: String?
+    @State private var playing: Media?
+    @State private var opening: String?
 
     private var item: Shown { told ?? asked }
 
@@ -151,13 +153,15 @@ struct ShownView: View {
                             .multilineTextAlignment(.center)
                     }
                     if let first = item.episodes?.first {
-                        NavigationLink(value: first.feed.id) {
+                        Button { Task { await play(first.feed.id) } } label: {
                             Label(item.movie ? "Play" : "Play S\(first.season ?? 1) E\(first.episode ?? 1)", systemImage: "play.fill")
                                 .font(.headline)
                                 .padding(.horizontal, 8)
                         }
                         .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.capsule)
+                        .disabled(opening != nil)
+                        .contextMenu { NavigationLink(value: first.feed.id) { Label("Show file", systemImage: "doc") } }
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -190,7 +194,7 @@ struct ShownView: View {
                 ForEach(item.seasons) { season in
                     Section(season.name) {
                         ForEach(season.episodes) { episode in
-                            NavigationLink(value: episode.feed.id) {
+                            Button { Task { await play(episode.feed.id) } } label: {
                                 HStack(spacing: 12) {
                                     Text(episode.episode.map(String.init) ?? "")
                                         .font(.subheadline.monospacedDigit())
@@ -202,8 +206,18 @@ struct ShownView: View {
                                             Text(episode.said).font(.caption).foregroundStyle(.secondary)
                                         }
                                     }
+                                    Spacer(minLength: 0)
+                                    if opening == episode.feed.id {
+                                        ProgressView()
+                                    } else {
+                                        Image(systemName: "play.fill").font(.footnote).foregroundStyle(.secondary)
+                                    }
                                 }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .disabled(opening != nil)
+                            .contextMenu { NavigationLink(value: episode.feed.id) { Label("Show file", systemImage: "doc") } }
                         }
                     }
                 }
@@ -225,6 +239,26 @@ struct ShownView: View {
         .inlineTitle()
         .task { await load() }
         .refreshable { await load() }
+        .player($playing, connection: connection)
+    }
+
+    private func play(_ id: String) async {
+        opening = id
+        defer { opening = nil }
+        failure = nil
+
+        do {
+            guard let media = try await connection.run(Operations.feed, .init(id: id)).feed?.media, !media.gone else {
+                failure = "xixo no longer has this file."
+                return
+            }
+
+            Music.shared.pause()
+            playing = media
+        } catch where error.isCancellation {
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 
     private func load() async {
