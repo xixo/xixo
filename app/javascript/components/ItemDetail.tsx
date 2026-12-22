@@ -34,7 +34,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom'
 import {
   AnalyzeFeedDocument,
   AskCatalogDocument,
@@ -100,6 +106,7 @@ const ABOUT: Record<string, string> = {
 
 export function ItemDetail() {
   const { id = '' } = useParams()
+  const [asked] = useSearchParams()
   const navigate = useNavigate()
   const say = useSay()
   const [forgetting, setForgetting] = useState(false)
@@ -172,6 +179,15 @@ export function ItemDetail() {
     item.analyses.flatMap((pass) => pass.drewOn.map((held) => held.id)),
   )
   const placement = placementOf(item.analyses)
+  if (item.episode && !asked.has('file')) {
+    return (
+      <Navigate
+        replace
+        to={`/podcasts/${item.episode.podcast.id}/${item.episode.id}`}
+      />
+    )
+  }
+
   const name = item.title ?? item.key
   const video = videoOf(item.references, item.title)
 

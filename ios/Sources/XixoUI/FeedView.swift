@@ -23,10 +23,14 @@ struct FeedView: View {
     @State private var openedTag: String?
     @State private var draft = ""
     @State private var reading: AttributedString?
+    @State private var episode: EpisodePage?
+    @State private var showingFile = false
 
     var body: some View {
         Group {
-            if let feed, feed.asked {
+            if let episode, !showingFile {
+                EpisodeView(page: episode, connection: connection)
+            } else if let feed, feed.asked {
                 AskView(connection: connection, thread: feed.id)
             } else if let feed, feed.kind == .tag {
                 TagView(tag: feed, connection: connection)
@@ -55,6 +59,11 @@ struct FeedView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        if episode != nil {
+                            Button { showingFile.toggle() } label: {
+                                Label(showingFile ? "Show episode" : "Show file", systemImage: showingFile ? "mic" : "doc")
+                            }
+                        }
                         if let media = feed.media {
                             Button { Task { await open(media) } } label: {
                                 Label(media.plays ? "Play" : "Open", systemImage: media.plays ? "play" : "arrow.up.forward.app")
@@ -360,6 +369,10 @@ struct FeedView: View {
             guard let found = try await connection.run(Operations.feed, .init(id: id)).feed else {
                 failure = "xixo doesn't have this item, or your account can't open it."
                 return
+            }
+            if found.mime?.hasPrefix("audio/") == true,
+               let held = try? await connection.run(Operations.episodeOf, .init(id: id)).feed?.episode, let show = held.podcast {
+                episode = EpisodePage(episode: held, show: show)
             }
             feed = found
             reading = await read(found.media)

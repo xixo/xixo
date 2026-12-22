@@ -68,6 +68,11 @@ export function EpisodePage() {
           </span>
         </Link>
         <h1>{episode.title}</h1>
+        {episode.feedId && (
+          <Link to={`/items/${episode.feedId}?file=1`} className="video-file">
+            Show file
+          </Link>
+        )}
         <div className="album-keys">
           <Button
             variant="default"

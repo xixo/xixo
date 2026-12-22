@@ -39,6 +39,8 @@ struct Look {
         }
     }
 
+    static let podcast = Look(name: "Podcast", symbol: "mic", tint: .purple, badge: "mic.fill")
+
     static let todo = Look(name: "To do", symbol: "list.bullet.clipboard", tint: .cyan)
 
     private init(name: String, symbol: String, tint: Color, badge: String? = nil) {
@@ -50,7 +52,7 @@ struct Look {
 }
 
 extension Row {
-    var look: Look { Look(kind: kind, mime: kind == .mime ? key : mime) }
+    var look: Look { episode == nil ? Look(kind: kind, mime: kind == .mime ? key : mime) : .podcast }
 }
 
 extension Feed {

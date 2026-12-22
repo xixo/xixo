@@ -10,6 +10,12 @@ fragment Row on Feed {
   analyzedAt
   unsummarized
   createdAt
+  episode {
+    id
+    podcast {
+      id
+    }
+  }
   parent {
     id
     title

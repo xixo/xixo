@@ -55,9 +55,18 @@ public struct Row: Codable, Identifiable, Hashable, Sendable {
     public let createdAt: Date
     public let parent: Parent?
     public let email: Email?
+    public var episode: Saved?
+
+    public struct Saved: Codable, Hashable, Sendable {
+        public let id: String
+
+        public init(id: String) { self.id = id }
+    }
 
     public init(id: String, type: String, key: String, title: String?, mime: String?, summary: String?, thumbnailUrl: String?,
-                staged: Bool, analyzedAt: Date?, unsummarized: String?, createdAt: Date, parent: Parent?, email: Email? = nil) {
+                staged: Bool, analyzedAt: Date?, unsummarized: String?, createdAt: Date, parent: Parent?, email: Email? = nil,
+                episode: Saved? = nil) {
+        self.episode = episode
         self.id = id
         self.type = type
         self.key = key

@@ -173,13 +173,14 @@ module Types
     end
 
     def thumbnail_url
+      show = episode&.podcast_id
+      art = dataloader.with(GraphQL::Dataloader::ActiveRecordSource, Podcast.listed).load(show)&.art_url if show
+      return art if art
+
       thumbnail = object.references.find { |held| held.role == Reference::THUMBNAIL } ||
                   object.references.find { |held| held.role == Reference::PREVIEW }
 
-      return "/references/#{thumbnail.id}/content" if thumbnail
-
-      show = episode&.podcast_id
-      dataloader.with(GraphQL::Dataloader::ActiveRecordSource, Podcast.listed).load(show)&.art_url if show
+      "/references/#{thumbnail.id}/content" if thumbnail
     end
   end
 end

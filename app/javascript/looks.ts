@@ -7,6 +7,7 @@ import {
   IconFileText,
   IconLink,
   IconMail,
+  IconMicrophone,
   IconNotes,
   IconPhoto,
   IconTable,
@@ -152,6 +153,7 @@ export function familyOf(mime?: string | null): Family {
 export interface Looked {
   type: string
   mime?: string | null
+  episode?: { id: string } | null
 }
 
 export interface Look {
@@ -160,9 +162,13 @@ export interface Look {
   label: string
 }
 
-export function lookOf({ type: given, mime }: Looked): Look {
+export function lookOf({ type: given, mime, episode }: Looked): Look {
   const type =
     given === TYPE.file && mime === 'text/markdown' ? TYPE.note : given
+
+  if (episode) {
+    return { tone: toneOf('audio'), glyph: IconMicrophone, label: 'Podcast' }
+  }
 
   if (type !== TYPE.file && TONES[type]) {
     return { tone: TONES[type], glyph: GLYPHS[type], label: LABELS[type] }
@@ -213,9 +219,13 @@ export function hrefFor(feed: {
   id: string
   type: string
   key?: string | null
+  episode?: { id: string; podcast: { id: string } } | null
 }) {
   if (feed.type === TYPE.address && feed.key)
     return `/${feed.key.replace(/^\//, '')}`
+
+  if (feed.episode)
+    return `/podcasts/${feed.episode.podcast.id}/${feed.episode.id}`
 
   return `/items/${feed.id}`
 }

@@ -65,3 +65,22 @@ describe('naming a type', () => {
     )
   })
 })
+
+describe('a saved podcast episode', () => {
+  const saved = {
+    id: '9',
+    type: TYPE.file,
+    mime: 'audio/mpeg',
+    episode: { id: '4', podcast: { id: '2' } },
+  }
+
+  test('is labelled as a podcast, not as audio', () => {
+    expect(lookOf(saved).label).toBe('Podcast')
+    expect(lookOf({ ...saved, episode: null }).label).toBe('Audio')
+  })
+
+  test('opens as the episode', () => {
+    expect(hrefFor(saved)).toBe('/podcasts/2/4')
+    expect(hrefFor({ ...saved, episode: null })).toBe('/items/9')
+  })
+})
