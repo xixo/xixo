@@ -1,3 +1,4 @@
+import { unraised } from './shared'
 import { ago } from './when'
 
 export interface Plain {
@@ -109,11 +110,27 @@ const PLAIN_ERRORS: [RegExp, string][] = [
   [/not connected to masks/, "This xixo isn't connected to masks"],
 ]
 
+export function known(error: string) {
+  return PLAIN_ERRORS.find(([pattern]) => pattern.test(error))?.[1] ?? null
+}
+
 export function humane(error: string) {
-  return (
-    PLAIN_ERRORS.find(([pattern]) => pattern.test(error))?.[1] ??
-    "It didn't answer when xixo last checked"
-  )
+  return known(error) ?? "It didn't answer when xixo last checked"
+}
+
+const LAST_HEARD = /link was last heard from (\S+)/
+
+export function unanswered(name: string, error: string | null | undefined) {
+  if (!error) return `${name} did not answer.`
+
+  const heard = LAST_HEARD.exec(error)?.[1]
+
+  if (heard && !Number.isNaN(Date.parse(heard)))
+    return `${name} isn't connected. xixo last heard from it ${ago(heard)}.`
+
+  const plain = known(error)
+
+  return plain ? `${name}: ${plain}.` : unraised(error)
 }
 
 const KINDS: [string, string][] = [

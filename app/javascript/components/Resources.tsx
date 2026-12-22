@@ -46,6 +46,7 @@ import {
   reads,
   sized,
   typeName,
+  unanswered,
   upFor,
   type Waiting,
   waitingForAny,
@@ -663,7 +664,7 @@ export function Resources() {
 
       if (checked?.offline) {
         say({
-          text: `${resource.key} is offline. ${told({ ...resource, ...checked })}.`,
+          text: `${named(resource)} is offline. ${told({ ...resource, ...checked })}.`,
         })
         refetch()
         return
@@ -673,13 +674,14 @@ export function Resources() {
         answered.checkResource?.ok
           ? {
               text: answered.checkResource.resource.checking
-                ? `${resource.key} answers. Its models are being tried now.`
-                : `${resource.key} answers.`,
+                ? `${named(resource)} answers. Its models are being tried now.`
+                : `${named(resource)} answers.`,
             }
           : {
-              text:
-                unraised(answered.checkResource?.resource.checkError) ??
-                `${resource.key} did not answer.`,
+              text: unanswered(
+                named(resource),
+                answered.checkResource?.resource.checkError,
+              ),
               wrong: true,
             },
       )

@@ -5,6 +5,7 @@ import {
   humane,
   memory,
   reads,
+  unanswered,
   upFor,
   waitingOn,
   warning,
@@ -38,6 +39,24 @@ describe('plain words for resources', () => {
     expect(humane('ECONNREFUSED 10.0.0.4:11434')).toBe(
       "It didn't answer when xixo last checked",
     )
+  })
+
+  test('a failed check says what is wrong in plain words', () => {
+    const heard = new Date(Date.now() - 47 * 60 * 1000).toISOString()
+
+    expect(
+      unanswered(
+        'geiger-m2',
+        `geiger-m2-2: xixo link was last heard from ${heard}`,
+      ),
+    ).toBe("geiger-m2 isn't connected. xixo last heard from it 47m ago.")
+    expect(unanswered('studio', 'studio: xixo link has never connected')).toBe(
+      "studio: The machine hasn't connected yet.",
+    )
+    expect(unanswered('garage', 'ECONNREFUSED 10.0.0.4:11434')).toBe(
+      'ECONNREFUSED 10.0.0.4:11434',
+    )
+    expect(unanswered('garage', null)).toBe('garage did not answer.')
   })
 
   test('what a machine reads is named in plain words', () => {
