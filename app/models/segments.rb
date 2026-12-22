@@ -4,6 +4,7 @@ class Segments
   CUT = %w[video/x-matroska video/x-msvideo video/avi video/x-ms-wmv video/x-flv].freeze
   PICTURES = %w[h264].freeze
   SOUNDS = %w[aac ac3 eac3 mp3].freeze
+  PLAIN_SOUNDS = %w[aac mp3].freeze
   PIXELS = %w[yuv420p yuvj420p].freeze
   TAIL = 1.0
   SHORTEST = 6.0
@@ -19,8 +20,9 @@ class Segments
     reference.role == Reference::ORIGINAL && CUT.include?(reference.content_type) && reference.resource.cuts?
   end
 
-  def initialize(reference)
+  def initialize(reference, plain: false)
     @reference = reference
+    @plain = plain
   end
 
   def playlist
@@ -30,7 +32,7 @@ class Segments
               "#EXT-X-TARGETDURATION:#{parts.map { |from, to| to - from }.max.round}" ]
 
     parts.each_with_index do |(from, to), index|
-      lines << format("#EXTINF:%.3f,", to - from) << "stream?part=#{index}"
+      lines << format("#EXTINF:%.3f,", to - from) << "stream?part=#{index}#{"&plain=1" if @plain}"
     end
 
     (lines << "#EXT-X-ENDLIST").join("\n") + "\n"
@@ -90,6 +92,6 @@ class Segments
     end
 
     def sound
-      SOUNDS.include?(found["audio"].to_s) ? "copy" : "aac"
+      (@plain ? PLAIN_SOUNDS : SOUNDS).include?(found["audio"].to_s) ? "copy" : "aac"
     end
 end

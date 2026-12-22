@@ -1,6 +1,11 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
+import {
+  STARTED,
+  streamOf,
+  videoOf,
+} from '../../app/javascript/components/VideoPlayer'
 import {
   bylineOf,
   matching,
@@ -40,7 +45,19 @@ const episode = (id: string, number: number, title: string | null) => ({
   aired: '2005-10-04',
   summary: null,
   seconds: 1320,
-  feed: { id: `e${id}` },
+  feed: {
+    id: `e${id}`,
+    references: [
+      {
+        id: `r${id}`,
+        role: 'original',
+        filename: `office-${number}.mkv`,
+        contentType: 'video/x-matroska',
+        contentUrl: `/references/${id}/content`,
+        goneAt: null,
+      },
+    ],
+  },
 })
 
 describe('the movies and TV page', () => {
@@ -107,11 +124,88 @@ describe('the movies and TV page', () => {
         .getAttribute('href'),
     ).toBe('/items/e1')
     expect(screen.getByRole('link', { name: /Episode 4/ })).toBeTruthy()
-    expect(
-      screen.getByRole('link', { name: /Play S2 E3/ }).getAttribute('href'),
-    ).toBe('/items/e1')
     expect(screen.getByText('Michael Scott')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'TVmaze' })).toBeTruthy()
+  })
+
+  test('Play starts the video on the page, in parts when the file needs them', async () => {
+    const asked: string[] = []
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation((path) => {
+      asked.push(String(path))
+      return Promise.resolve(new Response('', { status: 404 }))
+    })
+    const quiet = vi.fn()
+    window.addEventListener(STARTED, quiet)
+    const { client } = fakeClient({
+      Shown: () => ({
+        shown: {
+          ...office,
+          summary: null,
+          genres: [],
+          runtime: null,
+          directors: [],
+          cast: [],
+          episodes: [episode('1', 3, 'Office Olympics'), episode('2', 4, null)],
+        },
+      }),
+    })
+
+    show(
+      <Routes>
+        <Route path="/videos/:key" element={<ShownPage />} />
+      </Routes>,
+      client,
+      '/videos/off',
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Play S2 E3/ }))
+
+    const player = await screen.findByRole('dialog', {
+      name: 'The Office · Office Olympics',
+    })
+    const picture = player.querySelector('video')
+    await waitFor(() =>
+      expect(picture?.getAttribute('src')).toBe('/references/1/content'),
+    )
+    expect(asked).toEqual(['/references/1/stream?plain=1'])
+    expect(quiet).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(within(player).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Episode 4/ }))
+    expect(
+      await screen.findByRole('dialog', { name: 'The Office · S2 E4' }),
+    ).toBeTruthy()
+
+    window.removeEventListener(STARTED, quiet)
+    fetched.mockRestore()
+  })
+
+  test('a file a browser plays as it is needs no parts', () => {
+    const film = {
+      id: 'r9',
+      title: 'Inception',
+      contentType: 'video/mp4',
+      contentUrl: '/references/9/content',
+    }
+
+    expect(streamOf(film)).toBeNull()
+    expect(streamOf({ ...film, contentType: 'video/x-matroska' })).toBe(
+      '/references/9/stream',
+    )
+    expect(
+      videoOf([
+        {
+          id: 'r9',
+          role: 'original',
+          filename: 'inception.mp4',
+          contentType: 'video/mp4',
+          contentUrl: '/references/9/content',
+          goneAt: '2026-01-02',
+        },
+      ]),
+    ).toBeNull()
   })
 
   test('formats lengths and filters by title and year', () => {

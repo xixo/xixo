@@ -61,6 +61,17 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     assert_equal 2, FakeDisk.tracks.last
   end
 
+  test "a browser that cannot play surround sound asks for plain sound in every part" do
+    FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("audio" => "ac3")
+
+    get "/references/#{@movie.id}/stream?plain=1", headers: reader
+    assert_equal %w[stream?part=0&plain=1 stream?part=1&plain=1 stream?part=2&plain=1], response.body.lines.map(&:chomp).grep(/\Astream/)
+
+    get "/references/#{@movie.id}/stream?part=0&plain=1", headers: reader
+    assert_response :success
+    assert_equal "aac", FakeDisk.cuts.last.last
+  end
+
   test "sound a phone can play is copied" do
     FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("audio" => "ac3")
 

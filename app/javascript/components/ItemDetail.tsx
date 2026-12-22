@@ -19,6 +19,7 @@ import {
   IconLink,
   IconNote,
   IconPencil,
+  IconPlayerPlayFilled,
   IconRefresh,
   IconSparkles,
   IconTag,
@@ -63,6 +64,7 @@ import { Sure } from './Sure'
 import { Tagger } from './Tagger'
 import { Thumb } from './Thumb'
 import { TypeBadge } from './TypeBadge'
+import { VideoPlayer, videoOf } from './VideoPlayer'
 
 const FACETS = new Set<string>([TYPE.tag, TYPE.mime])
 const ANIMATED = 'image/gif'
@@ -106,6 +108,7 @@ export function ItemDetail() {
   const [taggerOpen, setTaggerOpen] = useState(false)
   const [relating, setRelating] = useState(false)
   const [moving, setMoving] = useState<Moving | null>(null)
+  const [watching, setWatching] = useState(false)
   const [zoomed, setZoomed] = useState<{ url: string; alt: string } | null>(
     null,
   )
@@ -170,6 +173,7 @@ export function ItemDetail() {
   )
   const placement = placementOf(item.analyses)
   const name = item.title ?? item.key
+  const video = videoOf(item.references, item.title)
 
   return (
     <Stack gap="var(--s5)" className="reading">
@@ -390,6 +394,23 @@ export function ItemDetail() {
             {item.parent.title ?? item.parent.key}
           </Link>
         </Text>
+      )}
+
+      {video && (
+        <div>
+          <button
+            type="button"
+            className="video-play"
+            onClick={() => setWatching(true)}
+          >
+            <IconPlayerPlayFilled size={18} aria-hidden />
+            Play
+          </button>
+        </div>
+      )}
+
+      {video && watching && (
+        <VideoPlayer video={video} onClose={() => setWatching(false)} />
       )}
 
       {item.episode && (

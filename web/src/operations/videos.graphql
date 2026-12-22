@@ -39,6 +39,14 @@ query Shown($key: ID!) {
       seconds
       feed {
         id
+        references {
+          id
+          role
+          filename
+          contentType
+          contentUrl
+          goneAt
+        }
       }
     }
   }

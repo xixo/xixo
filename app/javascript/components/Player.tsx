@@ -60,6 +60,7 @@ import {
 import { type Jump, jumpAt, jumpsIn, type Times, timedFor } from '../skips'
 import { useTone } from '../tone'
 import { Listening } from './Listening'
+import { STARTED } from './VideoPlayer'
 
 const VOLUME = 'xixo.volume'
 const SPEED = 'xixo.speed'
@@ -445,8 +446,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener('timeupdate', passed)
     audio.addEventListener('seeked', sought)
     window.addEventListener('pagehide', leaving)
+    const quiet = () => audio.pause()
+    window.addEventListener(STARTED, quiet)
 
     return () => {
+      window.removeEventListener(STARTED, quiet)
       audio.removeEventListener('play', on)
       audio.removeEventListener('pause', off)
       audio.removeEventListener('error', failed)

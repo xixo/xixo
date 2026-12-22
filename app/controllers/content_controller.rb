@@ -22,7 +22,7 @@ class ContentController < ApplicationController
     reference = find_reference or return head :not_found
     return head :not_found unless Segments.cuts?(reference)
 
-    held = Segments.new(reference)
+    held = Segments.new(reference, plain: params[:plain].present?)
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
 

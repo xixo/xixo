@@ -17,6 +17,7 @@ import { useTitle } from '../hooks/useTitle'
 import { folded } from '../library'
 import { Failed } from './Failed'
 import { Nothing } from './Grouped'
+import { type Video, VideoPlayer, videoOf } from './VideoPlayer'
 
 type Kind = 'movie' | 'episode'
 type Episode = NonNullable<ShownQuery['shown']>['episodes'][number]
@@ -176,6 +177,7 @@ export function ShownPage() {
   const { key = '' } = useParams()
   const held = useQuery(ShownDocument, { key })
   const item = held.data?.shown
+  const [playing, setPlaying] = useState<Video | null>(null)
 
   useTitle(item?.title ?? 'Watch')
 
@@ -197,6 +199,12 @@ export function ShownPage() {
   ].filter(Boolean)
   const movie = item.kind === 'movie'
   const first = item.episodes[0]
+  const named = (episode: Episode) =>
+    movie
+      ? item.title
+      : `${item.title} · ${episode.title ?? episodeLabel(episode)}`
+  const play = (episode: Episode) =>
+    setPlaying(videoOf(episode.feed.references, named(episode)))
 
   return (
     <Stack gap="var(--s5)" className="reading">
@@ -204,13 +212,26 @@ export function ShownPage() {
         <Poster item={item} />
         <h1>{item.title}</h1>
         {said.length > 0 && <Text c="dimmed">{said.join(' · ')}</Text>}
-        {first && (
-          <Link to={`/items/${first.feed.id}`} className="video-play">
+        {first && videoOf(first.feed.references) && (
+          <button
+            type="button"
+            className="video-play"
+            onClick={() => play(first)}
+          >
             <IconPlayerPlayFilled size={18} aria-hidden />
             {movie ? 'Play' : `Play ${episodeLabel(first)}`}
+          </button>
+        )}
+        {first && movie && (
+          <Link to={`/items/${first.feed.id}`} className="video-file">
+            Show file
           </Link>
         )}
       </header>
+
+      {playing && (
+        <VideoPlayer video={playing} onClose={() => setPlaying(null)} />
+      )}
 
       {item.summary && <p className="video-summary">{item.summary}</p>}
 
@@ -239,7 +260,11 @@ export function ShownPage() {
             <ol className="video-episodes">
               {episodes.map((episode) => (
                 <li key={episode.id}>
-                  <Link to={`/items/${episode.feed.id}`}>
+                  <button
+                    type="button"
+                    disabled={!videoOf(episode.feed.references)}
+                    onClick={() => play(episode)}
+                  >
                     <span className="video-number">{episode.episode}</span>
                     <span className="song-names">
                       <span className="song-title">
@@ -260,6 +285,13 @@ export function ShownPage() {
                         </span>
                       )}
                     </span>
+                  </button>
+                  <Link
+                    to={`/items/${episode.feed.id}`}
+                    className="video-file"
+                    aria-label={`Show the file of ${episode.title ?? `Episode ${episode.episode}`}`}
+                  >
+                    File
                   </Link>
                 </li>
               ))}

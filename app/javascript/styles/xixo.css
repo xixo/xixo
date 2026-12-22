@@ -5888,8 +5888,11 @@ a.entry:hover + .entry::before {
   border-radius: 999px;
   background: var(--bright);
   color: var(--void);
+  font: inherit;
   font-weight: 600;
   text-decoration: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .video-summary {
@@ -5921,18 +5924,114 @@ a.entry:hover + .entry::before {
   list-style: none;
 }
 
-.video-episodes a {
+.video-episodes li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.video-episodes button {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 2.5em 1fr;
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) 0;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.video-episodes button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.video-episodes button:not(:disabled):hover .song-title {
+  text-decoration: underline;
+}
+
+.video-file {
+  color: var(--muted);
+  font-size: 0.85rem;
   text-decoration: none;
 }
 
-.video-episodes a:hover .song-title {
+.video-file:hover {
   text-decoration: underline;
+}
+
+.video-head > .video-file {
+  justify-self: start;
+  margin-top: var(--s2);
+}
+
+.video-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: #000;
+  color: #fff;
+  color-scheme: dark;
+}
+
+.video-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s4);
+}
+
+.video-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+  color: inherit;
+  cursor: pointer;
+}
+
+.video-close:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+
+.video-picture {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #000;
+}
+
+.video-failed {
+  align-self: center;
+  justify-self: center;
+  max-width: 32rem;
+  padding: var(--s5);
+  text-align: center;
+}
+
+.video-failed p {
+  margin: var(--s2) 0 0;
+  color: rgb(255 255 255 / 0.7);
 }
 
 .video-number {
