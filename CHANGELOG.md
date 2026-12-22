@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.48.1](https://github.com/xixo/xixo/compare/server-v0.48.0...server-v0.48.1) (2026-12-22)
+
+
+### Fixes
+
+* a form sent to a model server on a machine is cleared once the server answers ([75f990b](https://github.com/xixo/xixo/commit/75f990b02ef3156aded255b94fc3e9815fab97d2))
+* a read the player drops no longer ends the machine's connection to xixo ([810864c](https://github.com/xixo/xixo/commit/810864c182a5e3da30268eb356341ea69b1f3f19))
+* **ios:** a video that does not open in a minute says so and is reported as a problem ([ca04381](https://github.com/xixo/xixo/commit/ca04381f014e3aae8fc9f8ce58239aaab37d78a8))
+
 ## [0.48.0](https://github.com/xixo/xixo/compare/server-v0.47.0...server-v0.48.0) (2026-12-21)
 
 
