@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.50.0](https://github.com/xixo/xixo/compare/server-v0.49.0...server-v0.50.0) (2026-12-22)
+
+
+### Features
+
+* a saved podcast episode opens as the episode everywhere ([0665957](https://github.com/xixo/xixo/commit/066595724467bb8e6b6b3b7a589e547061460c79))
+
+
+### Fixes
+
+* **web:** a failed check says what is wrong in plain words ([f8d6c8d](https://github.com/xixo/xixo/commit/f8d6c8ddf6bcbdcaa809692a5fc0d56cd97da941))
+
 ## [0.49.0](https://github.com/xixo/xixo/compare/server-v0.48.1...server-v0.49.0) (2026-12-22)
 
 

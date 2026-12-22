@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/xixo/xixo/compare/client-v0.30.0...client-v0.31.0) (2026-12-22)
+
+
+### Features
+
+* a saved podcast episode opens as the episode everywhere ([0665957](https://github.com/xixo/xixo/commit/066595724467bb8e6b6b3b7a589e547061460c79))
+
 ## [0.30.0](https://github.com/xixo/xixo/compare/client-v0.29.0...client-v0.30.0) (2026-12-22)
 
 
