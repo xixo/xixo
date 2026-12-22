@@ -9,13 +9,18 @@ struct Player: View {
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var failure: String?
+    @State private var casting: VideoCast?
+    @State private var choosing = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
 
-                if let player {
+                if let casting {
+                    CastingView(cast: casting)
+                } else if let player {
                     VideoPlayer(player: player)
                         .ignoresSafeArea()
                 } else if let failure {
@@ -35,7 +40,25 @@ struct Player: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                 }
+                #if os(iOS)
+                if player != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { choosing = true } label: {
+                            Image(systemName: casting == nil ? "tv" : "tv.fill")
+                        }
+                        .accessibilityLabel(casting.map { "Playing on \($0.device.name)" } ?? "Play on a TV")
+                    }
+                }
+                #endif
             }
+            #if os(iOS)
+            .sheet(isPresented: $choosing) {
+                ScreensView(showing: casting?.device) { device in show(on: device) }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { casting?.returned() } else if phase == .background { casting?.left() }
+            }
+            #endif
             .darkBars()
             .overlay(alignment: .topLeading) {
                 if player == nil, failure == nil {
@@ -54,12 +77,33 @@ struct Player: View {
         .preferredColorScheme(.dark)
         .task { await start() }
         .onDisappear {
+            if let casting { Task { _ = await casting.stop() } }
             player?.pause()
             #if os(iOS)
             if Music.shared.track == nil {
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             }
             #endif
+        }
+    }
+
+    private func show(on device: CastDevice?) {
+        guard device?.id != casting?.device.id else { return }
+        let old = casting
+        let reached = old?.time ?? player?.currentTime().seconds ?? 0
+        player?.pause()
+
+        Task {
+            let left = await old?.stop()
+            let from = left ?? (reached.isFinite ? reached : 0)
+
+            if let device {
+                casting = VideoCast(media, title: media.filename, on: device, from: from, connection: connection)
+            } else {
+                casting = nil
+                await player?.seek(to: CMTime(seconds: from, preferredTimescale: 600))
+                player?.play()
+            }
         }
     }
 

@@ -54,16 +54,28 @@ class CastLink
 
   def content_type
     return episode.sound(nil) if episode
+    return Segments::TYPE if parts?
 
     said = (reference ? reference.content_type : cover.type).to_s
 
     SPOKEN.fetch(Rack::MediaType.type(said), said)
   end
 
+  def video?
+    reference.present? && reference.role == Reference::ORIGINAL && MimeType.video?(reference.content_type)
+  end
+
+  def parts?
+    video? && Segments.cuts?(reference)
+  end
+
   def name
     return "episode.mp3" if episode
+    return "video.m3u8" if parts?
 
     ending = reference && File.extname(reference.filename.to_s).downcase[ENDING]
+
+    return "video#{ending}" if video?
 
     reference && song?(reference) ? "song#{ending}" : "cover.#{content_type.end_with?('png') ? 'png' : 'jpg'}"
   end
@@ -73,7 +85,7 @@ class CastLink
 
     id = path[REFERENCE, 1]
     held = Reference.reachable_by(listener).where(feed: Feed.readable_by(listener)).find_by(id: id) if id
-    @reference = held if held && (song?(held) || held.role == Reference::THUMBNAIL)
+    @reference = held if held && (played?(held) || held.role == Reference::THUMBNAIL)
   end
 
   def episode
@@ -95,6 +107,10 @@ class CastLink
 
     def drawn(detail)
       Cover.new(body: detail.cover, type: detail.cover_type) if detail
+    end
+
+    def played?(held)
+      held.role == Reference::ORIGINAL && (MimeType.audio?(held.content_type) || MimeType.video?(held.content_type))
     end
 
     def song?(held)

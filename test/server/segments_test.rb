@@ -168,7 +168,53 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     assert_no_match Pass::OPENS["GET"].last, "/references/#{@movie.id}/streams"
   end
 
+  test "a TV plays a Matroska movie from its link, in parts with plain sound, without signing in" do
+    FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("audio" => "ac3")
+    link = cast_link(@movie)
+
+    assert_match(%r{\A/cast/video\.m3u8\?token=}, link.fetch("url"))
+    assert_equal "application/vnd.apple.mpegurl", link.fetch("contentType")
+
+    get link.fetch("url"), headers: host_for(@tenant)
+
+    assert_response :success
+    assert_equal "*", response.headers["Access-Control-Allow-Origin"]
+    parts = response.body.lines.map(&:chomp).grep(/\Avideo\.ts/)
+    assert_equal 3, parts.size
+    assert_match(/\Avideo\.ts\?token=[^&]+&part=0\z/, parts.first)
+
+    get "/cast/#{parts.first}", headers: host_for(@tenant)
+
+    assert_response :success
+    assert_equal "video/mp2t", response.media_type
+    assert_equal "aac", FakeDisk.cuts.last.last
+
+    get "/cast/#{parts.first.sub("part=0", "part=9")}", headers: host_for(@tenant)
+    assert_response :unprocessable_entity
+  end
+
+  test "a TV plays an MP4 from its link as the file it is" do
+    Tenant.switch(@tenant) { @clip.update!(size: 17) }
+    link = cast_link(@clip)
+
+    assert_match(%r{\A/cast/video\.mp4\?token=}, link.fetch("url"))
+    assert_equal "video/mp4", link.fetch("contentType")
+
+    get link.fetch("url"), headers: host_for(@tenant).merge("Range" => "bytes=4-9")
+
+    assert_response :partial_content
+    assert_equal "really", response.body
+  end
+
   private
+
+    def cast_link(reference)
+      post "/graphql", headers: reader, as: :json, params: {
+        query: "query($paths: [String!]!) { castLinks(paths: $paths) { path url contentType } }",
+        variables: { paths: [ "/references/#{reference.id}/content" ] }
+      }
+      response.parsed_body.dig("data", "castLinks").sole
+    end
 
     def reader
       host_for(@tenant).merge(bearer(@tenant, [ "xixo:catalog:read" ]))

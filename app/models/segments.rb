@@ -25,14 +25,15 @@ class Segments
     @plain = plain
   end
 
-  def playlist
+  def playlist(&named)
     parts = spans
+    named ||= ->(index) { "stream?part=#{index}#{"&plain=1" if @plain}" }
 
     lines = [ "#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:VOD", "#EXT-X-MEDIA-SEQUENCE:0",
               "#EXT-X-TARGETDURATION:#{parts.map { |from, to| to - from }.max.round}" ]
 
     parts.each_with_index do |(from, to), index|
-      lines << format("#EXTINF:%.3f,", to - from) << "stream?part=#{index}#{"&plain=1" if @plain}"
+      lines << format("#EXTINF:%.3f,", to - from) << named.call(index)
     end
 
     (lines << "#EXT-X-ENDLIST").join("\n") + "\n"

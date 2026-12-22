@@ -88,8 +88,11 @@ public struct CastSong: Equatable, Sendable {
     public var artist: String?
     public var album: String?
     public var cover: URL?
+    public var video = false
 
-    public init(url: URL, contentType: String, title: String, artist: String? = nil, album: String? = nil, cover: URL? = nil) {
+    public init(url: URL, contentType: String, title: String, artist: String? = nil, album: String? = nil, cover: URL? = nil,
+                video: Bool = false) {
+        self.video = video
         self.url = url
         self.contentType = contentType
         self.title = title
@@ -99,22 +102,24 @@ public struct CastSong: Equatable, Sendable {
     }
 
     var item: JSON {
-        var metadata: [String: JSON] = ["metadataType": 3, "title": .string(title)]
+        var metadata: [String: JSON] = ["metadataType": video ? 1 : 3, "title": .string(title)]
         if let artist { metadata["artist"] = .string(artist) }
         if let album { metadata["albumName"] = .string(album) }
         if let cover { metadata["images"] = [["url": .string(cover.absoluteString)]] }
 
-        return [
-            "autoplay": true,
-            "preloadTime": 20,
-            "media": [
-                "contentId": .string(url.absoluteString),
-                "contentUrl": .string(url.absoluteString),
-                "contentType": .string(contentType),
-                "streamType": "BUFFERED",
-                "metadata": .object(metadata),
-            ],
+        var media: [String: JSON] = [
+            "contentId": .string(url.absoluteString),
+            "contentUrl": .string(url.absoluteString),
+            "contentType": .string(contentType),
+            "streamType": "BUFFERED",
+            "metadata": .object(metadata),
         ]
+        if contentType == "application/vnd.apple.mpegurl" {
+            media["hlsSegmentFormat"] = "ts"
+            media["hlsVideoSegmentFormat"] = "mpeg2_ts"
+        }
+
+        return ["autoplay": true, "preloadTime": 20, "media": .object(media)]
     }
 }
 

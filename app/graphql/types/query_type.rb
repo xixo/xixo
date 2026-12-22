@@ -329,11 +329,12 @@ module Types
     end
 
     field :cast_links, [ Types::CastLinkType ], null: false, grants: "xixo:catalog:read",
-          description: "Links a speaker or a TV can open without signing in. Each opens one song or one cover, and " \
-                       "lasts six hours. xixo checks that the person who asked can still read the file every time " \
-                       "the link is opened. A path that is not a song or a cover they can read is left out." do
+          description: "Links a speaker or a TV can open without signing in. Each opens one song, one video, or one " \
+                       "cover, and lasts six hours. xixo checks that the person who asked can still read the file " \
+                       "every time the link is opened. A path that is not a song, a video, or a cover they can read " \
+                       "is left out. The link to a video that xixo plays in parts opens a playlist of those parts." do
       argument :paths, [ String ], required: true,
-               description: "The contentUrl of a song, the thumbnailUrl of an item, or the artUrl of an album or a podcast. " \
+               description: "The contentUrl of a song or a video, the thumbnailUrl of an item, or the artUrl of an album or a podcast. " \
                             "Up to #{CastLink::MOST}."
     end
 
