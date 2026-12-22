@@ -99,7 +99,9 @@ struct Player: View {
                 player = made
                 began = Date()
 
-                while item.status == .unknown { try await Task.sleep(for: .milliseconds(250)) }
+                while item.status == .unknown, Date().timeIntervalSince(began) < Self.opened {
+                    try await Task.sleep(for: .milliseconds(250))
+                }
                 if item.status == .readyToPlay {
                     if reached > .zero { _ = await made.seek(to: reached) }
                     if playing { made.play() }
@@ -114,7 +116,14 @@ struct Player: View {
 
                 if item.status == .readyToPlay || (reached > .zero && Date().timeIntervalSince(began) > Self.settled) { continue }
                 player = nil
-                if let error = item.error { Reports.shared.caught(error, doing: "Playback", screen: "/item") }
+                if let error = item.error {
+                    Reports.shared.caught(error, doing: "Playback", screen: "/item")
+                } else {
+                    Reports.shared.add(AppReport(errorClass: "PlaybackStalled",
+                                                 message: "Playback: a \(media.contentType) file did not open in \(Int(Self.opened)) seconds",
+                                                 screen: "/item"))
+                }
+                made.replaceCurrentItem(with: nil)
                 failure = item.error?.localizedDescription ?? "xixo did not hand over the file."
                 return
             }
@@ -126,6 +135,7 @@ struct Player: View {
     }
 
     private static let settled: TimeInterval = 30
+    private static let opened: TimeInterval = 60
     private static let indexed: TimeInterval = 120
 }
 
