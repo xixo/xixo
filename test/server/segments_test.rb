@@ -133,8 +133,23 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     get "/references/#{@movie.id}/stream", headers: reader
 
     assert_response :unprocessable_entity
-    assert_equal "This video's picture is hevc, which a phone cannot play. " \
+    assert_equal "A phone cannot play this video's picture as it is: hevc. " \
                  "The machine that holds it converts the picture to H.264 once its xixo link is up to date.", response.body
+  end
+
+  test "an AVI is converted even when its picture is H.264, since its frames carry no times to copy by" do
+    @root.join("old.avi").binwrite("not really a movie")
+    FakeDisk.videos["old.avi"] = { "duration" => 20.0, "video" => "h264", "audio" => "mp3", "keyframes" => [ 0.0, 8.0 ] }
+    old = Tenant.switch(@tenant) do
+      create_feed(mime: "video/x-msvideo", resource: @folder, locator_key: "old.avi", locator: { "path" => "old.avi" }).references.first
+    end
+
+    get "/references/#{old.id}/stream?part=0", headers: reader
+
+    assert_response :success
+    assert_equal [ "h264" ], FakeDisk.pictures
+  ensure
+    FakeDisk.videos.delete("old.avi")
   end
 
   test "a file with no picture is refused in words" do
@@ -201,7 +216,7 @@ class SegmentsTest < ActionDispatch::IntegrationTest
 
     get "/references/#{@movie.id}/stream", headers: reader
     assert_response :unprocessable_entity
-    assert_match(/picture is h264 yuv420p10le, which a phone cannot play/, response.body)
+    assert_match(/picture as it is: h264 yuv420p10le\./, response.body)
 
     FakeDisk.videos.delete("movie.mkv")
     get "/references/#{@movie.id}/stream", headers: reader

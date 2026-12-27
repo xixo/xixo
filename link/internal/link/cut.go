@@ -24,6 +24,8 @@ const (
 	MostCut       = 60.0
 	MostTracks    = 64
 	KeyframesIn   = 80 * time.Second
+	EncodersIn    = 20 * time.Second
+	encoder       = "libx264"
 	CutIn         = 2 * time.Minute
 	cutReadPast   = 5.0
 	convertPast   = 1.0
@@ -64,6 +66,25 @@ func Cuts(run extract.Runner) bool {
 	return extract.CanRun(run, "ffmpeg", "ffprobe")
 }
 
+func Converts(ctx context.Context, run extract.Runner) bool {
+	if !Cuts(run) {
+		return false
+	}
+
+	said, err := run.Run(ctx, EncodersIn, "ffmpeg", "-v", "error", "-hide_banner", "-encoders")
+	if err != nil {
+		return false
+	}
+
+	for line := range strings.Lines(string(said)) {
+		if fields := strings.Fields(line); len(fields) > 1 && strings.HasPrefix(fields[0], "V") && fields[1] == encoder {
+			return true
+		}
+	}
+
+	return false
+}
+
 func (a *Link) keyframes(ctx context.Context, asked *Request) {
 	wanted := Read{}
 	if err := strictly(asked.Args, &wanted); err != nil {
@@ -90,7 +111,7 @@ func (a *Link) keyframed(ctx context.Context, wanted Read) (Keyframes, error) {
 	defer done()
 
 	said, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error",
-		"-show_entries", "format=start_time,duration:stream=codec_type,codec_name,pix_fmt:stream_disposition=default", "-of", "json", path)
+		"-show_entries", "format=start_time,duration:stream=codec_type,codec_name,pix_fmt:stream_disposition=default,attached_pic", "-of", "json", path)
 	if err != nil {
 		return Keyframes{}, fmt.Errorf("ffprobe could not read the video: %w", err)
 	}
@@ -135,7 +156,7 @@ func scanned(ctx context.Context, run extract.Runner, path string) ([]float64, e
 }
 
 func listed(ctx context.Context, run extract.Runner, path string, only ...string) ([]float64, error) {
-	args := append([]string{"-v", "error", "-select_streams", "v:0"}, only...)
+	args := append([]string{"-v", "error", "-select_streams", "V:0"}, only...)
 	args = append(args, "-show_entries", "packet=pts_time,dts_time,flags", "-of", "csv=p=0", path)
 
 	said, err := run.Run(ctx, KeyframesIn, "ffprobe", args...)
@@ -171,7 +192,8 @@ func probedStreams(said []byte) (Keyframes, error) {
 			Name   string `json:"codec_name"`
 			Pixels string `json:"pix_fmt"`
 			Marked struct {
-				Default int `json:"default"`
+				Default  int `json:"default"`
+				Attached int `json:"attached_pic"`
 			} `json:"disposition"`
 		} `json:"streams"`
 	}{}
@@ -192,6 +214,7 @@ func probedStreams(said []byte) (Keyframes, error) {
 
 	for _, stream := range held.Streams {
 		switch {
+		case stream.Type == "video" && stream.Marked.Attached == 1:
 		case stream.Type == "video" && found.Video == "":
 			found.Video = stream.Name
 			found.Pixels = stream.Pixels
@@ -297,9 +320,9 @@ func cutArgs(wanted Cutting, path string) ([]string, error) {
 	switch wanted.Video {
 	case "", "copy":
 	case "h264":
-		pictures, past = within, convertPast
-		picture = []string{"-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-bf", "0", "-pix_fmt", "yuv420p",
-			"-vf", fmt.Sprintf("scale=-2:min(%d\\,trunc(ih/2)*2)", convertHeight)}
+		pictures, past = "null", convertPast
+		picture = []string{"-c:v", encoder, "-preset", "veryfast", "-crf", "21", "-bf", "0", "-pix_fmt", "yuv420p",
+			"-vf", fmt.Sprintf("trim=start=%s:end=%s,scale=-2:min(%d\\,trunc(ih/2)*2)", from, to, convertHeight)}
 	default:
 		return nil, ErrCutVideo
 	}
@@ -310,7 +333,7 @@ func cutArgs(wanted Cutting, path string) ([]string, error) {
 	}
 
 	args = append(args, "-i", path, "-to", seconds(wanted.To+past),
-		"-map", "0:v:0", "-map", "0:a:"+strconv.Itoa(wanted.Track)+"?")
+		"-map", "0:V:0", "-map", "0:a:"+strconv.Itoa(wanted.Track)+"?")
 	args = append(args, picture...)
 	args = append(args, sound...)
 

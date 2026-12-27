@@ -443,7 +443,7 @@ func (s *session) greet(ctx context.Context) error {
 	hello.Internet = s.Internet
 	hello.Starts = true
 	hello.Cuts = Cuts(s.Runner)
-	hello.Converts = hello.Cuts
+	hello.Converts = Converts(ctx, s.Runner)
 	hello.Asks = s.offer()
 	s.offered = hello.Asks
 

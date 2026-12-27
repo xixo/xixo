@@ -6,6 +6,8 @@ class Segments
   SOUNDS = %w[aac ac3 eac3 mp3].freeze
   PLAIN_SOUNDS = %w[aac mp3].freeze
   PIXELS = %w[yuv420p yuvj420p].freeze
+  UNTIMED = %w[video/x-msvideo video/avi].freeze
+  PROBE = 2
   TAIL = 1.0
   SHORTEST = 6.0
   LONGEST = 60.0
@@ -81,7 +83,7 @@ class Segments
   private
 
     def found
-      @found ||= Rails.cache.fetch([ "segments", reference.id, reference.size, reference.changed_at&.to_i ], expires_in: KEPT) do
+      @found ||= Rails.cache.fetch([ "segments", PROBE, reference.id, reference.size, reference.changed_at&.to_i ], expires_in: KEPT) do
         held = reference.resource.reading { reference.resource.keyframes(reference.locator) }
 
         held.slice("start", "duration", "video", "audio", "track", "pixels", "keyframes")
@@ -94,12 +96,12 @@ class Segments
         pixels = found["pixels"].to_s
         raise Unplayable, "This file has no picture to play." if codec.empty?
 
-        if PICTURES.include?(codec) && (pixels.empty? || PIXELS.include?(pixels))
+        if PICTURES.include?(codec) && (pixels.empty? || PIXELS.include?(pixels)) && !UNTIMED.include?(reference.content_type)
           COPY
         elsif reference.resource.converts?
           H264
         else
-          raise Unplayable, "This video's picture is #{[ codec, pixels.presence ].compact.join(" ")}, which a phone cannot play. " \
+          raise Unplayable, "A phone cannot play this video's picture as it is: #{[ codec, pixels.presence ].compact.join(" ")}. " \
                             "The machine that holds it converts the picture to H.264 once its xixo link is up to date."
         end
       end

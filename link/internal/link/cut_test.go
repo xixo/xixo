@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/xixo/xixo/link/internal/extract"
 	"github.com/xixo/xixo/link/internal/folders"
@@ -247,6 +248,45 @@ func TestTheSoundTrackMarkedDefaultIsChosenAndTheFirstOtherwise(t *testing.T) {
 	}
 }
 
+func TestCoverArtIsNotTheVideosPicture(t *testing.T) {
+	said := []byte(`{"format":{"start_time":"0","duration":"20"},"streams":[` +
+		`{"codec_type":"video","codec_name":"mjpeg","pix_fmt":"yuvj420p","disposition":{"default":0,"attached_pic":1}},` +
+		`{"codec_type":"video","codec_name":"h264","pix_fmt":"yuv420p","disposition":{"default":1,"attached_pic":0}}]}`)
+
+	found, err := probedStreams(said)
+	if err != nil || found.Video != "h264" || found.Pixels != "yuv420p" {
+		t.Fatalf("found %+v, %v", found, err)
+	}
+
+	args, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy"}, "movie.mkv")
+	if err != nil || !slices.Contains(args, "0:V:0") {
+		t.Fatalf("the picture is cut with %v, %v", args, err)
+	}
+}
+
+func TestAMachineConvertsOnlyWithTheH264Encoder(t *testing.T) {
+	for said, converts := range map[string]bool{
+		" V....D libx264              libx264 H.264\n":     true,
+		" V....D libx264rgb           libx264 H.264 RGB\n": false,
+		" A....D libx264              not a picture\n":     false,
+		"": false,
+	} {
+		run := encoders{said: said}
+		if got := Converts(context.Background(), run); got != converts {
+			t.Fatalf("%q converts %v", said, got)
+		}
+	}
+}
+
+type encoders struct {
+	extract.Limited
+	said string
+}
+
+func (e encoders) Run(context.Context, time.Duration, string, ...string) ([]byte, error) {
+	return []byte(e.said), nil
+}
+
 func TestOnlyKeyframesAreListedOnceInOrder(t *testing.T) {
 	listed := "4.000000,4.000000,K__\n0.083000,0.083000,___\n0.000000,0.000000,K__\nN/A,N/A,K__\n4.000000,3.900000,K__\n8.000000,8.000000,K_D\nN/A,12.000000,K__,\n"
 
@@ -292,7 +332,7 @@ func TestAPictureAPhoneCannotPlayIsConvertedToH264WithEveryFrameOnce(t *testing.
 	first, second := found.Keyframes[1]-0.0005, found.Keyframes[2]-0.0005
 	shown := []float64{}
 
-	for _, span := range [][2]float64{{0, first}, {first, second}, {second, 12.1}} {
+	for _, span := range [][2]float64{{0, 1.7}, {1.7, first}, {first, first + 2.3}, {first + 2.3, second}, {second, 12.1}} {
 		out := &bytes.Buffer{}
 		if err := held.cutTo(context.Background(), Cutting{Folder: folder, Path: "old.avi", From: span[0], To: span[1], Audio: "copy", Video: "h264"}, out); err != nil {
 			t.Fatal(err)
