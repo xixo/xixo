@@ -66,12 +66,18 @@ func Cuts(run extract.Runner) bool {
 	return extract.CanRun(run, "ffmpeg", "ffprobe")
 }
 
-func Converts(ctx context.Context, run extract.Runner) bool {
+func Converts(ctx context.Context, run extract.Runner, within string) bool {
 	if !Cuts(run) {
 		return false
 	}
 
-	said, err := run.Run(ctx, EncodersIn, "ffmpeg", "-v", "error", "-hide_banner", "-encoders")
+	work, err := os.MkdirTemp(within, "encoders-*")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(work)
+
+	said, err := extract.Within(run, work, MostWork).Run(ctx, EncodersIn, "ffmpeg", "-v", "error", "-hide_banner", "-encoders")
 	if err != nil {
 		return false
 	}
@@ -115,7 +121,7 @@ func (a *Link) keyframed(ctx context.Context, wanted Read) (Keyframes, error) {
 	defer done()
 
 	said, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error",
-		"-show_entries", "format=start_time,duration:stream=codec_type,codec_name,pix_fmt:stream_disposition=default,attached_pic", "-of", "json", path)
+		"-show_entries", "format=start_time,duration:stream=codec_type,codec_name,pix_fmt:stream_disposition=default,attached_pic,timed_thumbnails,still_image", "-of", "json", path)
 	if err != nil {
 		return Keyframes{}, fmt.Errorf("ffprobe could not read the video: %w", err)
 	}
@@ -196,8 +202,10 @@ func probedStreams(said []byte) (Keyframes, error) {
 			Name   string `json:"codec_name"`
 			Pixels string `json:"pix_fmt"`
 			Marked struct {
-				Default  int `json:"default"`
-				Attached int `json:"attached_pic"`
+				Default    int `json:"default"`
+				Attached   int `json:"attached_pic"`
+				Thumbnails int `json:"timed_thumbnails"`
+				Still      int `json:"still_image"`
 			} `json:"disposition"`
 		} `json:"streams"`
 	}{}
@@ -218,7 +226,7 @@ func probedStreams(said []byte) (Keyframes, error) {
 
 	for _, stream := range held.Streams {
 		switch {
-		case stream.Type == "video" && stream.Marked.Attached == 1:
+		case stream.Type == "video" && stream.Marked.Attached+stream.Marked.Thumbnails+stream.Marked.Still > 0:
 		case stream.Type == "video" && found.Video == "":
 			found.Video = stream.Name
 			found.Pixels = stream.Pixels

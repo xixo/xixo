@@ -250,6 +250,8 @@ func TestTheSoundTrackMarkedDefaultIsChosenAndTheFirstOtherwise(t *testing.T) {
 func TestCoverArtIsNotTheVideosPicture(t *testing.T) {
 	said := []byte(`{"format":{"start_time":"0","duration":"20"},"streams":[` +
 		`{"codec_type":"video","codec_name":"mjpeg","pix_fmt":"yuvj420p","disposition":{"default":0,"attached_pic":1}},` +
+		`{"codec_type":"video","codec_name":"png","pix_fmt":"rgb24","disposition":{"default":0,"timed_thumbnails":1}},` +
+		`{"codec_type":"video","codec_name":"hevc","pix_fmt":"yuv420p","disposition":{"default":0,"still_image":1}},` +
 		`{"codec_type":"video","codec_name":"h264","pix_fmt":"yuv420p","disposition":{"default":1,"attached_pic":0}}]}`)
 
 	found, err := probedStreams(said)
@@ -273,6 +275,28 @@ func TestAMachineConvertsOnlyWithTheH264Encoder(t *testing.T) {
 		if got := encodes(said); got != converts {
 			t.Fatalf("%q converts %v", said, got)
 		}
+	}
+}
+
+func TestAMachineWithTheEncoderSaysItConverts(t *testing.T) {
+	held, _ := cutLink(t)
+
+	listed, err := exec.Command("ffmpeg", "-v", "error", "-hide_banner", "-encoders").Output()
+	if err != nil {
+		t.Skip("ffmpeg could not list its encoders")
+	}
+
+	run := held.Runner
+	if confine, err := extract.Sandbox(); err == nil {
+		run = extract.Limited{Confine: confine}
+	}
+
+	if got := Converts(context.Background(), run, held.Work); got != encodes(string(listed)) {
+		t.Fatalf("the machine converts %v", got)
+	}
+
+	if entries, err := os.ReadDir(held.Work); err != nil || len(entries) != 0 {
+		t.Fatalf("the check left %v behind, %v", entries, err)
 	}
 }
 
