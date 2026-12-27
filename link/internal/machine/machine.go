@@ -54,6 +54,7 @@ type Hello struct {
 	Internet bool     `json:"internet"`
 	Starts   bool     `json:"starts"`
 	Cuts     bool     `json:"cuts"`
+	Converts bool     `json:"converts"`
 	Warnings []string `json:"warnings"`
 
 	Asks *asking.Offer `json:"asks,omitempty"`

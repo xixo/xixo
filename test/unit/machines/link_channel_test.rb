@@ -74,6 +74,19 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     assert_not fresh.cuts?
   end
 
+  test "hello says whether the machine converts a picture to H.264, and only a plain true counts" do
+    connected
+
+    perform :hello, HELLO.merge("converts" => true)
+    assert fresh.converts?
+
+    perform :hello, HELLO.merge("converts" => "yes")
+    assert_not fresh.converts?
+
+    perform :hello, HELLO
+    assert_not fresh.converts?
+  end
+
   test "hello and health carry the machine's warnings and whether it lends, kept plain and few" do
     connected
 

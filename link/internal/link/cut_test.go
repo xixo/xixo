@@ -218,6 +218,10 @@ func TestACutNamesAShortSpanAndHowToCarryTheSound(t *testing.T) {
 		}
 	}
 
+	if _, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Video: "vp9"}, "movie.mkv"); !errors.Is(err, ErrCutVideo) {
+		t.Fatalf("a vp9 cut answered %v", err)
+	}
+
 	args, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Track: 2}, "movie.mkv")
 	if err != nil || !slices.Contains(args, "0:a:2?") {
 		t.Fatalf("track 2 is cut with %v, %v", args, err)
@@ -244,9 +248,9 @@ func TestTheSoundTrackMarkedDefaultIsChosenAndTheFirstOtherwise(t *testing.T) {
 }
 
 func TestOnlyKeyframesAreListedOnceInOrder(t *testing.T) {
-	listed := "4.000000,K__\n0.083000,___\n0.000000,K__\nN/A,K__\n4.000000,K__\n8.000000,K_D\n"
+	listed := "4.000000,4.000000,K__\n0.083000,0.083000,___\n0.000000,0.000000,K__\nN/A,N/A,K__\n4.000000,3.900000,K__\n8.000000,8.000000,K_D\nN/A,12.000000,K__,\n"
 
-	if got := keyframeTimes(listed); !slices.Equal(got, []float64{0, 4, 8}) {
+	if got := keyframeTimes(listed); !slices.Equal(got, []float64{0, 4, 8, 12}) {
 		t.Fatalf("the keyframes are %v", got)
 	}
 }
@@ -263,5 +267,72 @@ func TestACutOutsideTheSharedFoldersIsRefused(t *testing.T) {
 
 	if err := held.cutTo(context.Background(), Cutting{Folder: folder, Path: "movie.mkv", From: 0, To: 4, Audio: "copy"}, &bytes.Buffer{}); !errors.Is(err, ErrNotLent) {
 		t.Fatalf("a machine that lends nothing cut with %v", err)
+	}
+}
+
+func TestAPictureAPhoneCannotPlayIsConvertedToH264WithEveryFrameOnce(t *testing.T) {
+	held, folder := cutLink(t)
+
+	made := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=321x241:rate=24",
+		"-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-t", "12",
+		"-c:v", "mpeg4", "-vtag", "XVID", "-bf", "2", "-g", "96", "-c:a", "ac3", filepath.Join(folder, "old.avi"))
+	if said, err := made.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg could not make a test movie: %v\n%s", err, said)
+	}
+
+	found, err := held.keyframed(context.Background(), Read{Folder: folder, Path: "old.avi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if found.Video != "mpeg4" || len(found.Keyframes) < 3 {
+		t.Fatalf("the picture is %q with keyframes %v", found.Video, found.Keyframes)
+	}
+
+	first, second := found.Keyframes[1]-0.0005, found.Keyframes[2]-0.0005
+	shown := []float64{}
+
+	for _, span := range [][2]float64{{0, first}, {first, second}, {second, 12.1}} {
+		out := &bytes.Buffer{}
+		if err := held.cutTo(context.Background(), Cutting{Folder: folder, Path: "old.avi", From: span[0], To: span[1], Audio: "copy", Video: "h264"}, out); err != nil {
+			t.Fatal(err)
+		}
+
+		segment := filepath.Join(t.TempDir(), "segment.ts")
+		if err := os.WriteFile(segment, out.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		said, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+			"-show_entries", "stream=codec_name,pix_fmt,width,height:packet=flags", "-of", "csv=p=0", segment).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if lines := strings.Split(strings.TrimSpace(string(said)), "\n"); !strings.HasPrefix(lines[0], "K") || !strings.HasPrefix(lines[len(lines)-1], "h264,320,240,yuv420p") {
+			t.Fatalf("the part from %v opens with %q and is %q", span[0], lines[0], lines[len(lines)-1])
+		}
+
+		picture := packetTimes(t, segment, "v:0")
+		if len(picture) == 0 {
+			t.Fatalf("the part from %v holds no picture", span[0])
+		}
+
+		sound := packetTimes(t, segment, "a:0")
+		if len(sound) == 0 || sound[0] < picture[0]-0.1 || sound[len(sound)-1] > picture[len(picture)-1]+0.1 {
+			t.Fatalf("the part from %v holds sound from %v", span[0], sound[:1])
+		}
+
+		shown = append(shown, picture...)
+	}
+
+	if len(shown) != 12*24 {
+		t.Fatalf("the parts hold %d frames", len(shown))
+	}
+
+	for index := 1; index < len(shown); index++ {
+		if gap := shown[index] - shown[index-1]; gap < 0.04 || gap > 0.043 {
+			t.Fatalf("frame %d follows the one before by %v seconds", index, gap)
+		}
 	}
 }

@@ -26,6 +26,8 @@ const (
 	KeyframesIn   = 80 * time.Second
 	CutIn         = 2 * time.Minute
 	cutReadPast   = 5.0
+	convertPast   = 1.0
+	convertHeight = 1080
 	keyframeStep  = 2.0
 	mostSought    = 4000
 )
@@ -33,6 +35,7 @@ const (
 var (
 	ErrCutSpan  = fmt.Errorf("a cut names a start before its end, at most %v seconds apart", MostCut)
 	ErrCutAudio = errors.New("a cut copies its sound or converts it to aac")
+	ErrCutVideo = errors.New("a cut copies its picture or converts it to h264")
 	ErrCutTrack = fmt.Errorf("a cut names one of a video's first %d sound tracks", MostTracks)
 	ErrNoCuts   = errors.New("xixo link needs ffmpeg and ffprobe on this machine to cut video")
 )
@@ -53,6 +56,7 @@ type Cutting struct {
 	From   float64 `json:"from"`
 	To     float64 `json:"to"`
 	Audio  string  `json:"audio"`
+	Video  string  `json:"video"`
 	Track  int     `json:"track"`
 }
 
@@ -132,7 +136,7 @@ func scanned(ctx context.Context, run extract.Runner, path string) ([]float64, e
 
 func listed(ctx context.Context, run extract.Runner, path string, only ...string) ([]float64, error) {
 	args := append([]string{"-v", "error", "-select_streams", "v:0"}, only...)
-	args = append(args, "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", path)
+	args = append(args, "-show_entries", "packet=pts_time,dts_time,flags", "-of", "csv=p=0", path)
 
 	said, err := run.Run(ctx, KeyframesIn, "ffprobe", args...)
 	if err != nil {
@@ -208,12 +212,16 @@ func keyframeTimes(listed string) []float64 {
 	times := []float64{}
 
 	for line := range strings.Lines(listed) {
-		at, flags, ok := strings.Cut(strings.TrimSpace(line), ",")
-		if !ok || !strings.HasPrefix(flags, "K") {
+		fields := strings.Split(strings.TrimSpace(line), ",")
+		if len(fields) < 3 || !strings.HasPrefix(fields[2], "K") {
 			continue
 		}
 
-		seconds, err := strconv.ParseFloat(at, 64)
+		seconds, err := strconv.ParseFloat(fields[0], 64)
+		if err != nil {
+			seconds, err = strconv.ParseFloat(fields[1], 64)
+		}
+
 		if err != nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds < 0 {
 			continue
 		}
@@ -282,14 +290,31 @@ func cutArgs(wanted Cutting, path string) ([]string, error) {
 	}
 
 	from, to := seconds(wanted.From), seconds(wanted.To)
-	sounds := fmt.Sprintf("noise=drop=lt(pts*tb\\,%s)+gte(pts*tb\\,%s)", from, to)
+	within := fmt.Sprintf("noise=drop=lt(pts*tb\\,%s)+gte(pts*tb\\,%s)", from, to)
 	pictures := fmt.Sprintf("noise=drop=st(0\\,if(key*gte(pts*tb\\,%s)\\,2\\,if(key*gte(pts*tb\\,%s)*eq(ld(0)\\,0)\\,1\\,ld(0))))*0+not(eq(ld(0)\\,1))", to, from)
-	args := []string{"-v", "error", "-nostdin", "-copyts",
-		"-ss", from, "-i", path, "-to", seconds(wanted.To + cutReadPast),
-		"-map", "0:v:0", "-map", "0:a:" + strconv.Itoa(wanted.Track) + "?", "-c:v", "copy"}
+	picture, past := []string{"-c:v", "copy"}, cutReadPast
+
+	switch wanted.Video {
+	case "", "copy":
+	case "h264":
+		pictures, past = within, convertPast
+		picture = []string{"-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-bf", "0", "-pix_fmt", "yuv420p",
+			"-vf", fmt.Sprintf("scale=-2:min(%d\\,trunc(ih/2)*2)", convertHeight)}
+	default:
+		return nil, ErrCutVideo
+	}
+
+	args := []string{"-v", "error", "-nostdin", "-copyts"}
+	if wanted.From > 0 {
+		args = append(args, "-ss", from)
+	}
+
+	args = append(args, "-i", path, "-to", seconds(wanted.To+past),
+		"-map", "0:v:0", "-map", "0:a:"+strconv.Itoa(wanted.Track)+"?")
+	args = append(args, picture...)
 	args = append(args, sound...)
 
-	return append(args, "-bsf:v", pictures, "-bsf:a", sounds, "-sn", "-dn", "-f", "mpegts", "pipe:1"), nil
+	return append(args, "-bsf:v", pictures, "-bsf:a", within, "-sn", "-dn", "-f", "mpegts", "pipe:1"), nil
 }
 
 func seconds(value float64) string {

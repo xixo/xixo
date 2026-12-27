@@ -11,6 +11,7 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     @root.join("clip.mp4").binwrite("not really a clip")
     FakeDisk.cuts.clear
     FakeDisk.tracks.clear
+    FakeDisk.pictures.clear
     FakeDisk.videos["movie.mkv"] = { "duration" => 20.5, "video" => "h264", "audio" => "dts",
                                      "keyframes" => [ 0.0, 4.0, 8.0, 12.0, 16.0, 20.0 ] }
 
@@ -89,13 +90,60 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "a picture other than H.264 is refused in words" do
+  test "a picture a phone can play is copied" do
+    get "/references/#{@movie.id}/stream?part=0", headers: reader
+
+    assert_response :success
+    assert_equal [ "copy" ], FakeDisk.pictures
+  end
+
+  test "a picture a phone cannot play is converted to H.264 in parts of ten seconds at most" do
+    FakeDisk.videos["movie.mkv"] = { "duration" => 45.0, "video" => "mpeg4", "audio" => "ac3", "keyframes" => [ 0.0, 12.0 ] }
+
+    get "/references/#{@movie.id}/stream", headers: reader
+
+    assert_response :success
+    assert_equal [ "#EXTINF:6.000,", "#EXTINF:6.000,", "#EXTINF:8.250,", "#EXTINF:8.250,", "#EXTINF:8.250,", "#EXTINF:8.250," ],
+                 response.body.lines(chomp: true).grep(/\A#EXTINF/)
+
+    get "/references/#{@movie.id}/stream?part=2", headers: reader
+
+    assert_response :success
+    assert_equal [ [ "movie.mkv", 11.9995, 20.249625, "copy" ] ], FakeDisk.cuts
+    assert_equal [ "h264" ], FakeDisk.pictures
+  end
+
+  test "a 10-bit H.264 picture is converted" do
+    FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("pixels" => "yuv420p10le")
+
+    get "/references/#{@movie.id}/stream?part=0", headers: reader
+
+    assert_response :success
+    assert_equal [ "h264" ], FakeDisk.pictures
+  end
+
+  test "a machine whose xixo link cannot convert a picture refuses in words" do
     FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("video" => "hevc")
+
+    Tenant.switch(@tenant) do
+      machine = @folder.machine
+      machine.update!(details: machine.details.merge("machine" => machine.machine.merge("converts" => false)))
+    end
 
     get "/references/#{@movie.id}/stream", headers: reader
 
     assert_response :unprocessable_entity
-    assert_equal "xixo plays this video's picture only when it is H.264, and it is hevc.", response.body
+    assert_equal "This video's picture is hevc, which a phone cannot play. " \
+                 "The machine that holds it converts the picture to H.264 once its xixo link is up to date.", response.body
+  end
+
+  test "a file with no picture is refused in words" do
+    FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].except("video")
+
+    get "/references/#{@movie.id}/stream", headers: reader
+
+    assert_response :unprocessable_entity
+    assert_equal "This file has no picture to play.", response.body
   end
 
   test "a file the phone already plays, or a machine that cannot cut, has no playlist" do
@@ -140,15 +188,20 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     assert_equal [ "#EXTINF:8.000,", "#EXTINF:8.400," ], response.body.lines(chomp: true).grep(/\A#EXTINF/)
   end
 
-  test "a 10-bit picture is refused in words, and the machine is asked about it once" do
+  test "a picture the machine cannot convert is refused in words, and the machine is asked about it once" do
     FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("pixels" => "yuv420p10le")
+
+    Tenant.switch(@tenant) do
+      machine = @folder.machine
+      machine.update!(details: machine.details.merge("machine" => machine.machine.merge("converts" => false)))
+    end
 
     kept = Rails.cache
     Rails.cache = ActiveSupport::Cache::MemoryStore.new
 
     get "/references/#{@movie.id}/stream", headers: reader
     assert_response :unprocessable_entity
-    assert_match(/8-bit H.264 only, and this picture is yuv420p10le/, response.body)
+    assert_match(/picture is h264 yuv420p10le, which a phone cannot play/, response.body)
 
     FakeDisk.videos.delete("movie.mkv")
     get "/references/#{@movie.id}/stream", headers: reader

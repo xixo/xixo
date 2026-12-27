@@ -480,13 +480,19 @@ class Resource
       machine["cuts"] == true
     end
 
+    def converts?
+      machine["converts"] == true
+    end
+
     def keyframes(folder, path)
       ask("keyframes", { "folder" => folder, "path" => path }, within: KEYFRAMES_WITHIN).to_h
     end
 
-    def cut(folder, path, from:, to:, audio:, track: 0)
-      streamed("cut", { "folder" => folder, "path" => path, "from" => from.to_f, "to" => to.to_f,
-                        "audio" => audio, "track" => track.to_i })
+    def cut(folder, path, from:, to:, audio:, track: 0, video: Segments::COPY)
+      args = { "folder" => folder, "path" => path, "from" => from.to_f, "to" => to.to_f, "audio" => audio, "track" => track.to_i }
+      args["video"] = video unless video == Segments::COPY
+
+      streamed("cut", args)
     end
 
     def glimpse(folder, path, limit:, within: ANSWERED_WITHIN)

@@ -33,6 +33,7 @@ class Resource
           "asks" => asks(said["asks"]),
           "starts" => said["starts"] == true,
           "cuts" => said["cuts"] == true,
+          "converts" => said["converts"] == true,
           "protocol" => counted(said["protocol"]),
           "release" => digest(said["release"]),
           "serial" => counted(said["serial"]),

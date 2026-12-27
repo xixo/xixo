@@ -9,6 +9,9 @@ class Segments
   TAIL = 1.0
   SHORTEST = 6.0
   LONGEST = 60.0
+  CONVERTED = 10.0
+  COPY = "copy".freeze
+  H264 = "h264".freeze
   BEFORE = 0.0005
   KEPT = 30.days
   TYPE = "application/vnd.apple.mpegurl".freeze
@@ -43,7 +46,7 @@ class Segments
     from, to = spans.fetch(index) { raise Unplayable, "This video has no part #{index}." }
 
     chunks = reference.resource.reading do
-      reference.resource.cut(reference.locator, from: from, to: to, audio: sound, track: track)
+      reference.resource.cut(reference.locator, from: from, to: to, audio: sound, track: track, video: picture)
     end
 
     Part.new(chunks, missing: "#{reference.resource.key}: xixo link sent nothing for part #{index}")
@@ -52,11 +55,7 @@ class Segments
   def spans
     @spans ||= begin
       held = found
-      picture = held["video"].to_s
-      raise Unplayable, "xixo plays this video's picture only when it is H.264, and it is #{picture.presence || "missing"}." unless PICTURES.include?(picture)
-
-      pixels = held["pixels"].to_s
-      raise Unplayable, "Phones play 8-bit H.264 only, and this picture is #{pixels}." unless pixels.empty? || PIXELS.include?(pixels)
+      converted = picture == H264
 
       duration = held["duration"].to_f
       raise Unplayable, "xixo could not tell how long this video is." unless duration.positive?
@@ -72,6 +71,7 @@ class Segments
       boundaries << finish
 
       parts = boundaries.each_cons(2).to_a
+      parts = parts.flat_map { |from, to| evenly(from, to) } if converted
       raise Unplayable, "This video has too few keyframes to play in parts." if parts.any? { |from, to| to - from > LONGEST }
 
       parts
@@ -86,6 +86,30 @@ class Segments
 
         held.slice("start", "duration", "video", "audio", "track", "pixels", "keyframes")
       end
+    end
+
+    def picture
+      @picture ||= begin
+        codec = found["video"].to_s
+        pixels = found["pixels"].to_s
+        raise Unplayable, "This file has no picture to play." if codec.empty?
+
+        if PICTURES.include?(codec) && (pixels.empty? || PIXELS.include?(pixels))
+          COPY
+        elsif reference.resource.converts?
+          H264
+        else
+          raise Unplayable, "This video's picture is #{[ codec, pixels.presence ].compact.join(" ")}, which a phone cannot play. " \
+                            "The machine that holds it converts the picture to H.264 once its xixo link is up to date."
+        end
+      end
+    end
+
+    def evenly(from, to)
+      pieces = ((to - from) / CONVERTED).ceil.clamp(1..)
+      edges = (0..pieces).map { |index| index == pieces ? to : from + (to - from) * index / pieces }
+
+      edges.each_cons(2).to_a
     end
 
     def track
