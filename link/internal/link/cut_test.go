@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/xixo/xixo/link/internal/extract"
 	"github.com/xixo/xixo/link/internal/folders"
@@ -271,20 +270,10 @@ func TestAMachineConvertsOnlyWithTheH264Encoder(t *testing.T) {
 		" A....D libx264              not a picture\n":     false,
 		"": false,
 	} {
-		run := encoders{said: said}
-		if got := Converts(context.Background(), run); got != converts {
+		if got := encodes(said); got != converts {
 			t.Fatalf("%q converts %v", said, got)
 		}
 	}
-}
-
-type encoders struct {
-	extract.Limited
-	said string
-}
-
-func (e encoders) Run(context.Context, time.Duration, string, ...string) ([]byte, error) {
-	return []byte(e.said), nil
 }
 
 func TestOnlyKeyframesAreListedOnceInOrder(t *testing.T) {

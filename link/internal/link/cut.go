@@ -76,7 +76,11 @@ func Converts(ctx context.Context, run extract.Runner) bool {
 		return false
 	}
 
-	for line := range strings.Lines(string(said)) {
+	return encodes(string(said))
+}
+
+func encodes(listed string) bool {
+	for line := range strings.Lines(listed) {
 		if fields := strings.Fields(line); len(fields) > 1 && strings.HasPrefix(fields[0], "V") && fields[1] == encoder {
 			return true
 		}
