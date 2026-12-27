@@ -3,9 +3,55 @@ require "puma/log_writer"
 require "puma/events"
 
 module GitServer
+  SETTLES_WITHIN = 30
+
+  class Counted
+    def initialize(app)
+      @app = app
+    end
+
+    def call(env)
+      GitServer.entered
+      status, headers, body = @app.call(env)
+
+      [ status, headers, Rack::BodyProxy.new(body) { GitServer.left } ]
+    rescue Exception
+      GitServer.left
+      raise
+    end
+  end
+
+  @serving = 0
+  @lock = Mutex.new
+  @idle = ConditionVariable.new
+
+  def self.entered
+    @lock.synchronize { @serving += 1 }
+  end
+
+  def self.left
+    @lock.synchronize do
+      @serving -= 1
+      @idle.broadcast if @serving.zero?
+    end
+  end
+
+  def self.settle
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + SETTLES_WITHIN
+
+    @lock.synchronize do
+      while @serving.positive?
+        left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        raise "the test git server was still answering after #{SETTLES_WITHIN} seconds" unless left.positive?
+
+        @idle.wait(@lock, left)
+      end
+    end
+  end
+
   def self.port
     @port ||= begin
-      server = Puma::Server.new(Rails.application, Puma::Events.new,
+      server = Puma::Server.new(Counted.new(Rails.application), Puma::Events.new,
                                 min_threads: 1, max_threads: 4, log_writer: Puma::LogWriter.null)
       server.add_tcp_listener("127.0.0.1", 0)
       server.run
@@ -38,7 +84,7 @@ module GitServer
             "GIT_AUTHOR_NAME" => "Test", "GIT_AUTHOR_EMAIL" => "test@example.test",
             "GIT_COMMITTER_NAME" => "Test", "GIT_COMMITTER_EMAIL" => "test@example.test" }
 
-    Open3.capture3(env, *command)
+    Open3.capture3(env, *command).tap { GitServer.settle }
   end
 
   def git!(*args, **options)
