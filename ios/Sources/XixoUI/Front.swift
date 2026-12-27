@@ -38,99 +38,117 @@ struct FrontSheet: View {
     let visit: (AccountPage) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .headline) private var height: CGFloat = 326
-    @State private var filtering = false
-    @State private var detent: PresentationDetent?
+    @ScaledMetric(relativeTo: .headline) private var tall: CGFloat = 62
+    @State private var height: CGFloat = 420
 
-    private var short: PresentationDetent { .height(height) }
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
 
-    var body: some View {
-        NavigationStack {
-            menu
-                #if os(iOS)
-                .toolbar(.hidden, for: .navigationBar)
-                #endif
-                .navigationDestination(isPresented: $filtering) {
-                    form.toolbar {
-                        ToolbarItem(placement: .primaryAction) { form.reset }
-                    }
-                    .tint(.primary)
-                }
-        }
-        #if os(macOS)
-        .frame(width: 440, height: filtering ? 620 : height)
-        #endif
-        .presentationDetents([short, .large], selection: Binding(get: { detent ?? short }, set: { detent = $0 }))
-        .presentationDragIndicator(.visible)
-        .onChange(of: filtering) { _, on in
-            withAnimation { detent = on ? .large : short }
-        }
+    private var kinds: [CategoryCards.Card] {
+        form.cards.filter { card in card.listed && !cards.contains { $0.id == card.id } }
     }
 
-    private var menu: some View {
-        VStack(spacing: 4) {
-            #if os(iOS)
-            Spacer(minLength: 0)
-            account
-            settings
-            resources
-            filters
-            places.padding(.top, 4)
-            #else
-            places.padding(.bottom, 4)
-            filters
-            resources
-            settings
-            account
-            Spacer(minLength: 0)
-            #endif
+    private var more: [CategoryCards.Card] {
+        form.cards.filter { !$0.main }
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            places
+            form
+            Divider()
+            foot
         }
-        .padding(.top, 26)
+        .padding(.horizontal, 16)
+        .padding(.top, 28)
+        .padding(.bottom, 10)
         .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        #if os(macOS)
+        .frame(width: 440)
+        #endif
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
     }
 
     private var places: some View {
-        FrontRow(cards: cards, chosen: chosen) { filter in
-            open(filter)
-            dismiss()
-        } everything: {
-            everything()
-            dismiss()
+        LazyVGrid(columns: columns, spacing: 8) {
+            tile("Everything", tint: .accentColor, on: chosen.isEmpty) {
+                everything()
+                dismiss()
+            }
+            ForEach(cards) { card in
+                tile(card.name, symbol: card.symbol, count: card.count, tint: card.tint, on: chosen.contains(card.filter)) {
+                    open(card.filter)
+                    dismiss()
+                }
+            }
+            ForEach(kinds) { card in
+                tile(card.name, symbol: card.symbol, count: card.count, tint: card.tint, on: chosen.contains(card.filter)) {
+                    form.pick(card.filter)
+                    dismiss()
+                }
+            }
+            if !more.isEmpty { others }
         }
     }
 
-    private var filters: some View {
-        Button { filtering = true } label: {
-            line("Filters", count: filtersOn, opens: true) {
-                Image(systemName: "line.3.horizontal.decrease").font(.title3)
+    private var others: some View {
+        let on = more.first { chosen.contains($0.filter) }
+
+        return Menu {
+            ForEach(more) { card in
+                Button {
+                    form.pick(card.filter)
+                    dismiss()
+                } label: {
+                    Label("\(card.name), \(Counts.short(card.count ?? 0))", systemImage: card.symbol)
+                }
             }
+        } label: {
+            FrontCard(name: on?.name ?? "More", symbol: on?.symbol ?? "ellipsis", count: on?.count ?? more.count, tint: .gray, on: on != nil)
+                .frame(height: tall)
         }
-        .accessibilityLabel(filtersOn > 0 ? "Filters, \(filtersOn) on" : "Filters")
+        .accessibilityLabel("More kinds")
     }
 
-    private var resources: some View {
-        page(.resources) {
-            line("Resources") {
-                Image(systemName: "externaldrive.connected.to.line.below").font(.title3)
-            }
+    private func tile(_ name: String, symbol: String? = nil, count: Int? = nil, tint: Color, on: Bool, press: @escaping () -> Void) -> some View {
+        Button(action: press) {
+            FrontCard(name: name, symbol: symbol, count: count, tint: tint, on: on)
+                .frame(height: tall)
         }
+        .accessibilityLabel(name)
+        .accessibilityValue(count.map { $0.formatted() } ?? "")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private var settings: some View {
-        page(.settings) {
-            line("Settings") {
-                Image(systemName: "gearshape").font(.title3)
+    private var foot: some View {
+        HStack(spacing: 4) {
+            page(.account) {
+                HStack(spacing: 10) {
+                    PersonBadge(person, size: 28)
+                    Text(person?.shown ?? "Account").font(.body.weight(.semibold)).lineLimit(1)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel("Account")
+
+            Spacer(minLength: 8)
+
+            page(.resources) { key("externaldrive.connected.to.line.below") }
+                .accessibilityLabel("Resources")
+            page(.settings) { key("gearshape") }
+                .accessibilityLabel("Settings")
         }
+        .padding(.horizontal, 6)
     }
 
-    private var account: some View {
-        page(.account) {
-            line(person?.shown ?? "Account") {
-                PersonBadge(person, size: 28)
-            }
-        }
-        .accessibilityLabel("Account")
+    private func key(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 
     private func page(_ page: AccountPage, @ViewBuilder label: () -> some View) -> some View {
@@ -140,64 +158,6 @@ struct FrontSheet: View {
         } label: {
             label()
         }
-    }
-
-    private func line(_ name: String, count: Int = 0, opens: Bool = false, @ViewBuilder start: () -> some View) -> some View {
-        HStack(spacing: 12) {
-            start().frame(width: 28)
-            Text(name).font(.body.weight(.semibold)).lineLimit(1)
-            Spacer(minLength: 0)
-            if count > 0 {
-                Text("\(count) on").font(.subheadline).foregroundStyle(.secondary)
-            }
-            if opens {
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-        }
-        .padding(.horizontal, 26)
-        .frame(minHeight: 46)
-        .contentShape(Rectangle())
-    }
-}
-
-private struct FrontRow: View {
-    let cards: [CategoryCards.Card]
-    let chosen: [Filter]
-    let open: (Filter) -> Void
-    let everything: () -> Void
-
-    @ScaledMetric(relativeTo: .headline) private var tall: CGFloat = 62
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                tile("Everything", tint: .accentColor, on: chosen.isEmpty, press: everything)
-                ForEach(cards) { card in
-                    tile(card.name, symbol: card.symbol, count: card.count, tint: card.tint, on: chosen.contains(card.filter)) {
-                        open(card.filter)
-                    }
-                }
-            }
-        }
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func tile(_ name: String, symbol: String? = nil, count: Int? = nil, tint: Color, on: Bool, press: @escaping () -> Void) -> some View {
-        Button(action: press) {
-            FrontCard(name: name, symbol: symbol, count: count, tint: tint, on: on)
-                .frame(height: tall)
-                .containerRelativeFrame(.horizontal) { width, _ in
-                    let shown = cards.count > 3 ? 4.4 : CGFloat(cards.count + 1)
-                    return (width - 8 * (shown - 1).rounded(.down)) / shown
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
-        .accessibilityValue(count.map { $0.formatted() } ?? "")
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

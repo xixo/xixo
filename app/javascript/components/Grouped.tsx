@@ -3,6 +3,7 @@ import {
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
+  IconSelector,
 } from '@tabler/icons-react'
 import type { ComponentType, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -208,6 +209,46 @@ export function PickLine({
           ))}
         </select>
       </Inside>
+    </label>
+  )
+}
+
+export function Pick({
+  name,
+  icon,
+  value,
+  options,
+  on,
+  onPick,
+}: {
+  name: string
+  icon: ReactNode
+  value: string
+  options: { value: string; label: string; short?: string }[]
+  on?: boolean
+  onPick: (next: string) => void
+}) {
+  const chosen = options.find((option) => option.value === value)
+
+  return (
+    <label className="pick" data-on={on}>
+      {icon}
+      <span className="pick-shown">
+        {chosen?.short ?? chosen?.label ?? value}
+      </span>
+      <IconSelector size={14} aria-hidden />
+      <select
+        aria-label={name}
+        value={value}
+        onChange={(event) => onPick(event.currentTarget.value)}
+      >
+        {!chosen && <option value={value}>{value}</option>}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </label>
   )
 }

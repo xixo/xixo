@@ -42,7 +42,7 @@ import {
   useSlice,
   useTokens,
 } from './Filters'
-import { Line, Nothing, PickLine, Section } from './Grouped'
+import { Nothing, Pick } from './Grouped'
 import { Lost } from './Lost'
 import { Move, type Moving } from './Move'
 import { type Row, Rows, type View } from './Rows'
@@ -296,30 +296,26 @@ function Listing({
         topLevel={!searching && !feed}
         views={feeds.length > 0 && <Shelf feeds={feeds} here={feed} />}
         total={totalled(total, rows.length, searching)}
+        picks={
+          <Pick
+            name="Show items as"
+            icon={<IconLayoutList size={18} />}
+            value={view}
+            options={VIEWS.map((value) => ({
+              value,
+              label: VIEW_NAMES[value],
+            }))}
+            onPick={(next) => onPick(next as View)}
+          />
+        }
         tools={(close) => (
-          <>
-            <Section label="Show items as">
-              <PickLine
-                name="Show items as"
-                icon={<IconLayoutList size={20} />}
-                value={view}
-                options={VIEWS.map((value) => ({
-                  value,
-                  label: VIEW_NAMES[value],
-                }))}
-                onPick={(next) => onPick(next as View)}
-              />
-            </Section>
-            <Section label="What to do with these">
-              <Tools
-                whole={Boolean(feed && !feed.view)}
-                onPick={(next) => {
-                  close()
-                  setDoing(next)
-                }}
-              />
-            </Section>
-          </>
+          <Tools
+            whole={Boolean(feed && !feed.view)}
+            onPick={(next) => {
+              close()
+              setDoing(next)
+            }}
+          />
         )}
       />
       <Doing
@@ -491,7 +487,14 @@ function Tools({
   return tasks
     .filter(([task]) => !whole || task === 'feed')
     .map(([task, name]) => (
-      <Line key={task} tone="act" name={name} onClick={() => onPick(task)} />
+      <button
+        key={task}
+        type="button"
+        className="chip"
+        onClick={() => onPick(task)}
+      >
+        {name}
+      </button>
     ))
 }
 

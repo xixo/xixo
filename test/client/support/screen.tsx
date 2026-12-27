@@ -82,5 +82,4 @@ export function show(ui: ReactNode, client: XixoClient, at = '/') {
 
 export async function openFilters() {
   fireEvent.click(await screen.findByRole('button', { name: /^Go to/ }))
-  fireEvent.click(await screen.findByRole('button', { name: /^Filters/ }))
 }

@@ -2,7 +2,7 @@ import {
   IconArrowsSort,
   IconCalendar,
   IconFolder,
-  IconLayoutGrid,
+  IconRestore,
   IconSparkles,
   IconX,
 } from '@tabler/icons-react'
@@ -17,9 +17,18 @@ import {
   TypesDocument,
 } from 'xixo'
 import { useQuery } from 'xixo/react'
-import { glyphOf, headingOf, KEPT, SHORTS, TYPE, typeFrom } from '../looks'
+import {
+  glyphOf,
+  headingOf,
+  KEPT,
+  SHORTS,
+  TYPE,
+  toned,
+  typeFrom,
+} from '../looks'
+import { shortCount } from './Front'
 import { useFilterPage, useFrontDoor } from './FrontDoor'
-import { Line, PickLine, Section } from './Grouped'
+import { Pick } from './Grouped'
 
 const SLICE_PARAMS = [
   'machine',
@@ -302,34 +311,29 @@ export function Filters({
   held,
   views,
   total,
+  picks,
   tools,
   ...scope
 }: Scope & {
   held: Held
   views?: ReactNode
   total?: string
+  picks?: ReactNode
   tools?: (close: () => void) => ReactNode
 }) {
   const { tokens, clear } = held
   const on = tokens.length
-  const { slot, close } = useFilterPage(on, clear)
+  const { slot, close } = useFilterPage(on)
   const counts = useCounts(scope)
 
   if (!slot) return null
 
   return createPortal(
     <>
-      <div className="filter-groups">
-        {views}
-        <Groups {...scope} held={counts} />
-        {tools?.(close)}
-      </div>
-      <div className="filter-foot">
-        {total && <span className="filter-total">{total}</span>}
-        <button type="button" className="filter-done" onClick={close}>
-          Done
-        </button>
-      </div>
+      {views}
+      <Groups {...scope} held={counts} picks={picks} clear={on > 0 && clear} />
+      {tools && <div className="shelf">{tools(close)}</div>}
+      {total && <span className="filter-total">{total}</span>}
     </>,
     slot,
   )
@@ -337,7 +341,7 @@ export function Filters({
 
 function useCounts({ query, types, connectedTo, topLevel }: Scope) {
   const { type, slice } = useFilters()
-  const skip = useFrontDoor().page === null
+  const skip = !useFrontDoor().open
   const typeable = topLevel || query !== null
   const scope = { query, types, connectedTo, topLevel, ...slice }
 
@@ -360,7 +364,9 @@ function Groups({
   query,
   topLevel,
   held: { places, typed, untyped, counts, states },
-}: Scope & { held: Counts }) {
+  picks,
+  clear,
+}: Scope & { held: Counts; picks?: ReactNode; clear: false | (() => void) }) {
   const { params, change, type, slice } = useFilters()
   const typeable = topLevel || query !== null
   const found = counts.data?.sliceCounts
@@ -387,14 +393,10 @@ function Groups({
   const onMachine = (machine: string) =>
     holding(machine).reduce((sum, place) => sum + (where.get(place.id) ?? 0), 0)
 
-  const glyph = (kind: string) => {
-    const Glyph = glyphOf(kind)
-
-    return <Glyph size={20} />
-  }
-
-  const counted = (label: string, count?: number) =>
-    count === undefined ? label : `${label} (${count.toLocaleString()})`
+  const counted = (label: string, count?: number) => ({
+    label: count === undefined ? label : `${label} (${count.toLocaleString()})`,
+    short: label,
+  })
   const named = (place: { name?: string | null; key: string }) =>
     place.name ?? place.key
   const spots = [
@@ -406,16 +408,16 @@ function Groups({
       .flatMap((machine) => [
         {
           value: `machine:${machine.id}`,
-          label: counted(named(machine), onMachine(machine.id)),
+          ...counted(named(machine), onMachine(machine.id)),
         },
         ...holding(machine.id).map((place) => ({
           value: `resource:${place.id}`,
-          label: counted(named(place), where.get(place.id) ?? 0),
+          ...counted(named(place), where.get(place.id) ?? 0),
         })),
       ]),
     ...elsewhere.map((place) => ({
       value: `resource:${place.id}`,
-      label: counted(named(place), where.get(place.id) ?? 0),
+      ...counted(named(place), where.get(place.id) ?? 0),
     })),
   ]
   const at = slice.resourceId
@@ -427,57 +429,71 @@ function Groups({
     ? SHORTS.filter((short) => held.get(TYPE[short]) || type === TYPE[short])
     : []
 
+  const placed = topLevel && query === null ? ['image', 'email'] : []
+  const tiles = [
+    ...Object.entries(KINDS)
+      .filter(
+        ([key]) =>
+          !placed.includes(key) &&
+          ((kinds.get(key) ?? 0) > 0 || slice.kind === key),
+      )
+      .map(([key, name]) => ({
+        key,
+        name,
+        glyph: key,
+        tone: key,
+        count: kinds.get(key) ?? 0,
+        on: slice.kind === key,
+        pick: () =>
+          change({ kind: slice.kind === key ? null : key, type: null }),
+      })),
+    ...others.map((short) => ({
+      key: TYPE[short],
+      name: headingOf(TYPE[short]),
+      glyph: TYPE[short],
+      tone: short as string,
+      count: topLevel ? (held.get(TYPE[short]) ?? 0) : undefined,
+      on: type === TYPE[short],
+      pick: () =>
+        change({ type: type === TYPE[short] ? null : short, kind: null }),
+    })),
+  ]
+
   return (
     <>
-      <Section title="Show">
-        <Line
-          name="Everything"
-          label="Everything"
-          icon={<IconLayoutGrid size={20} />}
-          on={!type && !slice.kind}
-          onClick={() => change({ type: null, kind: null })}
-        />
-        {Object.entries(KINDS)
-          .filter(([key]) => (kinds.get(key) ?? 0) > 0 || slice.kind === key)
-          .map(([key, label]) => (
-            <Line
-              key={key}
-              name={label}
-              label={label}
-              icon={glyph(key)}
-              value={(kinds.get(key) ?? 0).toLocaleString()}
-              on={slice.kind === key}
-              onClick={() => change({ kind: key, type: null })}
-            />
-          ))}
-      </Section>
+      {tiles.length > 0 && (
+        <div className="front-tiles">
+          {tiles.map(({ key, name, glyph, tone, count, on, pick }) => {
+            const Glyph = glyphOf(glyph)
 
-      {others.length > 0 && (
-        <Section title="More kinds">
-          {others.map((short) => (
-            <Line
-              key={short}
-              name={headingOf(TYPE[short])}
-              label={headingOf(TYPE[short])}
-              icon={glyph(TYPE[short])}
-              value={
-                topLevel
-                  ? (held.get(TYPE[short]) ?? 0).toLocaleString()
-                  : undefined
-              }
-              on={type === TYPE[short]}
-              onClick={() => change({ type: short, kind: null })}
-            />
-          ))}
-        </Section>
+            return (
+              <button
+                key={key}
+                type="button"
+                className="front-tile"
+                style={toned(`var(--k-${tone}, var(--k-file))`)}
+                data-on={on}
+                aria-pressed={on}
+                onClick={pick}
+              >
+                <Glyph size={20} />
+                <span className="front-count">
+                  {count === undefined ? '' : shortCount(count)}
+                </span>
+                <span className="front-name">{name}</span>
+              </button>
+            )
+          })}
+        </div>
       )}
 
-      <Section label="Narrow it down">
+      <div className="front-picks">
         {query === null && (
-          <PickLine
+          <Pick
             name="Sort"
-            icon={<IconArrowsSort size={20} />}
+            icon={<IconArrowsSort size={18} />}
             value={orderOf(params) ?? 'newest'}
+            on={orderOf(params) !== null}
             options={Object.entries(ORDERS).map(([value, label]) => ({
               value,
               label,
@@ -485,24 +501,26 @@ function Groups({
             onPick={(next) => change({ sort: next === 'oldest' ? next : null })}
           />
         )}
-        <PickLine
+        <Pick
           name="Added"
-          icon={<IconCalendar size={20} />}
+          icon={<IconCalendar size={18} />}
           value={slice.within ?? ''}
+          on={slice.within !== null}
           options={[
             { value: '', label: 'Any time' },
             ...Object.entries(SPANS).map(([value, span]) => ({
               value,
-              label: counted(span.label, spans.get(value)),
+              ...counted(span.label, spans.get(value)),
             })),
           ]}
           onPick={(next) => change({ added: next || null })}
         />
         {spots.length > 0 && (
-          <PickLine
+          <Pick
             name="Where"
-            icon={<IconFolder size={20} />}
+            icon={<IconFolder size={18} />}
             value={at}
+            on={at !== ''}
             options={[{ value: '', label: 'Anywhere' }, ...spots]}
             onPick={(next) => {
               const [kind, id] = next.split(':')
@@ -513,20 +531,28 @@ function Groups({
             }}
           />
         )}
-        <PickLine
+        <Pick
           name="Analysis"
-          icon={<IconSparkles size={20} />}
+          icon={<IconSparkles size={18} />}
           value={slice.analysis ?? ''}
+          on={slice.analysis !== null}
           options={[
             { value: '', label: 'Any analysis' },
             ...Object.entries(STATES).map(([value, label]) => ({
               value,
-              label: counted(label, analysis.get(value)),
+              ...counted(label, analysis.get(value)),
             })),
           ]}
           onPick={(next) => change({ analysis: next || null })}
         />
-      </Section>
+        {picks}
+        {clear && (
+          <button type="button" className="pick" onClick={clear}>
+            <IconRestore size={18} />
+            <span className="pick-shown">Reset</span>
+          </button>
+        )}
+      </div>
     </>
   )
 }

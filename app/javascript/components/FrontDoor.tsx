@@ -4,53 +4,34 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react'
 
-export type FrontPage = 'places' | 'filters'
-
 interface Door {
-  page: FrontPage | null
-  setPage: (page: FrontPage | null) => void
+  open: boolean
+  setOpen: (open: boolean) => void
   filtersOn: number | null
   setFiltersOn: (on: number | null) => void
-  clearFilters: () => void
-  onClear: (clear: () => void) => void
   slot: HTMLElement | null
   setSlot: (slot: HTMLElement | null) => void
 }
 
 const FrontDoor = createContext<Door>({
-  page: null,
-  setPage: () => {},
+  open: false,
+  setOpen: () => {},
   filtersOn: null,
   setFiltersOn: () => {},
-  clearFilters: () => {},
-  onClear: () => {},
   slot: null,
   setSlot: () => {},
 })
 
 export function FrontDoorProvider({ children }: { children: ReactNode }) {
-  const [page, setPage] = useState<FrontPage | null>(null)
+  const [open, setOpen] = useState(false)
   const [filtersOn, setFiltersOn] = useState<number | null>(null)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
-  const clearing = useRef(() => {})
   const door = useMemo(
-    () => ({
-      page,
-      setPage,
-      filtersOn,
-      setFiltersOn,
-      clearFilters: () => clearing.current(),
-      onClear: (clear: () => void) => {
-        clearing.current = clear
-      },
-      slot,
-      setSlot,
-    }),
-    [page, filtersOn, slot],
+    () => ({ open, setOpen, filtersOn, setFiltersOn, slot, setSlot }),
+    [open, filtersOn, slot],
   )
 
   return <FrontDoor.Provider value={door}>{children}</FrontDoor.Provider>
@@ -58,19 +39,17 @@ export function FrontDoorProvider({ children }: { children: ReactNode }) {
 
 export const useFrontDoor = () => useContext(FrontDoor)
 
-export function useFilterPage(on: number, clear: () => void) {
-  const { slot, setPage, setFiltersOn, onClear } = useFrontDoor()
-
-  useEffect(() => onClear(clear))
+export function useFilterPage(on: number) {
+  const { slot, setOpen, setFiltersOn } = useFrontDoor()
 
   useEffect(() => setFiltersOn(on), [on, setFiltersOn])
   useEffect(
     () => () => {
       setFiltersOn(null)
-      setPage(null)
+      setOpen(false)
     },
-    [setFiltersOn, setPage],
+    [setFiltersOn, setOpen],
   )
 
-  return { slot, close: () => setPage(null) }
+  return { slot, close: () => setOpen(false) }
 }

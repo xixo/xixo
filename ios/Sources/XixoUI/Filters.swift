@@ -101,101 +101,97 @@ struct FilterForm: View {
         }
     }
 
-    var reset: some View {
-        Button("Reset") {
-            filters = []
-            oldest = false
-        }
-        .disabled(!active)
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
     }
 
     var body: some View {
-        Form {
-            Section {
+        LazyVGrid(columns: columns, spacing: 8) {
+            choice("Sort", symbol: "arrow.up.arrow.down", shown: oldest ? "Oldest first" : "Newest first", on: oldest) {
+                Picker("Sort", selection: $oldest) {
+                    Text("Newest first").tag(false)
+                    Text("Oldest first").tag(true)
+                }
+            }
+
+            choice("Added", symbol: "calendar", shown: named(1) ?? "Any time", on: has(1)) {
+                Picker("Added", selection: chosen(1, among: Filter.spans.map { .within($0.key) })) {
+                    Text("Any time").tag("")
+                    ForEach(Filter.spans, id: \.key) { Text($0.name).tag(Filter.within($0.key).id) }
+                }
+            }
+
+            if !folders.isEmpty {
+                choice("Folder", symbol: "folder", shown: named(2) ?? "Every folder", on: has(2)) {
+                    Picker("Folder", selection: chosen(2, among: folders.map { .folder($0) })) {
+                        Text("Every folder").tag("")
+                        ForEach(folders) { Text($0.shown).tag(Filter.folder($0).id) }
+                    }
+                }
+            }
+
+            choice("Analysis", symbol: "sparkles", shown: named(3) ?? "Any analysis", on: has(3)) {
+                Picker("Analysis", selection: chosen(3, among: Filter.states.map { .analysis($0.key) })) {
+                    Text("Any analysis").tag("")
+                    ForEach(Filter.states, id: \.key) { Text($0.name).tag(Filter.analysis($0.key).id) }
+                }
+            }
+
+            choice("Show items as", symbol: grid ? "square.grid.3x3" : "list.bullet", shown: grid ? "Grid" : "List", on: false) {
                 Picker("Show items as", selection: $grid) {
                     Label("List", systemImage: "list.bullet").tag(false)
                     Label("Grid", systemImage: "square.grid.3x3").tag(true)
                 }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
             }
 
-            Section("Show") {
-                row("Everything", symbol: "square.grid.2x2", count: nil, on: !has(0)) { drop(0) }
-                ForEach(cards.filter(\.listed)) { card in
-                    row(card.name, symbol: card.symbol, count: card.count, on: filters.contains(card.filter)) {
-                        pick(card.filter)
-                    }
-                }
-            }
-
-            if cards.contains(where: { !$0.main }) {
-                Section("More kinds") {
-                    ForEach(cards.filter { !$0.main }) { card in
-                        row(card.name, symbol: card.symbol, count: card.count, on: filters.contains(card.filter)) {
-                            pick(card.filter)
-                        }
-                    }
-                }
-            }
-
-            Section {
-                Picker(selection: $oldest) {
-                    Text("Newest first").tag(false)
-                    Text("Oldest first").tag(true)
+            if active {
+                Button {
+                    filters = []
+                    oldest = false
                 } label: {
-                    Label("Sort", systemImage: "arrow.up.arrow.down")
+                    pill("Reset", symbol: "arrow.counterclockwise", on: false, opens: false)
                 }
-
-                Picker(selection: chosen(1, among: Filter.spans.map { .within($0.key) })) {
-                    Text("Any time").tag("")
-                    ForEach(Filter.spans, id: \.key) { Text($0.name).tag(Filter.within($0.key).id) }
-                } label: {
-                    Label("Added", systemImage: "calendar")
-                }
-
-                if !folders.isEmpty {
-                    Picker(selection: chosen(2, among: folders.map { .folder($0) })) {
-                        Text("Every folder").tag("")
-                        ForEach(folders) { Text($0.shown).tag(Filter.folder($0).id) }
-                    } label: {
-                        Label("Folder", systemImage: "folder")
-                    }
-                }
-
-                Picker(selection: chosen(3, among: Filter.states.map { .analysis($0.key) })) {
-                    Text("Any analysis").tag("")
-                    ForEach(Filter.states, id: \.key) { Text($0.name).tag(Filter.analysis($0.key).id) }
-                } label: {
-                    Label("Analysis", systemImage: "sparkles")
-                }
+                .buttonStyle(.plain)
             }
-            .pickerStyle(.menu)
         }
-        .navigationTitle("Filters")
-        .inlineTitle()
     }
 
-    private func row(_ name: String, symbol: String, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Label(name, systemImage: symbol)
-                Spacer()
-                if let count {
-                    Text(Counts.short(count))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                Image(systemName: "checkmark")
-                    .fontWeight(.semibold)
-                    .opacity(on ? 1 : 0)
-                    .accessibilityHidden(!on)
-            }
-            .contentShape(Rectangle())
+    private func named(_ group: Int) -> String? {
+        filters.first { $0.group == group }?.name
+    }
+
+    private func choice(_ name: String, symbol: String, shown: String, on: Bool, @ViewBuilder options: () -> some View) -> some View {
+        Menu {
+            options()
+        } label: {
+            pill(shown, symbol: symbol, on: on, opens: true)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityLabel(name)
+        .accessibilityValue(shown)
+    }
+
+    private func pill(_ shown: String, symbol: String, on: Bool, opens: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.semibold))
+                .frame(width: 22)
+            Text(shown)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            if opens {
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .opacity(0.5)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        .foregroundStyle(on ? Color.white : Color.primary)
+        .background(on ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary.opacity(0.6)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
     }
 }
 

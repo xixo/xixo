@@ -22,6 +22,7 @@ const counts = {
   ],
   kind: [
     { key: 'image', count: 5 },
+    { key: 'video', count: 2 },
     { key: 'pdf', count: 0 },
   ],
   when: [
@@ -197,7 +198,6 @@ describe('Filters', () => {
     fireEvent.click(menu)
     await waitFor(() => expect(counted()).toBe(2))
 
-    fireEvent.click(await screen.findByRole('button', { name: /^Filters/ }))
     const analysis = await screen.findByRole('combobox', { name: 'Analysis' })
     expect(
       await within(analysis).findByRole('option', { name: 'Failed (0)' }),
@@ -209,7 +209,7 @@ describe('Filters', () => {
     const { asked } = showFiltered('/?kind=image')
 
     await openFilters()
-    fireEvent.click(await screen.findByRole('button', { name: 'Notes' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Notes$/ }))
 
     await waitFor(() => {
       const listed = asked.filter((ask) => ask.name === 'Catalog').pop()
@@ -267,7 +267,7 @@ describe('Filters', () => {
     const { asked } = showFiltered()
 
     await openFilters()
-    fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
+    fireEvent.click(await screen.findByRole('button', { name: '2 Videos' }))
     expect(
       await screen.findByRole('button', { name: 'Go to, 1 filter on' }),
     ).toBeTruthy()
@@ -277,10 +277,14 @@ describe('Filters', () => {
 
     await waitFor(() => {
       const listed = asked.filter((ask) => ask.name === 'Catalog').pop()
-      expect(listed?.variables.kind).toBe('image')
+      expect(listed?.variables.kind).toBe('video')
       expect(listed?.variables.within).toBe('week')
     })
-    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy()
+    expect(
+      screen
+        .getByRole('button', { name: '2 Videos' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
     expect(await screen.findByRole('button', { name: 'Go to' })).toBeTruthy()
@@ -293,7 +297,7 @@ describe('Filters', () => {
     expect(
       screen.queryByRole('button', { name: 'Clear Oldest first' }),
     ).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: 'Notes' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Notes$/ }))
 
     await waitFor(() => {
       expect(
