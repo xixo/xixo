@@ -24,7 +24,7 @@ masks_engine = ENV["MASKS_SERVER_PATH"].to_s
 if File.file?(File.join(masks_engine, "masks.gemspec"))
   gem "masks", path: masks_engine, require: false
 else
-  gem "masks", "~> 0.26", require: false
+  gem "masks", "~> 0.29", require: false
 end
 
 gem "vite_rails"
