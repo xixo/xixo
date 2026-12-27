@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.51.0](https://github.com/xixo/xixo/compare/server-v0.50.0...server-v0.51.0) (2026-12-27)
+
+
+### Features
+
+* a video with a picture a phone cannot play is converted to H.264 as it plays ([6a2bacc](https://github.com/xixo/xixo/commit/6a2bacc7217c282713bd2d88be16575a1b0423ad))
+
+
+### Fixes
+
+* a converted part starts on its own first frame, and four more faults from review ([af714aa](https://github.com/xixo/xixo/commit/af714aa9e46dd15c1e511e9277c37bd60239f575))
+* **deps:** bootsnap, css_parser, and rdoc move past three new advisories ([701ddd0](https://github.com/xixo/xixo/commit/701ddd0bf07f6232798e02bf7c06c6c902519adf))
+* **link:** a Mac says it converts pictures, and the probe names the stream that is cut ([fa97736](https://github.com/xixo/xixo/commit/fa97736e95973c150406062d7aaba4e30a15d3eb))
+
 ## [0.50.0](https://github.com/xixo/xixo/compare/server-v0.49.0...server-v0.50.0) (2026-12-22)
 
 
