@@ -42,7 +42,7 @@ class SharesController < ApplicationController
     def refuse(error)
       return super if presented? || request.format.json?
 
-      redirect_to masks_signed_in? ? "/?shared=denied" : masks_login_url(return_to: "/"), status: :see_other
+      redirect_to masks.signed_in? ? "/?shared=denied" : masks_login_url(return_to: "/"), status: :see_other
 
       false
     end

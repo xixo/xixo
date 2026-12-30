@@ -9,10 +9,6 @@ module Granted
 
   private
 
-    def masks_resource
-      @masks_resource ||= ResourceServer.for(request)
-    end
-
     def verified_request?
       request.authorization.present? || super
     end
@@ -96,7 +92,7 @@ module Granted
     end
 
     def session_authorization
-      return nil unless masks_signed_in? || (masks_tokens && masks_refresh!)
+      return nil unless masks.authenticated?
 
       "Bearer #{masked.access_token}"
     end

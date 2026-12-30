@@ -1,7 +1,5 @@
 module ApplicationCable
   class Connection < ActionCable::Connection::Base
-    include Masks::Rails::Authentication
-
     UNKNOWN_MACHINE = "unknown_machine".freeze
 
     identified_by :tenant, :grant, :machine, :client_id
@@ -28,10 +26,6 @@ module ApplicationCable
       expires_at.present? && expires_at <= Time.current
     end
 
-    def session
-      request.session
-    end
-
     def refuse(reason)
       close(reason: reason, reconnect: false) if websocket&.alive?
       reject_unauthorized_connection
@@ -40,9 +34,10 @@ module ApplicationCable
     private
 
       def granted
-        return nil unless masks_signed_in?
+        masks = Masks::Rails::Visit.new(request)
+        return nil unless masks.signed_in?
 
-        Grant.new(tenant: tenant, claims: resource.authenticate("Bearer #{masks_tokens.access_token}"))
+        Grant.new(tenant: tenant, claims: resource.authenticate("Bearer #{masks.tokens.access_token}"))
       rescue Masks::Client::Error, Grant::Denied, Tenant::Unconfigured
         nil
       end
@@ -63,7 +58,7 @@ module ApplicationCable
       end
 
       def resource
-        ResourceServer.for(request)
+        Masks::Rails.config.resource_server_for(request)
       end
   end
 end

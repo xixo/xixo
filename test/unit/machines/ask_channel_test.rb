@@ -181,7 +181,7 @@ class AskChannelTest < ActionCable::Channel::TestCase
     def grant_for(tenant, subject, scopes: Grant::SCOPES, agent: false)
       token = issuer.mint(subdomain: tenant.subdomain, subject: subject, scopes: scopes,
                           audience: "http://#{tenant.subdomain}.xixo.test/mcp")
-      claims = ResourceServer.for(ActionDispatch::TestRequest.create("HTTP_HOST" => "#{tenant.subdomain}.xixo.test"))
+      claims = Masks::Rails.config.resource_server_for(ActionDispatch::TestRequest.create("HTTP_HOST" => "#{tenant.subdomain}.xixo.test"))
                              .authenticate("Bearer #{token}")
 
       Grant.new(tenant: tenant, claims: claims, agent: agent, speaking_for: (subject if agent))

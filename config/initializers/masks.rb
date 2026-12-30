@@ -8,6 +8,7 @@ Rails.application.config.to_prepare do
     config.store = ->(request, registration) { Tenant.resolve!(request.host).connect!(registration) }
     config.forget = ->(request) { Tenant.resolve!(request.host).disconnect! }
     config.resource_scopes = Grant::OFFERED
+    config.replay = ProofMark
     config.namespace = Grant::NAMESPACE
     config.scope = Masks::Client::Session::DEFAULT_SCOPE + [ "offline_access" ] + Grant::SIGN_IN
     config.privileges = { admin: Grant::ADMINISTRATIVE }

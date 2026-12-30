@@ -2,7 +2,7 @@ class Resource
   class Machine
     Caller = Data.define(:machine, :claims, :grant) do
       def self.from(request, path:)
-        claims = ResourceServer.for(request).authenticate(
+        claims = Masks::Rails.config.resource_server_for(request).authenticate(
           request.authorization, proof: request.headers["DPoP"], method: request.request_method,
                                  url: "#{Tenant.origin(request)}#{path}"
         )

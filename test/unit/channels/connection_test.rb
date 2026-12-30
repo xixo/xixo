@@ -86,7 +86,7 @@ class ConnectionTest < ActionCable::Connection::TestCase
     end
 
     def hold(held)
-      key = Masks::Rails.config.session_key
+      key = Masks::Rails::SessionCookies::KEY
       bound = SecureRandom.hex(32)
       @session = { key => bound }
 
