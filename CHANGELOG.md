@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.52.0](https://github.com/xixo/xixo/compare/server-v0.51.0...server-v0.52.0) (2026-12-30)
+
+
+### Features
+
+* a song or an album can play next or join the end of the queue ([62ed9b7](https://github.com/xixo/xixo/commit/62ed9b7976687b7198da52fd18f4bf8f60c3336c))
+* **ios:** the browser fills the screen and has one bar at the bottom ([b324030](https://github.com/xixo/xixo/commit/b324030e9f9595dc334641c6a3b541ae1069f2e9))
+* the logo opens one sheet that holds the places, the filters, and the account ([24bda25](https://github.com/xixo/xixo/commit/24bda25fa821cbba6690d193b89824cc08507419))
+* the places in the logo sheet are plain rows with one accent color ([7e8da56](https://github.com/xixo/xixo/commit/7e8da566b4e4736c22df7ec7182b43dc6a405827))
+* xixo keeps a copy of each email in storage and opens it from there ([58872cf](https://github.com/xixo/xixo/commit/58872cf739df4f5493d8d45fa265e1aa86701edd))
+
+
+### Fixes
+
+* nokogiri 1.19.8 closes the advisories that fail the Ruby scan ([ead03c2](https://github.com/xixo/xixo/commit/ead03c2cce0c52b3b06d6df62bf63896dffc8e9c))
+* the places in the logo sheet hold their spot while the counts load ([54cc209](https://github.com/xixo/xixo/commit/54cc209fb981fd155e13049564823469ba06b7c6))
+
+
+### Refactoring
+
+* xixo follows the smaller masks Rails client ([b197775](https://github.com/xixo/xixo/commit/b1977758dee9712b5fb2ae21d2a2d7437e72916c))
+
 ## [0.51.0](https://github.com/xixo/xixo/compare/server-v0.50.0...server-v0.51.0) (2026-12-27)
 
 
