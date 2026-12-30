@@ -56,6 +56,7 @@ import {
 } from '../podcasts'
 import {
   AFTER,
+  added,
   currentOf,
   emptyQueue,
   itemsOf,
@@ -63,6 +64,7 @@ import {
   nextOf,
   previousOf,
   type Queue,
+  removed,
   shuffled,
 } from '../queue'
 import { type Jump, jumpAt, jumpsIn, type Times, timedFor } from '../skips'
@@ -93,6 +95,8 @@ interface Player {
   playing: boolean
   failure: string | null
   play: (tracks: Playable[], at: number | null) => void
+  line: (tracks: Playable[], next: boolean) => void
+  drop: (place: number) => void
   toggle: () => void
   move: (place: number | null) => void
   back: () => void
@@ -515,6 +519,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playing,
       failure,
       play: (tracks, at) => start(loaded(held.current, tracks, at)),
+      line: (tracks, next) => {
+        if (tracks.length === 0) return
+        if (currentOf(held.current)) {
+          keep(added(held.current, tracks, next, (track) => track.id))
+        } else {
+          start(loaded(held.current, tracks, 0))
+        }
+      },
+      drop: (place) => keep(removed(held.current, place)),
       toggle,
       move,
       back,
@@ -927,7 +940,7 @@ function Volume({ audio }: { audio: HTMLAudioElement }) {
 }
 
 function Upcoming() {
-  const { queue, move } = usePlayer()
+  const { queue, move, drop } = usePlayer()
   const [open, setOpen] = useState(false)
   const items = itemsOf(queue)
 
@@ -964,6 +977,17 @@ function Upcoming() {
                 <span className="player-title">{item.title}</span>
                 <span className="player-artist">{item.artist}</span>
               </button>
+              {place !== queue.index && (
+                <ActionIcon
+                  variant="transparent"
+                  className="player-drop"
+                  aria-label={`Remove ${item.title}`}
+                  title="Remove"
+                  onClick={() => drop(place)}
+                >
+                  <IconX size={16} />
+                </ActionIcon>
+              )}
             </li>
           ))}
         </ol>

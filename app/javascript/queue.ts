@@ -62,6 +62,60 @@ export function shuffled<Item>(queue: Queue<Item>): Queue<Item> {
     : { ...queue, shuffled: true, order: mixed(plain, now), index: 0 }
 }
 
+export function added<Item>(
+  queue: Queue<Item>,
+  items: Item[],
+  next: boolean,
+  keyOf: (item: Item) => unknown = (item) => item,
+): Queue<Item> {
+  const playing = currentOf(queue)
+  if (playing === null) return loaded(queue, items, 0)
+
+  const seen = new Set<unknown>([keyOf(playing)])
+  const fresh = items.filter((item) => {
+    const key = keyOf(item)
+    if (seen.has(key)) return false
+    seen.add(key)
+
+    return true
+  })
+  if (fresh.length === 0) return queue
+
+  let kept = queue
+  for (const item of fresh) {
+    const place = itemsOf(kept).findIndex((held) => keyOf(held) === keyOf(item))
+    if (place >= 0) kept = removed(kept, place)
+  }
+
+  if (next && !kept.shuffled) {
+    const source = [...kept.source]
+    source.splice(kept.order[kept.index] + 1, 0, ...fresh)
+
+    return { ...kept, source, order: source.map((_, place) => place) }
+  }
+
+  const places = fresh.map((_, place) => kept.source.length + place)
+  const order = [...kept.order]
+  order.splice(next ? kept.index + 1 : order.length, 0, ...places)
+
+  return { ...kept, source: [...kept.source, ...fresh], order }
+}
+
+export function removed<Item>(queue: Queue<Item>, place: number): Queue<Item> {
+  if (place === queue.index || queue.order[place] === undefined) return queue
+
+  const gone = queue.order[place]
+
+  return {
+    ...queue,
+    source: queue.source.filter((_, held) => held !== gone),
+    order: queue.order
+      .filter((_, held) => held !== place)
+      .map((held) => (held > gone ? held - 1 : held)),
+    index: place < queue.index ? queue.index - 1 : queue.index,
+  }
+}
+
 function mixed(places: number[], first: number): number[] {
   const rest = places.filter((place) => place !== first)
 

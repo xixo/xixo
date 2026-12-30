@@ -129,6 +129,7 @@ struct AlbumsView: View {
                             cover: covers[song.albumKey ?? ""] ?? song.feed.thumbnailUrl, connection: connection) {
                         Task { await music.listen(to: song, connection: connection) }
                     }
+                    .contextMenu { QueueActions(track, connection: connection) }
                 }
             }
             if !found.isEmpty {
@@ -172,6 +173,7 @@ struct AlbumsView: View {
             ForEach(shown) { album in
                 NavigationLink(value: album) { AlbumTile(album: album, connection: connection) }
                     .buttonStyle(.plain)
+                    .contextMenu { QueueActions(album, connection: connection) }
                     .accessibilityLabel([album.title, album.artist].compactMap { $0 }.joined(separator: ", "))
             }
         }
@@ -331,6 +333,14 @@ struct AlbumView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
+                Menu {
+                    QueueActions(connection: connection) { tracks }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(tracks.isEmpty)
+                .accessibilityLabel("More")
                 ToggleGlyph(symbol: "shuffle", on: music.shuffled, label: "Shuffle") { music.shuffle() }
                 PlayButton(playing: here && music.playing, loading: here && music.loading, size: 54, glyph: .paper) {
                     if here, music.failure == nil {
@@ -359,6 +369,7 @@ struct AlbumView: View {
                             AlbumTile(album: other, connection: connection, byline: other.year.map(String.init) ?? "Album").frame(width: 140)
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { QueueActions(other, connection: connection) }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -379,6 +390,7 @@ struct AlbumView: View {
             guard let track, let place = tracks.firstIndex(of: track) else { return }
             Task { await music.play(tracks, at: place, connection: connection) }
         }
+        .contextMenu { QueueActions(track, connection: connection) }
     }
 
     private func load() async {

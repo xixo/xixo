@@ -565,6 +565,9 @@ struct QueueView: View {
                         ForEach(coming, id: \.offset) { place, track in
                             Button { music.jump(to: place) } label: { row(track).contentShape(Rectangle()) }
                                 .buttonStyle(.plain)
+                                .swipeActions {
+                                    Button("Remove", role: .destructive) { music.drop(at: place) }
+                                }
                         }
                     }
                 }

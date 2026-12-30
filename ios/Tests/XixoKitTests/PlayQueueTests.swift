@@ -68,4 +68,65 @@ import Testing
             #expect(max(tone.red, tone.green, tone.blue) >= 0.21)
         }
     }
+
+    @Test func aSongAddedNextPlaysAfterTheOneThatIsPlaying() {
+        var queue = queue(3, at: 1)
+        queue.add([10, 11], next: true)
+
+        #expect(queue.current == 1)
+        #expect(queue.items == [0, 1, 10, 11, 2])
+    }
+
+    @Test func aSongAddedToTheQueuePlaysLast() {
+        var queue = queue(3, at: 1)
+        queue.add([10], next: false)
+
+        #expect(queue.current == 1)
+        #expect(queue.items == [0, 1, 2, 10])
+    }
+
+    @Test func aSongAlreadyInTheQueueMovesAndTheOnePlayingStays() {
+        var queue = queue(4, at: 2)
+        queue.add([0, 2, 3], next: true)
+
+        #expect(queue.current == 2)
+        #expect(queue.items == [1, 2, 0, 3])
+    }
+
+    @Test func addingWhileShuffledKeepsTheOrderAndSurvivesTurningShuffleOff() {
+        var queue = queue(5, at: 2)
+        queue.shuffle(true)
+        queue.add([10], next: true)
+
+        #expect(queue.current == 2)
+        #expect(queue.items[1] == 10)
+        #expect(queue.items.sorted() == [0, 1, 2, 3, 4, 10])
+
+        queue.shuffle(false)
+        #expect(queue.current == 2)
+        #expect(queue.items.sorted() == [0, 1, 2, 3, 4, 10])
+    }
+
+    @Test func addingToAnEmptyQueueStartsIt() {
+        var queue = PlayQueue<Int>()
+        queue.add([7, 8], next: false)
+
+        #expect(queue.current == 7)
+        #expect(queue.items == [7, 8])
+    }
+
+    @Test func removingASongKeepsTheOnePlayingAndNeverRemovesIt() {
+        var queue = queue(4, at: 2)
+        queue.remove(at: 0)
+
+        #expect(queue.current == 2)
+        #expect(queue.items == [1, 2, 3])
+
+        queue.remove(at: queue.index)
+        #expect(queue.items == [1, 2, 3])
+
+        queue.remove(at: 2)
+        #expect(queue.items == [1, 2])
+        #expect(queue.next == nil)
+    }
 }

@@ -107,6 +107,36 @@ struct SongRow: View {
     }
 }
 
+struct QueueActions: View {
+    let connection: Connection
+    let tracks: () async -> [Music.Track]
+
+    init(connection: Connection, tracks: @escaping () async -> [Music.Track]) {
+        self.connection = connection
+        self.tracks = tracks
+    }
+
+    init(_ track: Music.Track?, connection: Connection) {
+        self.init(connection: connection) { [track].compactMap { $0 } }
+    }
+
+    init(_ album: Album, connection: Connection) {
+        self.init(connection: connection) {
+            guard let found = try? await connection.run(Operations.album, .init(key: album.key)).album else { return [] }
+            return MusicLibrary.once(found.tracks).compactMap { Music.Track($0, art: found.artUrl) }
+        }
+    }
+
+    var body: some View {
+        Button { add(next: true) } label: { Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") }
+        Button { add(next: false) } label: { Label("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") }
+    }
+
+    private func add(next: Bool) {
+        Task { await Music.shared.line(await tracks(), next: next, connection: connection) }
+    }
+}
+
 extension Music {
     func listen(to song: Song, connection: Connection) async {
         guard let chosen = Track(song) else { return }
@@ -159,6 +189,7 @@ struct ArtistView: View {
                                 gone: track == nil, cover: art(of: song), connection: connection) {
                             Task { await music.listen(to: song, connection: connection) }
                         }
+                        .contextMenu { QueueActions(track, connection: connection) }
                     }
                     if songs.count > Self.few {
                         Button(everySong ? "Show fewer songs" : "Show more songs") {

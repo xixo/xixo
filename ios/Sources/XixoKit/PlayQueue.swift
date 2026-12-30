@@ -50,6 +50,39 @@ public struct PlayQueue<Item: Equatable & Sendable>: Equatable, Sendable {
         if order.indices.contains(place) { index = place }
     }
 
+    public mutating func add(_ items: [Item], next: Bool) {
+        var fresh: [Item] = []
+        for item in items where item != current && !fresh.contains(item) { fresh.append(item) }
+        guard !fresh.isEmpty else { return }
+        guard order.indices.contains(index) else {
+            load(fresh, at: 0)
+            return
+        }
+
+        for item in fresh {
+            if let place = self.items.firstIndex(of: item) { remove(at: place) }
+        }
+
+        if next, !shuffled {
+            source.insert(contentsOf: fresh, at: order[index] + 1)
+            order = Array(source.indices)
+            return
+        }
+
+        let added = Array(source.count..<source.count + fresh.count)
+        source += fresh
+        order.insert(contentsOf: added, at: next ? index + 1 : order.count)
+    }
+
+    public mutating func remove(at place: Int) {
+        guard order.indices.contains(place), place != index else { return }
+
+        let gone = order.remove(at: place)
+        source.remove(at: gone)
+        order = order.map { $0 > gone ? $0 - 1 : $0 }
+        if place < index { index -= 1 }
+    }
+
     public mutating func shuffle(_ on: Bool) {
         guard on != shuffled else { return }
         shuffled = on

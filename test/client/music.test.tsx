@@ -20,12 +20,14 @@ import {
 import { UploadsProvider } from '../../app/javascript/components/Uploads'
 import { clock, lasting, playable } from '../../app/javascript/music'
 import {
+  added,
   currentOf,
   emptyQueue,
   itemsOf,
   loaded,
   nextOf,
   previousOf,
+  removed,
   shuffled,
 } from '../../app/javascript/queue'
 import { fakeClient, show } from './support/screen'
@@ -75,6 +77,54 @@ const songs = [
 ]
 
 describe('the queue', () => {
+  test('plays an added song next, or last', () => {
+    const queue = loaded(emptyQueue<string>(), ['a', 'b', 'c'], 1)
+
+    expect(itemsOf(added(queue, ['x', 'y'], true))).toEqual([
+      'a',
+      'b',
+      'x',
+      'y',
+      'c',
+    ])
+    expect(itemsOf(added(queue, ['x'], false))).toEqual(['a', 'b', 'c', 'x'])
+    expect(currentOf(added(queue, ['x'], true))).toBe('b')
+  })
+
+  test('moves a song that is already in the queue and keeps the one playing', () => {
+    const queue = loaded(emptyQueue<string>(), ['a', 'b', 'c', 'd'], 2)
+    const next = added(queue, ['a', 'c', 'd'], true)
+
+    expect(itemsOf(next)).toEqual(['b', 'c', 'a', 'd'])
+    expect(currentOf(next)).toBe('c')
+  })
+
+  test('keeps every song once when one is added while shuffled', () => {
+    const queue = shuffled(loaded(emptyQueue<string>(), ['a', 'b', 'c'], 1))
+    const next = added(queue, ['x'], true)
+
+    expect(itemsOf(next)[1]).toBe('x')
+    expect(currentOf(next)).toBe('b')
+    expect(itemsOf(shuffled(next)).sort()).toEqual(['a', 'b', 'c', 'x'])
+    expect(currentOf(shuffled(next))).toBe('b')
+  })
+
+  test('starts an empty queue with the songs added', () => {
+    const next = added(emptyQueue<string>(), ['x', 'y'], false)
+
+    expect(currentOf(next)).toBe('x')
+    expect(itemsOf(next)).toEqual(['x', 'y'])
+  })
+
+  test('removes a song and never the one playing', () => {
+    const queue = loaded(emptyQueue<string>(), ['a', 'b', 'c', 'd'], 2)
+
+    expect(itemsOf(removed(queue, 0))).toEqual(['b', 'c', 'd'])
+    expect(currentOf(removed(queue, 0))).toBe('c')
+    expect(removed(queue, 2)).toBe(queue)
+    expect(nextOf(removed(queue, 3))).toBeNull()
+  })
+
   test('moves through, and stops or goes round at the end', () => {
     const queue = loaded(emptyQueue<string>(), ['a', 'b', 'c'], 2)
 

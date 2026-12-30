@@ -1,8 +1,9 @@
-import { Loader, Stack, Text } from '@mantine/core'
+import { ActionIcon, Loader, Menu, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import {
   IconArrowsShuffle,
   IconArrowsSort,
+  IconDots,
   IconMicrophone2,
   IconMusic,
   IconPlayerPauseFilled,
@@ -451,15 +452,45 @@ export function ArtistPage() {
   )
 }
 
+function QueueMenu({ tracks }: { tracks: Playable[] }) {
+  const player = usePlayer()
+
+  return (
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <ActionIcon
+          variant="transparent"
+          className="song-more"
+          aria-label="More"
+          title="More"
+          disabled={tracks.length === 0}
+        >
+          <IconDots size={18} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item onClick={() => player.line(tracks, true)}>
+          Play next
+        </Menu.Item>
+        <Menu.Item onClick={() => player.line(tracks, false)}>
+          Add to queue
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  )
+}
+
 function Keys({
   said,
   here,
   disabled,
+  tracks,
   onPlay,
 }: {
   said: string
   here: boolean
   disabled: boolean
+  tracks?: Playable[]
   onPlay: () => void
 }) {
   const player = usePlayer()
@@ -468,6 +499,7 @@ function Keys({
   return (
     <div className="album-keys">
       <span className="song-by">{said}</span>
+      {tracks && <QueueMenu tracks={tracks} />}
       <button
         type="button"
         className="album-shuffle"
@@ -595,6 +627,7 @@ export function AlbumPage() {
           said={lasting(songs)}
           here={here}
           disabled={tracks.length === 0}
+          tracks={tracks}
           onPlay={() => (here ? player.toggle() : player.play(tracks, null))}
         />
       </header>
@@ -666,6 +699,7 @@ function SongRow({
   return (
     <li>
       {above && <div className="songs-disc">{above}</div>}
+      {track && <QueueMenu tracks={[track]} />}
       <button
         type="button"
         className="song"

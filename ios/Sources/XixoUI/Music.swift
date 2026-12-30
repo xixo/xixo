@@ -139,6 +139,27 @@ final class Music {
         if cast != nil { recast() }
     }
 
+    func line(_ tracks: [Track], next: Bool, connection: Connection) async {
+        guard !tracks.isEmpty else { return }
+        guard track != nil, lined.current != nil, failure == nil else {
+            await play(tracks, at: 0, connection: connection)
+            return
+        }
+
+        lined.add(tracks, next: next)
+        requeued()
+    }
+
+    func drop(at place: Int) {
+        lined.remove(at: place)
+        requeued()
+    }
+
+    private func requeued() {
+        publish()
+        if cast != nil { recast() }
+    }
+
     func repeatNext() {
         lined.repeats = lined.repeats.after
         publish()
