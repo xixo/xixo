@@ -39,6 +39,7 @@ final class Browser {
         page.rootView = AnyView(WebPageView(start: url, connection: connection) { [weak page] in
             page?.dismiss(animated: true)
         })
+        page.modalPresentationStyle = .fullScreen
         top.present(page, animated: true)
     }
 
@@ -69,7 +70,7 @@ extension View {
 
 @MainActor
 @Observable
-final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewDelegate {
     let view: WKWebView
     var title = ""
     var url: URL?
@@ -79,7 +80,9 @@ final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
     var loading = false
     var failure: String?
     var blocked: [String] = []
+    var reading = false
 
+    private var turned: CGFloat = 0
     private var watching: [NSKeyValueObservation] = []
     private let listener = BlockedListener()
 
@@ -93,6 +96,7 @@ final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
         super.init()
         view.navigationDelegate = self
         view.uiDelegate = self
+        view.scrollView.delegate = self
         listener.heard = { [weak self] hosts in
             guard let self else { return }
             blocked = Trackers.counted(blocked + hosts, on: view.url?.host())
@@ -136,7 +140,27 @@ final class WebModel: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         blocked = []
+        reading = false
     }
+
+    func scrollViewDidScroll(_ scroll: UIScrollView) {
+        let at = scroll.contentOffset.y + scroll.adjustedContentInset.top
+        guard scroll.isTracking || scroll.isDecelerating, at > 0 else {
+            turned = at
+            if at <= 0 { reading = false }
+            return
+        }
+
+        let moved = at - turned
+        if (moved > 0) == reading {
+            turned = at
+        } else if abs(moved) > Self.turn {
+            reading.toggle()
+            turned = at
+        }
+    }
+
+    private static let turn: CGFloat = 40
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return .cancel }
@@ -188,6 +212,16 @@ private struct WebSurface: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {}
 }
 
+private extension View {
+    @ViewBuilder func afloat(in shape: some Shape) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+        }
+    }
+}
+
 struct WebPageView: View {
     let start: URL?
     let connection: Connection?
@@ -204,53 +238,57 @@ struct WebPageView: View {
     @State private var keeping = Keeping.ready
 
     enum Keeping: Equatable {
-        case ready, working, kept
+        case ready, working
         case failed(String)
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let model {
-                    WebSurface(view: model.view)
-                        .ignoresSafeArea(edges: .bottom)
-                        .overlay(alignment: .top) {
-                            if model.loading {
-                                ProgressView(value: model.progress).progressViewStyle(.linear)
-                            }
+        ZStack {
+            Color(.systemBackground).ignoresSafeArea()
+            if let model {
+                WebSurface(view: model.view)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .overlay(alignment: .top) {
+                        if model.loading {
+                            ProgressView(value: model.progress).progressViewStyle(.linear)
                         }
-                        .overlay {
-                            if let failure = model.failure {
-                                ContentUnavailableView {
-                                    Label("The page did not load", systemImage: "wifi.exclamationmark")
-                                } description: {
-                                    Text(failure)
-                                } actions: {
-                                    Button("Try again") { if let current { model.load(current) } }
-                                }
+                    }
+                    .overlay {
+                        if let failure = model.failure {
+                            ContentUnavailableView {
+                                Label("The page did not load", systemImage: "wifi.exclamationmark")
+                            } description: {
+                                Text(failure)
+                            } actions: {
+                                Button("Try again") { if let current { model.load(current) } }
+                            }
+                            .background(.background)
+                        } else if current == nil {
+                            ContentUnavailableView("Browse the web", systemImage: "safari",
+                                                   description: Text(welcome))
                                 .background(.background)
-                            } else if current == nil {
-                                ContentUnavailableView("Browse the web", systemImage: "safari",
-                                                       description: Text(welcome))
-                                    .background(.background)
-                            }
                         }
-                        .overlay(alignment: .bottom) {
-                            if let notice {
-                                Text(notice)
-                                    .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 10)
-                                    .background(.regularMaterial, in: Capsule())
-                                    .padding(.bottom, 24)
-                                    .transition(.opacity)
-                            }
-                        }
+                    }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 10) {
+                if let notice {
+                    Text(notice)
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .afloat(in: Capsule())
+                        .transition(.opacity)
+                }
+                if barShown {
+                    bar.transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
         }
+        .animation(.snappy, value: barShown)
         .onChange(of: model?.url) { if !typing { typed = WebAddress.shown(current) } }
         .onChange(of: typing) { typed = typing ? current?.absoluteString ?? "" : WebAddress.shown(current) }
         .task(id: [keepsSignIns, blocksTrackers]) {
@@ -268,13 +306,81 @@ struct WebPageView: View {
         }
     }
 
+    private var barShown: Bool {
+        guard let model, current != nil, model.failure == nil else { return true }
+        return typing || !model.reading
+    }
+
+    private var bar: some View {
+        HStack(spacing: 8) {
+            key("Close", symbol: "xmark", action: close)
+            key("Back", symbol: "chevron.backward") { model?.view.goBack() }
+                .disabled(!(model?.back ?? false))
+            TextField("Search or address", text: $typed)
+                .focused($typing)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.webSearch)
+                .submitLabel(.go)
+                .multilineTextAlignment(typing ? .leading : .center)
+                .onSubmit(went)
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .afloat(in: Capsule())
+            more
+        }
+    }
+
+    private func key(_ name: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .afloat(in: Circle())
+        .accessibilityLabel(name)
+    }
+
+    private var more: some View {
+        Menu {
+            Button("Forward", systemImage: "chevron.forward") { model?.view.goForward() }
+                .disabled(!(model?.forward ?? false))
+            Button("Reload", systemImage: "arrow.clockwise") { model?.view.reload() }
+                .disabled(current == nil)
+            Divider()
+            Button("Keep this page", systemImage: "tray.and.arrow.down") { kept() }
+                .disabled(connection == nil || current == nil || keeping == .working)
+            if let current { ShareLink("Share", item: current) }
+            Button("Open in Safari", systemImage: "safari") {
+                if let current { Browser.outside(current) }
+                close()
+            }
+            .disabled(current == nil)
+            Divider()
+            Button(guarded.isEmpty ? "Privacy" : "Privacy, \(guarded) blocked",
+                   systemImage: blocksTrackers ? "shield.lefthalf.filled" : "shield.slash") { showingShield = true }
+            Button("Erase", systemImage: "trash", role: .destructive, action: erase)
+                .disabled(current == nil)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .afloat(in: Circle())
+        .accessibilityLabel("More")
+    }
+
     private var current: URL? { model?.url ?? (erased ? nil : start) }
 
     private var welcome: String {
         let kept = keepsSignIns ? "Sign-ins are remembered." : "Nothing is remembered after you close."
         let guarded = blocksTrackers ? "Trackers are blocked. " : ""
 
-        return "Type an address or a search above. \(guarded)\(kept)"
+        return "Type an address or a search below. \(guarded)\(kept)"
     }
 
     private var shield: some View {
@@ -310,73 +416,20 @@ struct WebPageView: View {
             model = nil
             keeping = .ready
             await started()
-            withAnimation { notice = keepsSignIns ? "Pages erased" : "Browsing erased" }
-            try? await Task.sleep(for: .seconds(2))
-            withAnimation { notice = nil }
+            await say(keepsSignIns ? "Pages erased" : "Browsing erased")
         }
+    }
+
+    private func say(_ words: String) async {
+        withAnimation { notice = words }
+        try? await Task.sleep(for: .seconds(2))
+        withAnimation { notice = nil }
     }
 
     private func went() {
         guard let url = WebAddress.url(for: typed) else { return }
         typing = false
         if Browser.shared.takes(url) { model?.load(url) } else { Browser.outside(url) }
-    }
-
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button("Close", systemImage: "xmark", action: close)
-        }
-        ToolbarItem(placement: .principal) {
-            TextField("Search or enter an address", text: $typed)
-                .focused($typing)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.webSearch)
-                .submitLabel(.go)
-                .multilineTextAlignment(typing ? .leading : .center)
-                .onSubmit(went)
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu("More", systemImage: "ellipsis") {
-                Button("Reload", systemImage: "arrow.clockwise") { model?.view.reload() }
-                    .disabled(current == nil)
-                Button("Open in Safari", systemImage: "safari") {
-                    if let current { Browser.outside(current) }
-                    close()
-                }
-                .disabled(current == nil)
-                if let current { ShareLink("Share", item: current) }
-            }
-        }
-        ToolbarItemGroup(placement: .bottomBar) {
-            Button("Back", systemImage: "chevron.backward") { model?.view.goBack() }
-                .disabled(!(model?.back ?? false))
-            Button("Forward", systemImage: "chevron.forward") { model?.view.goForward() }
-                .disabled(!(model?.forward ?? false))
-            Spacer()
-            Button { showingShield = true } label: {
-                HStack(spacing: 3) {
-                    Image(systemName: blocksTrackers ? "shield.lefthalf.filled" : "shield.slash")
-                    if !guarded.isEmpty { Text(guarded).font(.footnote.weight(.semibold)).monospacedDigit() }
-                }
-            }
-            .accessibilityLabel(guarded.isEmpty ? "Privacy" : "Privacy, \(guarded) trackers blocked")
-            Button("Erase", systemImage: "trash", action: erase)
-                .disabled(current == nil)
-            keep
-        }
-    }
-
-    @ViewBuilder private var keep: some View {
-        switch keeping {
-        case .working:
-            ProgressView()
-        case .kept:
-            Label("Kept", systemImage: "checkmark.circle.fill")
-        default:
-            Button("Keep", systemImage: "tray.and.arrow.down") { kept() }
-                .disabled(connection == nil || current == nil)
-        }
     }
 
     private var guarded: String {
@@ -402,9 +455,11 @@ struct WebPageView: View {
     private func kept() {
         guard let connection, let page = current else { return }
         keeping = .working
+        withAnimation { notice = "Keeping the page" }
         Task {
             do {
                 guard let model, !model.loading else {
+                    withAnimation { notice = nil }
                     keeping = .failed("The page is still loading. Wait for it to finish, then choose Keep.")
                     return
                 }
@@ -415,8 +470,10 @@ struct WebPageView: View {
                                                 at: Phone.path(.pages, "\(stem).pdf"), into: into)
                 _ = try await connection.upload(made.archive, named: "\(stem).webarchive", type: Capture.archiveType,
                                                 at: Phone.path(.pages, "\(stem).webarchive"), into: into)
-                keeping = .kept
+                keeping = .ready
+                await say("Page kept")
             } catch {
+                withAnimation { notice = nil }
                 keeping = .failed(error.localizedDescription)
             }
         }
