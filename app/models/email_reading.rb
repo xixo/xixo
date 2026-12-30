@@ -1,6 +1,8 @@
 class EmailReading
   MOST_BYTES = 25.megabytes
   MOST_INLINE = 2.megabytes
+  MOST_KEPT = 4.megabytes
+  KEPT_FOR = 7.days
   REMOTE = %r{\A\s*(?:https?:)?//}i
   CSS_URL = /url\(\s*(['"]?)(.*?)\1\s*\)/i
   DROPPED = %w[link meta base style title head form input button select textarea option].freeze
@@ -16,7 +18,12 @@ class EmailReading
   end
 
   def self.source(feed, grant)
-    reference = feed.reference&.nearest(grant) || raise(Unreadable, "This email has no file to read.")
+    reference = MailCopy.of(feed) || feed.reference&.nearest(grant) || raise(Unreadable, "This email has no file to read.")
+
+    kept(reference) || fetched(reference).tap { |bytes| keep(reference, bytes) }
+  end
+
+  def self.fetched(reference)
     io = reference.download
     bytes = io.read(MOST_BYTES + 1).to_s
     raise Unreadable, "This email is too large to show here." if bytes.bytesize > MOST_BYTES
@@ -27,6 +34,25 @@ class EmailReading
   ensure
     io.close if io.respond_to?(:close)
   end
+
+  def self.kept(reference)
+    sealed = Rails.cache.read(kept_at(reference))
+    sealed && Base64.strict_decode64(sealer.decrypt(sealed))
+  rescue ActiveRecord::Encryption::Errors::Base, ArgumentError
+    nil
+  end
+
+  def self.keep(reference, bytes)
+    return if bytes.bytesize > MOST_KEPT
+
+    Rails.cache.write(kept_at(reference), sealer.encrypt(Base64.strict_encode64(bytes)), expires_in: KEPT_FOR)
+  end
+
+  def self.kept_at(reference)
+    [ "email_reading", reference.tenant_id, reference.id, Digest::SHA256.hexdigest(reference.locator_key.to_s) ]
+  end
+
+  def self.sealer = ActiveRecord::Encryption.encryptor
 
   def initialize(bytes)
     @mail = Mail.new(bytes)

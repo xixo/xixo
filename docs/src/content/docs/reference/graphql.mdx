@@ -545,7 +545,7 @@ A well-known port that answered on a node a transport reaches. Resolves only for
 
 ### EmailMessage
 
-An email made ready to read. xixo reads the message from its mailbox, removes scripts, forms, and anything else that could run or send data, and keeps remote images out unless they are asked for. Resolves only for a token carrying `xixo:catalog:read`.
+An email made ready to read. xixo reads the message from its copy in storage, or from its mailbox when it has no copy at hand. It removes scripts, forms, and anything else that could run or send data, and keeps remote images out unless they are asked for. Resolves only for a token carrying `xixo:catalog:read`.
 
 | Field | Type | Description |
 | --- | --- | --- |

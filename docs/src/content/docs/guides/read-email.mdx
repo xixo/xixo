@@ -7,6 +7,23 @@ This guide reads the email in your catalog. Attach an `imap` resource first, as
 [Attach a resource](/guides/attach-a-resource/) shows. xixo keeps each message in the catalog and
 leaves it in the mailbox.
 
+## Copies in your storage
+
+xixo saves a copy of each message as an `.eml` file in your default storage, within a minute or
+two of syncing it. The copy stays when the message leaves the mailbox.
+
+```
+Mail/<mailbox key>/<year>/<date>-<subject>-<id>.eml
+```
+
+- A message opens from its copy. Before the copy exists, or while its storage is offline, xixo
+  reads the message from the mailbox.
+- A personal mailbox is copied only into storage that belongs to the same person. With no such
+  storage, its messages have no copy.
+- When the default storage is offline or read-only, the copies wait until it takes files again.
+- xixo also holds an opened message in its cache for seven days, encrypted, so it opens quickly
+  again.
+
 ## Open your email
 
 1. Choose the xixo logo, then choose **Email**. It appears once the catalog holds an email.

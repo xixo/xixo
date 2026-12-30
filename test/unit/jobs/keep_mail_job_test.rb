@@ -1,0 +1,107 @@
+require "test_helper"
+require_relative "../../support/fake_imap_server"
+
+class KeepMailJobTest < ActiveSupport::TestCase
+  setup do
+    SearchIndex.reset!
+
+    ENV["XIXO_ALLOW_PRIVATE_FETCH"] = "1"
+
+    @server = FakeImapServer.current
+    @server.reset!
+    @server.deliver subject: "March invoice", body: "The invoice total is 42 pounds."
+
+    @tenant = Tenant.create!(subdomain: "kept-#{SecureRandom.hex(4)}", name: "Kept")
+
+    Tenant.switch(@tenant) do
+      @shelf = Resource::Database.create!(key: "shelf", name: "Shelf")
+      @shelf.make_default_storage!
+      @mailbox = mailbox("box")
+    end
+  end
+
+  teardown { ENV.delete("XIXO_ALLOW_PRIVATE_FETCH") }
+
+  test "each email gets one copy in the default storage, filed by mailbox, year, and day" do
+    sync(@mailbox)
+
+    2.times { KeepMailJob.perform_now }
+
+    Tenant.switch(@tenant) do
+      feed = Feed.files.sole
+      copy = feed.references.where(resource: @shelf).sole
+      original = feed.references.where(resource: @mailbox).sole
+      year = Time.current.utc.strftime("%Y")
+
+      assert_match %r{\AMail/box/#{year}/#{year}-\d\d-\d\d-march-invoice-#{feed.id}\.eml\z}, copy.locator_key
+      assert_equal "message/rfc822", copy.mime
+      assert_includes copy.download.read, "The invoice total is 42 pounds."
+      assert_equal copy.digest, original.reload.digest
+      assert_empty MailCopy.owed
+    end
+  end
+
+  test "an email is read from its copy, without asking the mailbox" do
+    sync(@mailbox)
+    KeepMailJob.perform_now
+
+    Tenant.switch(@tenant) do
+      @server.fetched.clear
+      read = EmailReading.of(Feed.files.sole, nil)
+
+      assert_includes read.html, "The invoice total is 42 pounds."
+      assert_empty @server.fetched
+    end
+  end
+
+  test "a personal mailbox is copied only into storage that belongs to the same person" do
+    Tenant.switch(@tenant) do
+      @mailbox.update!(owner_subject: "ana")
+    end
+    sync(@mailbox)
+
+    KeepMailJob.perform_now
+
+    Tenant.switch(@tenant) do
+      feed = Feed.files.sole
+      assert_equal [ @mailbox.id ], feed.references.pluck(:resource_id)
+      assert_equal [ "ana" ], feed.readers
+
+      own = Resource::Database.create!(key: "ana-shelf", name: "Ana's shelf", owner_subject: "ana")
+    end
+
+    KeepMailJob.perform_now
+
+    Tenant.switch(@tenant) do
+      feed = Feed.files.sole
+      assert_equal %w[ana-shelf], feed.references.where.not(resource: @mailbox).map { |held| held.resource.key }
+      assert_equal [ "ana" ], feed.reload.readers
+    end
+  end
+
+  test "an email stays owed while no storage takes it" do
+    Tenant.switch(@tenant) { @shelf.update!(archived_at: Time.current) }
+    sync(@mailbox)
+
+    KeepMailJob.perform_now
+
+    Tenant.switch(@tenant) do
+      assert_equal 1, MailCopy.owed.count
+      assert_equal 1, Feed.files.sole.references.count
+    end
+  end
+
+  private
+
+    def mailbox(key)
+      Resource::Imap.create!(
+        key: key, name: "Mail",
+        details: { "host" => @server.host, "port" => @server.port, "ssl" => false },
+        credentials: { "username" => "someone", "password" => "irrelevant" }
+      )
+    end
+
+    def sync(resource)
+      Tenant.switch(@tenant) { SyncResourceJob.perform_now(@tenant.id, resource.id) }
+    end
+end

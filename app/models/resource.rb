@@ -248,7 +248,11 @@ class Resource < ApplicationRecord
     SQL
 
     def accepting(mime, size: nil, by: nil)
-      scope = active.landing_for(by).where(ACCEPTS, mime.to_s)
+      taking(mime, size: size).landing_for(by)
+    end
+
+    def taking(mime, size: nil)
+      scope = active.where(ACCEPTS, mime.to_s)
 
       size.nil? ? scope : scope.where(ROOM, size.to_i)
     end

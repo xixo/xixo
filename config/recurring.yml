@@ -32,6 +32,11 @@ shared: &shared
     queue: sync
     schedule: every minute
 
+  keep_mail:
+    class: KeepMailJob
+    queue: sync
+    schedule: every minute
+
   sweep_audit_events:
     class: SweepAuditEventsJob
     queue: sync

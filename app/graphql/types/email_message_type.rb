@@ -2,8 +2,9 @@ module Types
   class EmailMessageType < Types::BaseObject
     grants "xixo:catalog:read"
 
-    description "An email made ready to read. xixo reads the message from its mailbox, removes scripts, forms, and " \
-                "anything else that could run or send data, and keeps remote images out unless they are asked for."
+    description "An email made ready to read. xixo reads the message from its copy in storage, or from its mailbox " \
+                "when it has no copy at hand. It removes scripts, forms, and anything else that could run or send " \
+                "data, and keeps remote images out unless they are asked for."
 
     field :html, String, null: false,
           description: "A whole HTML page to show in a sandbox. Its Content-Security-Policy lets it load nothing " \

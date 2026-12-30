@@ -28,7 +28,8 @@ class Resource
     def self.attaching
       {
         label: "A mailbox",
-        blurb: "Reads the mail in one folder, so you can search it. Each attachment becomes an item of its own.",
+        blurb: "Reads the mail in one folder, so you can search it, and saves a copy of each message in your " \
+               "storage. Each attachment becomes an item of its own.",
         names: "A name for it",
         fields: [
           field("host", "Your mail server", required: true, placeholder: "imap.example.com",

@@ -75,4 +75,36 @@ class EmailReadingTest < ActiveSupport::TestCase
 
     assert_includes shown, %(<pre class="plain">Line one\n&lt;b&gt;not bold&lt;/b&gt;</pre>)
   end
+
+  test "a message read once is kept sealed, and the next read does not ask the mailbox" do
+    asked = 0
+    bytes = composed(text: "Kept \xC3\xA9".b).to_s.b
+    reference = Struct.new(:id, :tenant_id, :locator_key, :asks) do
+      def nearest(_grant) = self
+      def download = asks.call
+    end.new(SecureRandom.random_number(1 << 40), 1, "INBOX/1/#{SecureRandom.hex(4)}", -> { asked += 1; StringIO.new(bytes) })
+    feed = Struct.new(:reference, :references).new(reference, [])
+
+    first = EmailReading.source(feed, nil)
+    again = EmailReading.source(feed, nil)
+
+    assert_equal bytes, first
+    assert_equal bytes, again.b
+    assert_equal 1, asked
+    assert_not_includes Rails.cache.read(EmailReading.kept_at(reference)).to_s.b, "Kept"
+  end
+
+  test "a message larger than the kept size is read from the mailbox each time" do
+    asked = 0
+    bytes = ("x" * (EmailReading::MOST_KEPT + 1)).b
+    reference = Struct.new(:id, :tenant_id, :locator_key, :asks) do
+      def nearest(_grant) = self
+      def download = asks.call
+    end.new(SecureRandom.random_number(1 << 40), 1, "INBOX/1/#{SecureRandom.hex(4)}", -> { asked += 1; StringIO.new(bytes) })
+    feed = Struct.new(:reference, :references).new(reference, [])
+
+    2.times { EmailReading.source(feed, nil) }
+
+    assert_equal 2, asked
+  end
 end
