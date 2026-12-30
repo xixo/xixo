@@ -5,7 +5,7 @@ import { Link, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { AddProvider } from '../../app/javascript/components/Add'
 import { Dock } from '../../app/javascript/components/App'
-import { Front, shortCount } from '../../app/javascript/components/Front'
+import { Front } from '../../app/javascript/components/Front'
 import { FrontDoorProvider } from '../../app/javascript/components/FrontDoor'
 import { Hunt } from '../../app/javascript/components/Hunt'
 import {
@@ -374,18 +374,7 @@ describe('the player', () => {
 })
 
 describe('the logo menu', () => {
-  test('shortens a large count the way the phone does', () => {
-    expect([7, 999, 1000, 8390, 12_400, 999_600].map(shortCount)).toEqual([
-      '7',
-      '999',
-      '1k',
-      '8.4k',
-      '12k',
-      '1M',
-    ])
-  })
-
-  test('opens every place before its count, and keeps one that is empty', async () => {
+  test('opens every place, and keeps one that is empty', async () => {
     const { client } = fakeClient({
       FrontCounts: () => ({
         podcasts: [],
@@ -422,12 +411,12 @@ describe('the logo menu', () => {
     expect(
       screen.getByRole('link', { name: 'Everything' }).getAttribute('href'),
     ).toBe('/')
-    const photos = await screen.findByRole('link', { name: '12 Photos' })
+    const photos = await screen.findByRole('link', { name: 'Photos' })
     expect(photos.getAttribute('href')).toBe('/?kind=image')
     expect(
-      screen.getByRole('link', { name: '7 To do' }).getAttribute('href'),
+      screen.getByRole('link', { name: 'To do' }).getAttribute('href'),
     ).toBe('/todos')
-    expect(screen.getByRole('link', { name: '0 Music' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Music' })).toBeTruthy()
   })
 
   test('marks the place it is in, and closes once a place is chosen', async () => {
@@ -450,11 +439,11 @@ describe('the logo menu', () => {
       '/music/kob',
     )
     fireEvent.click(screen.getByRole('button', { name: 'Go to' }))
-    const music = await screen.findByRole('link', { name: '1 Music' })
+    const music = await screen.findByRole('link', { name: 'Music' })
     expect(music.getAttribute('aria-current')).toBe('page')
     expect(music.getAttribute('href')).toBe('/music')
 
-    fireEvent.click(screen.getByRole('link', { name: '12 Photos' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Photos' }))
     await waitFor(() =>
       expect(screen.queryByRole('navigation', { name: 'Go to' })).toBeNull(),
     )

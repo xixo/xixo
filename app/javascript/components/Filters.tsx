@@ -17,16 +17,7 @@ import {
   TypesDocument,
 } from 'xixo'
 import { useQuery } from 'xixo/react'
-import {
-  glyphOf,
-  headingOf,
-  KEPT,
-  SHORTS,
-  TYPE,
-  toned,
-  typeFrom,
-} from '../looks'
-import { shortCount } from './Front'
+import { glyphOf, headingOf, KEPT, SHORTS, TYPE, typeFrom } from '../looks'
 import { useFilterPage, useFrontDoor } from './FrontDoor'
 import { Pick } from './Grouped'
 
@@ -441,8 +432,6 @@ function Groups({
         key,
         name,
         glyph: key,
-        tone: key,
-        count: kinds.get(key) ?? 0,
         on: slice.kind === key,
         pick: () =>
           change({ kind: slice.kind === key ? null : key, type: null }),
@@ -451,8 +440,6 @@ function Groups({
       key: TYPE[short],
       name: headingOf(TYPE[short]),
       glyph: TYPE[short],
-      tone: short as string,
-      count: topLevel ? (held.get(TYPE[short]) ?? 0) : undefined,
       on: type === TYPE[short],
       pick: () =>
         change({ type: type === TYPE[short] ? null : short, kind: null }),
@@ -463,7 +450,7 @@ function Groups({
     <>
       {tiles.length > 0 && (
         <div className="front-tiles">
-          {tiles.map(({ key, name, glyph, tone, count, on, pick }) => {
+          {tiles.map(({ key, name, glyph, on, pick }) => {
             const Glyph = glyphOf(glyph)
 
             return (
@@ -471,15 +458,11 @@ function Groups({
                 key={key}
                 type="button"
                 className="front-tile"
-                style={toned(`var(--k-${tone}, var(--k-file))`)}
                 data-on={on}
                 aria-pressed={on}
                 onClick={pick}
               >
                 <Glyph size={20} />
-                <span className="front-count">
-                  {count === undefined ? '' : shortCount(count)}
-                </span>
                 <span className="front-name">{name}</span>
               </button>
             )

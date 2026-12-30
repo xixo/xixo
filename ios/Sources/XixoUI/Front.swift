@@ -38,10 +38,9 @@ struct FrontSheet: View {
     let visit: (AccountPage) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .headline) private var tall: CGFloat = 62
     @State private var height: CGFloat = 420
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
 
     private var kinds: [CategoryCards.Card] {
         form.cards.filter { card in card.listed && !cards.contains { $0.id == card.id } }
@@ -54,6 +53,7 @@ struct FrontSheet: View {
     var body: some View {
         VStack(spacing: 14) {
             places
+            Divider()
             form
             Divider()
             foot
@@ -72,19 +72,19 @@ struct FrontSheet: View {
     }
 
     private var places: some View {
-        LazyVGrid(columns: columns, spacing: 8) {
-            tile("Everything", tint: .accentColor, on: chosen.isEmpty) {
+        LazyVGrid(columns: columns, spacing: 2) {
+            place("Everything", on: chosen.isEmpty) {
                 everything()
                 dismiss()
             }
             ForEach(cards) { card in
-                tile(card.name, symbol: card.symbol, count: card.count, tint: card.tint, on: chosen.contains(card.filter)) {
+                place(card.name, symbol: card.symbol, on: chosen.contains(card.filter)) {
                     open(card.filter)
                     dismiss()
                 }
             }
             ForEach(kinds) { card in
-                tile(card.name, symbol: card.symbol, count: card.count, tint: card.tint, on: chosen.contains(card.filter)) {
+                place(card.name, symbol: card.symbol, on: chosen.contains(card.filter)) {
                     form.pick(card.filter)
                     dismiss()
                 }
@@ -102,23 +102,20 @@ struct FrontSheet: View {
                     form.pick(card.filter)
                     dismiss()
                 } label: {
-                    Label("\(card.name), \(Counts.short(card.count ?? 0))", systemImage: card.symbol)
+                    Label(card.name, systemImage: card.symbol)
                 }
             }
         } label: {
-            FrontCard(name: on?.name ?? "More", symbol: on?.symbol ?? "ellipsis", count: on?.count ?? more.count, tint: .gray, on: on != nil)
-                .frame(height: tall)
+            FrontPlace(name: on?.name ?? "More", symbol: on?.symbol ?? "ellipsis", on: on != nil)
         }
         .accessibilityLabel("More kinds")
     }
 
-    private func tile(_ name: String, symbol: String? = nil, count: Int? = nil, tint: Color, on: Bool, press: @escaping () -> Void) -> some View {
+    private func place(_ name: String, symbol: String? = nil, on: Bool, press: @escaping () -> Void) -> some View {
         Button(action: press) {
-            FrontCard(name: name, symbol: symbol, count: count, tint: tint, on: on)
-                .frame(height: tall)
+            FrontPlace(name: name, symbol: symbol, on: on)
         }
         .accessibilityLabel(name)
-        .accessibilityValue(count.map { $0.formatted() } ?? "")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -161,32 +158,16 @@ struct FrontSheet: View {
     }
 }
 
-private extension CategoryCards.Card {
-    var tint: Color {
-        switch filter {
-        case .todos: .green
-        case .music: .orange
-        case .videos: .indigo
-        case .podcasts: .purple
-        case .browser: .blue
-        case .family(let keys, _) where keys == ["email"]: .pink
-        default: .cyan
-        }
-    }
-}
-
-private struct FrontCard: View {
+private struct FrontPlace: View {
     let name: String
     let symbol: String?
-    let count: Int?
-    let tint: Color
     let on: Bool
 
-    @ScaledMetric(relativeTo: .body) private var wide: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var wide: CGFloat = 20
 
     @ViewBuilder private var icon: some View {
         if let symbol {
-            Image(systemName: symbol).font(.body.weight(.semibold))
+            Image(systemName: symbol)
         } else {
             Mark()
                 .stroke(style: StrokeStyle(lineWidth: 46 * wide / 288, lineCap: .round, lineJoin: .round))
@@ -195,25 +176,19 @@ private struct FrontCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 2) {
-                icon.foregroundStyle(on ? .white : tint)
-                Spacer(minLength: 0)
-                Text(count.map(Counts.short) ?? " ")
-                    .font(.footnote.weight(.medium).monospacedDigit())
-                    .opacity(on ? 0.85 : 0.6)
-                    .minimumScaleFactor(0.7)
-                    .layoutPriority(1)
-            }
+        HStack(spacing: 10) {
+            icon
+                .frame(width: 26)
+                .foregroundStyle(on ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
             Text(name)
-                .font(.subheadline.weight(.semibold))
-                .minimumScaleFactor(0.7)
+                .font(.body.weight(on ? .semibold : .regular))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
         }
-        .lineLimit(1)
         .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .foregroundStyle(on ? .white : .primary)
-        .background(on ? tint : tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .background(Color.accentColor.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .contentShape(Rectangle())
     }
 }

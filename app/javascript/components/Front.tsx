@@ -14,7 +14,7 @@ import {
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
-import { KEPT, toned } from '../looks'
+import { KEPT } from '../looks'
 import { Face } from './Face'
 import { useFrontDoor } from './FrontDoor'
 import { LinkMark, Mark } from './Mark'
@@ -37,16 +37,6 @@ const rows = [
   { to: '/settings/preferences', name: 'Settings', Icon: IconSettings },
 ]
 
-export function shortCount(count: number) {
-  if (count < 1000) return String(count)
-  if (count < 999_500) return scaled(count / 1000, 'k')
-  return scaled(count / 1_000_000, 'M')
-}
-
-function scaled(value: number, unit: string) {
-  return `${value >= 9.95 ? Math.round(value) : Math.round(value * 10) / 10}${unit}`
-}
-
 export function Front({ account, who }: { account: Account; who: string }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
@@ -65,65 +55,51 @@ export function Front({ account, who }: { account: Account; who: string }) {
   const places = [
     {
       key: 'everything',
-      tone: 'var(--accent)',
       to: '/',
       name: 'Everything',
       Icon: LinkMark,
-      count: undefined,
     },
     {
       key: 'todos',
-      tone: 'var(--k-tag)',
       to: '/todos',
       name: 'To do',
       Icon: IconListCheck,
-      count: data?.todoLists.reduce((sum, list) => sum + list.openCount, 0),
     },
     {
       key: 'music',
-      tone: 'var(--k-audio)',
       to: '/music',
       name: 'Music',
       Icon: IconMusic,
-      count: data?.albums.length,
     },
     ...(videos > 0 || on === 'videos'
       ? [
           {
             key: 'videos',
-            tone: 'var(--k-video)',
             to: '/videos',
             name: 'Watch',
             Icon: IconMovie,
-            count: videos,
           },
         ]
       : []),
     {
       key: 'podcasts',
-      tone: 'var(--k-pkpass)',
       to: '/podcasts',
       name: 'Podcasts',
       Icon: IconMicrophone,
-      count: data?.podcasts.length,
     },
     {
       key: 'photos',
-      tone: 'var(--k-image)',
       to: '/?kind=image',
       name: 'Photos',
       Icon: IconPhoto,
-      count: data ? counted('image') : undefined,
     },
     ...(email > 0 || on === 'email'
       ? [
           {
             key: 'email',
-            tone: 'var(--k-email)',
             to: '/?kind=email',
             name: 'Email',
             Icon: IconMail,
-            count: email,
           },
         ]
       : []),
@@ -157,22 +133,16 @@ export function Front({ account, who }: { account: Account; who: string }) {
       <Popover.Dropdown p="var(--s3)">
         <nav className="front" aria-label="Go to">
           <div className="front-tiles">
-            {places.map(({ key, tone, to, name, Icon, count }) => (
+            {places.map(({ key, to, name, Icon }) => (
               <Link
                 key={key}
                 to={to}
                 className="front-tile"
-                style={toned(tone)}
                 data-on={key === on}
                 onClick={close}
                 aria-current={key === on ? 'page' : undefined}
               >
                 <Icon size={20} />
-                <span className="front-count">
-                  {count === undefined || count === null
-                    ? ''
-                    : shortCount(count)}
-                </span>
                 <span className="front-name">{name}</span>
               </Link>
             ))}

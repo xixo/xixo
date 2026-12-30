@@ -267,7 +267,7 @@ describe('Filters', () => {
     const { asked } = showFiltered()
 
     await openFilters()
-    fireEvent.click(await screen.findByRole('button', { name: '2 Videos' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Videos' }))
     expect(
       await screen.findByRole('button', { name: 'Go to, 1 filter on' }),
     ).toBeTruthy()
@@ -282,7 +282,7 @@ describe('Filters', () => {
     })
     expect(
       screen
-        .getByRole('button', { name: '2 Videos' })
+        .getByRole('button', { name: 'Videos' })
         .getAttribute('aria-pressed'),
     ).toBe('true')
 
