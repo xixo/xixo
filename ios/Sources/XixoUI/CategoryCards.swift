@@ -2,8 +2,8 @@ import SwiftUI
 import XixoKit
 
 enum CategoryCards {
-    struct Card: Identifiable, Equatable {
-        enum Opens: Equatable {
+    struct Card: Identifiable, Equatable, Codable {
+        enum Opens: Equatable, Codable {
             case todos
             case music
             case videos
@@ -86,6 +86,31 @@ enum CategoryCards {
 
     struct Todos: Equatable {
         var open = 0
+    }
+
+    struct Kept: Codable {
+        let origin: URL
+        let cards: [Card]
+    }
+
+    private static let keptAs = "frontCards"
+
+    static func kept(for origin: URL) -> [Card] {
+        guard let data = UserDefaults.standard.data(forKey: keptAs),
+              let kept = try? JSONDecoder().decode(Kept.self, from: data),
+              kept.origin == origin else { return [] }
+
+        return kept.cards
+    }
+
+    static func keep(_ cards: [Card], for origin: URL) {
+        guard let data = try? JSONEncoder().encode(Kept(origin: origin, cards: cards)) else { return }
+
+        UserDefaults.standard.set(data, forKey: keptAs)
+    }
+
+    static func forget() {
+        UserDefaults.standard.removeObject(forKey: keptAs)
     }
 
     static let documents = ["pdf", "doc", "xlsx"]

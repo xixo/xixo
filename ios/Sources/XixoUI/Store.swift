@@ -82,6 +82,7 @@ public final class Store {
         AskHistory.save([])
         Reports.shared.forget()
         CatalogCache.forget()
+        CategoryCards.forget()
         Shelf.forget()
         Plays.forget()
         await Images.shared.forget()

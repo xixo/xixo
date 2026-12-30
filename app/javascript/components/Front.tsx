@@ -14,6 +14,7 @@ import {
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
 import { useQuery } from 'xixo/react'
+import { useShownBefore } from '../hooks/useShownBefore'
 import { KEPT } from '../looks'
 import { Face } from './Face'
 import { useFrontDoor } from './FrontDoor'
@@ -37,6 +38,8 @@ const rows = [
   { to: '/settings/preferences', name: 'Settings', Icon: IconSettings },
 ]
 
+const SHOWN = 'xixo.front.shown'
+
 export function Front({ account, who }: { account: Account; who: string }) {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
@@ -50,7 +53,17 @@ export function Front({ account, who }: { account: Account; who: string }) {
   const counted = (kind: string) =>
     data?.sliceCounts.kind.find((held) => held.key === kind)?.count ?? 0
   const email = counted('email')
-  const videos = (data?.movies.length ?? 0) + (data?.tv.length ?? 0)
+  const shown = useShownBefore(
+    SHOWN,
+    data
+      ? [
+          ...(data.movies.length + data.tv.length > 0 ? ['videos'] : []),
+          ...(email > 0 ? ['email'] : []),
+        ]
+      : null,
+  )
+  const watch = shown.includes('videos')
+  const mail = shown.includes('email')
 
   const places = [
     {
@@ -71,7 +84,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
       name: 'Music',
       Icon: IconMusic,
     },
-    ...(videos > 0 || on === 'videos'
+    ...(watch || on === 'videos'
       ? [
           {
             key: 'videos',
@@ -93,7 +106,7 @@ export function Front({ account, who }: { account: Account; who: string }) {
       name: 'Photos',
       Icon: IconPhoto,
     },
-    ...(email > 0 || on === 'email'
+    ...(mail || on === 'email'
       ? [
           {
             key: 'email',

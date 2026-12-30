@@ -17,6 +17,7 @@ import {
   TypesDocument,
 } from 'xixo'
 import { useQuery } from 'xixo/react'
+import { useShownBefore } from '../hooks/useShownBefore'
 import { glyphOf, headingOf, KEPT, SHORTS, TYPE, typeFrom } from '../looks'
 import { useFilterPage, useFrontDoor } from './FrontDoor'
 import { Pick } from './Grouped'
@@ -48,6 +49,8 @@ const STATES: Record<string, string> = {
   parked: 'Waiting for a machine or a model server',
   failed: 'Failed',
 }
+
+const TILES = 'xixo.front.kinds'
 
 const KINDS: Record<string, string> = {
   image: 'Photos',
@@ -421,12 +424,28 @@ function Groups({
     : []
 
   const placed = topLevel && query === null ? ['image', 'email'] : []
+  const plain = topLevel && query === null && params.size === 0
+  const asked =
+    counts.data !== undefined && (!typeable || typed.data !== undefined)
+  const before = useShownBefore(
+    TILES,
+    plain && asked
+      ? [
+          ...Object.keys(KINDS).filter((key) => (kinds.get(key) ?? 0) > 0),
+          ...SHORTS.filter((short) => held.get(TYPE[short])),
+        ]
+      : null,
+  )
+  const waiting = plain && !asked
+  const remembered = SHORTS.filter((short) => before.includes(short))
   const tiles = [
     ...Object.entries(KINDS)
       .filter(
         ([key]) =>
           !placed.includes(key) &&
-          ((kinds.get(key) ?? 0) > 0 || slice.kind === key),
+          (waiting
+            ? before.includes(key)
+            : (kinds.get(key) ?? 0) > 0 || slice.kind === key),
       )
       .map(([key, name]) => ({
         key,
@@ -436,7 +455,7 @@ function Groups({
         pick: () =>
           change({ kind: slice.kind === key ? null : key, type: null }),
       })),
-    ...others.map((short) => ({
+    ...(waiting ? remembered : others).map((short) => ({
       key: TYPE[short],
       name: headingOf(TYPE[short]),
       glyph: TYPE[short],

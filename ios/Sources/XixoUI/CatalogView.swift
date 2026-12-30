@@ -41,6 +41,9 @@ struct CatalogView: View {
     @State private var browseNext = false
     @State private var videos: Int?
     @State private var person: Person?
+    @State private var videosAsked = false
+    @State private var countsAsked = false
+    @State private var keptCards: [CategoryCards.Card]?
 
     var body: some View {
         NavigationStack {
@@ -126,6 +129,13 @@ struct CatalogView: View {
                 }
             }
             .task { person = await connection.account().person }
+            .onChange(of: settled, initial: true) { _, cards in
+                if let cards {
+                    CategoryCards.keep(cards, for: connection.origin)
+                } else if keptCards == nil {
+                    keptCards = CategoryCards.kept(for: connection.origin)
+                }
+            }
             .task {
                 if let counted = await CategoryCards.todos(connection) { todos = counted }
             }
@@ -135,6 +145,7 @@ struct CatalogView: View {
             }
             .task {
                 if let counted = try? await connection.run(Operations.showCounts) { videos = counted.movies.count + counted.tv.count }
+                videosAsked = true
             }
             .task { await followView() }
             .task(id: narrowed) {
@@ -155,10 +166,12 @@ struct CatalogView: View {
                     folders = try await connection.run(Operations.places, Empty()).resources
                         .filter { $0.type == "filesystem" }
                         .sorted { $0.shown.localizedStandardCompare($1.shown) == .orderedAscending }
+                    countsAsked = true
                     Trace.log("kinds \(kinds.count) families \((familyCounts ?? []).map { "\($0.key)=\($0.count)" }.joined(separator: " "))")
                 } catch where error.isCancellation {
                 } catch {
                     kindsAsked = true
+                    countsAsked = true
                     Trace.log("types error \(error)")
                 }
             }
@@ -298,8 +311,18 @@ struct CatalogView: View {
                                   analysis: analysis, resourceId: folder?.id)
     }
 
-    private var categories: [CategoryCards.Card] {
+    private var counted: [CategoryCards.Card] {
         CategoryCards.cards(todos: todos, albums: albums?.count, videos: videos, podcasts: podcasts, families: familyCounts, kinds: kinds)
+    }
+
+    private var settled: [CategoryCards.Card]? {
+        videosAsked && countsAsked ? counted : nil
+    }
+
+    private var categories: [CategoryCards.Card] {
+        if let settled { return settled }
+        let kept = keptCards ?? CategoryCards.kept(for: connection.origin)
+        return kept.isEmpty ? counted : kept
     }
 
     private var filterForm: FilterForm {
