@@ -13,6 +13,8 @@ class Tenant < ApplicationRecord
     end
   end
 
+  RESERVED = %w[admin api app assets auth cdn docs help id login mail static status support www].freeze
+
   encrypts :client_secret
   encrypts :registration_access_token
 
@@ -21,6 +23,8 @@ class Tenant < ApplicationRecord
 
   validates :subdomain, presence: true, uniqueness: true,
                         format: { with: /\A[a-z0-9][a-z0-9-]*\z/ }
+  validates :subdomain, exclusion: { in: ->(_) { reserved }, message: "is a reserved name" },
+                        on: :create, unless: -> { self.class.declared.include?(subdomain) }
   validates :name, presence: true
 
   after_create_commit { SearchIndex.create_alias!(self) }
@@ -110,8 +114,37 @@ class Tenant < ApplicationRecord
       end
     end
 
+    def found!(subdomain, name: nil)
+      tenant = find_by(subdomain: subdomain) || create!(subdomain: subdomain, name: name.presence || subdomain.titleize)
+
+      EmbeddedIssuer.found!(tenant) if EmbeddedIssuer.on?
+
+      switch(tenant) do
+        Resource::Defaults.offer!(tenant)
+        Resource.declare!
+      end
+
+      tenant
+    end
+
+    def reserved
+      RESERVED | [ ENV["XIXO_HOST_SUFFIX"].to_s.split(".").first ].compact
+    end
+
     def resolve(host)
-      find_by(subdomain: subdomain_for(host))
+      tenant = find_by(subdomain: subdomain_for(host))
+
+      tenant if tenant && served_at?(tenant, host)
+    end
+
+    def served_at?(tenant, host)
+      template = ENV["XIXO_PUBLIC_ORIGIN"].presence
+
+      return true if pinned || template.nil?
+
+      URI.parse(format(template, subdomain: tenant.subdomain)).host.to_s.casecmp?(host.to_s)
+    rescue URI::InvalidURIError
+      false
     end
 
     def subdomain_for(host)

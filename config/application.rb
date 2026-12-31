@@ -56,6 +56,7 @@ module Xixo
       config.masks.database = :masks
       config.masks.tenant = config.xixo.tenant
       config.masks.tenants = config.xixo.tenants
+      config.masks.claiming = false
       config.masks.public_origin_template = EmbeddedIssuer.template(ENV["XIXO_PUBLIC_ORIGIN"])
     end
 

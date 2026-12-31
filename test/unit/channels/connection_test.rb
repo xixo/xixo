@@ -75,7 +75,8 @@ class ConnectionTest < ActionCable::Connection::TestCase
         "access_token" => token,
         "token_type" => "Bearer",
         "expires_in" => expires_in.to_i,
-        "obtained_at" => Time.current.to_i
+        "obtained_at" => Time.current.to_i,
+        "iss" => tenant.issuer
       )
     end
 

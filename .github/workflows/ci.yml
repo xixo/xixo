@@ -290,7 +290,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, server, embedded, corpus, client]
+        suite: [unit, server, embedded, founded, corpus, client]
 
     steps:
       - name: Checkout code

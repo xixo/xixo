@@ -24,6 +24,7 @@ shared. This page lists what changes from the [self-hosting guide](/guides/self-
 | --- | --- | --- |
 | Single | `XIXO_TENANT=xixo` | always that one |
 | Multi | `XIXO_TENANTS=demo,acme` | the host's first label, so `demo.xixo.example.com` is `demo` |
+| Founded | neither | the host's first label, for each tenant you [create while xixo runs](#create-a-tenant-while-xixo-runs) |
 
 Setting both stops `xixo:tenants` with `Tenant::TenancyConflict`, and the container exits.
 
@@ -33,7 +34,31 @@ Setting both stops `xixo:tenants` with `Tenant::TenancyConflict`, and the contai
 - To add a tenant, add it to `XIXO_TENANTS` and recreate the web container.
 - Removing a name from `XIXO_TENANTS` neither deletes that tenant nor stops serving it.
 - A host that names no tenant gets `404 Unknown tenant`. `/up` is the only path outside a tenant.
+- With `XIXO_PUBLIC_ORIGIN` set, a tenant answers only at its own host. `demo.other.example.com`
+  is not `demo`.
 - The proxy must pass the original `Host`. Point DNS for each host, or a wildcard, at it.
+
+## Create a tenant while xixo runs
+
+```sh
+docker compose exec xixo bin/rails runner 'Tenant.found!("acme", name: "Acme")'
+```
+
+- `acme.xixo.example.com` answers at once. Nothing restarts.
+- The tenant gets its own built-in masks, [the defaults](/concepts/resources/#attached-for-you),
+  and what `config/resources.yml` declares.
+- Running it again for the same name changes nothing.
+- With the built-in masks, a visit to a host nobody created makes no tenant.
+- With [your own masks](/advanced/own-masks/), create the masks tenant of the same name there.
+
+These names are refused, unless `XIXO_TENANT` or `XIXO_TENANTS` declares them:
+
+```
+admin api app assets auth cdn docs help id login mail static status support www
+```
+
+The first label of `XIXO_HOST_SUFFIX` is refused too. With `XIXO_HOST_SUFFIX=xixo.example.com`, a
+tenant named `xixo` would answer at the bare domain.
 
 ## Signing in
 

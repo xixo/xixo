@@ -27,6 +27,12 @@ module EmbeddedIssuer
     File.join(Gem.loaded_specs.fetch("masks").full_gem_path, "db/migrate")
   end
 
+  def found!(tenant)
+    held = Masks::Server::Tenant
+
+    held.active.find_by(subdomain: tenant.subdomain) || held.create!(subdomain: tenant.subdomain, name: tenant.name)
+  end
+
   def url(origin)
     "#{origin.chomp('/')}#{PATH}"
   end

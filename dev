@@ -24,7 +24,7 @@ USAGE = <<~TEXT
     console        a rails console
     seed           re-run the seeds
     corpus [group] index the reference corpus in its own tenant, then ask it cases.yaml and score the answers
-    test [suite]   unit, server, embedded, client, corpus
+    test [suite]   unit, server, embedded, founded, client, corpus
     reference      regenerate the reference pages under docs/ from the code
     delegation     connect an MCP server through masks and put the whole flow through its paces
     fmt [--check]  format everything, or check it
@@ -88,7 +88,7 @@ def up(multi)
   run!(*compose("up", "--build", "--abort-on-container-failure", multi: multi))
 end
 
-SUITES = %w[unit server embedded corpus].freeze
+SUITES = %w[unit server embedded founded corpus].freeze
 
 UNPINNED = [ "-e", "XIXO_TENANT=", "-e", "XIXO_TENANTS=" ].freeze
 
