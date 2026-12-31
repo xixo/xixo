@@ -651,17 +651,38 @@ function useMediaKeys(
   }, [audio])
 }
 
+export interface Drawn {
+  words: string
+  seed: number
+  centered?: boolean
+}
+
 export function Art({
   url,
   size,
   blank: Blank = IconMusic,
+  drawn,
 }: {
   url: string | null
   size?: number
   blank?: ComponentType<{ size: number }>
+  drawn?: Drawn
 }) {
   const [broken, setBroken] = useState<string | null>(null)
   const shape = size ? { width: size, height: size } : undefined
+
+  if (drawn && (!url || url === broken)) {
+    return (
+      <span
+        className="art art-drawn"
+        data-centered={drawn.centered === true}
+        style={{ ...shape, '--hue': drawn.seed } as CSSProperties}
+        aria-hidden
+      >
+        <span>{drawn.words}</span>
+      </span>
+    )
+  }
 
   return url && url !== broken ? (
     <img

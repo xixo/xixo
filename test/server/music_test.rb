@@ -36,6 +36,19 @@ class MusicTest < ActionDispatch::IntegrationTest
     assert_equal "So What", album["tracks"].first.dig("feed", "track", "title")
   end
 
+  test "an album says when it was added, and when the person signed in last played it" do
+    seen = execute("{ albums { addedAt playedAt } }").dig("data", "albums", 0)
+
+    assert_not_nil seen["addedAt"]
+    assert_nil seen["playedAt"]
+
+    record = "mutation($feedId: ID, $startedAt: ISO8601DateTime!) { recordPlay(input: { key: \"play-album-0001\", " \
+             "feedId: $feedId, startedAt: $startedAt, seconds: 300, length: 400, finished: true }) { counted } }"
+    execute(record, variables: { feedId: @second.id.to_s, startedAt: 5.minutes.ago.iso8601 })
+
+    assert_not_nil execute("{ albums { playedAt } }").dig("data", "albums", 0, "playedAt")
+  end
+
   test "a found cover is served to a signed-in reader and to nobody else" do
     key = Tenant.switch(@tenant) do
       held = Album.heard_by(nil).first.key

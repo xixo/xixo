@@ -28,11 +28,14 @@ import {
   artistPath,
   artistsIn,
   folded,
+  initialsOf,
+  lately,
   letterOf,
   ORDERS,
   type Order,
   once,
   type Shelf,
+  seedOf,
   shelved,
   songsBy,
   sorted,
@@ -114,6 +117,19 @@ export function Music() {
 
       {!searching && albums.length > 0 && (
         <>
+          {!byArtist && !played && (
+            <>
+              <Lately
+                title="Recently played"
+                albums={lately(albums, 'playedAt')}
+              />
+              <Lately
+                title="Recently added"
+                albums={lately(albums, 'addedAt')}
+              />
+            </>
+          )}
+
           <div className="music-sort">
             <button
               type="button"
@@ -310,7 +326,7 @@ function AlbumTile({
 }) {
   return (
     <Link to={`/music/${album.key}`} className="album">
-      <Art url={artOf(album)} />
+      <Art url={album.artUrl ?? null} drawn={drawnOf(album)} />
       <span className="album-title">{album.title}</span>
       <span className="album-by">{by}</span>
     </Link>
@@ -320,12 +336,46 @@ function AlbumTile({
 function ArtistRow({ artist }: { artist: Artist }) {
   return (
     <Link to={artistPath(artist.name)} className="artist">
-      <Art url={artist.art} size={56} blank={IconMicrophone2} />
       <span className="song-names">
         <span className="song-title">{artist.name}</span>
         <span className="song-by">{counted(artist.albums.length)}</span>
       </span>
+      <span className="artist-covers">
+        {artist.albums.slice(0, 4).map((album) => (
+          <Art
+            key={album.key}
+            url={album.artUrl ?? null}
+            size={40}
+            drawn={drawnOf(album)}
+          />
+        ))}
+      </span>
     </Link>
+  )
+}
+
+function drawnOf(album: AlbumCardFragment) {
+  return { words: album.title, seed: seedOf(album.key) }
+}
+
+function Lately({
+  title,
+  albums,
+}: {
+  title: string
+  albums: AlbumCardFragment[]
+}) {
+  if (albums.length < 3) return null
+
+  return (
+    <section>
+      <h2 className="music-heading">{title}</h2>
+      <div className="album-row">
+        {albums.map((album) => (
+          <AlbumTile key={album.key} album={album} />
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -406,8 +456,12 @@ export function ArtistPage() {
     <Stack gap="var(--s5)" className="reading">
       <header className="show-head artist-head">
         <Art
-          url={albums.map(artOf).find(Boolean) ?? null}
-          blank={IconMicrophone2}
+          url={albums.map((album) => album.artUrl).find(Boolean) ?? null}
+          drawn={{
+            words: initialsOf(shown),
+            seed: seedOf(shown),
+            centered: true,
+          }}
         />
         <h1>{shown}</h1>
         <Keys

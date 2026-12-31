@@ -25,7 +25,7 @@ struct AlbumsView: View {
 
     private static let long = 24
     private let music = Music.shared
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)]
 
     private var said: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var words: [Substring] { said.lowercased().split(separator: " ") }
@@ -76,6 +76,9 @@ struct AlbumsView: View {
     @ViewBuilder
     private var browse: some View {
         if let albums, !albums.isEmpty {
+            shelf("Recently played", MusicLibrary.played(albums))
+            shelf("Recently added", MusicLibrary.added(albums))
+
             HStack(spacing: 8) {
                 Choice(name: "Albums", on: !byArtist) { byArtist = false }
                 Choice(name: "Artists", on: byArtist) { byArtist = true }
@@ -96,7 +99,7 @@ struct AlbumsView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.top, 12)
 
             if byArtist {
                 LazyVStack(spacing: 0) {
@@ -168,8 +171,30 @@ struct AlbumsView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
+    @ViewBuilder
+    private func shelf(_ title: String, _ shown: [Album]) -> some View {
+        if shown.count >= 3 {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).font(.title3.bold()).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(shown) { album in
+                            NavigationLink(value: album) { AlbumTile(album: album, connection: connection).frame(width: 132) }
+                                .buttonStyle(.plain)
+                                .contextMenu { QueueActions(album, connection: connection) }
+                                .accessibilityLabel([album.title, album.artist].compactMap { $0 }.joined(separator: ", "))
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+        }
+    }
+
     private func grid(_ shown: [Album]) -> some View {
-        LazyVGrid(columns: columns, spacing: 20) {
+        LazyVGrid(columns: columns, spacing: 18) {
             ForEach(shown) { album in
                 NavigationLink(value: album) { AlbumTile(album: album, connection: connection) }
                     .buttonStyle(.plain)
@@ -188,17 +213,46 @@ struct AlbumTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            AlbumCover(path: album.art, connection: connection)
+            AlbumCover(album: album, connection: connection)
             Text(album.title)
-                .font(.subheadline.weight(.medium))
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(.primary)
-                .lineLimit(1)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
             Text(byline ?? album.byline)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+struct DrawnCover: View {
+    let drawn: AlbumCover.Drawn
+
+    var body: some View {
+        GeometryReader { space in
+            let side = min(space.size.width, space.size.height)
+            let hue = Double(drawn.seed) / 360
+
+            ZStack(alignment: drawn.centered ? .center : .bottomLeading) {
+                LinearGradient(colors: [Color(hue: hue, saturation: 0.42, brightness: 0.52),
+                                        Color(hue: (hue + 0.09).truncatingRemainder(dividingBy: 1), saturation: 0.5, brightness: 0.28)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                if side >= 44 {
+                    Text(drawn.words)
+                        .font(.system(size: drawn.centered ? side * 0.36 : max(11, side * 0.13), weight: .bold))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(drawn.centered ? 1 : 4)
+                        .minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.leading)
+                        .padding(drawn.centered ? 0 : side * 0.09)
+                }
+            }
+            .frame(width: space.size.width, height: space.size.height)
+        }
     }
 }
 
@@ -208,6 +262,32 @@ struct AlbumCover: View {
     var corner: CGFloat = 6
     var glyph: CGFloat = 40
     var symbol = "music.note"
+    var drawn: Drawn?
+
+    struct Drawn: Equatable {
+        let words: String
+        let seed: Int
+        var centered = false
+    }
+
+    init(path: String?, connection: Connection, corner: CGFloat = 6, glyph: CGFloat = 40, symbol: String = "music.note", drawn: Drawn? = nil) {
+        self.path = path
+        self.connection = connection
+        self.corner = corner
+        self.glyph = glyph
+        self.symbol = symbol
+        self.drawn = drawn
+    }
+
+    init(album: Album, connection: Connection, corner: CGFloat = 6) {
+        self.init(path: album.artUrl, connection: connection, corner: corner,
+                  drawn: Drawn(words: album.title, seed: MusicLibrary.seed(album.key)))
+    }
+
+    init(artist: Artist, connection: Connection, corner: CGFloat = 28) {
+        self.init(path: artist.albums.lazy.compactMap(\.artUrl).first, connection: connection, corner: corner,
+                  drawn: Drawn(words: MusicLibrary.initials(artist.name), seed: MusicLibrary.seed(artist.id), centered: true))
+    }
 
     @State private var image: Image?
 
@@ -217,6 +297,8 @@ struct AlbumCover: View {
             .overlay {
                 if let image {
                     image.resizable().scaledToFill().allowsHitTesting(false)
+                } else if let drawn, path == nil {
+                    DrawnCover(drawn: drawn)
                 } else {
                     ZStack {
                         Rectangle().fill(.quaternary)
@@ -308,7 +390,7 @@ struct AlbumView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AlbumCover(path: album.art, connection: connection, glyph: 64)
+            AlbumCover(album: album, connection: connection)
                 .frame(width: 240, height: 240)
                 .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
                 .frame(maxWidth: .infinity)

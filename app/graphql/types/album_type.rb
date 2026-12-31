@@ -16,6 +16,9 @@ module Types
     field :seconds, Float, description: "How long the whole album plays."
     field :art_url, String, description: "Its front cover, when a music details resource found one."
     field :cover, Types::FeedType, description: "A track whose thumbnail stands for the album."
+    field :added_at, GraphQL::Types::ISO8601DateTime, description: "When its newest track joined the catalog."
+    field :played_at, GraphQL::Types::ISO8601DateTime,
+          description: "When the person signed in last played one of its tracks. Null when they have not."
     field :tracks, [ Types::TrackType ], null: false,
           description: "Its tracks by disc, then by number. Singles are by artist, then by title." do
       argument :limit, Integer, required: false, default_value: Album::TRACKS,

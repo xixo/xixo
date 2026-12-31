@@ -3826,10 +3826,68 @@ a.tag:hover {
   color: var(--muted);
 }
 
+.art-drawn {
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  container-type: inline-size;
+  background: linear-gradient(
+    135deg,
+    hsl(var(--hue) 36% 42%),
+    hsl(calc(var(--hue) + 32) 44% 20%)
+  );
+  color: rgb(255 255 255 / 0.92);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.art-drawn > span {
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 9cqw;
+  font-size: max(11px, 13cqw);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.art-drawn[data-centered="true"] {
+  align-items: center;
+  justify-content: center;
+}
+
+.art-drawn[data-centered="true"] > span {
+  padding: 0;
+  font-size: 36cqw;
+}
+
+@container (max-width: 43px) {
+  .art-drawn > span {
+    display: none;
+  }
+}
+
 .albums {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--s5) var(--s4);
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--s5) var(--s3);
+}
+
+@media (max-width: 520px) {
+  .albums {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.artist-covers {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.artist-covers .art {
+  border-radius: 4px;
 }
 
 .album {
@@ -3958,7 +4016,14 @@ a.tag:hover {
   color: var(--accent);
 }
 
-.album-title,
+.album-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .album-by,
 .player-title,
 .player-artist,

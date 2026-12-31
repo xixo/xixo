@@ -32,6 +32,27 @@ import Testing
         #expect(MusicLibrary.shelves(albums, by: .newest).map(\.id) == ["2000", "1990", "1960", "–"])
     }
 
+    @Test func albumsPlayedOrAddedLastComeNewestFirst() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let held = [
+            Album(key: "1", title: "One", playedAt: now.addingTimeInterval(-900)),
+            Album(key: "2", title: "Two"),
+            Album(key: "3", title: "Three", playedAt: now),
+        ]
+
+        #expect(MusicLibrary.played(held).map(\.key) == ["3", "1"])
+        #expect(MusicLibrary.played(held, most: 1).map(\.key) == ["3"])
+        #expect(MusicLibrary.added(held).isEmpty)
+    }
+
+    @Test func aDrawnCoverKeepsItsColorAndAnArtistHasInitials() {
+        #expect(MusicLibrary.seed("kind-of-blue") == MusicLibrary.seed("kind-of-blue"))
+        #expect(MusicLibrary.seed("kind-of-blue") < 360)
+        #expect(MusicLibrary.initials("The Beatles") == "B")
+        #expect(MusicLibrary.initials("Four Tet") == "FT")
+        #expect(MusicLibrary.initials("A Silver Mt. Zion") == "SM")
+    }
+
     @Test func oneArtistIsListedOnceHoweverTheNameIsSpelled() {
         let artists = MusicLibrary.artists(albums)
 

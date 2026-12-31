@@ -13,9 +13,11 @@ public struct Album: Decodable, Identifiable, Hashable, Sendable {
     public let trackCount: Int
     public let artUrl: String?
     public let cover: Cover?
+    public let addedAt: Date?
+    public let playedAt: Date?
 
     public init(key: String, title: String, artist: String? = nil, year: Int? = nil, trackCount: Int = 0,
-                artUrl: String? = nil, cover: Cover? = nil) {
+                artUrl: String? = nil, cover: Cover? = nil, addedAt: Date? = nil, playedAt: Date? = nil) {
         self.key = key
         self.title = title
         self.artist = artist
@@ -23,6 +25,8 @@ public struct Album: Decodable, Identifiable, Hashable, Sendable {
         self.trackCount = trackCount
         self.artUrl = artUrl
         self.cover = cover
+        self.addedAt = addedAt
+        self.playedAt = playedAt
     }
 
     public var id: String { key }
@@ -86,7 +90,7 @@ extension Operations {
     """
 
     static let card = """
-    fragment AlbumFields on Album { key title artist year trackCount artUrl cover { id thumbnailUrl } }
+    fragment AlbumFields on Album { key title artist year trackCount artUrl cover { id thumbnailUrl } addedAt playedAt }
     """
 
     public struct AlbumsResult: Decodable, Sendable {

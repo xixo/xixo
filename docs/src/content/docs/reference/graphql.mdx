@@ -168,10 +168,12 @@ The tracks that share an album title and an album artist. xixo groups them from 
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `addedAt` | `ISO8601DateTime` | When its newest track joined the catalog. |
 | `artUrl` | `String` | Its front cover, when a music details resource found one. |
 | `artist` | `String` |  |
 | `cover` | [`Feed`](#feed) | A track whose thumbnail stands for the album. |
 | `key` | `ID!` |  |
+| `playedAt` | `ISO8601DateTime` | When the person signed in last played one of its tracks. Null when they have not. |
 | `seconds` | `Float` | How long the whole album plays. |
 | `title` | `String!` |  |
 | `trackCount` | `Int!` |  |

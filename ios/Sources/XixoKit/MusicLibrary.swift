@@ -79,6 +79,24 @@ public enum MusicLibrary {
             .sorted { before($0.name, $1.name) ?? ($0.id < $1.id) }
     }
 
+    public static func played(_ albums: [Album], most: Int = 12) -> [Album] {
+        Array(albums.filter { $0.playedAt != nil }.sorted { ($0.playedAt ?? .distantPast) > ($1.playedAt ?? .distantPast) }.prefix(most))
+    }
+
+    public static func added(_ albums: [Album], most: Int = 12) -> [Album] {
+        Array(albums.filter { $0.addedAt != nil }.sorted { ($0.addedAt ?? .distantPast) > ($1.addedAt ?? .distantPast) }.prefix(most))
+    }
+
+    public static func seed(_ text: String) -> Int {
+        Int(text.unicodeScalars.reduce(UInt32(5381)) { ($0 &* 33) &+ $1.value } % 360)
+    }
+
+    public static func initials(_ name: String) -> String {
+        let words = name.split(separator: " ").filter { $0.first?.isLetter == true || $0.first?.isNumber == true }
+        let kept = words.count > 1 && ["the", "a", "an"].contains(words[0].lowercased()) ? Array(words.dropFirst()) : words
+        return kept.prefix(2).compactMap(\.first).map { String($0).uppercased() }.joined()
+    }
+
     public static func albums(of name: String, in albums: [Album]) -> [Album] {
         sorted(albums.filter { $0.artist.map(folded) == folded(name) }, by: .newest)
     }

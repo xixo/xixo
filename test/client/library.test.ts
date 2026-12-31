@@ -4,7 +4,10 @@ import {
   albumLetter,
   albumsBy,
   artistsIn,
+  initialsOf,
+  lately,
   once,
+  seedOf,
   shelved,
   sorted,
 } from '../../app/javascript/library'
@@ -111,6 +114,27 @@ describe('the music library', () => {
 
     expect(artistsIn([drawn, covered])[0].art).toBe('/albums/old/cover')
     expect(artistsIn([drawn])[0].art).toBe('/wave.png')
+  })
+
+  test('lists the albums played or added last, newest first', () => {
+    const held = [
+      { ...album('1', 'One'), playedAt: '2026-12-01T10:00:00Z' },
+      { ...album('2', 'Two'), playedAt: null },
+      { ...album('3', 'Three'), playedAt: '2026-12-20T10:00:00Z' },
+    ] as AlbumCardFragment[]
+
+    expect(lately(held, 'playedAt').map((one) => one.key)).toEqual(['3', '1'])
+    expect(lately(held, 'playedAt', 1).map((one) => one.key)).toEqual(['3'])
+    expect(lately(held, 'addedAt')).toEqual([])
+  })
+
+  test('a drawn cover has the same color each time, and an artist has initials', () => {
+    expect(seedOf('kind-of-blue')).toBe(seedOf('kind-of-blue'))
+    expect(seedOf('kind-of-blue')).toBeLessThan(360)
+    expect(initialsOf('The Beatles')).toBe('B')
+    expect(initialsOf('Four Tet')).toBe('FT')
+    expect(initialsOf('A Silver Mt. Zion')).toBe('SM')
+    expect(initialsOf('Björk')).toBe('B')
   })
 
   test('lists an artist once, however the name is spelled', () => {

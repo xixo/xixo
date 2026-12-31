@@ -50,17 +50,20 @@ struct ArtistRow: View {
 
     var body: some View {
         NavigationLink(value: artist) {
-            HStack(spacing: 14) {
-                AlbumCover(path: artist.art, connection: connection, corner: 28, glyph: 22, symbol: "music.microphone")
-                    .frame(width: 56, height: 56)
+            HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(artist.name).fontWeight(.medium).lineLimit(1)
                     Text(artist.said).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                    ForEach(artist.albums.prefix(4)) { album in
+                        AlbumCover(album: album, connection: connection, corner: 4).frame(width: 40, height: 40)
+                    }
+                }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -238,7 +241,7 @@ struct ArtistView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AlbumCover(path: albums.lazy.compactMap(\.art).first, connection: connection, corner: 100, glyph: 64, symbol: "music.microphone")
+            AlbumCover(artist: Artist(name: artist.name, albums: albums), connection: connection, corner: 100)
                 .frame(width: 200, height: 200)
                 .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
                 .frame(maxWidth: .infinity)
@@ -273,7 +276,7 @@ struct ArtistView: View {
 
     private func row(_ album: Album) -> some View {
         HStack(spacing: 14) {
-            AlbumCover(path: album.art, connection: connection, glyph: 24).frame(width: 72, height: 72)
+            AlbumCover(album: album, connection: connection).frame(width: 72, height: 72)
             VStack(alignment: .leading, spacing: 3) {
                 Text(album.title).fontWeight(.medium).lineLimit(2)
                 Text(["Album", album.year.map(String.init)].compactMap { $0 }.joined(separator: " · "))

@@ -8,17 +8,27 @@ class Album
          ELSE min(coalesce(tracks.album_artist, tracks.artist)) END
   SQL
 
-  attr_reader :key, :title, :artist, :track_count, :seconds, :cover_id, :detail
-  attr_accessor :cover
+  attr_reader :key, :title, :artist, :track_count, :seconds, :cover_id, :detail, :added_at
+  attr_accessor :cover, :played_at
 
   def self.heard_by(grant, limit: MOST)
     Track.heard_by(grant).where.not(album_key: nil).group(:album_key)
          .order(Arel.sql("lower(coalesce(#{BY}, '')), min(tracks.year) NULLS LAST, lower(min(tracks.album))"))
          .limit(limit.to_i.clamp(1, MOST))
          .pluck(:album_key, Arel.sql("min(tracks.album)"), Arel.sql(BY),
-                Arel.sql("min(tracks.year)"), Arel.sql("count(*)"), Arel.sql("sum(tracks.seconds)"), Arel.sql("min(tracks.feed_id)"))
+                Arel.sql("min(tracks.year)"), Arel.sql("count(*)"), Arel.sql("sum(tracks.seconds)"), Arel.sql("min(tracks.feed_id)"),
+                Arel.sql("max(tracks.created_at)"))
          .map { |row| new(*row) }
-         .then { |albums| covered(detailed(albums) + [ singles(grant) ].compact, grant) }
+         .then { |albums| covered(played(detailed(albums), grant) + [ singles(grant) ].compact, grant) }
+  end
+
+  def self.played(albums, grant)
+    subject = grant&.speaks_for
+    return albums if subject.blank? || albums.empty?
+
+    last = Play.of(subject).joins("JOIN tracks ON tracks.feed_id = plays.feed_id")
+               .where(tracks: { album_key: albums.map(&:key) }).group("tracks.album_key").maximum(:started_at)
+    albums.each { |album| album.played_at = last[album.key] }
   end
 
   def self.covered(albums, grant)
@@ -47,8 +57,8 @@ class Album
     first = heard.in_order.first
     return nil if first.nil?
 
-    covered(detailed([ new(key, first.album, heard.pick(Arel.sql(BY)), heard.minimum(:year), heard.count, heard.sum(:seconds),
-                           first.feed_id) ]), grant).first
+    covered(played(detailed([ new(key, first.album, heard.pick(Arel.sql(BY)), heard.minimum(:year), heard.count, heard.sum(:seconds),
+                                  first.feed_id, heard.maximum(:created_at)) ]), grant), grant).first
   end
 
   def self.cover(key, grant)
@@ -57,7 +67,7 @@ class Album
     AlbumDetail.found.where.not(cover: nil).find_by(album_key: key)
   end
 
-  def initialize(key, title, artist, year, track_count, seconds, cover_id)
+  def initialize(key, title, artist, year, track_count, seconds, cover_id, added_at = nil)
     @key = key
     @title = title
     @artist = artist
@@ -65,6 +75,7 @@ class Album
     @track_count = track_count
     @seconds = seconds
     @cover_id = cover_id
+    @added_at = added_at
   end
 
   attr_writer :detail

@@ -114,6 +114,39 @@ export function albumLetter(order: Order) {
   }
 }
 
+export function lately(
+  albums: AlbumCardFragment[],
+  by: 'playedAt' | 'addedAt',
+  most = 12,
+): AlbumCardFragment[] {
+  return albums
+    .filter((album) => album[by])
+    .sort((one, other) => String(other[by]).localeCompare(String(one[by])))
+    .slice(0, most)
+}
+
+export function seedOf(text: string): number {
+  let seed = 5381
+  for (const letter of text) {
+    seed = (Math.imul(seed, 33) + (letter.codePointAt(0) ?? 0)) >>> 0
+  }
+
+  return seed % 360
+}
+
+export function initialsOf(name: string): string {
+  const words = name.split(/\s+/).filter((word) => /^[\p{L}\p{N}]/u.test(word))
+  const kept =
+    words.length > 1 && ['the', 'a', 'an'].includes(words[0].toLowerCase())
+      ? words.slice(1)
+      : words
+
+  return kept
+    .slice(0, 2)
+    .map((word) => [...word][0].toUpperCase())
+    .join('')
+}
+
 export function artistsIn(albums: AlbumCardFragment[]): Artist[] {
   const held = new Map<string, AlbumCardFragment[]>()
   for (const album of albums) {

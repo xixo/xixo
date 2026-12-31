@@ -9,6 +9,8 @@ fragment AlbumCard on Album {
     id
     thumbnailUrl
   }
+  addedAt
+  playedAt
 }
 
 fragment Song on Track {
