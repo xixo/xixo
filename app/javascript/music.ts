@@ -1,4 +1,5 @@
 import type { AlbumCardFragment, SongFragment } from 'xixo'
+import { folded } from './library'
 
 export interface Playable {
   id: string
@@ -72,10 +73,10 @@ export function matching(
   albums: AlbumCardFragment[],
   term: string,
 ): AlbumCardFragment[] {
-  const words = term.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = folded(term).split(/\s+/).filter(Boolean)
 
   return albums.filter((album) => {
-    const held = `${album.title} ${album.artist ?? ''}`.toLowerCase()
+    const held = folded(`${album.title} ${album.artist ?? ''}`)
     return words.every((word) => held.includes(word))
   })
 }

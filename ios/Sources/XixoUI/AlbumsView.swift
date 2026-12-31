@@ -22,16 +22,20 @@ struct AlbumsView: View {
     @AppStorage("musicByArtist") private var byArtist = false
     @AppStorage("musicOrder") private var order = AlbumOrder.artist
     @State private var songs: [Song] = []
+    @State private var filter = ""
+    @FocusState private var filtering: Bool
 
     private static let long = 24
     private let music = Music.shared
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)]
 
-    private var said: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var words: [Substring] { said.lowercased().split(separator: " ") }
+    private var asked: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var said: String { asked.isEmpty ? filter.trimmingCharacters(in: .whitespacesAndNewlines) : asked }
+    private var words: [Substring] { MusicLibrary.folded(said).lowercased().split(separator: " ") }
 
     private func matching(_ held: String) -> Bool {
-        words.allSatisfy { held.lowercased().contains($0) }
+        let plain = MusicLibrary.folded(held).lowercased()
+        return words.allSatisfy { plain.contains($0) }
     }
 
     var body: some View {
@@ -40,8 +44,10 @@ struct AlbumsView: View {
 
         return ScrollViewReader { page in
             ScrollView {
+                if asked.isEmpty, albums?.isEmpty == false { finder }
                 if said.isEmpty { browse.padding(.trailing, railed ? 14 : 0) } else { results }
             }
+            .scrollDismissesKeyboard(.immediately)
             .overlay(alignment: .trailing) {
                 if railed {
                     LetterRail(letters: letters.map(\.letter)) { letter in
@@ -52,15 +58,42 @@ struct AlbumsView: View {
             }
         }
         .overlay { empty }
-        .task(id: said) {
-            guard !said.isEmpty else {
+        .task(id: asked) {
+            guard !asked.isEmpty else {
                 songs = []
                 return
             }
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            if let held = try? await connection.run(Operations.songs, .init(query: said)).tracks { songs = MusicLibrary.once(held) }
+            if let held = try? await connection.run(Operations.songs, .init(query: asked)).tracks { songs = MusicLibrary.once(held) }
         }
+    }
+
+    private var finder: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Find an artist or album", text: $filter)
+                .focused($filtering)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+            if !filter.isEmpty {
+                Button {
+                    filter = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear")
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 44)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
     }
 
     private var shelves: [(letter: String, first: String)] {
@@ -121,7 +154,7 @@ struct AlbumsView: View {
         return VStack(alignment: .leading, spacing: 0) {
             if !artists.isEmpty {
                 heading("Artists")
-                ForEach(artists.prefix(5)) { ArtistRow(artist: $0, connection: connection) }
+                ForEach(artists.prefix(asked.isEmpty ? 12 : 5)) { ArtistRow(artist: $0, connection: connection) }
             }
             if !songs.isEmpty {
                 heading("Songs")

@@ -8,6 +8,7 @@ import {
   IconMusic,
   IconPlayerPauseFilled,
   IconPlayerPlayFilled,
+  IconSearch,
   IconVolume,
 } from '@tabler/icons-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
@@ -66,8 +67,10 @@ function keptOrder(): Order {
 export function Music() {
   useTitle('Music')
   const [params, setParams] = useSearchParams()
-  const typed = params.get('q') ?? ''
-  const [term] = useDebouncedValue(typed.trim(), 250)
+  const asked = (params.get('q') ?? '').trim()
+  const [filter, setFilter] = useState('')
+  const typed = asked || filter
+  const [term] = useDebouncedValue(asked, 250)
   const [order, setOrder] = useState(keptOrder)
   const held = useQuery(AlbumsDocument)
   const found = useQuery(SongsDocument, { query: term }, { skip: !term })
@@ -88,7 +91,7 @@ export function Music() {
   )
 
   const shown = matching(albums, typed)
-  const songs = term && searching ? once(found.data?.tracks ?? []) : []
+  const songs = term && asked ? once(found.data?.tracks ?? []) : []
   const people = searching
     ? artists
         .filter((artist) =>
@@ -114,6 +117,21 @@ export function Music() {
       {held.error && <Failed error={held.error} retry={held.refetch} />}
       {found.error && <Failed error={found.error} retry={found.refetch} />}
       {!held.data && held.loading && <Loader size="sm" color="var(--accent)" />}
+
+      {!asked && albums.length > 0 && (
+        <label className="music-find">
+          <IconSearch size={18} aria-hidden />
+          <input
+            type="search"
+            value={filter}
+            placeholder="Find an artist or album"
+            aria-label="Find an artist or album"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+        </label>
+      )}
 
       {!searching && albums.length > 0 && (
         <>
