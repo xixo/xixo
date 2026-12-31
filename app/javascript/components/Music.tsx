@@ -317,22 +317,25 @@ function Shelves<Item>({
   )
 }
 
-function AlbumTile({
-  album,
-  by = bylineOf(album),
-}: {
-  album: AlbumCardFragment
-  by?: string
-}) {
+function AlbumTile({ album, by }: { album: AlbumCardFragment; by?: string }) {
+  const [first, second] = album.artUrl
+    ? [album.title, by ?? bylineOf(album)]
+    : by
+      ? [by, '\u00a0']
+      : [
+          album.artist ?? album.title,
+          album.year ? String(album.year) : '\u00a0',
+        ]
+
   return (
     <Link
       to={`/music/${album.key}`}
       className="album"
-      aria-label={`${album.title}, ${by}`}
+      aria-label={`${album.title}, ${by ?? bylineOf(album)}`}
     >
       <Art url={album.artUrl ?? null} drawn={drawnOf(album)} />
-      {album.artUrl && <span className="album-title">{album.title}</span>}
-      <span className="album-by">{by}</span>
+      <span className="album-title">{first}</span>
+      <span className="album-by">{second}</span>
     </Link>
   )
 }
@@ -671,16 +674,21 @@ export function AlbumPage() {
   return (
     <Stack gap="var(--s5)" className="reading">
       <header className="show-head">
-        <Art url={artOf(album)} />
-        <h1>{album.title}</h1>
-        {album.artist && (
-          <Link className="show-by" to={artistPath(album.artist)}>
-            {album.artist}
-          </Link>
-        )}
-        <p className="song-by">
-          {['Album', album.year].filter(Boolean).join(' · ')}
-        </p>
+        <div className="album-hero">
+          <Art
+            url={album.artUrl ?? null}
+            drawn={{ words: '', seed: seedOf(album.key) }}
+          />
+          <div className="album-hero-words">
+            <h1>{album.title}</h1>
+            {album.artist && (
+              <Link className="show-by" to={artistPath(album.artist)}>
+                {album.artist}
+              </Link>
+            )}
+            <p>{['Album', album.year].filter(Boolean).join(' · ')}</p>
+          </div>
+        </div>
         <Keys
           said={lasting(songs)}
           here={here}

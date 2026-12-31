@@ -211,17 +211,20 @@ struct AlbumTile: View {
     let connection: Connection
     var byline: String?
 
+    private var lines: (first: String, second: String) {
+        if album.artUrl != nil { return (album.title, byline ?? album.byline) }
+        if let byline { return (byline, " ") }
+        return (album.artist ?? album.title, album.year.map(String.init) ?? " ")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             AlbumCover(album: album, connection: connection)
-            if album.artUrl != nil {
-                Text(album.title)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            Text(byline ?? album.byline)
+            Text(lines.first)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Text(lines.second)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -299,8 +302,8 @@ struct AlbumCover: View {
             .overlay {
                 if let image {
                     image.resizable().scaledToFill().allowsHitTesting(false)
-                } else if let drawn, path == nil {
-                    DrawnCover(drawn: drawn)
+                } else if let drawn {
+                    DrawnCover(drawn: path == nil ? drawn : .init(words: "", seed: drawn.seed))
                 } else {
                     ZStack {
                         Rectangle().fill(.quaternary)
@@ -392,30 +395,35 @@ struct AlbumView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AlbumCover(album: album, connection: connection)
-                .frame(width: 240, height: 240)
-                .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
-                .padding(.bottom, 20)
-
-            Text(album.title).font(.title2.bold())
-            if let artist = album.artist {
-                NavigationLink(value: Artist(name: artist)) {
-                    Text(artist).font(.subheadline.weight(.semibold)).padding(.vertical, 6).contentShape(Rectangle())
+            AlbumCover(path: album.artUrl, connection: connection, corner: 14,
+                       drawn: .init(words: "", seed: MusicLibrary.seed(album.key)))
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(album.title).font(.title2.bold()).lineLimit(2)
+                        if let artist = album.artist {
+                            NavigationLink(value: Artist(name: artist)) {
+                                Text(artist).font(.subheadline.weight(.semibold)).padding(.vertical, 4).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens the artist")
+                        }
+                        Text([album.year.map(String.init), songs.isEmpty ? nil : length].compactMap { $0 }.joined(separator: " · "))
+                            .font(.footnote)
+                            .opacity(0.8)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        LinearGradient(colors: [.clear, .black.opacity(0.55), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -48)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens the artist")
-            }
-            Text(["Album", album.year.map(String.init)].compactMap { $0 }.joined(separator: " · "))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+                .padding(.top, 8)
 
             HStack(spacing: 12) {
-                Text(songs.isEmpty ? " " : length)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
                 Spacer()
                 Menu {
                     QueueActions(connection: connection) { tracks }

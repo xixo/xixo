@@ -4019,14 +4019,7 @@ a.tag:hover {
   color: var(--accent);
 }
 
-.album-title {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
+.album-title,
 .album-by,
 .player-title,
 .player-artist,
@@ -4132,6 +4125,42 @@ a.tag:hover {
   width: min(280px, 60%);
   margin: 0 auto var(--s4);
   border-radius: 12px;
+}
+
+.album-hero {
+  position: relative;
+  width: min(420px, 100%);
+  margin: 0 auto var(--s3);
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.album-hero .art {
+  border-radius: 0;
+}
+
+.album-hero-words {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 2px;
+  padding: var(--s7) var(--s4) var(--s4);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(0 0 0 / 0.55) 45%,
+    rgb(0 0 0 / 0.85)
+  );
+  color: #fff;
+}
+
+.album-hero-words a {
+  color: inherit;
+}
+
+.album-hero-words p {
+  opacity: 0.8;
+  font-size: var(--t-small);
 }
 
 .show-head h1,
