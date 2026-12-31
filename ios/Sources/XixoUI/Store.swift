@@ -60,6 +60,8 @@ public final class Store {
         if !Task.isCancelled { await Reports.shared.send(through: connection) }
     }
 
+    static let betweenSheets: Duration = .milliseconds(700)
+
     struct Choosing: Identifiable {
         let service: SignIn.Service
         let places: [SignIn.Place]
@@ -98,6 +100,7 @@ public final class Store {
         if listed.isEmpty {
             failure = XixoError.noPlace(service.origin).localizedDescription
         } else if listed.count == 1 {
+            try? await Task.sleep(for: Self.betweenSheets)
             await signIn(to: listed[0], in: service)
         } else {
             choosing = Choosing(service: service, places: listed)

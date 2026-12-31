@@ -38,10 +38,6 @@ class FrontDoor
     end
 
     def current
-      @current ||= @visit.session.userinfo(@visit.tokens).to_h
-    rescue Masks::Client::Error
-      @current = @visit.masked.to_h.then do |seen|
-        { JOINED => seen["organizations"], INVITED => seen["invitations"] }
-      end
+      @current ||= @visit.memberships.to_h
     end
 end

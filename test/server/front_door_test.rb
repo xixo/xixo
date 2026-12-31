@@ -124,6 +124,37 @@ class FrontDoorTest < ActionDispatch::IntegrationTest
     assert_match "You have no xixo here yet", response.body
   end
 
+  test "a person whose token masks refuses is signed out, and sees no list" do
+    connected!
+    issuer.userinfo = { "sub" => "test", "orgs" => [ { "id" => "1", "key" => "acme", "name" => "Acme Corp", "role" => "owner" },
+                                                     { "id" => "2", "key" => "demo", "name" => "Demo", "role" => "member" } ] }
+    sign_in_at_the_front_door
+    issuer.userinfo = { "error" => "invalid_token" }
+
+    get "/", headers: FRONT
+
+    assert_response :success
+    assert_match "Sign in", response.body
+    assert_no_match(/Acme Corp/, response.body)
+
+    issuer.userinfo = { "sub" => "test", "orgs" => [ { "id" => "1", "key" => "acme", "name" => "Acme Corp", "role" => "owner" } ] }
+    get "/", headers: FRONT
+
+    assert_match "Sign in", response.body
+    assert_no_match(/Acme Corp/, response.body)
+  end
+
+  test "the session cookie at the front door holds no list of organizations" do
+    connected!
+    issuer.userinfo = { "sub" => "test", "orgs" => Array.new(60) { |n| { "id" => n.to_s, "key" => "tenant-#{n}", "name" => "Tenant number #{n}", "role" => "member" } } }
+    sign_in_at_the_front_door
+
+    get "/", headers: FRONT
+
+    assert_response :success
+    assert_operator cookies.to_hash.values.sum(&:bytesize), :<, 4096
+  end
+
   test "the front door says where masks is and where each tenant answers" do
     get "/.well-known/xixo", headers: FRONT
 

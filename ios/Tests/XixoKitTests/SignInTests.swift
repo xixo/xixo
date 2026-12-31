@@ -137,3 +137,76 @@ import Testing
         #expect(Connection.restore(transport: fake, vaults: .memory()) == nil)
     }
 }
+
+@Suite struct ServiceTests {
+    func service(_ fake: Fake, tenants: String = "https://{tenant}.xixo.example.com") {
+        fake.on("GET", "xixo.example.com/.well-known/xixo") { _ in (200, ["issuer": "https://id.example.com", "tenant_origin": tenants]) }
+    }
+
+    func answering(_ fake: Fake, _ keys: String...) {
+        for key in keys {
+            fake.on("GET", "\(key).xixo.example.com/.well-known/oauth-protected-resource") { _ in
+                (200, ["resource": "https://\(key).xixo.example.com/mcp", "authorization_servers": ["https://id.example.com"]])
+            }
+        }
+    }
+
+    @Test func anAddressThatServesManyTenantsNamesItsMasksAndWhereEachOneAnswers() async throws {
+        let fake = Fake()
+        service(fake)
+
+        let found = try #require(await SignIn(transport: fake).service(address: "xixo.example.com"))
+
+        #expect(found.issuer.absoluteString == "https://id.example.com")
+        #expect(found.username == nil)
+        #expect(found.address(of: SignIn.Place(key: "acme", name: "Acme")) == "https://acme.xixo.example.com")
+    }
+
+    @Test func oneXixoIsNotAService() async {
+        #expect(await SignIn(transport: Fake()).service(address: "xixo.example.com") == nil)
+    }
+
+    @Test func aServiceThatPutsItsTenantsSomewhereElseIsRefused() async {
+        for elsewhere in ["https://{tenant}.other.example.com", "https://other.example.com/{tenant}", "http://{tenant}.xixo.example.com",
+                          "https://{tenant}.xixo.example.com.other.example.com", "https://other.example.com"] {
+            let fake = Fake()
+            service(fake, tenants: elsewhere)
+
+            #expect(await SignIn(transport: fake).service(address: "xixo.example.com") == nil, "\(elsewhere)")
+        }
+    }
+
+    @Test func theTenantsAPersonBelongsToComeFromTheirMasksAccount() async throws {
+        let fake = Fake()
+        service(fake)
+        answering(fake, "acme", "globex")
+        fake.on("GET", "id.example.com/.well-known/openid-configuration") { _ in
+            (200, ["issuer": "https://id.example.com", "authorization_endpoint": "https://id.example.com/authorize",
+                   "token_endpoint": "https://id.example.com/token", "userinfo_endpoint": "https://id.example.com/userinfo"])
+        }
+        fake.on("GET", "id.example.com/userinfo") { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer listing")
+            return (200, ["sub": "ada", "orgs": [["id": "1", "key": "acme", "name": "Acme", "role": "owner"],
+                                                 ["id": "2", "key": "globex", "name": "Globex", "role": "member"]]])
+        }
+        let finder = SignIn(transport: fake)
+        let found = try #require(await finder.service(address: "xixo.example.com"))
+
+        let places = try await finder.places(in: found, accessToken: "listing")
+
+        #expect(places.map(\.key) == ["acme", "globex"])
+        #expect(places.map(\.name) == ["Acme", "Globex"])
+    }
+
+    @Test func anOrganizationWithNoXixoIsLeftOut() async throws {
+        let fake = Fake()
+        service(fake)
+        answering(fake, "acme")
+        let finder = SignIn(transport: fake)
+        let found = try #require(await finder.service(address: "xixo.example.com"))
+
+        let served = await finder.served([SignIn.Place(key: "billing", name: "Billing"), SignIn.Place(key: "acme", name: "Acme")], in: found)
+
+        #expect(served.map(\.key) == ["acme"])
+    }
+}

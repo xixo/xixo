@@ -76,7 +76,28 @@ public struct SignIn: Sendable {
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         let listed: Listed = try await transport.json(request)
 
-        return listed.orgs ?? []
+        return await served(listed.orgs ?? [], in: service)
+    }
+
+    func served(_ places: [Place], in service: Service) async -> [Place] {
+        let discovery = Discovery(transport: transport)
+
+        return await withTaskGroup(of: Place?.self) { group in
+            for place in places {
+                group.addTask {
+                    guard let origin = try? Address.origin(from: service.address(of: place)),
+                          (try? await discovery.resource(at: origin)) != nil
+                    else { return nil }
+
+                    return place
+                }
+            }
+
+            var answering: Set<String> = []
+            for await place in group { if let place { answering.insert(place.key) } }
+
+            return places.filter { answering.contains($0.key) }
+        }
     }
 
     static func offersPasses(at origin: URL, transport: Transport) async throws -> Bool {

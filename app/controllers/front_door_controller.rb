@@ -18,6 +18,11 @@ class FrontDoorController < ActionController::Base
     end
 
     render :show
+  rescue Masks::Client::Unavailable
+    head :service_unavailable
+  rescue Masks::Client::Error
+    masks.forget
+    render :welcome
   end
 
   def service
