@@ -20,7 +20,7 @@ class MailCopy
   end
 
   def self.room?(mailbox)
-    mailbox.personal? || Resource.stores.taking(MIME).exists?(owner_subject: nil, for_operators: false)
+    mailbox.personal? || Resource.stores.taking(MIME).exists?(owner_subject: nil, for_operators: mailbox.for_operators?)
   end
 
   def initialize(reference, mailbox: reference.resource)
@@ -43,7 +43,7 @@ class MailCopy
 
   def store_for(size)
     taking = Resource.stores.taking(MIME, size: size)
-                     .where(owner_subject: @mailbox.owner_subject, for_operators: false)
+                     .where(owner_subject: @mailbox.owner_subject, for_operators: @mailbox.for_operators?)
                      .includes(:via).order(:key).select(&:takes_uploads?)
     chosen = taking.find(&:default_storage?) || taking.find(&:default_large_files?) || taking.first
     chosen ||= shelf if @mailbox.personal?

@@ -4,6 +4,7 @@ class KeepMailJob < ApplicationJob
 
   BUDGET = 45.seconds
   LOOKED_AT = 500
+  GIVE_UP_AFTER = 3
 
   limits_concurrency to: 1, key: ->(*) { "keep_mail" }, duration: 1.hour
 
@@ -21,11 +22,13 @@ class KeepMailJob < ApplicationJob
         next unless MailCopy.room?(mailbox)
 
         mailbox.session do
-          rows.each do |id, _|
-            break if Time.current > stop
+          failed = 0
 
-            reference = MailCopy.owed.find_by(id: id)
-            break unless reference.nil? || kept(reference, mailbox)
+          rows.each do |id, _|
+            break if Time.current > stop || failed >= GIVE_UP_AFTER
+
+            reference = MailCopy.owed.find_by(id: id) or next
+            failed = kept(reference, mailbox) ? 0 : failed + 1
           end
         end
       rescue Resource::Failed => e

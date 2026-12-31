@@ -7,6 +7,7 @@ module PoliteLookup
 
   AGENT = "xixo/1 ( https://github.com/xixo/xixo )".freeze
   BUSY = /answered (?:503|429)\z/
+  MISSING = /answered (?:403|404|410)\z/
   TRIES = 3
   PICTURES = %w[image/jpeg image/png].freeze
   MOST_PICTURE = 2.megabytes
@@ -40,7 +41,7 @@ module PoliteLookup
       raise Resource::Unusable, "#{key}: #{URI.parse(address).host} did not answer with JSON"
     end
 
-    def picture(address)
+    def picture(address, missing: false)
       response = patiently(address) do
         over_http(address, redirects: 4) { |uri| Net::HTTP::Get.new(uri, "User-Agent" => AGENT) }
       end
@@ -49,7 +50,9 @@ module PoliteLookup
       return nil unless PICTURES.include?(type) && body.bytesize.between?(1, MOST_PICTURE)
 
       { type: type, body: body }
-    rescue Resource::Failed
+    rescue Resource::Failed => e
+      raise if missing && !e.message.match?(MISSING)
+
       nil
     end
 

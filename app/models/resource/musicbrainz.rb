@@ -47,8 +47,12 @@ class Resource
         by = Track.plain(artist)
 
         fitting = Array(candidates).select do |held|
-          held.is_a?(Hash) && held["score"].to_i >= SURE && Track.plain(held["title"]) == wanted &&
-            (by?(held, by) || (by == VARIOUS && tracks.present? && held["track-count"].to_i == tracks))
+          next false unless held.is_a?(Hash)
+
+          counted = tracks.present? && held["track-count"].to_i == tracks
+
+          held["score"].to_i >= SURE && Track.plain(held["title"]) == wanted &&
+            (by?(held, by, loosely: counted) || (by == VARIOUS && counted))
         end
 
         fitting.min_by do |held|
@@ -57,7 +61,7 @@ class Resource
         end
       end
 
-      def by?(held, by)
+      def by?(held, by, loosely: false)
         names = credited(held).map { |name| Track.plain(name) }
         return true if names.include?(by)
 
@@ -66,7 +70,7 @@ class Resource
         return false if wanted.empty? || theirs.empty?
 
         fewer, more = [ wanted, theirs ].sort_by(&:size)
-        fewer == more || (fewer.size >= 2 && fewer.subset?(more))
+        fewer == more || (loosely && fewer.size >= 2 && fewer.subset?(more))
       end
 
       def words(plain)
@@ -99,7 +103,7 @@ class Resource
     end
 
     def command_release(album:, artist:)
-      release(album: album, artist: artist)&.except(:cover) || { found: false }
+      release(album: album, artist: artist)&.except(:cover, :cover_asked) || { found: false }
     end
 
     def release(album:, artist:, tracks: nil)
@@ -130,7 +134,7 @@ class Resource
         self.class.pick(listed["releases"], album: title, artist: by, tracks: tracks)
       end
 
-      def described(held)
+      def described(held, covers: fetches_covers?)
         listed = Array(held["media"]).flat_map do |medium|
           Array(medium["tracks"]).filter_map do |track|
             next unless track.is_a?(Hash) && track["title"].present?
@@ -146,8 +150,14 @@ class Resource
           artist: self.class.credited(held).join(", ").truncate(Track::MOST).presence,
           year: (held.dig("release-group", "first-release-date").presence || held["date"]).to_s[/\A(1[5-9]|20)\d\d/]&.to_i,
           tracks: listed.first(MOST_TRACKS),
-          cover: fetches_covers? ? cover(held["id"], held.dig("release-group", "id")) : nil
+          cover_asked: covers,
+          cover: covers ? cover(held["id"], held.dig("release-group", "id")) : nil
         }
+      rescue Resource::Failed
+        raise unless covers
+
+        covers = false
+        retry
       end
 
       def cover(id, group = nil)
@@ -155,7 +165,7 @@ class Resource
       end
 
       def of(kind, id)
-        id.to_s.match?(MBID) ? picture("#{COVERS}/#{kind}/#{id}/front-500") : nil
+        id.to_s.match?(MBID) ? picture("#{COVERS}/#{kind}/#{id}/front-500", missing: true) : nil
       end
 
       def quoted(said)

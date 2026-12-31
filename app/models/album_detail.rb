@@ -43,13 +43,19 @@ class AlbumDetail < ApplicationRecord
   def self.cover_up!(music, limit: BATCH)
     return 0 unless music.fetches_covers?
 
-    uncovered.where(source: music.provider).order(:id).limit(limit).count do |detail|
+    failed = 0
+
+    uncovered.where(source: music.provider).order(Arel.sql("cover_looked_at NULLS FIRST, id")).limit(limit).to_a.count do |detail|
+      next false if failed >= GIVE_UP_AFTER
+
       found = music.cover_of(detail.source_id)
       detail.update!(cover: found&.fetch(:body), cover_type: found&.fetch(:type), cover_looked_at: Time.current)
       found.present?
+    rescue Resource::Failed => e
+      failed += 1
+      detail.update!(cover_looked_at: (RETRY_AFTER - RETRY_FAILED_AFTER).ago) if e.message.match?(PoliteLookup::MISSING)
+      false
     end
-  rescue Resource::Failed
-    0
   end
 
   def self.put_off!(key, music)
@@ -67,7 +73,7 @@ class AlbumDetail < ApplicationRecord
     if found
       detail.assign_attributes(source_id: found[:id], title: found[:title], artist: found[:artist], year: found[:year],
                                tracks: found[:tracks], cover: found[:cover]&.fetch(:body), cover_type: found[:cover]&.fetch(:type),
-                               cover_looked_at: Time.current)
+                               cover_looked_at: found[:cover_asked] == false ? nil : Time.current)
     end
     detail.save!
     detail.fill! if found

@@ -49,9 +49,15 @@ class MusicbrainzResourceTest < ActiveSupport::TestCase
 
   test "an artist matches when the release credits them apart, or under a longer name" do
     pick = ->(artist, credits) do
-      listed = [ { "id" => MBID, "score" => 100, "title" => "Nova", "artist-credit" => credits.map { |name| { "name" => name } } } ]
-      Resource::Musicbrainz.pick(listed, album: "Nova", artist: artist)
+      listed = [ { "id" => MBID, "score" => 100, "title" => "Nova", "track-count" => 8,
+                   "artist-credit" => credits.map { |name| { "name" => name } } } ]
+      Resource::Musicbrainz.pick(listed, album: "Nova", artist: artist, tracks: 8)
     end
+    longer = [ { "id" => MBID, "score" => 100, "title" => "Nova", "track-count" => 12,
+                 "artist-credit" => [ { "name" => "Daft Punk Tribute Band" } ] } ]
+
+    assert_nil Resource::Musicbrainz.pick(longer, album: "Nova", artist: "Daft Punk", tracks: 8)
+    assert_nil Resource::Musicbrainz.pick(longer, album: "Nova", artist: "Daft Punk")
 
     assert pick.call("Burial + Four Tet", %w[Burial] + [ "Four Tet" ])
     assert pick.call("Iron & Wine and Calexico", [ "Calexico", "Iron & Wine" ])
@@ -104,6 +110,24 @@ class MusicbrainzResourceTest < ActiveSupport::TestCase
 
     Tenant.switch(@tenant) do
       assert_equal({ type: "image/png", body: "PNG" }, music.release(album: "Kind of Blue", artist: "Miles Davis")[:cover])
+    end
+  end
+
+  test "a cover that fails to download is asked for again, and does not hold up the album after it" do
+    other = "a1b2c3d4-0000-4000-8000-000000000007"
+    stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release/#{MBID}\?}).to_return(json(RELEASE))
+    stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release/#{other}\?}).to_return(json(RELEASE.merge("id" => other)))
+    stub_request(:get, "https://coverartarchive.org/release/#{MBID}/front-500").to_return(status: 500)
+    stub_request(:get, "https://coverartarchive.org/release/#{other}/front-500")
+      .to_return(status: 200, headers: { "Content-Type" => "image/png" }, body: "PNG")
+
+    Tenant.switch(@tenant) do
+      failing = AlbumDetail.create!(album_key: "f" * 24, source: "musicbrainz", source_id: MBID, looked_at: Time.current)
+      fine = AlbumDetail.create!(album_key: "g" * 24, source: "musicbrainz", source_id: other, looked_at: Time.current)
+
+      assert_equal 1, AlbumDetail.cover_up!(music)
+      assert_nil failing.reload.cover_looked_at
+      assert_equal "PNG", fine.reload.cover
     end
   end
 

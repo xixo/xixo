@@ -41,6 +41,22 @@ class KeepMailJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "one email that cannot be copied does not stop the emails after it" do
+    sync(@mailbox)
+    Tenant.switch(@tenant) do
+      first = Reference.where(resource: @mailbox).sole
+      gone = first.dup
+      gone.feed = first.feed.dup.tap { |feed| feed.update!(key: "gone-#{SecureRandom.hex(4)}", title: "Gone") }
+      gone.locator = first.locator.merge("uid" => 9999)
+      gone.locator_key = "#{first.locator_key}-gone"
+      gone.save!
+    end
+
+    3.times { KeepMailJob.perform_now }
+
+    Tenant.switch(@tenant) { assert_equal 1, Reference.where(resource: @shelf).count }
+  end
+
   test "an email is read from its copy, without asking the mailbox" do
     sync(@mailbox)
     KeepMailJob.perform_now
