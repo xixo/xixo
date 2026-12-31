@@ -11,8 +11,10 @@ class FrontDoorController < ActionController::Base
     @person = masked
     @listing = FrontDoor.new(masks)
 
-    if @listing.tenants.one? && @listing.invitations.empty? && params[:all].blank?
-      return redirect_to(@listing.tenants.first.url, allow_other_host: true)
+    only, another = @listing.tenants
+
+    if only && another.nil? && @listing.invitations.empty? && params[:all].blank?
+      return redirect_to(only.url, allow_other_host: true)
     end
 
     render :show
