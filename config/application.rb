@@ -57,6 +57,7 @@ module Xixo
       config.masks.tenant = config.xixo.tenant
       config.masks.tenants = config.xixo.tenants
       config.masks.claiming = false
+      config.masks.themes_path = File.expand_path("masks", __dir__)
       config.masks.public_origin_template = EmbeddedIssuer.template(ENV["XIXO_PUBLIC_ORIGIN"])
     end
 

@@ -1,0 +1,57 @@
+.auth-page {
+  --field: #4a4be2;
+  --field-ink: #ffffff;
+  --seal: transparent;
+  --seal-ink: #ffffff;
+
+  --ground: rgb(255 255 255 / 12%);
+  --surface: transparent;
+  --line: rgb(255 255 255 / 20%);
+  --line-firm: rgb(255 255 255 / 32%);
+  --ink: #ffffff;
+  --ink-soft: rgb(255 255 255 / 70%);
+
+  --brass: #ffffff;
+  --brass-lit: #ffffff;
+  --signal: #ffffff;
+  --signal-ink: #4a4be2;
+  --focus: #ffffff;
+  --ring: rgb(255 255 255 / 35%);
+
+  --bad: #ffd3dd;
+  --bad-field: rgb(255 255 255 / 12%);
+  --warn: #ffe9a8;
+  --warn-field: rgb(255 255 255 / 12%);
+  --info: #d6ecff;
+  --info-field: rgb(255 255 255 / 12%);
+
+  --sheet-shadow: none;
+
+  background: #4a4be2;
+}
+
+.auth-sheet {
+  padding: 1.25rem 0.125rem 0;
+  border-radius: 0;
+}
+
+.auth-page .prompt-title {
+  font-size: 2.125rem;
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  line-height: 1.08;
+}
+
+.auth-page .control {
+  background: rgb(255 255 255 / 12%);
+  border-color: transparent;
+}
+
+.auth-page .control:focus {
+  border-color: #ffffff;
+}
+
+.auth-page .action {
+  border-radius: 0.5rem;
+  font-weight: 600;
+}

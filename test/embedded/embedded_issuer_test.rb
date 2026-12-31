@@ -62,6 +62,17 @@ class EmbeddedIssuerTest < EmbeddedTest
     assert_includes response.body, "auth-mark-logo"
   end
 
+  test "the sign-in page loads xixo's stylesheet" do
+    skip "this masks has no theme for every tenant" unless Masks::Server::Themes.const_defined?(:EVERY)
+
+    get "/id/login"
+
+    get response.body[%r{/id/themes/[0-9a-f]{32}\.css}]
+
+    assert_response :success
+    assert_includes response.body, "--field: #{Tenant::BRAND};"
+  end
+
   test "masks keeps its session in a cookie of its own" do
     get "/id/login"
 

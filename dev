@@ -241,7 +241,8 @@ def shared
 
   puts "\n== one masks, with two organizations and four people\n\n"
   run!("docker", "run", "-d", "--name", SHARED_MASKS, *SHARED_LABELS, "--network", "xixo_default",
-       "--network-alias", "id.shared.localhost", "-p", "127.0.0.1:#{SHARED_MASKS_PORT}:#{SHARED_MASKS_PORT}", "-v", "#{masks}/engine:/engine:ro", *flags(SHARED_MASKS_ENV),
+       "--network-alias", "id.shared.localhost", "-p", "127.0.0.1:#{SHARED_MASKS_PORT}:#{SHARED_MASKS_PORT}", "-v", "#{masks}/engine:/engine:ro", "-v", "#{ROOT}/config/masks:/rails/themes:ro",
+       *flags(SHARED_MASKS_ENV),
        SHARED_MASKS_IMAGE, "bash", "-c", "bin/rake db:prepare && exec bin/rails server -e test -b 0.0.0.0 -p #{SHARED_MASKS_PORT} -P /tmp/shared.pid")
   passes("masks answers", settle(120) { answers?(SHARED_MASKS, "http://id.shared.localhost:#{SHARED_MASKS_PORT}/.well-known/openid-configuration") })
   run!("docker", "exec", *flags(SHARED_MASKS_ENV), "-e", "SHARED_SCOPES=#{SHARED_GRANTS}", "-e", "SHARED_BRAND=#4a4be2",
