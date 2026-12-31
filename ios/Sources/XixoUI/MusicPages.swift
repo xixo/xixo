@@ -192,6 +192,13 @@ struct ArtistView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 header
 
+                if !albums.isEmpty {
+                    heading("Albums")
+                    ForEach(albums) { album in
+                        NavigationLink(value: album) { row(album) }.buttonStyle(.plain)
+                    }
+                }
+
                 if !songs.isEmpty {
                     heading("Songs")
                     ForEach(shown) { song in
@@ -210,13 +217,6 @@ struct ArtistView: View {
                         .buttonStyle(.plain)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
-                    }
-                }
-
-                if !albums.isEmpty {
-                    heading("Albums")
-                    ForEach(albums) { album in
-                        NavigationLink(value: album) { row(album) }.buttonStyle(.plain)
                     }
                 }
 

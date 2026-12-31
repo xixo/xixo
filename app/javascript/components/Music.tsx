@@ -481,6 +481,21 @@ export function ArtistPage() {
         />
       </header>
 
+      {albums.length > 0 && (
+        <section>
+          <h2 className="music-heading">Albums</h2>
+          <div className="albums">
+            {albums.map((album) => (
+              <AlbumTile
+                key={album.key}
+                album={album}
+                by={album.year ? String(album.year) : 'Album'}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       {songs.length > 0 && (
         <section>
           <h2 className="music-heading">Songs</h2>
@@ -494,21 +509,6 @@ export function ArtistPage() {
               {every ? 'Show fewer songs' : 'Show more songs'}
             </button>
           )}
-        </section>
-      )}
-
-      {albums.length > 0 && (
-        <section>
-          <h2 className="music-heading">Albums</h2>
-          <div className="albums">
-            {albums.map((album) => (
-              <AlbumTile
-                key={album.key}
-                album={album}
-                by={album.year ? String(album.year) : 'Album'}
-              />
-            ))}
-          </div>
         </section>
       )}
     </Stack>
