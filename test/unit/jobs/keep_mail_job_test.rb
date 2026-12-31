@@ -83,12 +83,36 @@ class KeepMailJobTest < ActiveSupport::TestCase
     Tenant.switch(@tenant) { @shelf.update!(archived_at: Time.current) }
     sync(@mailbox)
 
+    before = @server.logins
+
     KeepMailJob.perform_now
 
     Tenant.switch(@tenant) do
       assert_equal 1, MailCopy.owed.count
       assert_equal 1, Feed.files.sole.references.count
     end
+    assert_equal before, @server.logins
+  end
+
+  test "a personal mailbox with only shared storage is never asked for its mail" do
+    Tenant.switch(@tenant) { @mailbox.update!(owner_subject: "ana") }
+    sync(@mailbox)
+    before = @server.logins
+
+    3.times { KeepMailJob.perform_now }
+
+    assert_equal before, @server.logins
+  end
+
+  test "one run signs in to a mailbox once, however many emails it copies" do
+    4.times { |count| @server.deliver subject: "Letter #{count}", body: "Letter number #{count}." }
+    sync(@mailbox)
+    before = @server.logins
+
+    KeepMailJob.perform_now
+
+    Tenant.switch(@tenant) { assert_equal 0, MailCopy.owed.count }
+    assert_equal before + 1, @server.logins
   end
 
   private

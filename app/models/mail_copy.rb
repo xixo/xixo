@@ -18,15 +18,20 @@ class MailCopy
     end
   end
 
-  def initialize(reference)
+  def self.room?(mailbox)
+    Resource.stores.taking(MIME).exists?(owner_subject: mailbox.owner_subject, for_operators: false)
+  end
+
+  def initialize(reference, mailbox: reference.resource)
     @reference = reference
+    @mailbox = mailbox
   end
 
   def keep!
-    bytes = source
-    store = store_for(bytes.bytesize)
+    store = store_for(reference.size.to_i)
     return nil if store.nil?
 
+    bytes = source
     digest = Fingerprint.of(bytes)
     key = path_in(store)
     locator = store.upload(key, StringIO.new(bytes))
@@ -36,9 +41,8 @@ class MailCopy
   end
 
   def store_for(size)
-    mailbox = reference.resource
     taking = Resource.stores.taking(MIME, size: size)
-                     .where(owner_subject: mailbox.owner_subject, for_operators: false)
+                     .where(owner_subject: @mailbox.owner_subject, for_operators: false)
                      .includes(:via).order(:key).select(&:takes_uploads?)
     chosen = taking.find(&:default_storage?) || taking.find(&:default_large_files?) || taking.first
 
@@ -48,7 +52,7 @@ class MailCopy
   private
 
     def source
-      io = reference.download
+      io = @mailbox.reading { @mailbox.download(reference.locator) }
       io.read.to_s
     ensure
       io.close if io.respond_to?(:close)
@@ -58,7 +62,7 @@ class MailCopy
       feed = reference.feed
       sent = feed.sent_at || reference.created_at
       named = feed.title.to_s.parameterize.first(NAME).presence || "message"
-      path = [ FOLDER, reference.resource.key.parameterize.presence || "mailbox", sent.utc.strftime("%Y"),
+      path = [ FOLDER, @mailbox.key.parameterize.presence || "mailbox", sent.utc.strftime("%Y"),
                "#{sent.utc.strftime('%Y-%m-%d')}-#{named}-#{feed.id}.eml" ].join("/")
 
       Intake.key_for(path)

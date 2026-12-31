@@ -9,11 +9,12 @@ class FakeImapServer
     end
   end
 
-  attr_reader :port, :fetched
+  attr_reader :port, :fetched, :logins
 
   def initialize
     @lock = Mutex.new
     @fetched = []
+    @logins = 0
     @mailboxes = Hash.new { |all, name| all[name] = { uidvalidity: 1, uidnext: 1, messages: [] } }
     @server = TCPServer.new("127.0.0.1", 0)
     @port = @server.addr[1]
@@ -93,6 +94,7 @@ class FakeImapServer
         when "CAPABILITY"
           socket.print "* CAPABILITY IMAP4REV1 AUTH=PLAIN\r\n#{tag} OK done\r\n"
         when "LOGIN"
+          @lock.synchronize { @logins += 1 }
           socket.print "#{tag} OK signed in\r\n"
         when "EXAMINE", "SELECT"
           selected = unquote(rest.to_s.strip)

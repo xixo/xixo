@@ -125,6 +125,15 @@ class Resource
       message.subject.presence || "(no subject)"
     end
 
+    def session
+      connect do |imap|
+        @held = imap
+        yield
+      end
+    ensure
+      @held = nil
+    end
+
     def download(locator)
       name = locator.fetch("mailbox")
       uid = Integer(locator.fetch("uid"))
@@ -195,6 +204,8 @@ class Resource
     private
 
       def connect
+        return yield(@held) if @held
+
         imap = Pinned.new(host, address: address, port: port, ssl: ssl_options)
         imap.login(credentials.fetch("username"), credentials.fetch("password"))
         yield imap
