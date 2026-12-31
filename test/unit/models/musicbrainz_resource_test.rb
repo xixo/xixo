@@ -47,6 +47,33 @@ class MusicbrainzResourceTest < ActiveSupport::TestCase
     end
   end
 
+  test "an artist matches when the release credits them apart, or under a longer name" do
+    pick = ->(artist, credits) do
+      listed = [ { "id" => MBID, "score" => 100, "title" => "Nova", "artist-credit" => credits.map { |name| { "name" => name } } } ]
+      Resource::Musicbrainz.pick(listed, album: "Nova", artist: artist)
+    end
+
+    assert pick.call("Burial + Four Tet", %w[Burial] + [ "Four Tet" ])
+    assert pick.call("Iron & Wine and Calexico", [ "Calexico", "Iron & Wine" ])
+    assert pick.call("A Silver Mt. Zion", [ "The Silver Mt. Zion Memorial Orchestra & Tra-La-La Band" ])
+    assert_nil pick.call("Low", [ "Low Roar" ])
+    assert_nil pick.call("Four Tet", [ "Someone Else" ])
+  end
+
+  test "an album the artist search misses is looked for by its title alone" do
+    stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release\?})
+      .with(query: hash_including("query" => %(release:"Nova" AND artist:"Burial + Four Tet")))
+      .to_return(json(releases: []))
+    stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release\?})
+      .with(query: hash_including("query" => %(release:"Nova")))
+      .to_return(json(releases: [ { id: MBID, score: 100, title: "Nova", "track-count" => 2,
+                                    "artist-credit" => [ { name: "Burial" }, { name: "Four Tet" } ] } ]))
+
+    found = Tenant.switch(@tenant) { music.release(album: "Nova", artist: "Burial + Four Tet", tracks: 2) }
+
+    assert_equal MBID, found[:id]
+  end
+
   test "nothing is taken when no release is a sure match" do
     found = Tenant.switch(@tenant) { music.release(album: "Kind of Blue", artist: "Nobody", tracks: 2) }
 

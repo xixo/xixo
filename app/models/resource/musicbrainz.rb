@@ -11,6 +11,8 @@ class Resource
     CANDIDATES = 8
     MOST_TRACKS = 400
     VARIOUS = "various artists".freeze
+    WIDER = 25
+    JOINERS = %w[a an the and x vs with feat featuring].freeze
     MBID = /\A[0-9a-f-]{36}\z/
 
     serves :music
@@ -46,14 +48,29 @@ class Resource
 
         fitting = Array(candidates).select do |held|
           held.is_a?(Hash) && held["score"].to_i >= SURE && Track.plain(held["title"]) == wanted &&
-            (credited(held).any? { |name| Track.plain(name) == by } ||
-              (by == VARIOUS && tracks.present? && held["track-count"].to_i == tracks))
+            (by?(held, by) || (by == VARIOUS && tracks.present? && held["track-count"].to_i == tracks))
         end
 
         fitting.min_by do |held|
           [ tracks && held["track-count"].to_i == tracks ? 0 : 1, held["status"] == "Official" ? 0 : 1,
             held["date"].presence || "9999" ]
         end
+      end
+
+      def by?(held, by)
+        names = credited(held).map { |name| Track.plain(name) }
+        return true if names.include?(by)
+
+        wanted = words(by)
+        theirs = words(names.join(" "))
+        return false if wanted.empty? || theirs.empty?
+
+        fewer, more = [ wanted, theirs ].sort_by(&:size)
+        fewer == more || (fewer.size >= 2 && fewer.subset?(more))
+      end
+
+      def words(plain)
+        plain.split.to_set - JOINERS
       end
 
       def credited(held)
@@ -92,7 +109,7 @@ class Resource
 
       query = %(release:"#{quoted(title)}") + (Track.plain(by) == VARIOUS ? "" : %( AND artist:"#{quoted(by)}"))
       listed = asked("#{server_url}/ws/2/release", query: query, fmt: "json", limit: CANDIDATES)
-      best = self.class.pick(listed["releases"], album: title, artist: by, tracks: tracks) or return nil
+      best = self.class.pick(listed["releases"], album: title, artist: by, tracks: tracks) || widely(title, by, tracks) or return nil
 
       described(asked("#{server_url}/ws/2/release/#{best['id']}", inc: "recordings+artist-credits+release-groups", fmt: "json"))
     end
@@ -105,6 +122,13 @@ class Resource
     end
 
     private
+
+      def widely(title, by, tracks)
+        return nil if Track.plain(by) == VARIOUS
+
+        listed = asked("#{server_url}/ws/2/release", query: %(release:"#{quoted(title)}"), fmt: "json", limit: WIDER)
+        self.class.pick(listed["releases"], album: title, artist: by, tracks: tracks)
+      end
 
       def described(held)
         listed = Array(held["media"]).flat_map do |medium|
