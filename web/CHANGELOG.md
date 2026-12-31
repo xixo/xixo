@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/xixo/xixo/compare/client-v0.31.0...client-v0.32.0) (2026-12-31)
+
+
+### Features
+
+* the music library opens on what you played and added last, and every album has a cover ([9afa64d](https://github.com/xixo/xixo/commit/9afa64d383e57ddce4a5089ac6565f6dce8cf95b))
+
 ## [0.31.0](https://github.com/xixo/xixo/compare/client-v0.30.0...client-v0.31.0) (2026-12-22)
 
 
