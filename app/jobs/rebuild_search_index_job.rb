@@ -36,10 +36,8 @@ class RebuildSearchIndexJob < ApplicationJob
     end
 
     def catch_up(started)
-      Tenant.find_each do |tenant|
-        Tenant.switch(tenant) do
-          Feed.where(updated_at: started..).find_each { |feed| SearchIndex.index(feed) }
-        end
+      Tenant.every do
+        Feed.where(updated_at: started..).find_each { |feed| SearchIndex.index(feed) }
       end
     end
 end

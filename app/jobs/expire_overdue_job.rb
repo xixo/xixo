@@ -3,11 +3,9 @@ class ExpireOverdueJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) do
-        Run.past_deadline.find_each(&:expired?)
-        Analysis.past_deadline.find_each(&:expired?)
-      end
+    Tenant.every do
+      Run.past_deadline.find_each(&:expired?)
+      Analysis.past_deadline.find_each(&:expired?)
     end
   end
 end

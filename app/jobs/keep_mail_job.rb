@@ -9,7 +9,7 @@ class KeepMailJob < ApplicationJob
   limits_concurrency to: 1, key: ->(*) { "keep_mail" }, duration: 1.hour
 
   def perform
-    Tenant.find_each { |tenant| Tenant.switch(tenant) { sweep } }
+    Tenant.every { sweep }
   end
 
   private

@@ -3,6 +3,6 @@ class ForgetLonelyFacetsJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each { |tenant| Tenant.switch(tenant) { Feed.forget_lonely! } }
+    Tenant.every { Feed.forget_lonely! }
   end
 end

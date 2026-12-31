@@ -3,6 +3,6 @@ class SweepUnsummarizedJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each { |tenant| Tenant.switch(tenant) { SummarizeUnsummarizedJob.perform_later } }
+    Tenant.every { SummarizeUnsummarizedJob.perform_later }
   end
 end

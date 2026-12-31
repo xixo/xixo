@@ -8,7 +8,7 @@ class DigestReferencesJob < ApplicationJob
   limits_concurrency to: 1, key: ->(*) { "digest_references" }, duration: 10.minutes
 
   def perform
-    Tenant.find_each { |tenant| Tenant.switch(tenant) { sweep } }
+    Tenant.every { sweep }
   end
 
   private

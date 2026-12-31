@@ -8,7 +8,7 @@ class PlaceStagedJob < ApplicationJob
   limits_concurrency to: 1, key: ->(*) { "place_staged" }, duration: 1.hour
 
   def perform
-    Tenant.find_each { |tenant| Tenant.switch(tenant) { sweep } }
+    Tenant.every { sweep }
   end
 
   private

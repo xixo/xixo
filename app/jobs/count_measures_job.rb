@@ -4,13 +4,9 @@ class CountMeasuresJob < ApplicationJob
   limits_concurrency to: 1, key: "count_measures", on_conflict: :discard
 
   def perform
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) do
-        Measure::Count.new.call
-        Measure.tidy!
-      end
-    rescue StandardError => e
-      Rails.error.report(e, handled: true)
+    Tenant.every do
+      Measure::Count.new.call
+      Measure.tidy!
     end
   end
 end

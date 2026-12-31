@@ -3,8 +3,6 @@ class FileTracksJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) { Track.catch_up! }
-    end
+    Tenant.every { Track.catch_up! }
   end
 end

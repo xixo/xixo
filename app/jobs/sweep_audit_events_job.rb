@@ -8,10 +8,8 @@ class SweepAuditEventsJob < ApplicationJob
 
     cutoff = retention.ago
 
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) do
-        AuditEvent.where(created_at: ...cutoff).in_batches(of: 1_000).delete_all
-      end
+    Tenant.every do
+      AuditEvent.where(created_at: ...cutoff).in_batches(of: 1_000).delete_all
     end
   end
 end

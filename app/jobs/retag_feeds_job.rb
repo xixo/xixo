@@ -3,6 +3,6 @@ class RetagFeedsJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each { |tenant| Tenant.switch(tenant) { Feed.retag_all! } }
+    Tenant.every { Feed.retag_all! }
   end
 end

@@ -3,8 +3,6 @@ class ScheduleFeedsJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) { Schedule.due.find_each(&:run!) }
-    end
+    Tenant.every { Schedule.due.find_each(&:run!) }
   end
 end

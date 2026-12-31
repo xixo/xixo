@@ -3,10 +3,8 @@ class SweepRunsJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) do
-        delete_settled
-      end
+    Tenant.every do
+      delete_settled
     end
   end
 

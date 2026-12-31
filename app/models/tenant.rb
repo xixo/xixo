@@ -200,6 +200,15 @@ class Tenant < ApplicationRecord
       end
     end
 
+    def every
+      find_each do |tenant|
+        switch(tenant) { yield tenant }
+      rescue StandardError => e
+        Rails.logger.warn("#{tenant.subdomain} failed its turn: #{e.class}: #{e.message.truncate(200)}")
+        Rails.error.report(e, handled: true, context: { tenant: tenant.subdomain })
+      end
+    end
+
     def lone
       held = limit(2).to_a
       held.first if held.one?

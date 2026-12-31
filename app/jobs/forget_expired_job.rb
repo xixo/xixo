@@ -3,9 +3,7 @@ class ForgetExpiredJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) { forget_expired }
-    end
+    Tenant.every { forget_expired }
   end
 
   private

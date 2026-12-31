@@ -6,11 +6,9 @@ class CollectProblemsJob < ApplicationJob
   def perform
     ProblemReport.take!.group_by { |entry| entry.held["tenant_id"] }.each { |id, entries| keep(id, entries) }
 
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) do
-        Problem.tidy!
-        Problem.unexplained.order(:id).limit(1).each { |problem| ExplainProblemJob.perform_later(problem.id) }
-      end
+    Tenant.every do
+      Problem.tidy!
+      Problem.unexplained.order(:id).limit(1).each { |problem| ExplainProblemJob.perform_later(problem.id) }
     end
   end
 

@@ -3,9 +3,7 @@ class ForgetGoneJob < ApplicationJob
   across_tenants!
 
   def perform
-    Tenant.find_each do |tenant|
-      Tenant.switch(tenant) { forget_gone }
-    end
+    Tenant.every { forget_gone }
   end
 
   private

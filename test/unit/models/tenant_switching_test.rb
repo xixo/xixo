@@ -34,6 +34,20 @@ class TenantSwitchingTest < ActiveSupport::TestCase
     end
   end
 
+  test "one tenant that fails its turn does not cost the others theirs" do
+    reached = []
+
+    Tenant.every do |tenant|
+      raise "broken" if tenant == @tenant
+
+      reached << Current.tenant.subdomain
+    end
+
+    assert_includes reached, @other.subdomain
+    assert_not_includes reached, @tenant.subdomain
+    assert_nil Current.tenant
+  end
+
   test "switching to the tenant already current still isolates a connection that never entered it" do
     fresh = ActiveRecord::Base.connection_pool.send(:new_connection)
     setting = -> { fresh.select_value("SELECT current_setting('#{TenantIsolation::SETTING}', true)").to_s }
