@@ -49,24 +49,32 @@ struct ArtistRow: View {
     let connection: Connection
 
     var body: some View {
-        NavigationLink(value: artist) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(artist.name).fontWeight(.medium).lineLimit(1)
-                    Text(artist.said).font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                HStack(spacing: 4) {
-                    ForEach(artist.albums.prefix(4)) { album in
-                        AlbumCover(album: album, connection: connection, corner: 4).frame(width: 40, height: 40)
+        HStack(spacing: 12) {
+            NavigationLink(value: artist) {
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(artist.name).fontWeight(.medium).lineLimit(1)
+                        Text(artist.said).font(.subheadline).foregroundStyle(.secondary)
                     }
+                    Spacer(minLength: 8)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 6) {
+                ForEach(artist.albums.prefix(4)) { album in
+                    NavigationLink(value: album) {
+                        AlbumCover(album: album, connection: connection, corner: 4).frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { QueueActions(album, connection: connection) }
+                    .accessibilityLabel(album.title)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
     }
 }
 

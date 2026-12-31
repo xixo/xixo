@@ -342,22 +342,24 @@ function AlbumTile({ album, by }: { album: AlbumCardFragment; by?: string }) {
 
 function ArtistRow({ artist }: { artist: Artist }) {
   return (
-    <Link to={artistPath(artist.name)} className="artist">
-      <span className="song-names">
+    <div className="artist">
+      <Link to={artistPath(artist.name)} className="song-names">
         <span className="song-title">{artist.name}</span>
         <span className="song-by">{counted(artist.albums.length)}</span>
-      </span>
+      </Link>
       <span className="artist-covers">
         {artist.albums.slice(0, 4).map((album) => (
-          <Art
+          <Link
             key={album.key}
-            url={album.artUrl ?? null}
-            size={40}
-            drawn={drawnOf(album)}
-          />
+            to={`/music/${album.key}`}
+            aria-label={album.title}
+            title={album.title}
+          >
+            <Art url={album.artUrl ?? null} size={40} drawn={drawnOf(album)} />
+          </Link>
         ))}
       </span>
-    </Link>
+    </div>
   )
 }
 
