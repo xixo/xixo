@@ -3,6 +3,7 @@ import Foundation
 public enum XixoError: Error, LocalizedError, Equatable, Sendable {
     case invalidAddress(String)
     case notXixo(URL)
+    case noPlace(URL)
     case unexpectedStatus(Int, String)
     case graphQL([String])
     case decoding(String)
@@ -18,6 +19,8 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
         switch self {
         case .invalidAddress(let typed):
             return "\(typed) is not an address. Enter the address of your xixo, such as xixo.example.com."
+        case .noPlace(let origin):
+            return "You have no xixo at \(Address.display(origin)) yet."
         case .notXixo(let origin):
             return "No xixo answers at \(origin.absoluteString). Check the address."
         case .unexpectedStatus(let status, let body):

@@ -4,8 +4,8 @@ Rails.application.config.to_prepare do
     config.issuer = ->(request) { Tenant.issuer_url(request) }
     config.resource = ->(request) { Tenant.resource_url(request) }
     config.redirect_uri = ->(request) { Tenant.redirect_url(request) }
-    config.credentials = ->(request) { Tenant.resolve(request.host)&.masks_credentials }
-    config.store = ->(request, registration) { Tenant.resolve!(request.host).connect!(registration) }
+    config.credentials = ->(request) { Tenant.credentials_at(request.host) }
+    config.store = ->(request, registration) { Tenant.connect_at!(request.host, registration) }
     config.forget = ->(request) { Tenant.resolve!(request.host).disconnect! }
     config.resource_scopes = Grant::OFFERED
     config.replay = ProofMark
@@ -18,6 +18,7 @@ Rails.application.config.to_prepare do
     config.manages = ->(request, masked) { Tenant.manages?(request, masked) }
     config.organization = ->(request) { Tenant.subdomain_for(request.host) if Tenant.shared? }
     config.organization_addresses = -> { Tenant.shared? } if config.respond_to?(:organization_addresses=)
+    config.front_door = -> { Tenant.front_door } if config.respond_to?(:front_door=)
     config.delegates = true
     config.delegation_redirect_uri = ->(request) { "#{Tenant.origin(request)}#{Delegations::CALLBACK_PATH}" }
   end

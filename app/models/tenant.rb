@@ -146,6 +146,49 @@ class Tenant < ApplicationRecord
       pinned.nil? && template.present? && template.exclude?("%{subdomain}")
     end
 
+    def front_door
+      template = ENV["XIXO_PUBLIC_ORIGIN"].to_s
+
+      return nil unless shared? && template.include?("://%{subdomain}.") && Masks::Rails.config.respond_to?(:front_door=)
+
+      template.sub("%{subdomain}.", "")
+    end
+
+    def front_door?(host)
+      held = front_door
+
+      held.present? && URI.parse(held).host.to_s.casecmp?(host.to_s)
+    rescue URI::InvalidURIError
+      false
+    end
+
+    def connection_at(host)
+      return MasksConnection.held if front_door?(host)
+
+      resolve(host)&.connection
+    end
+
+    def credentials_at(host)
+      return resolve(host)&.masks_credentials unless front_door?(host)
+
+      held = MasksConnection.held
+
+      return nil unless held.client_id.present? && held.client_secret.present?
+
+      { client_id: held.client_id, client_secret: held.client_secret,
+        registration_access_token: held.registration_access_token, registration_client_uri: held.registration_client_uri }
+    end
+
+    def connect_at!(host, registration)
+      return resolve!(host).connect!(registration) unless front_door?(host)
+
+      MasksConnection.held.update!(
+        client_id: registration.client_id, client_secret: registration.client_secret,
+        registration_access_token: registration.access_token, registration_client_uri: registration.uri,
+        connected_at: Time.current
+      )
+    end
+
     def manages?(_request, masked)
       !shared? && masked&.privilege?(:admin) == true
     end
@@ -167,6 +210,8 @@ class Tenant < ApplicationRecord
     end
 
     def subdomain_for(host)
+      return nil if front_door?(host)
+
       pinned || host.to_s.split(".").first
     end
 
@@ -176,6 +221,7 @@ class Tenant < ApplicationRecord
 
     def origin(request)
       return request.base_url if ENV["XIXO_PUBLIC_ORIGIN"].blank?
+      return front_door if front_door?(request.host)
 
       origin_for(subdomain_for(request.host))
     end
@@ -194,7 +240,7 @@ class Tenant < ApplicationRecord
     def issuer_url(request)
       return EmbeddedIssuer.url(origin(request)) if EmbeddedIssuer.on?
 
-      issuer_for(subdomain_for(request.host))
+      issuer_for(subdomain_for(request.host) || lone&.subdomain)
     end
 
     def issuer_origin(request)

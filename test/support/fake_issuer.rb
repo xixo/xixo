@@ -37,6 +37,8 @@ class FakeIssuer
     "#{origin}/#{subdomain}"
   end
 
+  attr_writer :userinfo
+
   def authorize!(location, scopes: Grant::SCOPES)
     query = Rack::Utils.parse_query(URI.parse(location).query)
     code = SecureRandom.urlsafe_base64(24)
@@ -154,6 +156,7 @@ class FakeIssuer
       when %r{\A/([^/]+)/\.well-known/openid-configuration\z} then discovery($1)
       when %r{\A/([^/]+)/\.well-known/jwks\.json\z} then jwks($1)
       when %r{\A/([^/]+)/register/([^/]+)\z} then registration_for($1, $2)
+      when %r{\A/([^/]+)/userinfo\z} then @userinfo
       end
     end
 

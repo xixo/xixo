@@ -159,7 +159,7 @@ public final class Reports: Sendable {
         if let known = error as? XixoError {
             switch known {
             case .decoding, .noData: return true
-            case .invalidAddress, .notXixo, .unexpectedStatus, .graphQL: return false
+            case .invalidAddress, .notXixo, .noPlace, .unexpectedStatus, .graphQL: return false
             }
         }
 

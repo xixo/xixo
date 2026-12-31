@@ -27,6 +27,7 @@ USAGE = <<~TEXT
     test [suite]   unit, server, embedded, founded, client, corpus
     reference      regenerate the reference pages under docs/ from the code
     delegation     connect an MCP server through masks and put the whole flow through its paces
+    shared         run two tenants behind one masks and check sign-in, agents, machines, and the front door
     fmt [--check]  format everything, or check it
 
   One tenant answers at http://xixo.localhost:#{APP_PORT}, its docs at
@@ -122,6 +123,8 @@ def test(names, multi)
   puts "\npassed: #{names.join(' ')}"
 end
 
+SHARED_GRANTS = %w[catalog:read catalog:write web:read web:keep mcp:call resources:read resources:command settings:read
+                   settings:write settings:admin].map { |scope| "xixo:#{scope}" }.join(" ").freeze
 MASKS_CONTAINER = ENV.fetch("MASKS_CONTAINER", "masks-masks-1")
 MCP_OAUTH_PORT = ENV.fetch("XIXO_MCP_OAUTH_PORT", "8190")
 
@@ -182,6 +185,76 @@ end
 def until_xixo_asks_masks_again
   stale = Time.at(in_xixo("state")["expires_at"].to_i - 60)
   sleep([ stale - Time.now + 1, 0 ].max)
+end
+
+SHARED_MASKS = "xixo-shared-masks".freeze
+SHARED_XIXO = "xixo-shared-xixo".freeze
+SHARED_MASKS_IMAGE = ENV.fetch("SHARED_MASKS_IMAGE", "masks-test-server")
+SHARED_LABELS = %w[--label com.docker.compose.project=xixo-shared --label com.docker.compose.service=shared].freeze
+SHARED_MASKS_ENV = {
+  "RAILS_ENV" => "test", "MASKS_DATABASE" => "sqlite", "TEST_ENV_NUMBER" => "-shared", "MASKS_TENANT" => "pool",
+  "MASKS_PUBLIC_ORIGIN_TEMPLATE" => "http://id.shared.localhost:3000"
+}.freeze
+SHARED_XIXO_ENV = {
+  "RAILS_ENV" => "development", "TEST_ENV_NUMBER" => "-shared", "POSTGRES_HOST" => "postgres", "POSTGRES_PORT" => "5432",
+  "POSTGRES_USER" => "xixo", "POSTGRES_PASSWORD" => "xixo", "XIXO_DATABASE_PASSWORD" => "xixo",
+  "OPENSEARCH_URL" => "http://opensearch:9200",
+  "SECRET_KEY_BASE" => "dev_only_secret_key_base_not_for_real_deployments",
+  "ENCRYPTION_PRIMARY_KEY" => "dev_only_primary_key_not_for_real_credentials",
+  "ENCRYPTION_DETERMINISTIC_KEY" => "dev_only_deterministic_key_not_for_real_use",
+  "ENCRYPTION_KEY_DERIVATION_SALT" => "dev_only_key_derivation_salt_not_for_real",
+  "RAILS_ASSUME_SSL" => "false", "RAILS_FORCE_SSL" => "false", "VITE_RUBY_SKIP_PROXY" => "true",
+  "XIXO_HOST_SUFFIX" => "xixo-shared.localhost", "XIXO_PUBLIC_ORIGIN" => "http://%{subdomain}.xixo-shared.localhost:3000",
+  "MASKS_ISSUER_TEMPLATE" => "http://id.shared.localhost:3000", "DEV_ALLOWED_HOSTS" => ".xixo-shared.localhost"
+}.freeze
+
+def flags(env)
+  env.flat_map { |name, value| [ "-e", "#{name}=#{value}" ] }
+end
+
+def answers?(container, url)
+  system("docker", "exec", container, "ruby", "-rnet/http", "-e",
+         "exit(Net::HTTP.get_response(URI(ARGV[0])).code.to_i < 500 ? 0 : 1)", url, out: File::NULL, err: File::NULL)
+end
+
+def shared_down
+  [ SHARED_MASKS, SHARED_XIXO ].each { |name| system("docker", "rm", "-f", name, out: File::NULL, err: File::NULL) }
+end
+
+def shared
+  masks = File.expand_path("../masks", ROOT)
+  database = File.join(ROOT, "tmp/shared-database.yml")
+
+  die("#{SHARED_MASKS_IMAGE} is not built. In ../masks, run: docker compose -f compose.test.yml build server") unless
+    system("docker", "image", "inspect", SHARED_MASKS_IMAGE, out: File::NULL, err: File::NULL)
+
+  run!(*compose("up", "-d", "--wait", "postgres", "opensearch"))
+  File.write(database, File.read(File.join(ROOT, "config/database.yml")).gsub("xixo_development", "xixo_shared"))
+  shared_down
+
+  puts "\n== one masks, with two organizations and four people\n\n"
+  run!("docker", "run", "-d", "--name", SHARED_MASKS, *SHARED_LABELS, "--network", "xixo_default",
+       "--network-alias", "id.shared.localhost", "-v", "#{masks}/engine:/engine:ro", *flags(SHARED_MASKS_ENV),
+       SHARED_MASKS_IMAGE, "bash", "-c", "bin/rake db:prepare && exec bin/rails server -e test -b 0.0.0.0 -p 3000 -P /tmp/shared.pid")
+  passes("masks answers", settle(120) { answers?(SHARED_MASKS, "http://id.shared.localhost:3000/.well-known/openid-configuration") })
+  run!("docker", "exec", *flags(SHARED_MASKS_ENV), "-e", "SHARED_SCOPES=#{SHARED_GRANTS}", SHARED_MASKS,
+       "bin/rails", "runner", File.read(File.join(ROOT, "script/shared/masks.rb")))
+
+  puts "\n== one xixo, with a tenant for each organization\n\n"
+  run!("docker", "run", "-d", "--name", SHARED_XIXO, *SHARED_LABELS, "--entrypoint", "", "--network", "xixo_default",
+       *%w[acme. globex. ].push("").flat_map { |label| [ "--network-alias", "#{label}xixo-shared.localhost" ] },
+       "-v", "#{ROOT}:/rails", "-v", "#{masks}/client:/masks/client", "-v", "#{masks}/engine:/masks/engine",
+       "-v", "#{ROOT}/compose/no-dotenv:/rails/.env:ro", "-v", "xixo_modules:/rails/node_modules:ro",
+       "-v", "#{database}:/rails/config/database.yml:ro", *flags(SHARED_XIXO_ENV), "xixo-dev", "bash", "-c",
+       "(bundle check >/dev/null 2>&1 || bundle install >/dev/null 2>&1); bin/rails db:create db:schema:load >/dev/null 2>&1; " \
+       "bin/rails runner 'MasksConnection.destroy_all; Tenant.found!(%q(acme), name: %q(Acme)); Tenant.found!(%q(globex), name: %q(Globex))' && " \
+       "exec bin/rails server -b 0.0.0.0 -p 3000 -P /tmp/shared.pid")
+  passes("xixo answers at the front door", settle(300) { answers?(SHARED_XIXO, "http://xixo-shared.localhost:3000/") })
+
+  puts "\n== sign-in, agents, a machine, and the front door\n\n"
+  passed = run("docker", "exec", SHARED_XIXO, "ruby", "script/shared/drive.rb")
+  shared_down unless ENV["SHARED_KEEP"]
+  die("the shared run failed") unless passed
 end
 
 def delegation
@@ -287,6 +360,7 @@ when "reference"
   run!(*compose("up", "-d", "--wait", "xixo", multi: multi))
   run!(*compose("exec", "-T", *UNPINNED, "xixo", "bin/rails", "docs:reference", multi: multi))
 when "delegation" then delegation
+when "shared" then shared
 when "fmt" then fmt(ARGV)
 else usage
 end

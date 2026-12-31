@@ -17,6 +17,7 @@ public final class Store {
     }
 
     public private(set) var stage: Stage = .loading
+    var choosing: Choosing?
     public var busy: Bool { masks.busy }
     var section: Screen = .catalog
     var pending: Route?
@@ -59,15 +60,58 @@ public final class Store {
         if !Task.isCancelled { await Reports.shared.send(through: connection) }
     }
 
+    struct Choosing: Identifiable {
+        let service: SignIn.Service
+        let places: [SignIn.Place]
+
+        var id: URL { service.origin }
+    }
+
     public func signIn(address: String) async {
         let finder = SignIn(transport: transport)
+
+        if let service = await finder.service(address: address) {
+            await signIn(through: service, finder: finder)
+        } else {
+            await signIn(at: address, finder: finder)
+        }
+    }
+
+    func signIn(to place: SignIn.Place, in service: SignIn.Service) async {
+        choosing = nil
+        await signIn(at: service.address(of: place), username: service.username, finder: SignIn(transport: transport))
+    }
+
+    private func signIn(through service: SignIn.Service, finder: SignIn) async {
+        var listed: [SignIn.Place]?
+
+        Trace.log("signIn lists \(service.origin)")
+        await masks.signIn {
+            SignInPlan(issuer: service.issuer, scopes: SignIn.listingScopes, loginHint: service.username, dpop: false)
+        } opened: { session in
+            listed = try await finder.places(in: service, accessToken: try await session.accessToken())
+            throw MasksError.signInCancelled
+        }
+
+        guard let listed else { return }
+
+        if listed.isEmpty {
+            failure = XixoError.noPlace(service.origin).localizedDescription
+        } else if listed.count == 1 {
+            await signIn(to: listed[0], in: service)
+        } else {
+            choosing = Choosing(service: service, places: listed)
+        }
+    }
+
+    private func signIn(at address: String, username: String? = nil, finder: SignIn) async {
         var found: SignIn.Found?
 
         Trace.log("signIn begin \(address)")
         let session = await masks.signIn {
             let site = try await finder.find(address: address)
             found = site
-            return SignInPlan(issuer: site.issuer, scopes: site.scopes, resource: site.resource.resource, loginHint: site.username,
+            return SignInPlan(issuer: site.issuer, scopes: site.scopes, resource: site.resource.resource, loginHint: site.username ?? username,
                               dpop: site.offersPasses)
         } opened: { session in
             if let found { hold(try Connection.open(found, session: session, vaults: vaults)) }

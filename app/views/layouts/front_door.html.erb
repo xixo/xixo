@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>xixo</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#4a4be2">
+    <meta name="referrer" content="no-referrer">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icon.png" type="image/png">
+    <style>
+      :root { --brand: #4a4be2; --soft: rgb(255 255 255 / 70%); --fill: rgb(255 255 255 / 12%); --fill-on: rgb(255 255 255 / 20%); }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--brand); }
+      body {
+        min-height: 100vh; display: grid; place-items: center; padding: 2.5rem; color: #fff;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main { width: min(720px, 100%); }
+      .mark { display: block; width: clamp(3.25rem, 10vw, 5.5rem); height: auto; }
+      .word { margin: 1.5rem 0 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; color: var(--soft); }
+      h1 {
+        margin: 0.5rem 0 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-size: clamp(2.125rem, 7.5vw, 4.25rem); font-weight: 700; letter-spacing: -0.032em; line-height: 1.05;
+      }
+      .button {
+        display: inline-block; margin-top: 2.5rem; padding: 0.7rem 1.5rem; border-radius: 0.5rem;
+        background: #fff; color: var(--brand); font-size: 1rem; font-weight: 600; text-decoration: none;
+      }
+      .button:focus-visible, .place:focus-visible, .quiet:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      h2 { margin: 2.5rem 0 0.75rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); }
+      ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+      .place {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem;
+        border-radius: 0.75rem; background: var(--fill); color: #fff; text-decoration: none;
+      }
+      .place:hover { background: var(--fill-on); }
+      .place strong { font-size: 1.125rem; font-weight: 600; }
+      .place span { font-size: 0.9375rem; color: var(--soft); overflow-wrap: anywhere; text-align: right; }
+      .none { margin: 2.5rem 0 0; font-size: 1.125rem; color: var(--soft); }
+      footer { margin-top: 2.5rem; font-size: 0.9375rem; color: var(--soft); }
+      .quiet { color: #fff; }
+    </style>
+  </head>
+
+  <body>
+    <main>
+      <svg class="mark" viewBox="86 134 288 192" role="img" aria-label="xixo">
+        <path d="M109 160 L230 303 L351 160 M109 300 L230 157 L351 300" fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <p class="word"><%= request.host %></p>
+      <%= yield %>
+    </main>
+  </body>
+</html>

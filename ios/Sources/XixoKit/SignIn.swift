@@ -17,6 +17,26 @@ public struct SignIn: Sendable {
         public var scopes: [String] { SignIn.scopes(for: resource) }
     }
 
+    public static let listingScopes = ["openid", "profile", "email", "memberships"]
+
+    public struct Service: Sendable, Equatable {
+        public let origin: URL
+        public let username: String?
+        public let issuer: URL
+        let tenantOrigin: String
+
+        public func address(of place: Place) -> String {
+            tenantOrigin.replacingOccurrences(of: "{tenant}", with: place.key)
+        }
+    }
+
+    public struct Place: Decodable, Sendable, Equatable, Identifiable {
+        public let key: String
+        public let name: String
+
+        public var id: String { key }
+    }
+
     let transport: Transport
 
     public init(transport: Transport = URLSessionTransport()) {
@@ -37,6 +57,28 @@ public struct SignIn: Sendable {
                      offersPasses: try await Self.offersPasses(at: id.origin, transport: transport))
     }
 
+    public func service(address: String) async -> Service? {
+        guard let id = try? Address.id(from: address), let host = id.origin.host(), let scheme = id.origin.scheme,
+              let told: Told = try? await transport.json(.json(id.origin.appending(path: ".well-known/xixo"), method: "GET"))
+        else { return nil }
+
+        let port = id.origin.port.map { ":\($0)" } ?? ""
+        guard told.tenantOrigin == "\(scheme)://{tenant}.\(host)\(port)" else { return nil }
+
+        return Service(origin: id.origin, username: id.username, issuer: told.issuer, tenantOrigin: told.tenantOrigin)
+    }
+
+    public func places(in service: Service, accessToken: String) async throws -> [Place] {
+        let issuer = try await Discovery(transport: transport).issuer(service.issuer)
+        guard let endpoint = issuer.userinfoEndpoint else { throw MasksError.issuerUnreachable(service.issuer) }
+
+        var request = URLRequest.json(endpoint, method: "GET")
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        let listed: Listed = try await transport.json(request)
+
+        return listed.orgs ?? []
+    }
+
     static func offersPasses(at origin: URL, transport: Transport) async throws -> Bool {
         let found: Offered = try await transport.json(.json(origin.appending(path: ".well-known/oauth-protected-resource"), method: "GET"))
         guard let endpoint = found.passEndpoint else { return false }
@@ -52,6 +94,15 @@ public struct SignIn: Sendable {
         let offered = Discovery.scopes(for: resource).filter { $0 != administratorScope }
         return offered + settingsScopes.filter { !offered.contains($0) }
     }
+}
+
+struct Told: Decodable {
+    let issuer: URL
+    let tenantOrigin: String
+}
+
+struct Listed: Decodable {
+    let orgs: [SignIn.Place]?
 }
 
 struct Offered: Decodable {

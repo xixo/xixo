@@ -95,7 +95,8 @@ the tenant's name.
 | Who administers | A member in the `owner` role, with the administrator scope. |
 | Who invites | An owner, from **Organizations** on their masks account page. |
 | A new tenant | Add an organization with the tenant's name in masks, then [create the tenant](#create-a-tenant-while-xixo-runs). Nothing is connected for it. |
-| The connection | xixo connects to masks once, for every tenant. Open any tenant's address before xixo is connected, and approve **xixo** as a masks manager. |
+| The connection | xixo connects to masks once, for every tenant. Open the front door before xixo is connected, and approve **xixo** as a masks manager. |
+| A linked machine | Enrolled for its own tenant's address. Its token opens no other tenant. |
 | Disconnecting | Only on the server: `bin/rails runner 'MasksConnection.held.destroy!'`. No tenant's administrator can disconnect the others. |
 
 One tenant behind one masks, with `XIXO_TENANT` set, asks for no organization.
@@ -105,6 +106,28 @@ tenant's organization because of the address it is for.
 
 This needs a masks with
 [an address for each organization](https://masks.pages.dev/build/organizations/#an-address-for-each-organization).
+
+### The front door
+
+The address above every tenant is the front door. For the settings above it is
+`https://xixo.example.com`.
+
+| A person who | Sees |
+| --- | --- |
+| Is signed out | **Sign in**. The sign-in names no tenant. |
+| Belongs to one tenant | That tenant. The front door sends them straight to it. |
+| Belongs to several, or has an invitation | Each tenant by name, and each invitation. |
+| Belongs to none | That they have no xixo here yet. |
+
+- Opening a tenant from the list asks for no password, because masks still holds the session.
+- The front door serves no catalog. Every other path answers 404 there.
+- A session from the front door signs nobody in at a tenant, and a tenant's session signs nobody in
+  at the front door.
+- `XIXO_PUBLIC_ORIGIN` must start with `%{subdomain}.` for the front door to exist.
+- `/.well-known/xixo` at the front door names the masks issuer and the address of each tenant. The
+  phone app reads it. Enter the front door's address in the app, sign in, and choose a tenant.
+
+`./dev shared` runs two tenants behind one masks and checks all of this.
 
 ## xixo link beside the server
 

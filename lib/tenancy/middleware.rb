@@ -2,6 +2,7 @@ module Tenancy
   class Middleware
     UNSERVED = "Unknown tenant".freeze
     TENANTLESS = %w[/up].freeze
+    FRONT_DOOR = %r{\A/(?:auth(?:/.*)?|\.well-known/xixo)?\z}
 
     def initialize(app)
       @app = app
@@ -14,7 +15,7 @@ module Tenancy
 
       tenant = Tenant.resolve(request.host)
 
-      return unserved if tenant.nil?
+      return (FRONT_DOOR.match?(request.path) && Tenant.front_door?(request.host) ? @app.call(env) : unserved) if tenant.nil?
 
       status, headers, body = Tenant.switch(tenant) { @app.call(env) }
 

@@ -67,6 +67,12 @@ struct ConnectView: View {
         }
         .preferredColorScheme(.dark)
         .onAppear { editing = address.isEmpty }
+        .confirmationDialog("Open", isPresented: Binding(get: { store.choosing != nil }, set: { if !$0 { store.choosing = nil } }),
+                            presenting: store.choosing) { choosing in
+            ForEach(choosing.places) { place in
+                Button(place.name) { Task { await store.signIn(to: place, in: choosing.service) } }
+            }
+        }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.beat)

@@ -28,6 +28,7 @@ description: The dev stack, its commands and test suites, and the ENV vars it re
 | `./dev test [suite]` | Runs one test suite, or all of them. |
 | `./dev reference` | Writes the generated pages under `reference/` and checks both ENV var pages against the code. |
 | `./dev delegation` | Connects an MCP server through masks and runs the whole delegation flow. |
+| `./dev shared` | Runs two tenants behind one masks and checks sign-in, agents, a linked machine, and the front door. |
 | `./dev fmt [--check]` | Formats everything, or checks it. Needs `shfmt` and `shellcheck`. |
 
 ## Ports
@@ -112,6 +113,8 @@ A deployed server ignores these. The ports are under [ports](#ports).
 | `XIXO_MCP_OAUTH_LIFETIME` | `120` | Seconds the test MCP server's access tokens last. |
 | `MASKS_CONTAINER` | `masks-masks-1` | The masks container `./dev delegation` sets up in. |
 | `MASKS_TENANT` | `masks` | The masks tenant `./dev delegation` signs in through. |
+| `SHARED_MASKS_IMAGE` | `masks-test-server` | The masks image `./dev shared` starts. Build it in `../masks` with `docker compose -f compose.test.yml build server`. |
+| `SHARED_KEEP` | none | Set it to keep the two `./dev shared` containers running after the checks. |
 | `DEV_ALLOWED_HOSTS` | none | Hosts the Vite and Astro dev servers answer. Set by compose. |
 | `DEV_CLIENT_PORT` | none | The port the browser uses for live reload. Set by compose. |
 | `VITE_RUBY_HOST` | `localhost` | Where Rails finds the Vite dev server. Set by compose. |

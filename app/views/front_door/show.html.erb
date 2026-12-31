@@ -1,0 +1,37 @@
+<h1>Hello, <%= @person.name.presence || @person.nickname.presence || @person.email %>.</h1>
+
+<% if @listing.tenants.any? %>
+  <h2>Yours</h2>
+  <ul>
+    <% @listing.tenants.each do |place| %>
+      <li>
+        <a class="place" href="<%= place.url %>">
+          <strong><%= place.name %></strong>
+          <span><%= URI.parse(place.url).host %></span>
+        </a>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+
+<% if @listing.invitations.any? %>
+  <h2>Invited</h2>
+  <ul>
+    <% @listing.invitations.each do |place| %>
+      <li>
+        <a class="place" href="<%= place.url %>">
+          <strong><%= place.name %></strong>
+          <span>Accept in your account</span>
+        </a>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+
+<% if @listing.tenants.empty? && @listing.invitations.empty? %>
+  <p class="none">You have no xixo here yet.</p>
+<% end %>
+
+<footer>
+  <a class="quiet" href="<%= Masks::Rails::Engine.routes.url_helpers.logout_path %>">Sign out</a>
+</footer>

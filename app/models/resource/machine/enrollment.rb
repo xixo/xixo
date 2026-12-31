@@ -11,7 +11,8 @@ class Resource
 
         answered = Masks::Client::HTTP.post_form(
           endpoint(tenant),
-          [ [ "scope", Grant::MACHINE ], [ "client_name", name.to_s ], [ "expires_in", LASTS.to_s ] ],
+          [ [ "scope", Grant::MACHINE ], [ "client_name", name.to_s ], [ "expires_in", LASTS.to_s ] ] +
+            (Tenant.shared? ? [ [ "resource", "#{tenant.origin}/mcp" ] ] : []),
           "Authorization" => basic(credentials)
         )
 
