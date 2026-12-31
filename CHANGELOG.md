@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.53.0](https://github.com/xixo/xixo/compare/server-v0.52.0...server-v0.53.0) (2026-12-31)
+
+
+### Features
+
+* a cover in an artist's row opens that album ([3e2bf25](https://github.com/xixo/xixo/commit/3e2bf25cc5fd376c3225a975bec513e135d6f13a))
+* a personal mailbox with no storage of its own gets one on the server ([9cbc0d8](https://github.com/xixo/xixo/commit/9cbc0d821a4088fbb83f7262fe05b3778efdcb61))
+* a tenant can be created while xixo runs ([4ec2e94](https://github.com/xixo/xixo/commit/4ec2e9462b9bd768fda80d70d71d33a738815e58))
+* album tiles share one height, and an album's page puts its name on the cover ([2fd2b02](https://github.com/xixo/xixo/commit/2fd2b022d57adde2d1c5d78b4693049bbb998f15))
+* an album's cover runs the full width of the phone screen ([7486bc7](https://github.com/xixo/xixo/commit/7486bc7147a7ba8766a1c3e860bb1a65b13ddc71))
+* an artist's page lists albums before songs ([1ce7adb](https://github.com/xixo/xixo/commit/1ce7adbb028db81089e8a37ea9598c245b7e9aff))
+* Music has a find field that filters artists and albums as you type ([33877c0](https://github.com/xixo/xixo/commit/33877c0ff76e4b20db801a6ab52c3d04d7ba8abf))
+* several tenants behind one masks share one connection to it ([3b49448](https://github.com/xixo/xixo/commit/3b49448349ab1f3a1b801bb9f0b5cfe722dfdd5f))
+* several tenants can sign in through one shared masks, each as an organization ([c732db7](https://github.com/xixo/xixo/commit/c732db72a6cbe55210637940b1253e78e57bd217))
+* tenants on one masks get a front door, and the phone app signs in through it ([45b85d3](https://github.com/xixo/xixo/commit/45b85d3c492aff309db0407dfbef14ee1730dfec)), refs [#149](https://github.com/xixo/xixo/issues/149) [#150](https://github.com/xixo/xixo/issues/150) [#151](https://github.com/xixo/xixo/issues/151)
+* the built-in masks wears xixo's color and logo, and the shared service signs people in by its address ([5f411cc](https://github.com/xixo/xixo/commit/5f411cc8986a21e2c60c1c90d02900abb2255902))
+* the music library opens on what you played and added last, and every album has a cover ([9afa64d](https://github.com/xixo/xixo/commit/9afa64d383e57ddce4a5089ac6565f6dce8cf95b))
+
+
+### Fixes
+
+* a failed cover download is tried again, and one bad message or album no longer stops the rest ([cf00e61](https://github.com/xixo/xixo/commit/cf00e614fc70b1931688f8e01183b9aeb7c9b937))
+* a launch with no connection keeps the saved places in the logo sheet ([1fb2ffe](https://github.com/xixo/xixo/commit/1fb2ffed9b010122ca7051d37d69492bf2b84829))
+* albums by several artists, or credited under a longer name, match on MusicBrainz ([d1b8480](https://github.com/xixo/xixo/commit/d1b84809425a97468fd58de3c24b77e235c0fae3))
+* an album whose cover shows its title has no second title below it ([5ebffb7](https://github.com/xixo/xixo/commit/5ebffb79188e0a5dcb535e2ae75bfd743281a327))
+* more albums get a cover, and an artist's picture is a real cover first ([c1d77ea](https://github.com/xixo/xixo/commit/c1d77eaf2c9e4b3698e484d6ba4b9abb1a8fcd89))
+* one tenant that fails a recurring job does not stop the tenants after it ([9d076e4](https://github.com/xixo/xixo/commit/9d076e4abdd2a391e6e49dad89fc3382411affdc))
+* the email list no longer reads every analysis to count threads and leave out questions ([0029e81](https://github.com/xixo/xixo/commit/0029e8135dd2f234e20e398b6c63ad2edfa3068d))
+* the front door reads a person's tenants fresh, and the phone app lists only tenants that exist ([f2bea28](https://github.com/xixo/xixo/commit/f2bea28bd36d821357a3845cb06048af08b5996b))
+* the front door redirect no longer fails the Ruby scan ([02bff09](https://github.com/xixo/xixo/commit/02bff09c62aa8304b3f2d3b684849f0e6f163b26))
+* the letters at the side stay beside the album grid, and an artist's covers are square ([ce915c0](https://github.com/xixo/xixo/commit/ce915c0c022532a783edfb4414c72a06551054ce))
+* the mail copy job signs in once per mailbox and only when storage can take a copy ([6526498](https://github.com/xixo/xixo/commit/65264987b89d7826929ee2b03bb70f635a8f8c62))
+
 ## [0.52.0](https://github.com/xixo/xixo/compare/server-v0.51.0...server-v0.52.0) (2026-12-30)
 
 
