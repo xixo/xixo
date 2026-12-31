@@ -1,6 +1,7 @@
 class MailCopy
   MIME = EmailPreview::MIME
   FOLDER = "Mail".freeze
+  SHELF = "Kept mail".freeze
   NAME = 80
 
   attr_reader :reference
@@ -19,7 +20,7 @@ class MailCopy
   end
 
   def self.room?(mailbox)
-    Resource.stores.taking(MIME).exists?(owner_subject: mailbox.owner_subject, for_operators: false)
+    mailbox.personal? || Resource.stores.taking(MIME).exists?(owner_subject: nil, for_operators: false)
   end
 
   def initialize(reference, mailbox: reference.resource)
@@ -45,8 +46,17 @@ class MailCopy
                      .where(owner_subject: @mailbox.owner_subject, for_operators: false)
                      .includes(:via).order(:key).select(&:takes_uploads?)
     chosen = taking.find(&:default_storage?) || taking.find(&:default_large_files?) || taking.first
+    chosen ||= shelf if @mailbox.personal?
 
     chosen if chosen && !chosen.down? && chosen.via.try(:connected?) != false
+  end
+
+  def shelf
+    owner = @mailbox.owner_subject
+    key = "kept-mail-#{Digest::SHA256.hexdigest(owner).first(8)}"
+
+    Resource::Database.find_by(key: key, owner_subject: owner) ||
+      Resource::Database.create!(key: key, name: SHELF, owner_subject: owner)
   end
 
   private

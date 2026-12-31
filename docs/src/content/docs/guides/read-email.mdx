@@ -19,7 +19,7 @@ Mail/<mailbox key>/<year>/<date>-<subject>-<id>.eml
 - A message opens from its copy. Before the copy exists, or while its storage is offline, xixo
   reads the message from the mailbox.
 - A personal mailbox is copied only into storage that belongs to the same person. With no such
-  storage, its messages have no copy.
+  storage, xixo makes one on the server named **Kept mail**. Only that person reads it.
 - When the default storage is offline or read-only, the copies wait until it takes files again.
 - xixo also holds an opened message in its cache for seven days, encrypted, so it opens quickly
   again.

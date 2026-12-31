@@ -54,21 +54,13 @@ class KeepMailJobTest < ActiveSupport::TestCase
     end
   end
 
-  test "a personal mailbox is copied only into storage that belongs to the same person" do
+  test "a personal mailbox is copied into storage that belongs to the same person" do
     Tenant.switch(@tenant) do
       @mailbox.update!(owner_subject: "ana")
+      Resource::Database.create!(key: "ana-shelf", name: "Ana's shelf", owner_subject: "ana")
+      Resource::Database.create!(key: "ben-shelf", name: "Ben's shelf", owner_subject: "ben")
     end
     sync(@mailbox)
-
-    KeepMailJob.perform_now
-
-    Tenant.switch(@tenant) do
-      feed = Feed.files.sole
-      assert_equal [ @mailbox.id ], feed.references.pluck(:resource_id)
-      assert_equal [ "ana" ], feed.readers
-
-      own = Resource::Database.create!(key: "ana-shelf", name: "Ana's shelf", owner_subject: "ana")
-    end
 
     KeepMailJob.perform_now
 
@@ -94,14 +86,23 @@ class KeepMailJobTest < ActiveSupport::TestCase
     assert_equal before, @server.logins
   end
 
-  test "a personal mailbox with only shared storage is never asked for its mail" do
+  test "a personal mailbox with only shared storage gets storage of its own, which only its person reads" do
     Tenant.switch(@tenant) { @mailbox.update!(owner_subject: "ana") }
     sync(@mailbox)
-    before = @server.logins
 
-    3.times { KeepMailJob.perform_now }
+    2.times { KeepMailJob.perform_now }
 
-    assert_equal before, @server.logins
+    Tenant.switch(@tenant) do
+      shelf = Resource::Database.where(owner_subject: "ana").sole
+      feed = Feed.files.sole
+
+      assert_equal "Kept mail", shelf.name
+      assert_equal [ "ana" ], shelf.readers
+      assert_equal [ shelf.id ], feed.references.where.not(resource: @mailbox).pluck(:resource_id)
+      assert_equal [ "ana" ], feed.reload.readers
+      assert_equal 0, MailCopy.owed.count
+      assert_equal 0, @shelf.blobs.count
+    end
   end
 
   test "one run signs in to a mailbox once, however many emails it copies" do
