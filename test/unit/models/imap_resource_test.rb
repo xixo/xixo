@@ -73,6 +73,19 @@ class ImapResourceTest < ActiveSupport::TestCase
     assert @server.fetched.none? { |asked| asked.include?("BODY.PEEK[])") }, "the whole message is never asked for"
   end
 
+  test "a new mailbox syncs every fifteen minutes, starting now, and keeps an interval it was given" do
+    Tenant.switch(@tenant) do
+      assert_equal 15.minutes.to_i, @resource.sync_interval
+      assert_operator @resource.next_sync_at, :<=, Time.current
+      assert_includes Resource.due_for_sync, @resource
+
+      hourly = Resource::Imap.create!(key: "hourly@localhost", sync_interval: 1.hour, details: @resource.details,
+                                      credentials: { "username" => "someone", "password" => "irrelevant" })
+
+      assert_equal 1.hour.to_i, hourly.sync_interval
+    end
+  end
+
   test "a later sync asks only for messages after the last one it saw" do
     sync
     @server.deliver subject: "Arrived later", body: "New since the last sync."

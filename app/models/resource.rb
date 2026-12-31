@@ -66,6 +66,7 @@ class Resource < ApplicationRecord
   validate :a_transport_in_use_is_not_archived
   validate :only_a_folder_on_a_machine_is_held_for_its_operators
 
+  before_validation :keep_the_usual_schedule, on: :create
   before_save :start_the_schedule, if: :sync_interval_changed?
   before_save :mirror_what_it_serves
   after_commit :summarize_what_went_without, on: %i[create update], if: :newly_inferring?
@@ -114,6 +115,10 @@ class Resource < ApplicationRecord
     def transport!(key, grant)
       capable_of(:transport).reachable_by(grant).find_by(key: key.to_s) ||
         raise(Refused, "#{key} is not a transport here")
+    end
+
+    def synced_every
+      nil
     end
 
     def told(error)
@@ -1072,6 +1077,10 @@ class Resource < ApplicationRecord
       elapsed = ((finished - anchor) / sync_interval).floor + 1
 
       anchor + (elapsed * sync_interval)
+    end
+
+    def keep_the_usual_schedule
+      self.sync_interval ||= self.class.synced_every
     end
 
     def start_the_schedule

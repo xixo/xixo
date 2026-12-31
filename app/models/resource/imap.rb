@@ -5,6 +5,7 @@ class Resource
   class Imap < Resource
     PAGE = 200
     LISTED = 50
+    SYNCED_EVERY = 15.minutes
 
     Message = Data.define(:uid, :uidvalidity, :mailbox, :subject, :from, :date, :size)
 
@@ -23,6 +24,10 @@ class Resource
 
     def self.routable?
       true
+    end
+
+    def self.synced_every
+      SYNCED_EVERY
     end
 
     def self.attaching

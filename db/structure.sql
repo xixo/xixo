@@ -4382,6 +4382,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231210000'),
 ('20261231200000'),
 ('20261231190000'),
 ('20261231180000'),
