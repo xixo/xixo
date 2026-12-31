@@ -379,6 +379,7 @@ struct AlbumView: View {
             }
             .padding(.bottom, 24)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 300 } action: { _, now in
             withAnimation(.easeInOut(duration: 0.15)) { passed = now }
         }
@@ -395,7 +396,7 @@ struct AlbumView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AlbumCover(path: album.artUrl, connection: connection, corner: 14,
+            AlbumCover(path: album.artUrl, connection: connection, corner: 0,
                        drawn: .init(words: "", seed: MusicLibrary.seed(album.key)))
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -419,9 +420,7 @@ struct AlbumView: View {
                             .padding(.top, -48)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
-                .padding(.top, 8)
+                .clipped()
 
             HStack(spacing: 12) {
                 Spacer()
@@ -446,8 +445,8 @@ struct AlbumView: View {
             }
             .padding(.top, 8)
             .padding(.bottom, 10)
+            .padding(.horizontal, 16)
         }
-        .padding(.horizontal, 16)
         .background { ToneWash(tone: tone) }
     }
 

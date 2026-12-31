@@ -4129,7 +4129,7 @@ a.tag:hover {
 
 .album-hero {
   position: relative;
-  width: min(420px, 100%);
+  width: min(560px, 100%);
   margin: 0 auto var(--s3);
   overflow: hidden;
   border-radius: 14px;
