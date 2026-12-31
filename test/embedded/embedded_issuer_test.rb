@@ -63,8 +63,6 @@ class EmbeddedIssuerTest < EmbeddedTest
   end
 
   test "the sign-in page loads xixo's stylesheet" do
-    skip "this masks has no theme for every tenant" unless Masks::Server::Themes.const_defined?(:EVERY)
-
     get "/id/login"
 
     get response.body[%r{/id/themes/[0-9a-f]{32}\.css}]

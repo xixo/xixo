@@ -40,8 +40,6 @@ class SharedMasksTest < ActionDispatch::IntegrationTest
   end
 
   test "the connection is asked for once, with a pattern that covers every tenant's address" do
-    skip "needs a masks client that asks for one connection for every organization" unless Masks::Rails.config.respond_to?(:organization_addresses=)
-
     post "/auth/handshake", headers: { "HTTP_HOST" => "demo.xixo.test" }
 
     assert_response :redirect

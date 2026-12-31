@@ -17,8 +17,8 @@ Rails.application.config.to_prepare do
     config.after_sign_out = "/"
     config.manages = ->(request, masked) { Tenant.manages?(request, masked) }
     config.organization = ->(request) { Tenant.subdomain_for(request.host) if Tenant.shared? }
-    config.organization_addresses = -> { Tenant.shared? } if config.respond_to?(:organization_addresses=)
-    config.front_door = -> { Tenant.front_door } if config.respond_to?(:front_door=)
+    config.organization_addresses = -> { Tenant.shared? }
+    config.front_door = -> { Tenant.front_door }
     config.delegates = true
     config.delegation_redirect_uri = ->(request) { "#{Tenant.origin(request)}#{Delegations::CALLBACK_PATH}" }
   end

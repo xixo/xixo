@@ -150,7 +150,7 @@ class Tenant < ApplicationRecord
     def front_door
       template = ENV["XIXO_PUBLIC_ORIGIN"].to_s
 
-      return nil unless shared? && template.include?("://%{subdomain}.") && Masks::Rails.config.respond_to?(:front_door=)
+      return nil unless shared? && template.include?("://%{subdomain}.")
 
       template.sub("%{subdomain}.", "")
     end

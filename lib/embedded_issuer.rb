@@ -34,7 +34,7 @@ module EmbeddedIssuer
   end
 
   def brand!(held)
-    colors = %w[accent_color background_color].select { |name| held.has_attribute?(name) && held[name].blank? }
+    colors = %w[accent_color background_color].select { |name| held[name].blank? }
 
     held.update!(colors.index_with { Tenant::BRAND }) if colors.any?
     Masks::Server::Tenancy.switch(held) { Masks::Server::TenantLogo.store!(held, Rails.root.join("public/icon-192.png").binread) } if held.logo_digest.blank?

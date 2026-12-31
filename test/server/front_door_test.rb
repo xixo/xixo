@@ -5,8 +5,6 @@ class FrontDoorTest < ActionDispatch::IntegrationTest
   FRONT = { "HTTP_HOST" => "xixo.test" }.freeze
 
   setup do
-    skip "needs a masks client with a front door" unless Masks::Rails.config.respond_to?(:front_door=)
-
     ENV["MASKS_ISSUER_TEMPLATE"] = issuer.url_for(POOL)
     ENV["XIXO_PUBLIC_ORIGIN"] = "http://%{subdomain}.xixo.test"
 
