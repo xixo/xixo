@@ -10,11 +10,13 @@ Rails.application.config.to_prepare do
     config.resource_scopes = Grant::OFFERED
     config.replay = ProofMark
     config.namespace = Grant::NAMESPACE
-    config.scope = Masks::Client::Session::DEFAULT_SCOPE + [ "offline_access" ] + Grant::SIGN_IN
+    config.scope = Masks::Client::Session::DEFAULT_SCOPE + [ "offline_access" ] + Grant::SIGN_IN +
+                   (Tenant.shared? ? [ Masks::Client::Session::ORGANIZATION ] : [])
     config.privileges = { admin: Grant::ADMINISTRATIVE }
     config.after_sign_in = "/"
     config.after_sign_out = "/"
-    config.manages = :admin
+    config.manages = ->(request, masked) { Tenant.manages?(request, masked) }
+    config.organization = ->(request) { Tenant.subdomain_for(request.host) if Tenant.shared? }
     config.delegates = true
     config.delegation_redirect_uri = ->(request) { "#{Tenant.origin(request)}#{Delegations::CALLBACK_PATH}" }
   end

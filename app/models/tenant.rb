@@ -131,6 +131,19 @@ class Tenant < ApplicationRecord
       RESERVED | [ ENV["XIXO_HOST_SUFFIX"].to_s.split(".").first ].compact
     end
 
+    def shared?
+      template = ENV["MASKS_ISSUER_TEMPLATE"].presence
+
+      pinned.nil? && template.present? && template.exclude?("%{subdomain}")
+    end
+
+    def manages?(request, masked)
+      return false unless masked&.privilege?(:admin)
+      return true unless shared?
+
+      masked.organization&.key == subdomain_for(request.host) && masked.role?(Grant::OWNER)
+    end
+
     def resolve(host)
       tenant = find_by(subdomain: subdomain_for(host))
 

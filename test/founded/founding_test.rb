@@ -19,7 +19,7 @@ class FoundingTest < FoundedTest
 
     at "demo"
 
-    assert_equal "https://demo.xixo.test/id", issuer
+    assert_equal "https://demo.founded.test/id", issuer
     assert_equal "Demo", masks_tenant("demo").name
     assert_predicate masks_tenant("demo").setup_token!, :present?
     assert_equal Resource::Defaults::ALL.map(&:key).sort, tenant.reload.defaults_offered.sort
@@ -33,7 +33,7 @@ class FoundingTest < FoundedTest
     keys = %w[demo acme].map { |name| masks_tenant(name).signing_key.kid }
     tokens = %w[demo acme].map { |name| masks_tenant(name).setup_token! }
 
-    assert_equal [ "https://demo.xixo.test/id", "https://acme.xixo.test/id" ], issuers
+    assert_equal [ "https://demo.founded.test/id", "https://acme.founded.test/id" ], issuers
     assert_equal 2, keys.uniq.size
     assert_equal 2, tokens.uniq.size
   end
@@ -59,7 +59,7 @@ class FoundingTest < FoundedTest
   end
 
   test "a reserved name, and the name the bare domain would resolve to, are refused" do
-    %w[docs www id api xixo].each do |name|
+    %w[docs www id api founded].each do |name|
       assert_raises(ActiveRecord::RecordInvalid, name) { Tenant.found!(name) }
       assert_nil masks_tenant(name), name
     end
@@ -68,7 +68,7 @@ class FoundingTest < FoundedTest
   test "a host that only starts with a tenant's name is not that tenant" do
     Tenant.found!("demo")
 
-    [ "demo.elsewhere.test", "demo.deeper.xixo.test" ].each do |elsewhere|
+    [ "demo.elsewhere.test", "demo.deeper.founded.test" ].each do |elsewhere|
       host! elsewhere
 
       [ "/", "/id/.well-known/openid-configuration" ].each do |path|

@@ -1,6 +1,6 @@
 ENV["RAILS_ENV"] = "test"
-ENV["XIXO_PUBLIC_ORIGIN"] = "https://%{subdomain}.xixo.test"
-ENV["XIXO_HOST_SUFFIX"] = "xixo.test"
+ENV["XIXO_PUBLIC_ORIGIN"] = "https://%{subdomain}.founded.test"
+ENV["XIXO_HOST_SUFFIX"] = "founded.test"
 %w[MASKS_ISSUER_TEMPLATE XIXO_TENANT XIXO_TENANTS].each { |name| ENV.delete(name) }
 
 require_relative "../../config/environment"
@@ -31,7 +31,7 @@ class FoundedTest < ActionDispatch::IntegrationTest
   end
 
   def at(subdomain)
-    host! "#{subdomain}.xixo.test"
+    host! "#{subdomain}.founded.test"
   end
 
   def masks_tenant(subdomain)

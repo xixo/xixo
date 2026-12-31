@@ -22,6 +22,8 @@ class Grant
 
   ADMINISTRATIVE = %w[xixo:settings:admin].freeze
 
+  OWNER = "owner".freeze
+
   OFFERED = DESCRIBED
 
   SIGN_IN = (SCOPES - ADMINISTRATIVE).freeze
@@ -42,6 +44,7 @@ class Grant
     @speaking_for = speaking_for
 
     verify_tenant!
+    verify_member!
   end
 
   def subject
@@ -72,7 +75,7 @@ class Grant
                   "administrator scope, then try again".freeze
 
   def administers?
-    ADMINISTRATIVE.all? { |scope| permits?(scope) }
+    ADMINISTRATIVE.all? { |scope| permits?(scope) } && (!member_only? || claims.organization.role?(OWNER))
   end
 
   def administer!(what)
@@ -133,6 +136,17 @@ class Grant
       return if claimed == expected
 
       raise Denied, "this token was issued for #{claimed}, not #{expected}"
+    end
+
+    def member_only?
+      Tenant.shared? && claims.issuer.present? && !Resource::Machine::Caller.machine?(claims)
+    end
+
+    def verify_member!
+      return unless member_only?
+      return if claims.organization.key == tenant.subdomain
+
+      raise Denied, "this sign-in is not for #{tenant.subdomain}. Sign in again and choose #{tenant.subdomain}"
     end
 
     def issuing_tenant
