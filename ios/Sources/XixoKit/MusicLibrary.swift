@@ -11,7 +11,7 @@ public struct Artist: Identifiable, Hashable, Sendable {
 
     public var id: String { MusicLibrary.folded(name) }
 
-    public var art: String? { albums.lazy.compactMap(\.art).first }
+    public var art: String? { albums.lazy.compactMap(\.artUrl).first ?? albums.lazy.compactMap(\.art).first }
 
     public var said: String { albums.count == 1 ? "1 album" : "\(albums.count) albums" }
 }

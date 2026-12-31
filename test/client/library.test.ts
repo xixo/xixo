@@ -99,6 +99,20 @@ describe('the music library', () => {
     expect(letters('newest')).toEqual(['2000', '1990', '1960', '–'])
   })
 
+  test("an artist's picture is a real cover before a waveform", () => {
+    const drawn = {
+      ...album('new', 'New', 'Low', 2020),
+      cover: { id: '1', thumbnailUrl: '/wave.png' },
+    } as AlbumCardFragment
+    const covered = {
+      ...album('old', 'Old', 'Low', 1999),
+      artUrl: '/albums/old/cover',
+    } as AlbumCardFragment
+
+    expect(artistsIn([drawn, covered])[0].art).toBe('/albums/old/cover')
+    expect(artistsIn([drawn])[0].art).toBe('/wave.png')
+  })
+
   test('lists an artist once, however the name is spelled', () => {
     expect(artistsIn(albums).map(({ name }) => name)).toEqual([
       'The Beatles',

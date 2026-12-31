@@ -11,6 +11,7 @@ class Resource
     CANDIDATES = 8
     MOST_TRACKS = 400
     VARIOUS = "various artists".freeze
+    MBID = /\A[0-9a-f-]{36}\z/
 
     serves :music
 
@@ -96,6 +97,13 @@ class Resource
       described(asked("#{server_url}/ws/2/release/#{best['id']}", inc: "recordings+artist-credits+release-groups", fmt: "json"))
     end
 
+    def cover_of(id)
+      return nil unless fetches_covers? && id.to_s.match?(MBID)
+
+      held = asked("#{server_url}/ws/2/release/#{id}", inc: "release-groups", fmt: "json")
+      cover(held["id"], held.dig("release-group", "id"))
+    end
+
     private
 
       def described(held)
@@ -114,12 +122,16 @@ class Resource
           artist: self.class.credited(held).join(", ").truncate(Track::MOST).presence,
           year: (held.dig("release-group", "first-release-date").presence || held["date"]).to_s[/\A(1[5-9]|20)\d\d/]&.to_i,
           tracks: listed.first(MOST_TRACKS),
-          cover: fetches_covers? ? cover(held["id"]) : nil
+          cover: fetches_covers? ? cover(held["id"], held.dig("release-group", "id")) : nil
         }
       end
 
-      def cover(id)
-        id.to_s.match?(/\A[0-9a-f-]{36}\z/) ? picture("#{COVERS}/release/#{id}/front-500") : nil
+      def cover(id, group = nil)
+        of("release", id) || of("release-group", group)
+      end
+
+      def of(kind, id)
+        id.to_s.match?(MBID) ? picture("#{COVERS}/#{kind}/#{id}/front-500") : nil
       end
 
       def quoted(said)

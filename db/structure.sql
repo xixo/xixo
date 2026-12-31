@@ -140,7 +140,8 @@ CREATE TABLE public.album_details (
     cover_type character varying,
     looked_at timestamp(6) without time zone NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    cover_looked_at timestamp(6) without time zone
 );
 
 ALTER TABLE ONLY public.album_details FORCE ROW LEVEL SECURITY;
@@ -4316,6 +4317,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231170000'),
 ('20261221020000'),
 ('20261221010000'),
 ('20261220210000'),

@@ -125,7 +125,10 @@ export function artistsIn(albums: AlbumCardFragment[]): Artist[] {
     .map(([id, theirs]) => ({
       id,
       name: theirs[0].artist ?? id,
-      art: theirs.map(artOf).find(Boolean) ?? null,
+      art:
+        theirs.map((album) => album.artUrl).find(Boolean) ??
+        theirs.map(artOf).find(Boolean) ??
+        null,
       albums: sorted(theirs, 'newest'),
     }))
     .sort((one, other) => byName(one.name, other.name))

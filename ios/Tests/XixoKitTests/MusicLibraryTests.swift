@@ -40,6 +40,14 @@ import Testing
         #expect(MusicLibrary.albums(of: "BJÖRK", in: albums).map(\.key) == ["4", "5"])
     }
 
+    @Test func anArtistsPictureIsARealCoverBeforeAWaveform() {
+        let drawn = Album(key: "new", title: "New", artist: "Low", year: 2020, cover: .init(id: "1", thumbnailUrl: "/wave.png"))
+        let covered = Album(key: "old", title: "Old", artist: "Low", year: 1999, artUrl: "/albums/old/cover")
+
+        #expect(MusicLibrary.artists([drawn, covered]).first?.art == "/albums/old/cover")
+        #expect(MusicLibrary.artists([drawn]).first?.art == "/wave.png")
+    }
+
     private func song(_ id: String, _ title: String, seconds: Double = 200, gone: Bool = false) throws -> Song {
         let body = """
         {"id":"\(id)","title":"\(title)","artist":"Björk","album":"Debut","albumKey":"k","number":1,"disc":1,"seconds":\(seconds),

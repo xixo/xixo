@@ -67,6 +67,46 @@ class MusicbrainzResourceTest < ActiveSupport::TestCase
     end
   end
 
+  test "an album whose release has no cover takes the cover of its release group" do
+    group = "a1b2c3d4-0000-4000-8000-000000000009"
+    stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release/#{MBID}\?})
+      .to_return(json(RELEASE.merge("release-group" => { "id" => group, "first-release-date" => "1959-08-17" })))
+    stub_request(:get, "https://coverartarchive.org/release/#{MBID}/front-500").to_return(status: 404)
+    stub_request(:get, "https://coverartarchive.org/release-group/#{group}/front-500")
+      .to_return(status: 200, headers: { "Content-Type" => "image/png" }, body: "PNG")
+
+    Tenant.switch(@tenant) do
+      assert_equal({ type: "image/png", body: "PNG" }, music.release(album: "Kind of Blue", artist: "Miles Davis")[:cover])
+    end
+  end
+
+  test "a matched album with no cover is asked for one again, once, and then left for a month" do
+    group = "a1b2c3d4-0000-4000-8000-000000000009"
+    asked = stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release/#{MBID}\?})
+            .to_return(json(RELEASE.merge("release-group" => { "id" => group })))
+    stub_request(:get, "https://coverartarchive.org/release/#{MBID}/front-500").to_return(status: 404)
+    from_group = stub_request(:get, "https://coverartarchive.org/release-group/#{group}/front-500").to_return(status: 404)
+
+    Tenant.switch(@tenant) do
+      held = music
+      detail = AlbumDetail.create!(album_key: "k" * 24, source: "musicbrainz", source_id: MBID, looked_at: Time.current)
+
+      assert_equal 0, AlbumDetail.cover_up!(held)
+      assert_equal 0, AlbumDetail.cover_up!(held)
+      assert_requested asked, times: 1
+      assert_not_nil detail.reload.cover_looked_at
+
+      detail.update!(cover_looked_at: 31.days.ago)
+      remove_request_stub(from_group)
+      stub_request(:get, "https://coverartarchive.org/release-group/#{group}/front-500")
+        .to_return(status: 200, headers: { "Content-Type" => "image/jpeg" }, body: "JPEG")
+
+      assert_equal 1, AlbumDetail.cover_up!(held)
+      assert_equal "JPEG", detail.reload.cover
+      assert_equal "image/jpeg", detail.cover_type
+    end
+  end
+
   test "a busy answer is asked again, and a server that stays busy fails" do
     stub_request(:get, %r{\Ahttps://musicbrainz\.org/ws/2/release\?})
       .to_return({ status: 503, body: "busy" }, json(FOUND))
