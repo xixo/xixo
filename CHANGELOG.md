@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.54.0](https://github.com/xixo/xixo/compare/server-v0.53.0...server-v0.54.0) (2026-12-31)
+
+
+### Features
+
+* masks pages wear a xixo stylesheet ([fa98ecb](https://github.com/xixo/xixo/commit/fa98ecb3db6c69996a2ae8e95dc4eaaec7b7fc24))
+
+
+### Fixes
+
+* a mailbox syncs every 15 minutes without anyone choosing a schedule ([f75601a](https://github.com/xixo/xixo/commit/f75601a7f2dfceb65cb60de136d5e090c058e7df))
+
 ## [0.53.0](https://github.com/xixo/xixo/compare/server-v0.52.0...server-v0.53.0) (2026-12-31)
 
 
