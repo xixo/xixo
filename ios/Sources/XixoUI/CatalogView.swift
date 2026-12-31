@@ -61,7 +61,7 @@ struct CatalogView: View {
                 } else if showsTags {
                     List { TagsList(connection: connection) }
                         .listStyle(.plain)
-                } else if grid {
+                } else if grid, !rows.allSatisfy({ $0.email != nil }) {
                     tiles
                 } else {
                     list

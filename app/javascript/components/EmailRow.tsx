@@ -1,7 +1,7 @@
 import { IconMessages, IconPaperclip } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
 import type { RowFragment } from 'xixo'
-import { lookOf, toned } from '../looks'
+import { toned } from '../looks'
 import { dated } from '../when'
 
 type Email = NonNullable<RowFragment['email']>
@@ -115,11 +115,9 @@ export function SenderLine({ email }: { email: Email }) {
   )
 }
 
-export function EmailSide({ row, email }: { row: RowFragment; email: Email }) {
-  const at = email.sentAt ?? row.createdAt
-
+function EmailCounts({ email }: { email: Email }) {
   return (
-    <span className="entry-side email-side">
+    <>
       {email.attachments > 0 && (
         <span
           className="email-count"
@@ -138,9 +136,25 @@ export function EmailSide({ row, email }: { row: RowFragment; email: Email }) {
           {email.messages}
         </span>
       )}
-      <time className="entry-when" dateTime={at}>
-        {dated(at)}
-      </time>
+    </>
+  )
+}
+
+function EmailWhen({ row, email }: { row: RowFragment; email: Email }) {
+  const at = email.sentAt ?? row.createdAt
+
+  return (
+    <time className="entry-when" dateTime={at}>
+      {dated(at)}
+    </time>
+  )
+}
+
+export function EmailSide({ row, email }: { row: RowFragment; email: Email }) {
+  return (
+    <span className="entry-side email-side">
+      <EmailCounts email={email} />
+      <EmailWhen row={row} email={email} />
     </span>
   )
 }
@@ -167,16 +181,17 @@ export function EmailPoster({
   const gist = gistOf(row, email)
 
   return (
-    <span className="tile-poster email-poster" style={toned(lookOf(row).tone)}>
+    <span className="tile-poster email-poster">
       <span className="email-from">
-        <Initials email={email} size={28} />
+        <Initials email={email} size={32} />
         <span className="tile-title email-sender">{senderOf(email)}</span>
+        <span className="entry-side email-side">
+          <EmailCounts email={email} />
+          <EmailWhen row={row} email={email} />
+        </span>
       </span>
       <span className="email-subject">{email.subject ?? 'No subject'}</span>
       {gist && <span className="tile-summary email-gist">{gist}</span>}
-      <span className="tile-foot">
-        <EmailSide row={row} email={email} />
-      </span>
     </span>
   )
 }

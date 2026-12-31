@@ -97,38 +97,27 @@ struct EmailTile: View {
     let email: Row.Email
 
     var body: some View {
-        let tint = row.look.tint
-
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
-                ZStack(alignment: .topLeading) {
-                    tint.opacity(0.18)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Initials(email: email, size: 24)
-                            Text(email.from)
-                                .font(.caption.weight(.semibold))
-                                .lineLimit(1)
-                        }
-                        Text(email.subject ?? "No subject")
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(3)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let gist = row.summary ?? email.opening, !gist.isEmpty {
-                            Text(gist)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(4)
-                        }
-                        Spacer(minLength: 0)
-                        EmailFacts(row: row, email: email)
-                            .font(.caption2)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Initials(email: email, size: 22)
+                        Text(email.from)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
                     }
-                    .multilineTextAlignment(.leading)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    Text(email.subject ?? "No subject")
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(3)
+                    Spacer(minLength: 0)
+                    EmailFacts(row: row, email: email)
+                        .font(.caption2)
                 }
+                .multilineTextAlignment(.leading)
+                .padding(10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(.quaternary.opacity(0.6))
             }
             .clipped()
             .contentShape(Rectangle())

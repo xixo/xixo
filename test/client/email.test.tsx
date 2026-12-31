@@ -61,6 +61,19 @@ describe('email rows', () => {
     })
   }
 
+  test('a page of only email stays a list when cards are chosen', () => {
+    shown([row()], 'cards')
+
+    expect(document.querySelector('.tile')).toBeNull()
+    expect(document.querySelector('.entry')).toBeTruthy()
+  })
+
+  test('an email among other things keeps its card', () => {
+    shown([row(), row({ id: '8', email: null, mime: 'text/plain' })], 'cards')
+
+    expect(document.querySelectorAll('.tile')).toHaveLength(2)
+  })
+
   test('a page of only email is grouped by the day each was sent', () => {
     const added = new Date().toISOString()
     shown(

@@ -93,7 +93,7 @@ export const Rows = memo(function Rows({
 }) {
   if (rows.length === 0) return null
 
-  const cards = view === 'cards'
+  const cards = view === 'cards' && !rows.every((row) => row.email)
   const groups = grouped(rows, days ? (cards ? spanOf : dayOf) : null, sent)
 
   return (
