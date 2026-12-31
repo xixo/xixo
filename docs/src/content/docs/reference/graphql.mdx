@@ -1300,6 +1300,7 @@ Resolves only for a token carrying `xixo:resources:read`.
 | Field | Type | Description |
 | --- | --- | --- |
 | `archivedAt` | `ISO8601DateTime` |  |
+| `byteLimit` | `BigInt` | The most bytes it holds, when whoever runs this xixo set a limit. |
 | `capabilities` | `[String!]!` |  |
 | `changeable` | `Boolean!` | Whether it has a form to change. A type xixo makes for itself does not. |
 | `charter` | [`Feed`](#feed) | The address that holds its organizer's prompt, for a folder xixo organizes. |
@@ -1321,6 +1322,7 @@ Resolves only for a token carrying `xixo:resources:read`.
 | `id` | `ID!` |  |
 | `itemsCount` | `Int!` |  |
 | `key` | `String!` |  |
+| `locked` | `Boolean!` | Whoever runs this xixo set it up. Nobody here can change, archive, or delete it. |
 | `machine` | [`Machine`](#machine) | What xixo link on the machine last said, for a machine running xixo link. Empty for every other type. |
 | `machineId` | `ID` | The machine it lives on or is reached through. A folder names the machine running xixo link that shares it, and a model server names the machine it is reached through. Everything else names this server, the machine xixo runs on. Empty for a machine, and for anything when this server has no machine yet. |
 | `manageable` | `Boolean!` | Whether this token changes it, puts it away, or deletes it. A person manages their own personal resources, and an administrator also manages every shared one. |
@@ -1342,6 +1344,7 @@ Resolves only for a token carrying `xixo:resources:read`.
 | `syncedAt` | `ISO8601DateTime` |  |
 | `syncing` | `Boolean!` |  |
 | `type` | `String!` |  |
+| `usedBytes` | `BigInt!` | The bytes of every file xixo placed or found in it. |
 | `via` | `String` | The key of the transport it is reached through. Empty for a resource reached directly. |
 
 ### Run

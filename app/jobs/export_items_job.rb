@@ -31,7 +31,7 @@ class ExportItemsJob < ApplicationJob
 
     return track_iteration if copy && !copy.stale_against?(source)
 
-    path = copy&.locator_key || source.path
+    path = destination.landing(copy&.locator_key || source.path)
     locator = destination.upload(path, source.download)
 
     Reference.record!(

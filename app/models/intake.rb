@@ -18,7 +18,10 @@ class Intake
       type = mime.presence || MimeType.for_filename(key)
       size = body.is_a?(String) ? body.bytesize : body.size
 
-      unless Resource.placeable(type, size: size, by: grant).exists?
+      unless Resource.placeable(type, size: size, by: grant).with_space_beside_what_waits(size).exists?
+        full = Resource.full_for(type, size: size)
+
+        raise Unusable, "#{full.name.presence || full.key} is full" if full
         raise Unusable, "nowhere accepts a #{type} of #{size} bytes — attach storage on Resources"
       end
 

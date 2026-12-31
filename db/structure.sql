@@ -1181,7 +1181,9 @@ CREATE TABLE public.resources (
     offline_host character varying,
     offline_last_seen_at timestamp(6) without time zone,
     for_operators boolean DEFAULT false NOT NULL,
-    default_large_files boolean DEFAULT false NOT NULL
+    default_large_files boolean DEFAULT false NOT NULL,
+    locked boolean DEFAULT false NOT NULL,
+    byte_limit bigint
 );
 
 ALTER TABLE ONLY public.resources FORCE ROW LEVEL SECURITY;
@@ -4391,6 +4393,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231230000'),
 ('20261231220000'),
 ('20261231210000'),
 ('20261231200000'),

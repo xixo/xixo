@@ -71,7 +71,7 @@ class Placement
       staged = feed.reload.staged
       next feed.references.originals.first if staged.nil?
 
-      key = unclaimed(resource, staged.path)
+      key = unclaimed(resource, resource.landing(staged.path))
       locator = upload(resource, key, staged)
       reference = recorded(resource, key, locator, staged)
 

@@ -11,6 +11,12 @@ module Types
     field :capabilities, [ String ], null: false
     field :items_count, Integer, null: false
     field :default_storage, Boolean, null: false
+    field :locked, Boolean, null: false,
+          description: "Whoever runs this xixo set it up. Nobody here can change, archive, or delete it."
+    field :byte_limit, GraphQL::Types::BigInt,
+          description: "The most bytes it holds, when whoever runs this xixo set a limit."
+    field :used_bytes, GraphQL::Types::BigInt, null: false,
+          description: "The bytes of every file xixo placed or found in it."
     field :default_inference, Boolean, null: false
     field :default_large_files, Boolean, null: false,
           description: "Whether big files land here: an upload the default storage is too small for goes to this place."

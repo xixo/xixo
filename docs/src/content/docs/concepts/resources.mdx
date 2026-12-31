@@ -72,7 +72,8 @@ production:
 
 `config/resources.yml` declares resources, with secrets read from the environment. Each boot creates
 or updates every declared resource and never deletes one. A declared default applies only while the
-tenant has none.
+tenant has none. `locked: true` stops anyone in the tenant from changing or removing the resource,
+and `limit` caps its bytes. See [give each tenant object storage](/advanced/tenants/#give-each-tenant-object-storage).
 
 People attach the rest in the browser app. See [attach a resource](/guides/attach-a-resource/).
 

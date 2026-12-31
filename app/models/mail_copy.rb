@@ -75,7 +75,7 @@ class MailCopy
       path = [ FOLDER, @mailbox.key.parameterize.presence || "mailbox", sent.utc.strftime("%Y"),
                "#{sent.utc.strftime('%Y-%m-%d')}-#{named}-#{feed.id}.eml" ].join("/")
 
-      Intake.key_for(path)
+      store.landing(Intake.key_for(path))
     end
 
     def recorded(store, key, locator, size, digest)

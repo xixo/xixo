@@ -60,6 +60,36 @@ admin api app assets auth cdn docs help id login mail static status support www
 The first label of `XIXO_HOST_SUFFIX` is refused too. With `XIXO_HOST_SUFFIX=xixo.example.com`, a
 tenant named `xixo` would answer at the bare domain.
 
+## Give each tenant object storage
+
+Mount your own file over `config/resources.yml`. Each tenant gets the resource when it is created.
+
+```yaml
+production:
+  xixo-files:
+    type: s3
+    name: Files
+    default_storage: true
+    locked: true
+    limit: 5368709120
+    settings:
+      endpoint: https://s3.example.com
+      prefix: "%{tenant}/"
+      access_key_id: <%= ENV["FILES_ACCESS_KEY_ID"] %>
+      secret_access_key: <%= ENV["FILES_SECRET_ACCESS_KEY"] %>
+```
+
+| Key | Effect |
+| --- | --- |
+| `xixo-files` | The name of the bucket. |
+| `prefix: "%{tenant}/"` | Each tenant reads and writes only its own folder in the bucket. |
+| `default_storage` | New files and phone uploads go here. |
+| `locked` | Nobody in the tenant changes, archives, or deletes it. Only this file changes it. |
+| `limit` | The most bytes it holds. A file that would pass the limit is refused. |
+
+- The limit counts every file in the resource and every upload that waits to be placed.
+- A change to the file applies at the next boot.
+
 ## Signing in
 
 | masks | Each tenant signs in at |

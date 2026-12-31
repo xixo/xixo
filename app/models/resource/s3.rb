@@ -172,7 +172,18 @@ class Resource
       s3 { |client| client.get_object(bucket: locator.fetch("bucket"), key: locator.fetch("key")) }.body
     end
 
+    def landing(path)
+      folder = details["prefix"].to_s
+      held = path.to_s
+
+      folder.blank? || held.start_with?(folder) ? held : "#{folder}#{held.delete_prefix('/')}"
+    end
+
     def upload(key, body)
+      raise Refused, "#{self.key}: #{key} is outside #{details['prefix']}" unless landing(key) == key.to_s
+
+      room!(body)
+
       written = s3 { |client| client.put_object(bucket: bucket, key: key, body: body) }
 
       { "bucket" => bucket, "key" => key, "etag" => written.etag&.delete('"') }

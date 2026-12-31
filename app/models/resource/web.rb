@@ -244,7 +244,7 @@ class Resource
       def write!(capture)
         where = storage
         digest = Digest::SHA256.hexdigest(capture.png)
-        stem = "#{PREFIX}/#{capture.taken_at.utc.strftime('%Y%m%dT%H%M%S')}-#{digest.first(16)}"
+        stem = where.landing("#{PREFIX}/#{capture.taken_at.utc.strftime('%Y%m%dT%H%M%S')}-#{digest.first(16)}")
 
         {
           "url" => canonical(capture.url),

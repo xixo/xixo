@@ -8,6 +8,7 @@ class Resource < ApplicationRecord
   class Offline < Unusable; end
   class Unreachable < Failed; end
   class Refused < ArgumentError; end
+  class Full < Failed; end
 
   include TenantScoped
 
@@ -36,6 +37,7 @@ class Resource < ApplicationRecord
   INTERNAL_MARK = "internal".freeze
   ADDRESSED_BY = %w[url endpoint base_url host].freeze
   NOBODY = "xixo:nobody".freeze
+  LOCKED = %w[key type details credentials via_id archived_at locked byte_limit for_operators].freeze
   HOST = /\A[a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9][a-z0-9-]{0,62})*\z/
   OPERATED = <<~SQL.squish.freeze
     resources.via_id IN (
@@ -65,6 +67,10 @@ class Resource < ApplicationRecord
   validate :via_leads_somewhere
   validate :a_transport_in_use_is_not_archived
   validate :only_a_folder_on_a_machine_is_held_for_its_operators
+  validate :a_locked_resource_changes_only_where_it_is_declared
+  validates :byte_limit, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+
+  attr_accessor :declaring
 
   before_validation :keep_the_usual_schedule, on: :create
   before_save :start_the_schedule, if: :sync_interval_changed?
@@ -256,10 +262,35 @@ class Resource < ApplicationRecord
       taking(mime, size: size).landing_for(by)
     end
 
+    SPACE = <<~SQL.squish.freeze
+      resources.byte_limit IS NULL OR resources.byte_limit >= ? + COALESCE((
+        SELECT SUM(placed.size) FROM feed_references placed WHERE placed.resource_id = resources.id
+      ), 0)
+    SQL
+
+    WAITING = <<~SQL.squish.freeze
+      COALESCE((
+        SELECT SUM(blobs.byte_size) FROM active_storage_attachments waiting
+        JOIN active_storage_blobs blobs ON blobs.id = waiting.blob_id
+        JOIN feeds ON feeds.id = waiting.record_id
+        WHERE waiting.record_type = 'Feed' AND waiting.name = 'upload' AND feeds.tenant_id = resources.tenant_id
+      ), 0)
+    SQL
+
     def taking(mime, size: nil)
       scope = active.where(ACCEPTS, mime.to_s)
 
-      size.nil? ? scope : scope.where(ROOM, size.to_i)
+      size.nil? ? scope : scope.where(ROOM, size.to_i).where(SPACE, size.to_i)
+    end
+
+    def with_space_beside_what_waits(size)
+      where("resources.byte_limit IS NULL OR resources.byte_limit >= ? + #{WAITING} + COALESCE((
+        SELECT SUM(placed.size) FROM feed_references placed WHERE placed.resource_id = resources.id
+      ), 0)".squish, size.to_i)
+    end
+
+    def full_for(mime, size:)
+      stores.active.where(ACCEPTS, mime.to_s).where(ROOM, size.to_i).where.not(byte_limit: nil).order(:key).first
     end
 
     def stores
@@ -307,7 +338,11 @@ class Resource < ApplicationRecord
       resource.credentials = credentials
       resource.via = declared_via(spec["via"])
       resource.sync_interval = spec["sync_interval"] if spec.key?("sync_interval")
+      resource.locked = spec["locked"] == true
+      resource.byte_limit = spec["limit"].presence
+      resource.declaring = true
       resource.save!
+      resource.declaring = false
 
       DEFAULTABLE.each_key do |capability|
         resource.make_default_for!(capability) if spec["default_#{capability}"] && default_for(capability).nil?
@@ -580,6 +615,22 @@ class Resource < ApplicationRecord
 
   def takes_uploads?
     true
+  end
+
+  def landing(path)
+    path
+  end
+
+  def used_bytes
+    references.sum(:size)
+  end
+
+  def room!(body)
+    return if byte_limit.nil?
+
+    size = body.is_a?(String) ? body.bytesize : body.size
+
+    raise Full, "#{name.presence || key} is full" if used_bytes + size > byte_limit
   end
 
   def make_default_storage! = make_default_for!(:storage)
@@ -954,6 +1005,7 @@ class Resource < ApplicationRecord
 
     def refuse_removing!(besides: [])
       raise Refused, "#{key} is a store xixo keeps for itself" if internal?
+      raise Refused, "#{key} is set by whoever runs this xixo" if locked?
       raise Refused, "#{key} is busy with a run; wait for it or cancel it" if syncing? || Run.open.exists?(resource_id: id)
 
       dependents = Resource.where(via_id: id).where.not(id: [ id, *besides ]).pluck(:key)
@@ -1015,6 +1067,16 @@ class Resource < ApplicationRecord
       return if is_a?(Resource::Database) && details.to_h[INTERNAL_MARK] == true
 
       errors.add(:key, "#{key} is kept for a store xixo makes for itself")
+    end
+
+    def a_locked_resource_changes_only_where_it_is_declared
+      return if declaring
+      return errors.add(:locked, "is set only by whoever runs this xixo") if new_record? && locked?
+      return if new_record? || !locked_in_database
+
+      held = changes.keys & LOCKED
+
+      errors.add(:base, "#{key} is set by whoever runs this xixo, so its #{held.map(&:humanize).map(&:downcase).to_sentence} cannot change here") if held.any?
     end
 
     def an_internal_store_stays_as_xixo_keeps_it
