@@ -171,7 +171,6 @@ struct CatalogView: View {
                 } catch where error.isCancellation {
                 } catch {
                     kindsAsked = true
-                    countsAsked = true
                     Trace.log("types error \(error)")
                 }
             }
