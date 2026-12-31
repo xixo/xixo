@@ -5523,6 +5523,20 @@ a.entry:hover + .entry::before {
   gap: var(--s2);
 }
 
+.email-bundled {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--s2);
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .email-count {
   display: inline-flex;
   align-items: center;

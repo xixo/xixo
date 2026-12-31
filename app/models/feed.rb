@@ -410,6 +410,13 @@ class Feed < ApplicationRecord
     end
   end
 
+  NO_REPLY = /\A(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?|newsletter|news|alerts?|updates?|digest)(?![a-z])/i
+  UNSUBSCRIBE = /\bunsubscribe\b/i
+
+  def self.bulk?(address, text)
+    address.to_s.match?(NO_REPLY) || text.to_s.match?(UNSUBSCRIBE)
+  end
+
   def self.sender_columns(raw)
     name, address = sender_from(raw)
     address ? { sender: address.downcase.first(MAX_KEY), sender_name: name&.first(MAX_KEY) } : {}

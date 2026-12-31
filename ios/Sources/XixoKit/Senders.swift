@@ -99,3 +99,36 @@ extension Operations {
     \(row)
     """)
 }
+
+public enum MailLine: Identifiable, Sendable {
+    case message(Row)
+    case bundle(Sender, [Row])
+
+    public var id: String {
+        switch self {
+        case .message(let row): row.id
+        case .bundle(let sender, let rows): "bundle \(sender.address) \(rows.first?.id ?? "")"
+        }
+    }
+
+    public static func digest(_ rows: [Row]) -> [MailLine] {
+        var personal: [MailLine] = []
+        var order: [String] = []
+        var held: [String: [Row]] = [:]
+
+        for row in rows {
+            guard row.email?.bulk == true, let address = row.email?.author?.address else {
+                personal.append(.message(row))
+                continue
+            }
+            if held[address] == nil { order.append(address) }
+            held[address, default: []].append(row)
+        }
+
+        return personal + order.compactMap { address in
+            guard let bundled = held[address], let first = bundled.first else { return nil }
+            if bundled.count == 1 { return .message(first) }
+            return .bundle(Sender(address: address, name: first.email?.author?.name, messages: bundled.count), bundled)
+        }
+    }
+}

@@ -211,7 +211,15 @@ private struct MailList: View {
         if days {
             ForEach(Day.group(mailbox.rows, sent: true)) { day in
                 if let title = day.title { DayHeader(title: title) }
-                lines(day.rows)
+                ForEach(XixoKit.MailLine.digest(day.rows)) { line in
+                    switch line {
+                    case .message(let row): lines([row])
+                    case .bundle(let sender, let rows):
+                        NavigationLink(value: sender) { Bundle(sender: sender, rows: rows) }
+                            .buttonStyle(.plain)
+                        Divider().padding(.leading, 76)
+                    }
+                }
             }
         } else {
             lines(mailbox.rows)
@@ -222,7 +230,7 @@ private struct MailList: View {
     private func lines(_ rows: [Row]) -> some View {
         ForEach(rows) { row in
             if let email = row.email {
-                NavigationLink(value: row.id) { MailLine(row: row, email: email, dated: !days) }
+                NavigationLink(value: row.id) { MailRow(row: row, email: email, dated: !days) }
                     .buttonStyle(.plain)
                 Divider().padding(.leading, days ? 76 : 16)
             }
@@ -248,7 +256,7 @@ private struct MailList: View {
     }
 }
 
-private struct MailLine: View {
+private struct MailRow: View {
     let row: Row
     let email: Row.Email
     let dated: Bool
@@ -318,6 +326,50 @@ private struct MailLine: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(email.attachments == 1 ? "1 attachment" : "\(email.attachments) attachments")
         }
+    }
+}
+
+private struct Bundle: View {
+    let sender: Sender
+    let rows: [Row]
+
+    private var subjects: [String] { rows.map { $0.email?.subject ?? "No subject" } }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Initials(sender: sender, size: 48)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(sender.shown)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("\(rows.count)")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .frame(minWidth: 20, minHeight: 20)
+                        .background(.quaternary, in: Capsule())
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                Text(subjects[0])
+                    .font(.subheadline)
+                    .lineLimit(1)
+                Text(subjects.dropFirst().joined(separator: " · "))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(rows.count) messages from \(sender.shown): \(subjects.joined(separator: ", "))")
     }
 }
 

@@ -478,7 +478,8 @@ CREATE TABLE public.feeds (
     sent_at timestamp(6) without time zone,
     thread_ids character varying[],
     sender character varying,
-    sender_name character varying
+    sender_name character varying,
+    bulk boolean
 );
 
 ALTER TABLE ONLY public.feeds FORCE ROW LEVEL SECURITY;
@@ -4393,6 +4394,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231240000'),
 ('20261231230000'),
 ('20261231220000'),
 ('20261231210000'),

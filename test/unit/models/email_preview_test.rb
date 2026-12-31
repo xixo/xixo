@@ -110,6 +110,22 @@ class EmailPreviewTest < ActiveSupport::TestCase
     end
   end
 
+  test "an email that offers a way to unsubscribe, or takes no replies, is bulk" do
+    Tenant.switch(@tenant) do
+      letter = email("headers" => { "from" => "Ash Park <ash@example.invalid>" }, "text" => "Thursday works.")
+      news = email("headers" => { "from" => "Shop <hello@example.invalid>" }, "text" => "Sale.\n\nUnsubscribe here.")
+      notice = email("headers" => { "from" => "no-reply@example.invalid" }, "text" => "Your code is 1234.")
+      grant = Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => "bob", "scope" => Grant::SCOPES.join(" ")))
+      result = XixoSchema.execute("{ feeds(sender: \"hello@example.invalid\") { nodes { email { bulk } } } }",
+                                  context: { tenant: @tenant, tenant_id: @tenant.id, grant: grant })
+
+      assert_equal [ false, true, true ], [ letter, news, notice ].map { |feed| feed.reload.bulk }
+      assert_nil result["errors"]
+      assert_equal true, result.dig("data", "feeds", "nodes", 0, "email", "bulk")
+      assert_not Feed.bulk?("newsroom@example.invalid", nil)
+    end
+  end
+
   test "an email with no summary yet shows its first words in place of one" do
     Tenant.switch(@tenant) do
       feed = email("headers" => { "from" => "ash@example.invalid" }, "text" => "From: ash@example.invalid\n\nThursday works.")

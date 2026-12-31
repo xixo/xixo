@@ -43,6 +43,10 @@ class EmailPreview
     paragraphs.join(" ").squish.truncate(OPENING, separator: " ").presence
   end
 
+  def bulk
+    feed.bulk == true
+  end
+
   def attachments
     held = step("attachments")
     held.is_a?(Array) ? held.size : 0

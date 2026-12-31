@@ -195,3 +195,69 @@ export function EmailPoster({
     </span>
   )
 }
+
+export type MailLine<T extends RowFragment> =
+  | { key: string; row: T }
+  | { key: string; address: string; name: string; rows: T[] }
+
+export function digestOf<T extends RowFragment>(rows: readonly T[]) {
+  const personal: MailLine<T>[] = []
+  const bundles = new Map<string, T[]>()
+
+  for (const row of rows) {
+    const address = row.email?.senderAddress?.toLowerCase()
+
+    if (row.email?.bulk && address) {
+      bundles.set(address, [...(bundles.get(address) ?? []), row])
+    } else {
+      personal.push({ key: row.id, row })
+    }
+  }
+
+  return [
+    ...personal,
+    ...[...bundles].map(
+      ([address, held]): MailLine<T> =>
+        held.length === 1
+          ? { key: held[0].id, row: held[0] }
+          : {
+              key: `bundle ${address} ${held[0].id}`,
+              address,
+              name: held[0].email ? senderOf(held[0].email) : address,
+              rows: held,
+            },
+    ),
+  ]
+}
+
+export function EmailBundle({
+  address,
+  name,
+  rows,
+}: {
+  address: string
+  name: string
+  rows: RowFragment[]
+}) {
+  const subjects = rows.map((row) => row.email?.subject ?? 'No subject')
+
+  return (
+    <Link
+      to={`/email/${encodeURIComponent(address)}`}
+      className="entry"
+      aria-label={`${rows.length} messages from ${name}`}
+    >
+      <Monogram letters={lettersOf(name)} seed={address} size={48} />
+      <div className="entry-copy">
+        <div className="entry-title email-sender">{name}</div>
+        <div className="email-subject">{subjects[0]}</div>
+        <div className="entry-summary email-gist">
+          {subjects.slice(1).join(' · ')}
+        </div>
+      </div>
+      <span className="entry-side email-side">
+        <span className="email-bundled">{rows.length}</span>
+      </span>
+    </Link>
+  )
+}

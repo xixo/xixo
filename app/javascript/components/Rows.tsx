@@ -4,7 +4,14 @@ import { Link } from 'react-router-dom'
 import type { RowFragment } from 'xixo'
 import { hrefFor, lookOf } from '../looks'
 import { dated, dayOf, spanOf } from '../when'
-import { EmailCopy, EmailPoster, EmailSide, Initials } from './EmailRow'
+import {
+  digestOf,
+  EmailBundle,
+  EmailCopy,
+  EmailPoster,
+  EmailSide,
+  Initials,
+} from './EmailRow'
 import { Thumb, Tile } from './Thumb'
 
 export type Row = RowFragment
@@ -102,35 +109,48 @@ export const Rows = memo(function Rows({
         <section key={group.key}>
           {group.title && <h2 className="day">{group.title}</h2>}
           <div className={cards ? 'grid' : 'entries'}>
-            {group.rows.map((row) =>
-              cards ? (
-                <Link
-                  key={row.id}
-                  to={hrefFor(row)}
-                  className="tile"
-                  title={named(row)}
-                >
-                  {row.email ? (
-                    <EmailPoster row={row} email={row.email} />
+            {sent && !cards && !pick
+              ? digestOf(group.rows).map((line) =>
+                  'row' in line ? (
+                    <Entry key={line.key} row={line.row} />
                   ) : (
-                    <Tile
-                      url={row.thumbnailUrl}
-                      looked={row}
-                      title={named(row)}
-                      summary={<Gist row={row} className="tile-summary" />}
-                      foot={
-                        <>
-                          <Within row={row} />
-                          <Side row={row} />
-                        </>
-                      }
+                    <EmailBundle
+                      key={line.key}
+                      address={line.address}
+                      name={line.name}
+                      rows={line.rows}
                     />
-                  )}
-                </Link>
-              ) : (
-                <Entry key={row.id} row={row} pick={pick} />
-              ),
-            )}
+                  ),
+                )
+              : group.rows.map((row) =>
+                  cards ? (
+                    <Link
+                      key={row.id}
+                      to={hrefFor(row)}
+                      className="tile"
+                      title={named(row)}
+                    >
+                      {row.email ? (
+                        <EmailPoster row={row} email={row.email} />
+                      ) : (
+                        <Tile
+                          url={row.thumbnailUrl}
+                          looked={row}
+                          title={named(row)}
+                          summary={<Gist row={row} className="tile-summary" />}
+                          foot={
+                            <>
+                              <Within row={row} />
+                              <Side row={row} />
+                            </>
+                          }
+                        />
+                      )}
+                    </Link>
+                  ) : (
+                    <Entry key={row.id} row={row} pick={pick} />
+                  ),
+                )}
           </div>
         </section>
       ))}

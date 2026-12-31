@@ -13,6 +13,9 @@ module Types
     field :sent_at, GraphQL::Types::ISO8601DateTime, description: "When the email says it was sent."
     field :opening, String, description: "The first words of the message, without the text it quotes."
     field :attachments, Integer, null: false, description: "How many files are attached to it."
+    field :bulk, Boolean, null: false,
+          description: "True when the message was sent to many people at once: it offers a way to unsubscribe, " \
+                       "or it comes from an address that takes no replies."
     field :messages, Integer, null: false,
           description: "How many messages its thread holds that this token can read, this one included."
 

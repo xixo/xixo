@@ -6,7 +6,7 @@ public enum Operations {
       id type key title mime summary thumbnailUrl staged analyzedAt unsummarized createdAt
       episode { id }
       parent { id title key }
-      email { sender senderAddress subject sentAt opening attachments messages }
+      email { sender senderAddress subject sentAt opening attachments messages bulk }
     }
     """
 

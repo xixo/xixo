@@ -14,6 +14,7 @@ const email = (over: Partial<NonNullable<Row['email']>> = {}) => ({
   opening: 'Thursday works.',
   attachments: 2,
   messages: 3,
+  bulk: false,
   ...over,
 })
 
@@ -60,6 +61,38 @@ describe('email rows', () => {
       )
     })
   }
+
+  test('bulk mail from one sender is one line under the personal mail of its day', () => {
+    const at = '2024-03-01T12:00:00Z'
+    const news = (id: string, subject: string) =>
+      row({
+        id,
+        email: email({
+          sender: 'Shop',
+          senderAddress: 'News@example.invalid',
+          subject,
+          sentAt: at,
+          bulk: true,
+        }),
+      })
+    shown(
+      [
+        news('1', 'Sale'),
+        row({ id: '2', email: email({ sentAt: at }) }),
+        news('3', 'Last day'),
+      ],
+      'list',
+      true,
+    )
+
+    const links = screen.getAllByRole('link')
+    expect(links).toHaveLength(2)
+    expect(links[0].textContent).toContain('Ash Park')
+    expect(links[1].getAttribute('href')).toBe('/email/news%40example.invalid')
+    expect(links[1].textContent).toContain('Sale')
+    expect(links[1].textContent).toContain('Last day')
+    expect(links[1].textContent).toContain('2')
+  })
 
   test('a page of only email stays a list when cards are chosen', () => {
     shown([row()], 'cards')

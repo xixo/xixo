@@ -15,9 +15,11 @@ public struct Row: Codable, Identifiable, Hashable, Sendable {
         public let opening: String?
         public let attachments: Int
         public let messages: Int
+        public let bulk: Bool?
 
         public init(sender: String?, senderAddress: String?, subject: String?, sentAt: Date?, opening: String?,
-                    attachments: Int, messages: Int) {
+                    attachments: Int, messages: Int, bulk: Bool? = nil) {
+            self.bulk = bulk
             self.sender = sender
             self.senderAddress = senderAddress
             self.subject = subject

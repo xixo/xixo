@@ -562,6 +562,7 @@ What a list or a card shows of an email without opening it. Every part comes fro
 | Field | Type | Description |
 | --- | --- | --- |
 | `attachments` | `Int!` | How many files are attached to it. |
+| `bulk` | `Boolean!` | True when the message was sent to many people at once: it offers a way to unsubscribe, or it comes from an address that takes no replies. |
 | `messages` | `Int!` | How many messages its thread holds that this token can read, this one included. |
 | `opening` | `String` | The first words of the message, without the text it quotes. |
 | `sender` | `String` | The name of who sent it, or their address when the message gives no name. |
