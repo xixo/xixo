@@ -54,6 +54,38 @@ class EmailPreviewTest < ActiveSupport::TestCase
     end
   end
 
+  test "an email keeps the ids of its thread, and loses them when a later analysis finds none" do
+    Tenant.switch(@tenant) do
+      feed = email("thread" => { "ids" => [ "t1@example.invalid", 7, "t0@example.invalid" ] })
+
+      assert_equal %w[t1@example.invalid t0@example.invalid], feed.thread_ids
+
+      again = Analysis.open!(feed: feed, cause: "manual")
+      again.write_step!("thread", { "result" => { "ids" => [] } })
+      again.finished!
+
+      assert_nil feed.reload.thread_ids
+      assert_empty feed.thread
+    end
+  end
+
+  test "counting the messages in a thread reads no analysis" do
+    Tenant.switch(@tenant) do
+      email("thread" => { "ids" => %w[t1@example.invalid] })
+      email("thread" => { "ids" => %w[t2@example.invalid t1@example.invalid] })
+      previews = Feed.all.map { |feed| EmailPreview.new(feed) }
+      read = []
+      listener = ->(*, payload) { read << payload[:sql] if payload[:sql].include?('"analyses"') }
+
+      sizes = ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
+        GraphQL::Dataloader.with_dataloading { |loader| loader.with(Sources::ThreadSizes, "bob").load_all(previews) }
+      end
+
+      assert_equal [ 2, 2 ], sizes
+      assert_empty read
+    end
+  end
+
   test "an email with no summary yet shows its first words in place of one" do
     Tenant.switch(@tenant) do
       feed = email("headers" => { "from" => "ash@example.invalid" }, "text" => "From: ash@example.invalid\n\nThursday works.")

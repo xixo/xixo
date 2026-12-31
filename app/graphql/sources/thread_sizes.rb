@@ -2,8 +2,6 @@
 
 module Sources
   class ThreadSizes < GraphQL::Dataloader::Source
-    THREAD = "analyses.steps -> 'thread' -> 'result' -> 'ids'".freeze
-
     def initialize(subject)
       @subject = subject
     end
@@ -12,17 +10,12 @@ module Sources
       wanted = previews.flat_map(&:thread_ids).uniq
       return previews.map { 1 } if wanted.empty?
 
-      sharing = Analysis.settled.joins(:feed).merge(Feed.readable_to(@subject))
-                        .where("(#{THREAD}) ?| ARRAY[:ids]::text[]", ids: wanted)
-                        .pluck(:feed_id, Arel.sql(THREAD))
-                        .map { |feed_id, ids| [ feed_id, ids.is_a?(String) ? JSON.parse(ids) : Array(ids) ] }
-
-      previews.map do |preview|
-        mine = preview.thread_ids
-        next 1 if mine.empty?
-
-        sharing.filter_map { |feed_id, ids| feed_id if ids.intersect?(mine) }.uniq.size.clamp(1, nil)
+      holders = Hash.new { |held, id| held[id] = [] }
+      Feed.readable_to(@subject).in_threads(wanted).pluck(:id, :thread_ids).each do |feed_id, ids|
+        ids.each { |id| holders[id] << feed_id }
       end
+
+      previews.map { |preview| holders.values_at(*preview.thread_ids).flatten.uniq.size.clamp(1, nil) }
     end
   end
 end

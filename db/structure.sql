@@ -475,7 +475,8 @@ CREATE TABLE public.feeds (
     view jsonb,
     space_id bigint,
     session character varying,
-    sent_at timestamp(6) without time zone
+    sent_at timestamp(6) without time zone,
+    thread_ids character varying[]
 );
 
 ALTER TABLE ONLY public.feeds FORCE ROW LEVEL SECURITY;
@@ -2324,6 +2325,13 @@ CREATE UNIQUE INDEX index_album_details_on_tenant_id_and_album_key ON public.alb
 
 
 --
+-- Name: index_analyses_asked; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_analyses_asked ON public.analyses USING btree (tenant_id, feed_id) WHERE ((cause)::text = 'ask'::text);
+
+
+--
 -- Name: index_analyses_on_about_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2657,6 +2665,13 @@ CREATE UNIQUE INDEX index_feeds_on_tenant_id_and_space_id ON public.feeds USING 
 --
 
 CREATE INDEX index_feeds_on_tenant_id_and_type ON public.feeds USING btree (tenant_id, type);
+
+
+--
+-- Name: index_feeds_on_thread_ids; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_feeds_on_thread_ids ON public.feeds USING gin (thread_ids);
 
 
 --
@@ -4367,6 +4382,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231200000'),
 ('20261231190000'),
 ('20261231180000'),
 ('20261231170000'),

@@ -98,6 +98,7 @@ class Feed < ApplicationRecord
 
     where(readers: nil).or(where("feeds.readers @> ARRAY[?]::varchar[]", subject))
   }
+  scope :in_threads, ->(ids) { where("feeds.thread_ids && ARRAY[?]::varchar[]", ids) }
   scope :expired, -> { where(expires_at: ..Time.current) }
   scope :unattended, lambda {
     files.where(parent_id: nil, expires_at: nil, note: [ nil, "" ])
@@ -400,13 +401,12 @@ class Feed < ApplicationRecord
     Slice.from(held["slice"], grant: grant).apply(scope)
   end
 
-  def thread
-    held = analysis&.step_result("thread")
-    ids = held.is_a?(Hash) ? Array(held["ids"]).grep(String).first(THREAD_IDS) : []
-    return Feed.none if ids.blank?
+  def self.thread_ids_from(held)
+    held.is_a?(Hash) ? Array(held["ids"]).grep(String).first(THREAD_IDS) : []
+  end
 
-    sharing = Analysis.settled.where("(steps -> 'thread' -> 'result' -> 'ids') ?| ARRAY[:ids]::text[]", ids: ids)
-    Feed.where(id: sharing.select(:feed_id))
+  def thread
+    thread_ids.blank? ? Feed.none : Feed.in_threads(thread_ids)
   end
 
   def sent_at

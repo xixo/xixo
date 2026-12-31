@@ -140,7 +140,9 @@ class Analysis < ApplicationRecord
     end
     Feed.where(id: feed_id).where.not(embedded_at: nil).update_all(embedded_at: nil)
     sent = Feed.sent_from(step_result("headers"))
-    Feed.where(id: feed_id).update_all(sent_at: sent) if sent
+    filed = { thread_ids: Feed.thread_ids_from(step_result("thread")).presence }
+    filed[:sent_at] = sent if sent
+    Feed.where(id: feed_id).update_all(filed)
     SearchIndex.index(feed.reload)
     publish!
   end

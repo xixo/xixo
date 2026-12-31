@@ -49,8 +49,7 @@ class EmailPreview
   end
 
   def thread_ids
-    held = step("thread")
-    held.is_a?(Hash) ? Array(held["ids"]).grep(String).first(Feed::THREAD_IDS) : []
+    Array(feed.thread_ids)
   end
 
   private
