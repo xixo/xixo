@@ -288,6 +288,11 @@ struct FeedView: View {
                 .accessibilityLabel("Play \(feed.shown)")
             }
 
+            if let email = feed.email {
+                EmailHeading(email: email, added: feed.createdAt)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+            } else {
             VStack(alignment: .leading, spacing: 6) {
                 Label(look.name, systemImage: look.symbol)
                     .font(.subheadline.weight(.semibold))
@@ -306,6 +311,7 @@ struct FeedView: View {
                 }
             }
             .padding(.horizontal, 16)
+            }
         }
     }
 
@@ -503,6 +509,9 @@ extension View {
         }
         .navigationDestination(for: Artist.self) { artist in
             MusicPageView(page: .artist(artist), connection: connection)
+        }
+        .navigationDestination(for: Sender.self) { sender in
+            SenderView(sender: sender, connection: connection).playerBar()
         }
         .navigationDestination(for: Shown.self) { item in
             ShownView(asked: item, connection: connection).playerBar()

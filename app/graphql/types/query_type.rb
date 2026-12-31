@@ -122,6 +122,8 @@ module Types
       argument :tag, String, required: false,
                description: "A tag key, for everything connected to it."
       argument :connected_to, ID, required: false
+      argument :sender, String, required: false,
+               description: "Only email sent from this address. The page is ordered by when each message was sent."
       argument :top_level, Boolean, required: false,
                description: "Only what was not extracted from something else."
       argument :asked, Boolean, required: false,
@@ -135,7 +137,7 @@ module Types
       argument :limit, Integer, required: false
     end
 
-    def feeds(type: nil, types: nil, mime: nil, resource_id: nil, tag: nil, connected_to: nil,
+    def feeds(type: nil, types: nil, mime: nil, resource_id: nil, tag: nil, connected_to: nil, sender: nil,
               top_level: false, asked: nil, slice: nil, order: nil, after: nil, limit: nil)
       if order.present? && !Page::ORDERS.include?(order)
         raise GraphQL::ExecutionError, "order is one of #{Page::ORDERS.join(', ')}, not #{order}"
@@ -144,8 +146,10 @@ module Types
       scope = sliced(listed(types.presence || type, mime: mime, resource_id: resource_id, tag: tag,
                             connected_to: connected_to, top_level: top_level), slice)
       scope = asked ? scope.asked : scope.unasked unless asked.nil?
+      scope = scope.where(sender: sender.strip.downcase) if sender.present?
+      dated = sender.present? || slice_of(slice).kinds == [ "email" ]
 
-      Page.of(scope.for_rows, after: after, limit: limit, order: order, dated: slice_of(slice).kinds == [ "email" ])
+      Page.of(scope.for_rows, after: after, limit: limit, order: order, dated: dated)
     end
 
     field :search, Types::FeedPageType, null: false, grants: "xixo:catalog:read" do
@@ -194,6 +198,15 @@ module Types
 
     def todo_lists
       TodoList.visible_to(context[:grant]).in_order
+    end
+
+    field :senders, [ Types::SenderType ], null: false, grants: "xixo:catalog:read",
+          description: "The addresses email in the catalog was sent from, the one heard from last first." do
+      argument :limit, Integer, required: false, default_value: Sender::MOST
+    end
+
+    def senders(limit:)
+      Sender.heard_by(context[:grant], limit: limit)
     end
 
     field :albums, [ Types::AlbumType ], null: false, grants: "xixo:catalog:read",

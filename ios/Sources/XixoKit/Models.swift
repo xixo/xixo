@@ -32,13 +32,7 @@ public struct Row: Codable, Identifiable, Hashable, Sendable {
         }
 
         public var initials: String {
-            let name = (sender ?? senderAddress ?? "").split(separator: "@").first.map(String.init) ?? ""
-            let words = name.split(whereSeparator: { " ._-".contains($0) })
-                .map { $0.filter { $0.isLetter || $0.isNumber } }
-                .filter { !$0.isEmpty }
-            let picked = words.count > 1 ? [words[0], words[words.count - 1]] : words
-            let letters = picked.compactMap(\.first).map(String.init).joined().uppercased()
-            return letters.isEmpty ? "?" : letters
+            Monogram.letters(name: sender, address: senderAddress)
         }
     }
 
@@ -210,6 +204,7 @@ public struct Feed: Decodable, Identifiable, Sendable {
     public let analyzedAt: Date?
     public let unsummarized: String?
     public let createdAt: Date
+    public let email: Row.Email?
     public let note: String?
     public let expiresAt: Date?
     public let asked: Bool

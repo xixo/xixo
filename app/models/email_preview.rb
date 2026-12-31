@@ -74,13 +74,6 @@ class EmailPreview
     end
 
     def first_from
-      @first_from ||= begin
-        from = (headers["from"].presence || synced["from"]).to_s.strip
-        if (named = from.match(/\A"?([^"<]*?)"?\s*<([^>]+)>/))
-          [ named[1].strip, named[2].strip ]
-        else
-          [ nil, from.split(",").first.to_s.strip.presence ]
-        end
-      end
+      @first_from ||= Feed.sender_from(headers["from"].presence || synced["from"])
     end
 end

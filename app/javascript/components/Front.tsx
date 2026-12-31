@@ -30,6 +30,7 @@ function placeAt(pathname: string, params: URLSearchParams): Place | undefined {
   }
   if (pathname === '/' && params.get('kind') === 'image') return 'photos'
   if (pathname === '/' && params.get('kind') === 'email') return 'email'
+  if (pathname.startsWith('/email/')) return 'email'
 }
 
 const rows = [

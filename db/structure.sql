@@ -476,7 +476,9 @@ CREATE TABLE public.feeds (
     space_id bigint,
     session character varying,
     sent_at timestamp(6) without time zone,
-    thread_ids character varying[]
+    thread_ids character varying[],
+    sender character varying,
+    sender_name character varying
 );
 
 ALTER TABLE ONLY public.feeds FORCE ROW LEVEL SECURITY;
@@ -2647,6 +2649,13 @@ CREATE INDEX index_feeds_on_tenant_id_and_parent_id ON public.feeds USING btree 
 
 
 --
+-- Name: index_feeds_on_tenant_id_and_sender; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_feeds_on_tenant_id_and_sender ON public.feeds USING btree (tenant_id, sender) WHERE (sender IS NOT NULL);
+
+
+--
 -- Name: index_feeds_on_tenant_id_and_session; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4382,6 +4391,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231220000'),
 ('20261231210000'),
 ('20261231200000'),
 ('20261231190000'),

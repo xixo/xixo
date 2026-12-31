@@ -12,6 +12,7 @@ import { Asks } from './Asks'
 import { Audit } from './Audit'
 import { Catalog } from './Catalog'
 import { Connection } from './Connection'
+import { SenderPage } from './Email'
 import { EpisodePage } from './EpisodePage'
 import { Fallen } from './Fallen'
 import { Front } from './Front'
@@ -183,6 +184,7 @@ function Shell({
               <Route path="/ask" element={<Ask />} />
               <Route path="/asks" element={<Asks />} />
               <Route path="/todos" element={<Todos />} />
+              <Route path="/email/:address" element={<SenderPage />} />
               <Route path="/music" element={<Music />} />
               <Route path="/music/:key" element={<AlbumPage />} />
               <Route path="/music/artist/:name" element={<ArtistPage />} />

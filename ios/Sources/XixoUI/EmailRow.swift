@@ -2,16 +2,32 @@ import SwiftUI
 import XixoKit
 
 struct Initials: View {
-    let email: Row.Email
-    let tint: Color
-    var size: CGFloat = 56
+    let letters: String
+    let shade: Int
+    var size: CGFloat = 44
+
+    private static let tints: [Color] = [.blue, .indigo, .purple, .pink, .red, .orange, .brown, .green, .teal, .cyan]
+
+    init(email: Row.Email, size: CGFloat = 44) {
+        letters = email.initials
+        shade = email.shade
+        self.size = size
+    }
+
+    init(sender: Sender, size: CGFloat = 44) {
+        letters = sender.initials
+        shade = sender.shade
+        self.size = size
+    }
+
+    var tint: Color { Self.tints[shade % Self.tints.count] }
 
     var body: some View {
-        Text(email.initials)
-            .font(.system(size: size * 0.36, weight: .semibold, design: .rounded))
-            .foregroundStyle(tint)
+        Text(letters)
+            .font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(tint.opacity(0.18), in: Circle())
+            .background(tint.gradient, in: Circle())
             .accessibilityHidden(true)
     }
 }
@@ -54,7 +70,7 @@ struct EmailCell: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Initials(email: email, tint: row.look.tint)
+            Initials(email: email)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(email.from)
@@ -90,7 +106,7 @@ struct EmailTile: View {
                     tint.opacity(0.18)
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
-                            Initials(email: email, tint: tint, size: 24)
+                            Initials(email: email, size: 24)
                             Text(email.from)
                                 .font(.caption.weight(.semibold))
                                 .lineLimit(1)
@@ -118,5 +134,58 @@ struct EmailTile: View {
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Email from \(email.from), \(email.subject ?? "no subject")")
+    }
+}
+
+struct EmailHeading: View {
+    let email: Row.Email
+    let added: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(email.subject ?? "No subject")
+                .font(.title2.weight(.bold))
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let author = email.author {
+                NavigationLink(value: author) { who }.buttonStyle(.plain)
+            } else {
+                who
+            }
+        }
+    }
+
+    private var who: some View {
+        HStack(spacing: 12) {
+            Initials(email: email, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(email.from)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(1)
+                if let address = email.senderAddress, address != email.from {
+                    Text(address)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(sent)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .layoutPriority(1)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var sent: String {
+        let date = email.sentAt ?? added
+        if Calendar.current.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
+        if Calendar.current.isDate(date, equalTo: .now, toGranularity: .year) {
+            return date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+        }
+        return date.formatted(date: .abbreviated, time: .omitted)
     }
 }

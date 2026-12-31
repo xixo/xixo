@@ -86,6 +86,30 @@ class EmailPreviewTest < ActiveSupport::TestCase
     end
   end
 
+  test "an email keeps who sent it, and senders lists each address with its latest name" do
+    Tenant.switch(@tenant) do
+      first = email("headers" => { "from" => "Ash Park <Ash@Example.invalid>", "date" => "2026-03-16T10:00:00Z" })
+      email("headers" => { "from" => "\"Park, Ash\" <ash@example.invalid>", "date" => "2026-03-18T10:00:00Z" })
+      email("headers" => { "from" => "bea@example.invalid, cy@example.invalid", "date" => "2026-03-17T10:00:00Z" })
+      hidden = email("headers" => { "from" => "Dee <dee@example.invalid>", "date" => "2026-03-19T10:00:00Z" })
+      hidden.update!(readers: [ "ada" ])
+      grant = Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => "bob", "scope" => Grant::SCOPES.join(" ")))
+
+      assert_equal [ "ash@example.invalid", "Ash Park" ], [ first.sender, first.sender_name ]
+
+      result = XixoSchema.execute(<<~GRAPHQL, context: { tenant: @tenant, tenant_id: @tenant.id, grant: grant })
+        { senders { address name messages latestAt }
+          feeds(sender: "ASH@example.invalid") { total nodes { id } } }
+      GRAPHQL
+
+      assert_nil result["errors"]
+      assert_equal [ [ "ash@example.invalid", "Park, Ash", 2, "2026-03-18T10:00:00Z" ], [ "bea@example.invalid", nil, 1, "2026-03-17T10:00:00Z" ] ],
+                   result.dig("data", "senders").map(&:values)
+      assert_equal 2, result.dig("data", "feeds", "total")
+      assert_equal first.id.to_s, result.dig("data", "feeds", "nodes").last["id"]
+    end
+  end
+
   test "an email with no summary yet shows its first words in place of one" do
     Tenant.switch(@tenant) do
       feed = email("headers" => { "from" => "ash@example.invalid" }, "text" => "From: ash@example.invalid\n\nThursday works.")

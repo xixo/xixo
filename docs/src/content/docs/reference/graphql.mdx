@@ -27,7 +27,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `discovered`<br />`via: String!` | [`[DiscoveredNode!]!`](#discoverednode) | `xixo:resources:read` | What a transport reaches, offered as resources to attach: the folders a machine running xixo link shares. |
 | `episode`<br />`id: ID!` | [`Episode`](#episode) | `xixo:catalog:read` |  |
 | `feed`<br />`id: ID`<br />`key: String` | [`Feed`](#feed) | `xixo:catalog:read` |  |
-| `feeds`<br />`type: String`<br />`types: [String!]`<br />`mime: String`<br />`resourceId: ID`<br />`tag: String`<br />`connectedTo: ID`<br />`topLevel: Boolean`<br />`asked: Boolean`<br />`slice: SliceInput`<br />`order: String`<br />`after: ID`<br />`limit: Int` | [`FeedPage!`](#feedpage) | `xixo:catalog:read` |  |
+| `feeds`<br />`type: String`<br />`types: [String!]`<br />`mime: String`<br />`resourceId: ID`<br />`tag: String`<br />`connectedTo: ID`<br />`sender: String`<br />`topLevel: Boolean`<br />`asked: Boolean`<br />`slice: SliceInput`<br />`order: String`<br />`after: ID`<br />`limit: Int` | [`FeedPage!`](#feedpage) | `xixo:catalog:read` |  |
 | `foundPodcasts`<br />`term: String!` | [`[FoundPodcast!]!`](#foundpodcast) | `xixo:catalog:write` | Shows in the Apple Podcasts directory that match a few words, 15 at most. xixo sends the words to Apple. |
 | `health`<br />`days: Int` | [`Health`](#health) | `xixo:settings:read` | Whether xixo works now, and what it has counted about its own work. Empty for anyone but an administrator. |
 | `linkRequest`<br />`code: String!` | [`LinkRequest`](#linkrequest) | `xixo:resources:read` | The machine asking to link up with the code it shows. Empty for anyone but an administrator. |
@@ -48,6 +48,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `runs`<br />`kind: String`<br />`resourceId: ID`<br />`status: String`<br />`after: ID`<br />`limit: Int` | [`RunPage!`](#runpage) | `xixo:catalog:read` |  |
 | `saidInEpisodes`<br />`term: String!`<br />`podcastId: ID` | [`[EpisodeMoment!]!`](#episodemoment) | `xixo:catalog:read` | Where these words were said in an episode that has a transcript. 30 at most, newest episodes first. |
 | `search`<br />`query: String`<br />`type: String`<br />`types: [String!]`<br />`slice: SliceInput`<br />`after: ID`<br />`limit: Int` | [`FeedPage!`](#feedpage) | `xixo:catalog:read` |  |
+| `senders`<br />`limit: Int` | [`[Sender!]!`](#sender) | `xixo:catalog:read` | The addresses email in the catalog was sent from, the one heard from last first. |
 | `serverBuild` | [`ServerBuild`](#serverbuild) | `xixo:settings:read` | The build this server runs, and what xixo checked once it had run for five minutes. Empty for anyone but an administrator. |
 | `settings` | [`[Setting!]!`](#setting) | `xixo:settings:read` |  |
 | `setup` | [`Setup!`](#setup) | `xixo:resources:read` | What a new install still needs: storage, a model server, and an MCP client. |
@@ -1439,6 +1440,17 @@ Resolves only for a token carrying `xixo:catalog:read`.
 | `ranAt` | `ISO8601DateTime` |  |
 | `scheduled` | `Boolean!` |  |
 | `turns` | `Int` |  |
+
+### Sender
+
+An address that email in the catalog was sent from. Resolves only for a token carrying `xixo:catalog:read`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `address` | `String!` | The address, in lower case. |
+| `latestAt` | `ISO8601DateTime!` | When its latest message was sent. |
+| `messages` | `Int!` | How many of its messages this token can read. |
+| `name` | `String` | The name its latest message gives. Null when no message gives one. |
 
 ### ServerBuild
 

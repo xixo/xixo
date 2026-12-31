@@ -1,0 +1,25 @@
+query Senders {
+  senders {
+    address
+    name
+    messages
+    latestAt
+  }
+}
+
+query FromSender($sender: String!, $after: ID, $limit: Int) {
+  feeds(
+    sender: $sender
+    topLevel: true
+    asked: false
+    after: $after
+    limit: $limit
+  ) {
+    hasMore
+    nextCursor
+    total
+    nodes {
+      ...Row
+    }
+  }
+}

@@ -401,6 +401,20 @@ class Feed < ApplicationRecord
     Slice.from(held["slice"], grant: grant).apply(scope)
   end
 
+  def self.sender_from(raw)
+    from = raw.to_s.strip
+    if (named = from.match(/\A"?([^"<]*?)"?\s*<([^>]+)>/))
+      [ named[1].strip.presence, named[2].strip.presence ]
+    else
+      [ nil, from.split(",").first.to_s.strip.presence ]
+    end
+  end
+
+  def self.sender_columns(raw)
+    name, address = sender_from(raw)
+    address ? { sender: address.downcase.first(MAX_KEY), sender_name: name&.first(MAX_KEY) } : {}
+  end
+
   def self.thread_ids_from(held)
     held.is_a?(Hash) ? Array(held["ids"]).grep(String).first(THREAD_IDS) : []
   end

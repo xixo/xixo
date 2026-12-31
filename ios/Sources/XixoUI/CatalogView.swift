@@ -52,6 +52,8 @@ struct CatalogView: View {
                     TodosView(connection: connection, embedded: true) { todos = .init(open: $0) }
                 } else if showsMusic {
                     AlbumsView(albums: albums, failure: albumsFailure, query: query, connection: connection, reload: loadAlbums)
+                } else if showsMail {
+                    EmailView(connection: connection)
                 } else if showsVideos {
                     VideosView(query: query, connection: connection) { videos = $0 }
                 } else if showsPodcasts {
@@ -75,7 +77,7 @@ struct CatalogView: View {
                 }
             }
             .opacity(loading && !query.isEmpty && !showsMusic && !showsPodcasts && !showsVideos ? 0.4 : 1)
-            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts && !showsVideos { empty } }
+            .overlay { if !showsTodos && !showsTags && !showsMusic && !showsPodcasts && !showsVideos && !showsMail { empty } }
             .modifier(PlayerBar(place: nil, overToolbar: true, open: $showingPlayer))
             .animation(.easeInOut(duration: 0.15), value: loading)
             .navigationTitle(showsEmail ? "Email" : "xixo")
@@ -260,6 +262,10 @@ struct CatalogView: View {
 
     private var showsEmail: Bool {
         scope == ["email"]
+    }
+
+    private var showsMail: Bool {
+        showsEmail && query.isEmpty && filters.count == 1 && !oldest
     }
 
     private var prompt: String {

@@ -1,0 +1,101 @@
+import Foundation
+
+public struct Sender: Decodable, Hashable, Identifiable, Sendable {
+    public let address: String
+    public let name: String?
+    public let messages: Int
+    public let latestAt: Date
+
+    public init(address: String, name: String?, messages: Int = 0, latestAt: Date = .distantPast) {
+        self.address = address
+        self.name = name
+        self.messages = messages
+        self.latestAt = latestAt
+    }
+
+    public var id: String { address }
+
+    public var shown: String { name ?? address }
+
+    public var initials: String { Monogram.letters(name: name, address: address) }
+
+    public var shade: Int { Monogram.shade(address) }
+
+    public static func == (one: Sender, other: Sender) -> Bool { one.address == other.address }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(address) }
+}
+
+public enum Monogram {
+    public static let shades = 10
+
+    public static func letters(name: String?, address: String?) -> String {
+        let held = (name ?? address ?? "").split(separator: "@").first.map(String.init) ?? ""
+        let words = held.split(whereSeparator: { " ._-".contains($0) })
+            .map { $0.filter { $0.isLetter || $0.isNumber } }
+            .filter { !$0.isEmpty }
+        let picked = words.count > 1 ? [words[0], words[words.count - 1]] : words
+        let letters = picked.compactMap(\.first).map(String.init).joined().uppercased()
+        return letters.isEmpty ? "?" : letters
+    }
+
+    public static func shade(_ seed: String) -> Int {
+        var sum: UInt64 = 5381
+        for scalar in seed.lowercased().unicodeScalars { sum = (sum &* 33) &+ UInt64(scalar.value) }
+        return Int(sum % UInt64(shades))
+    }
+}
+
+extension Row.Email {
+    public var author: Sender? {
+        senderAddress.map { Sender(address: $0.lowercased(), name: sender == $0 ? nil : sender) }
+    }
+
+    public var shade: Int { Monogram.shade(senderAddress ?? sender ?? "") }
+}
+
+extension Operations {
+    public struct SendersResult: Decodable, Sendable {
+        public let senders: [Sender]
+    }
+
+    public static let senders = Operation<Empty, SendersResult>(name: "Senders", document: """
+    query Senders { senders { address name messages latestAt } }
+    """)
+
+    public struct MailVariables: Encodable, Sendable {
+        public var sender: String?
+        public var after: String?
+        public var limit: Int
+
+        public init(sender: String? = nil, after: String? = nil, limit: Int = 50) {
+            self.sender = sender
+            self.after = after
+            self.limit = limit
+        }
+    }
+
+    public struct MailResult: Decodable, Sendable {
+        public let feeds: Page
+    }
+
+    public static let inbox = Operation<MailVariables, MailResult>(name: "Inbox", document: """
+    query Inbox($after: ID, $limit: Int) {
+      feeds(slice: { kind: "email" }, topLevel: true, asked: false, after: $after, limit: $limit) {
+        hasMore nextCursor total
+        nodes { ...Row }
+      }
+    }
+    \(row)
+    """)
+
+    public static let fromSender = Operation<MailVariables, MailResult>(name: "FromSender", document: """
+    query FromSender($sender: String!, $after: ID, $limit: Int) {
+      feeds(sender: $sender, topLevel: true, asked: false, after: $after, limit: $limit) {
+        hasMore nextCursor total
+        nodes { ...Row }
+      }
+    }
+    \(row)
+    """)
+}

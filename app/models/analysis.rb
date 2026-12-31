@@ -142,6 +142,7 @@ class Analysis < ApplicationRecord
     sent = Feed.sent_from(step_result("headers"))
     filed = { thread_ids: Feed.thread_ids_from(step_result("thread")).presence }
     filed[:sent_at] = sent if sent
+    filed.merge!(Feed.sender_columns(step_result("headers").then { |held| held["from"] if held.is_a?(Hash) }))
     Feed.where(id: feed_id).update_all(filed)
     SearchIndex.index(feed.reload)
     publish!

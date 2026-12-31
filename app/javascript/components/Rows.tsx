@@ -147,7 +147,7 @@ function Entry({ row, pick }: { row: Row; pick?: Pick }) {
     >
       {row.email ? (
         <>
-          <Initials row={row} email={row.email} size={52} />
+          <Initials email={row.email} size={48} />
           <EmailCopy row={row} email={row.email} />
           <EmailSide row={row} email={row.email} />
         </>

@@ -1,12 +1,39 @@
 import { IconMessages, IconPaperclip } from '@tabler/icons-react'
+import { Link } from 'react-router-dom'
 import type { RowFragment } from 'xixo'
 import { lookOf, toned } from '../looks'
 import { dated } from '../when'
 
 type Email = NonNullable<RowFragment['email']>
 
+const SHADES = [
+  '#007aff',
+  '#5856d6',
+  '#af52de',
+  '#ff2d55',
+  '#ff3b30',
+  '#ff9500',
+  '#a2845e',
+  '#34c759',
+  '#30b0c7',
+  '#32ade6',
+]
+const WORD = (1n << 64n) - 1n
+
+export function shadeOf(seed: string) {
+  let sum = 5381n
+  for (const letter of seed.toLowerCase()) {
+    sum = (sum * 33n + BigInt(letter.codePointAt(0) ?? 0)) & WORD
+  }
+
+  return Number(sum % BigInt(SHADES.length))
+}
+
 export function initialsOf(email: Email) {
-  const name = email.sender ?? email.senderAddress ?? ''
+  return lettersOf(email.sender ?? email.senderAddress ?? '')
+}
+
+export function lettersOf(name: string) {
   const words = name
     .replace(/@.*/, '')
     .split(/[\s._-]+/)
@@ -28,28 +55,63 @@ export function gistOf(row: RowFragment, email: Email) {
   return row.summary ?? email.opening
 }
 
-export function Initials({
-  row,
-  email,
+export function Monogram({
+  letters,
+  seed,
   size,
 }: {
-  row: RowFragment
-  email: Email
+  letters: string
+  seed: string
   size: number
 }) {
   return (
     <span
-      className="thumb-blank initials"
+      className="initials"
       style={{
-        ...toned(lookOf(row).tone),
+        ...toned(SHADES[shadeOf(seed)]),
         width: size,
         height: size,
-        fontSize: Math.round(size * 0.36),
+        fontSize: Math.round(size * 0.38),
       }}
       aria-hidden
     >
-      {initialsOf(email)}
+      {letters}
     </span>
+  )
+}
+
+export function Initials({ email, size }: { email: Email; size: number }) {
+  return (
+    <Monogram
+      letters={initialsOf(email)}
+      seed={email.senderAddress ?? email.sender ?? ''}
+      size={size}
+    />
+  )
+}
+
+export function SenderLine({ email }: { email: Email }) {
+  const words = (
+    <>
+      <Initials email={email} size={44} />
+      <span className="song-names">
+        <span className="song-title">{senderOf(email)}</span>
+        {email.senderAddress && email.senderAddress !== senderOf(email) && (
+          <span className="song-by">{email.senderAddress}</span>
+        )}
+      </span>
+    </>
+  )
+
+  return email.senderAddress ? (
+    <Link
+      to={`/email/${encodeURIComponent(email.senderAddress.toLowerCase())}`}
+      className="artist sender-line"
+    >
+      {words}
+    </Link>
+  ) : (
+    <div className="artist sender-line">{words}</div>
   )
 }
 
@@ -107,7 +169,7 @@ export function EmailPoster({
   return (
     <span className="tile-poster email-poster" style={toned(lookOf(row).tone)}>
       <span className="email-from">
-        <Initials row={row} email={email} size={28} />
+        <Initials email={email} size={28} />
         <span className="tile-title email-sender">{senderOf(email)}</span>
       </span>
       <span className="email-subject">{email.subject ?? 'No subject'}</span>

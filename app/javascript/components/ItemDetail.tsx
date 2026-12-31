@@ -58,6 +58,7 @@ import { hrefFor, lookOf, TYPE, toned } from '../looks'
 import { Connections } from './Connections'
 import { Conversation } from './Conversation'
 import { EmailReader } from './EmailReader'
+import { SenderLine } from './EmailRow'
 import { Failed } from './Failed'
 import { Move, type Moving } from './Move'
 import { OneLine } from './OneLine'
@@ -539,6 +540,7 @@ export function ItemDetail() {
         <p className="item-unsummarized">{item.unsummarized}</p>
       )}
 
+      {!facet && item.email && <SenderLine email={item.email} />}
       {!facet && item.email && <EmailReader id={item.id} />}
 
       {item.children.length > 0 && (

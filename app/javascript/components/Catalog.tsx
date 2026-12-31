@@ -29,6 +29,7 @@ import { useTitle } from '../hooks/useTitle'
 import { KEPT, pluralOf, TYPE, typeFrom } from '../looks'
 import { useAdd } from './Add'
 import { PROGRAMS, useAskMachines } from './Ask'
+import { Mail, useBySender } from './Email'
 import { Export } from './Export'
 import { Failed } from './Failed'
 import { FeedForm } from './FeedForm'
@@ -263,12 +264,14 @@ function Listing({
     thinking.refetch()
   }, [settled, catalog.refetch, thinking.refetch, setCursor])
 
+  const mail = slice.kind === 'email' && !searching && !feed && !type
   const total = searching
     ? (found.data?.search.total ?? null)
     : (page?.total ?? null)
   const loading = searching ? found.loading : catalog.loading
   const error = searching ? found.error : catalog.error
   const rows = error && stale ? [] : kept
+  const bySender = useBySender() && mail && rows.length > 0
   const next = page?.hasMore ? (page.nextCursor ?? null) : null
   const edge = useEndless(
     () => setCursor(next),
@@ -350,12 +353,16 @@ function Listing({
         />
       )}
 
-      <Rows
-        rows={rows}
-        view={view}
-        days={!searching && type !== TYPE.tag && type !== TYPE.mime}
-        sent={!searching && slice.kind === 'email'}
-      />
+      {mail && rows.length > 0 && <Mail />}
+
+      {!bySender && (
+        <Rows
+          rows={rows}
+          view={view}
+          days={!searching && type !== TYPE.tag && type !== TYPE.mime}
+          sent={!searching && slice.kind === 'email'}
+        />
+      )}
 
       {loading && rows.length === 0 && (
         <Loader size="sm" color="var(--accent)" />
@@ -365,7 +372,7 @@ function Listing({
         <Empty searching={searching} sliced={sliced} type={type} feed={feed} />
       )}
 
-      {next !== null && (
+      {!bySender && next !== null && (
         <Group justify="center" ref={edge}>
           <Button
             variant="default"

@@ -142,3 +142,63 @@ describe('email rows', () => {
     expect(screen.queryByText('No subject')).toBeNull()
   })
 })
+
+describe('the email page', () => {
+  const senders = [
+    ['Ash Park', 'ash@example.invalid', 12],
+    ['Bea Lund', 'bea@example.invalid', 3],
+    [null, 'cy@example.invalid', 1],
+  ].map(([name, address, messages]) => ({
+    name,
+    address,
+    messages,
+    latestAt: '2026-12-20T10:00:00Z',
+  }))
+
+  test('people who wrote last lead to their own page, and senders can be listed', async () => {
+    const { Mail, SenderPage } = await import(
+      '../../app/javascript/components/Email'
+    )
+    const { fakeClient, page, show } = await import('./support/screen')
+    const { Route, Routes } = await import('react-router-dom')
+    const { fireEvent, waitFor } = await import('@testing-library/react')
+    const { client, asked } = fakeClient({
+      Senders: () => ({ senders }),
+      FromSender: () => ({ feeds: page([row()]) }),
+    })
+
+    show(
+      <Routes>
+        <Route path="/" element={<Mail />} />
+        <Route path="/email/:address" element={<SenderPage />} />
+      </Routes>,
+      client,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'People' })).toBeTruthy()
+    expect(screen.queryByText('bea@example.invalid')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Senders' }))
+    expect(screen.getByText('bea@example.invalid')).toBeTruthy()
+    expect(screen.getByText('12')).toBeTruthy()
+
+    fireEvent.click(screen.getAllByRole('link', { name: /Ash Park/ })[0])
+    expect(
+      await screen.findByRole('heading', { name: 'Ash Park', level: 1 }),
+    ).toBeTruthy()
+    expect(screen.getByText('1 message')).toBeTruthy()
+    await waitFor(() =>
+      expect(asked.at(-1)).toMatchObject({
+        name: 'FromSender',
+        variables: { sender: 'ash@example.invalid' },
+      }),
+    )
+  })
+
+  test('one address always gets the same color', async () => {
+    const { shadeOf } = await import('../../app/javascript/components/EmailRow')
+
+    expect(shadeOf('Ash@Example.invalid')).toBe(shadeOf('ash@example.invalid'))
+    expect(shadeOf('ash@example.invalid')).toBeLessThan(10)
+  })
+})

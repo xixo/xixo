@@ -5420,8 +5420,86 @@ a.entry:hover + .entry::before {
   line-height: 1;
 }
 
+.initials {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    color-mix(in srgb, var(--tone) 78%, white),
+    var(--tone)
+  );
+  color: #fff;
+}
+
 .entry > .initials {
   grid-row: span 2;
+}
+
+.people {
+  display: grid;
+  grid-auto-columns: 96px;
+  grid-auto-flow: column;
+  gap: var(--s2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.person {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s2) 0;
+  border-radius: 12px;
+  color: inherit;
+  font-size: var(--t-small);
+  text-align: center;
+  text-decoration: none;
+}
+
+.person:hover {
+  background: var(--fill);
+}
+
+.person > span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: break-word;
+}
+
+.sender-facts {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.sender-facts strong {
+  color: var(--text);
+}
+
+.sender-line {
+  justify-self: start;
+  text-decoration: none;
+}
+
+.sender-head {
+  justify-items: center;
+  text-align: center;
+}
+
+.sender-head .initials {
+  margin-bottom: var(--s2);
+}
+
+.sender-address,
+.sender-count {
+  color: var(--muted);
 }
 
 .email-sender {
