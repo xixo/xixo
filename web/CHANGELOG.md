@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.0](https://github.com/xixo/xixo/compare/client-v0.33.0...client-v0.34.0) (2026-12-31)
+
+
+### Features
+
+* the inbox groups itself, with personal mail first and bulk mail bundled by sender ([5f8b355](https://github.com/xixo/xixo/commit/5f8b3557a626a740f73b190d850f7760dbb78a0a))
+* the web and phone apps show how full a limited resource is, and offer no change to a locked one ([69d9776](https://github.com/xixo/xixo/commit/69d9776d2990afcea5b33fbd551613ddda6488a1))
+
 ## [0.33.0](https://github.com/xixo/xixo/compare/client-v0.32.0...client-v0.33.0) (2026-12-31)
 
 

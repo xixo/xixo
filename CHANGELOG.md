@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.56.0](https://github.com/xixo/xixo/compare/server-v0.55.0...server-v0.56.0) (2026-12-31)
+
+
+### Features
+
+* a declared resource can be locked and hold a limit, so each tenant gets object storage of its own ([9c2f2a2](https://github.com/xixo/xixo/commit/9c2f2a24bda8db12dfa3e7da9fee5e39b79cc238))
+* **ios:** the phone app signs in to a shared service with one sheet ([5fc5d80](https://github.com/xixo/xixo/commit/5fc5d80ec05dc8318c98a618158558c674f094c8))
+* the inbox groups itself, with personal mail first and bulk mail bundled by sender ([5f8b355](https://github.com/xixo/xixo/commit/5f8b3557a626a740f73b190d850f7760dbb78a0a))
+* the web and phone apps show how full a limited resource is, and offer no change to a locked one ([69d9776](https://github.com/xixo/xixo/commit/69d9776d2990afcea5b33fbd551613ddda6488a1))
+
+
+### Fixes
+
+* email is always a list, and an email card among other things is readable ([bb29dd8](https://github.com/xixo/xixo/commit/bb29dd821ad6699000cb87e5648d6955eafd9dca))
+
 ## [0.55.0](https://github.com/xixo/xixo/compare/server-v0.54.0...server-v0.55.0) (2026-12-31)
 
 
