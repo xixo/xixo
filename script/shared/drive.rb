@@ -7,8 +7,9 @@ require "digest"
 require "base64"
 require "openssl"
 
-MASKS = "http://id.shared.localhost:3000".freeze
-FRONT = "http://xixo-shared.localhost:3000".freeze
+XIXO_PORT = ENV.fetch("SHARED_XIXO_PORT", "8280")
+MASKS = "http://id.shared.localhost:#{ENV.fetch("SHARED_MASKS_PORT", "8281")}".freeze
+FRONT = "http://xixo-shared.localhost:#{XIXO_PORT}".freeze
 PASSWORD = "shared-password-1!".freeze
 RESULTS = []
 
@@ -118,7 +119,7 @@ def through_masks(browser, url)
 end
 
 def tenant(key, path = "")
-  "http://#{key}.xixo-shared.localhost:3000#{path}"
+  "http://#{key}.xixo-shared.localhost:#{XIXO_PORT}#{path}"
 end
 
 def claims(jwt)
@@ -139,7 +140,7 @@ check "the front door asks masks for one connection that covers every tenant and
 
   callbacks = asked.filter_map { |name, value| value if name == "redirect_uris" }
 
-  (resource == "http://{organization}.xixo-shared.localhost:3000/mcp" && callbacks.include?("#{FRONT}/auth/callback")) ||
+  (resource == "http://{organization}.xixo-shared.localhost:#{XIXO_PORT}/mcp" && callbacks.include?("#{FRONT}/auth/callback")) ||
     [ started.code, @handshake[0, 400] ]
 end
 
@@ -220,8 +221,8 @@ end
 
 check "ada's acme cookies are nobody at globex" do
   thief = Browser.new
-  jar = ada.instance_variable_get(:@jars)["acme.xixo-shared.localhost:3000"]
-  thief.instance_variable_get(:@jars)["globex.xixo-shared.localhost:3000"].merge!(jar)
+  jar = ada.instance_variable_get(:@jars)["acme.xixo-shared.localhost:#{XIXO_PORT}"]
+  thief.instance_variable_get(:@jars)["globex.xixo-shared.localhost:#{XIXO_PORT}"].merge!(jar)
 
   held = session_at(thief, "globex")
   read = read_catalog(thief, "globex")
@@ -373,7 +374,7 @@ check "ada signs in at the front door and sees her tenant and her invitation" do
 
   seen = text(page)
   (page.code == "200" && seen.include?("Acme") && seen.include?("Invited") && seen.include?("Globex") &&
-    page.body.include?("href=\"http://acme.xixo-shared.localhost:3000/auth/\"") &&
+    page.body.include?("href=\"http://acme.xixo-shared.localhost:#{XIXO_PORT}/auth/\"") &&
     !page.body.include?("globex.xixo-shared.localhost")) || [ page.code, page["location"], seen[0, 300] ]
 end
 
@@ -406,9 +407,9 @@ end
 check "a front door session is nobody at a tenant, and a tenant session is nobody at the front door" do
   jars = @ada_front.instance_variable_get(:@jars)
   there = Browser.new
-  there.instance_variable_get(:@jars)["globex.xixo-shared.localhost:3000"].merge!(jars["xixo-shared.localhost:3000"])
+  there.instance_variable_get(:@jars)["globex.xixo-shared.localhost:#{XIXO_PORT}"].merge!(jars["xixo-shared.localhost:#{XIXO_PORT}"])
   back = Browser.new
-  back.instance_variable_get(:@jars)["xixo-shared.localhost:3000"].merge!(jars["acme.xixo-shared.localhost:3000"])
+  back.instance_variable_get(:@jars)["xixo-shared.localhost:#{XIXO_PORT}"].merge!(jars["acme.xixo-shared.localhost:#{XIXO_PORT}"])
   page = back.get("#{FRONT}/")
 
   (session_at(there, "globex")["signed_in"] != true && text(page).include?("Sign in") && !text(page).include?("Acme")) ||

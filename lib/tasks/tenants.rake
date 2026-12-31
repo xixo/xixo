@@ -3,6 +3,9 @@ namespace :xixo do
   task tenants: :environment do
     Tenant.declare!.each { |tenant| puts "#{tenant.subdomain}: #{tenant.name}" }
 
-    Rake::Task["masks:tenants"].invoke if EmbeddedIssuer.on?
+    next unless EmbeddedIssuer.on?
+
+    Rake::Task["masks:tenants"].invoke
+    Tenant.declare!.each { |tenant| EmbeddedIssuer.found!(tenant) }
   end
 end

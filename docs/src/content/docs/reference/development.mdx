@@ -114,7 +114,9 @@ A deployed server ignores these. The ports are under [ports](#ports).
 | `MASKS_CONTAINER` | `masks-masks-1` | The masks container `./dev delegation` sets up in. |
 | `MASKS_TENANT` | `masks` | The masks tenant `./dev delegation` signs in through. |
 | `SHARED_MASKS_IMAGE` | `masks-test-server` | The masks image `./dev shared` starts. Build it in `../masks` with `docker compose -f compose.test.yml build server`. |
-| `SHARED_KEEP` | none | Set it to keep the two `./dev shared` containers running after the checks. |
+| `SHARED_KEEP` | none | Set it to keep the two `./dev shared` containers running after the checks. `./dev shared --keep` does the same. |
+| `SHARED_XIXO_PORT` | `8280` | The port `./dev shared` serves xixo on, at `xixo-shared.localhost`. |
+| `SHARED_MASKS_PORT` | `8281` | The port `./dev shared` serves masks on, at `id.shared.localhost`. |
 | `DEV_ALLOWED_HOSTS` | none | Hosts the Vite and Astro dev servers answer. Set by compose. |
 | `DEV_CLIENT_PORT` | none | The port the browser uses for live reload. Set by compose. |
 | `VITE_RUBY_HOST` | `localhost` | Where Rails finds the Vite dev server. Set by compose. |

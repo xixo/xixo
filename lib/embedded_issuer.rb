@@ -30,7 +30,14 @@ module EmbeddedIssuer
   def found!(tenant)
     held = Masks::Server::Tenant
 
-    held.active.find_by(subdomain: tenant.subdomain) || held.create!(subdomain: tenant.subdomain, name: tenant.name)
+    (held.active.find_by(subdomain: tenant.subdomain) || held.create!(subdomain: tenant.subdomain, name: tenant.name)).tap { |found| brand!(found) }
+  end
+
+  def brand!(held)
+    colors = %w[accent_color background_color].select { |name| held.has_attribute?(name) && held[name].blank? }
+
+    held.update!(colors.index_with { Tenant::BRAND }) if colors.any?
+    Masks::Server::Tenancy.switch(held) { Masks::Server::TenantLogo.store!(held, Rails.root.join("public/icon-192.png").binread) } if held.logo_digest.blank?
   end
 
   def url(origin)

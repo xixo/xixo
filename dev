@@ -188,12 +188,14 @@ def until_xixo_asks_masks_again
 end
 
 SHARED_MASKS = "xixo-shared-masks".freeze
+SHARED_XIXO_PORT = ENV.fetch("SHARED_XIXO_PORT", "8280")
+SHARED_MASKS_PORT = ENV.fetch("SHARED_MASKS_PORT", "8281")
 SHARED_XIXO = "xixo-shared-xixo".freeze
 SHARED_MASKS_IMAGE = ENV.fetch("SHARED_MASKS_IMAGE", "masks-test-server")
 SHARED_LABELS = %w[--label com.docker.compose.project=xixo-shared --label com.docker.compose.service=shared].freeze
 SHARED_MASKS_ENV = {
   "RAILS_ENV" => "test", "MASKS_DATABASE" => "sqlite", "TEST_ENV_NUMBER" => "-shared", "MASKS_TENANT" => "pool",
-  "MASKS_PUBLIC_ORIGIN_TEMPLATE" => "http://id.shared.localhost:3000"
+  "MASKS_PUBLIC_ORIGIN_TEMPLATE" => "http://id.shared.localhost:#{SHARED_MASKS_PORT}"
 }.freeze
 SHARED_XIXO_ENV = {
   "RAILS_ENV" => "development", "TEST_ENV_NUMBER" => "-shared", "POSTGRES_HOST" => "postgres", "POSTGRES_PORT" => "5432",
@@ -203,9 +205,10 @@ SHARED_XIXO_ENV = {
   "ENCRYPTION_PRIMARY_KEY" => "dev_only_primary_key_not_for_real_credentials",
   "ENCRYPTION_DETERMINISTIC_KEY" => "dev_only_deterministic_key_not_for_real_use",
   "ENCRYPTION_KEY_DERIVATION_SALT" => "dev_only_key_derivation_salt_not_for_real",
-  "RAILS_ASSUME_SSL" => "false", "RAILS_FORCE_SSL" => "false", "VITE_RUBY_SKIP_PROXY" => "true",
-  "XIXO_HOST_SUFFIX" => "xixo-shared.localhost", "XIXO_PUBLIC_ORIGIN" => "http://%{subdomain}.xixo-shared.localhost:3000",
-  "MASKS_ISSUER_TEMPLATE" => "http://id.shared.localhost:3000", "DEV_ALLOWED_HOSTS" => ".xixo-shared.localhost"
+  "RAILS_ASSUME_SSL" => "false", "RAILS_FORCE_SSL" => "false", "VITE_RUBY_SKIP_PROXY" => "false",
+  "VITE_RUBY_HOST" => "xixo-vite", "DEV_CLIENT_PORT" => ENV.fetch("XIXO_VITE_PORT", "8182"),
+  "XIXO_HOST_SUFFIX" => "xixo-shared.localhost", "XIXO_PUBLIC_ORIGIN" => "http://%{subdomain}.xixo-shared.localhost:#{SHARED_XIXO_PORT}",
+  "MASKS_ISSUER_TEMPLATE" => "http://id.shared.localhost:#{SHARED_MASKS_PORT}", "DEV_ALLOWED_HOSTS" => ".xixo-shared.localhost,xixo-vite"
 }.freeze
 
 def flags(env)
@@ -215,6 +218,10 @@ end
 def answers?(container, url)
   system("docker", "exec", container, "ruby", "-rnet/http", "-e",
          "exit(Net::HTTP.get_response(URI(ARGV[0])).code.to_i < 500 ? 0 : 1)", url, out: File::NULL, err: File::NULL)
+end
+
+def running?(container)
+  `docker inspect -f {{.State.Running}} #{container} 2>/dev/null`.strip == "true"
 end
 
 def shared_down
@@ -228,33 +235,54 @@ def shared
   die("#{SHARED_MASKS_IMAGE} is not built. In ../masks, run: docker compose -f compose.test.yml build server") unless
     system("docker", "image", "inspect", SHARED_MASKS_IMAGE, out: File::NULL, err: File::NULL)
 
-  run!(*compose("up", "-d", "--wait", "postgres", "opensearch"))
+  run!(*compose("up", "-d", "--wait", "postgres", "opensearch", "xixo-vite"))
   File.write(database, File.read(File.join(ROOT, "config/database.yml")).gsub("xixo_development", "xixo_shared"))
   shared_down
 
   puts "\n== one masks, with two organizations and four people\n\n"
   run!("docker", "run", "-d", "--name", SHARED_MASKS, *SHARED_LABELS, "--network", "xixo_default",
-       "--network-alias", "id.shared.localhost", "-v", "#{masks}/engine:/engine:ro", *flags(SHARED_MASKS_ENV),
-       SHARED_MASKS_IMAGE, "bash", "-c", "bin/rake db:prepare && exec bin/rails server -e test -b 0.0.0.0 -p 3000 -P /tmp/shared.pid")
-  passes("masks answers", settle(120) { answers?(SHARED_MASKS, "http://id.shared.localhost:3000/.well-known/openid-configuration") })
-  run!("docker", "exec", *flags(SHARED_MASKS_ENV), "-e", "SHARED_SCOPES=#{SHARED_GRANTS}", SHARED_MASKS,
+       "--network-alias", "id.shared.localhost", "-p", "127.0.0.1:#{SHARED_MASKS_PORT}:#{SHARED_MASKS_PORT}", "-v", "#{masks}/engine:/engine:ro", *flags(SHARED_MASKS_ENV),
+       SHARED_MASKS_IMAGE, "bash", "-c", "bin/rake db:prepare && exec bin/rails server -e test -b 0.0.0.0 -p #{SHARED_MASKS_PORT} -P /tmp/shared.pid")
+  passes("masks answers", settle(120) { answers?(SHARED_MASKS, "http://id.shared.localhost:#{SHARED_MASKS_PORT}/.well-known/openid-configuration") })
+  run!("docker", "exec", *flags(SHARED_MASKS_ENV), "-e", "SHARED_SCOPES=#{SHARED_GRANTS}", "-e", "SHARED_BRAND=#4a4be2",
+       "-e", "SHARED_LOGO=#{[ File.binread(File.join(ROOT, "public/icon-192.png")) ].pack("m0")}", SHARED_MASKS,
        "bin/rails", "runner", File.read(File.join(ROOT, "script/shared/masks.rb")))
 
   puts "\n== one xixo, with a tenant for each organization\n\n"
   run!("docker", "run", "-d", "--name", SHARED_XIXO, *SHARED_LABELS, "--entrypoint", "", "--network", "xixo_default",
+       "-p", "127.0.0.1:#{SHARED_XIXO_PORT}:#{SHARED_XIXO_PORT}",
        *%w[acme. globex. ].push("").flat_map { |label| [ "--network-alias", "#{label}xixo-shared.localhost" ] },
        "-v", "#{ROOT}:/rails", "-v", "#{masks}/client:/masks/client", "-v", "#{masks}/engine:/masks/engine",
        "-v", "#{ROOT}/compose/no-dotenv:/rails/.env:ro", "-v", "xixo_modules:/rails/node_modules:ro",
        "-v", "#{database}:/rails/config/database.yml:ro", *flags(SHARED_XIXO_ENV), "xixo-dev", "bash", "-c",
-       "(bundle check >/dev/null 2>&1 || bundle install >/dev/null 2>&1); bin/rails db:create db:schema:load >/dev/null 2>&1; " \
-       "bin/rails runner 'MasksConnection.destroy_all; Tenant.found!(%q(acme), name: %q(Acme)); Tenant.found!(%q(globex), name: %q(Globex))' && " \
-       "exec bin/rails server -b 0.0.0.0 -p 3000 -P /tmp/shared.pid")
-  passes("xixo answers at the front door", settle(300) { answers?(SHARED_XIXO, "http://xixo-shared.localhost:3000/") })
+       "(bundle check >/dev/null 2>&1 || bundle install >/dev/null 2>&1); DISABLE_DATABASE_ENVIRONMENT_CHECK=1 bin/rails db:drop db:create db:schema:load >/tmp/shared-database.log 2>&1 || { cat /tmp/shared-database.log; exit 1; }; " \
+       "bin/rails runner 'Tenant.found!(%q(acme), name: %q(Acme)); Tenant.found!(%q(globex), name: %q(Globex))' && " \
+       "exec bin/rails server -b 0.0.0.0 -p #{SHARED_XIXO_PORT} -P /tmp/shared.pid")
+  answered = settle(300) { answers?(SHARED_XIXO, "http://xixo-shared.localhost:#{SHARED_XIXO_PORT}/") || !running?(SHARED_XIXO) }
+  run("docker", "logs", "--tail", "40", SHARED_XIXO) unless running?(SHARED_XIXO)
+  passes("xixo answers at the front door", answered && running?(SHARED_XIXO))
 
   puts "\n== sign-in, agents, a machine, and the front door\n\n"
-  passed = run("docker", "exec", SHARED_XIXO, "ruby", "script/shared/drive.rb")
-  shared_down unless ENV["SHARED_KEEP"]
+  passed = run("docker", "exec", "-e", "SHARED_XIXO_PORT=#{SHARED_XIXO_PORT}", "-e", "SHARED_MASKS_PORT=#{SHARED_MASKS_PORT}",
+               SHARED_XIXO, "ruby", "script/shared/drive.rb")
+  keep = ENV["SHARED_KEEP"] || ARGV.include?("--keep")
+  shared_down unless keep
   die("the shared run failed") unless passed
+  puts shared_addresses if keep
+end
+
+def shared_addresses
+  <<~TEXT
+
+    Still running. Sign in as ada, bob, or cy with the password shared-password-1!
+
+      front door  http://xixo-shared.localhost:#{SHARED_XIXO_PORT}
+      acme        http://acme.xixo-shared.localhost:#{SHARED_XIXO_PORT}
+      globex      http://globex.xixo-shared.localhost:#{SHARED_XIXO_PORT}
+      masks       http://id.shared.localhost:#{SHARED_MASKS_PORT}
+
+    Stop it with: docker rm -f #{SHARED_MASKS} #{SHARED_XIXO}
+  TEXT
 end
 
 def delegation

@@ -1,4 +1,5 @@
 class Tenant < ApplicationRecord
+  BRAND = "#4a4be2".freeze
   class Unconfigured < Masks::Client::Error; end
 
   class Exposed < StandardError
@@ -152,6 +153,12 @@ class Tenant < ApplicationRecord
       return nil unless shared? && template.include?("://%{subdomain}.") && Masks::Rails.config.respond_to?(:front_door=)
 
       template.sub("%{subdomain}.", "")
+    end
+
+    def service_name
+      held = front_door
+
+      held ? URI.parse(held).host : "xixo"
     end
 
     def front_door?(host)

@@ -1,6 +1,8 @@
 include Masks::Server
 Tenant.declare!
 tenant = Tenant.find_by!(subdomain: "pool")
+tenant.update!(name: "xixo", accent_color: ENV.fetch("SHARED_BRAND"), background_color: ENV.fetch("SHARED_BRAND"))
+Tenancy.switch(tenant) { TenantLogo.store!(tenant, Base64.strict_decode64(ENV.fetch("SHARED_LOGO"))) }
 Tenancy.switch(tenant) do
   xixo = ENV.fetch("SHARED_SCOPES")
   standard = Scopes.join(Scopes::STANDARD)

@@ -18,8 +18,8 @@ require_relative "../support/fake_search_engine"
 
 SearchIndex.define_singleton_method(:client) { @client ||= FakeSearchEngine.new }
 
-Tenant.declare!
 Masks::Server::Tenant.declare!
+Tenant.declare!.each { |tenant| EmbeddedIssuer.found!(tenant) }
 
 class EmbeddedTest < ActionDispatch::IntegrationTest
   ORIGIN = "https://xixo.test".freeze

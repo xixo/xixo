@@ -55,6 +55,13 @@ class EmbeddedIssuerTest < EmbeddedTest
     ENV.delete("XIXO_PUBLIC_ORIGIN")
   end
 
+  test "the sign-in page wears xixo's color and logo" do
+    get "/id/login"
+
+    assert_includes response.body, "--field: #{Tenant::BRAND};"
+    assert_includes response.body, "auth-mark-logo"
+  end
+
   test "masks keeps its session in a cookie of its own" do
     get "/id/login"
 
