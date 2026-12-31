@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/xixo/xixo/compare/client-v0.32.0...client-v0.33.0) (2026-12-31)
+
+
+### Features
+
+* email has its own page, with the people who write and a page for each sender ([dea6ee9](https://github.com/xixo/xixo/commit/dea6ee939a821bfcfe8b1c1819285b1fa7298b98))
+
 ## [0.32.0](https://github.com/xixo/xixo/compare/client-v0.31.0...client-v0.32.0) (2026-12-31)
 
 

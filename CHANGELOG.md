@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.55.0](https://github.com/xixo/xixo/compare/server-v0.54.0...server-v0.55.0) (2026-12-31)
+
+
+### Features
+
+* email has its own page, with the people who write and a page for each sender ([dea6ee9](https://github.com/xixo/xixo/commit/dea6ee939a821bfcfe8b1c1819285b1fa7298b98))
+* xixo runs on masks 0.31, and the front door is on ([06753a9](https://github.com/xixo/xixo/commit/06753a9966972960e9f7e743e209bff21b92cbd3))
+
+
+### Fixes
+
+* the sign-in pages keep a side margin and one left edge on a phone ([a3e1aec](https://github.com/xixo/xixo/commit/a3e1aec1747569d3e90d9bd189bc38ef785c04d2))
+
 ## [0.54.0](https://github.com/xixo/xixo/compare/server-v0.53.0...server-v0.54.0) (2026-12-31)
 
 
