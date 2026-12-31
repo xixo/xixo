@@ -18,6 +18,9 @@ query Resources($archived: Boolean) {
     defaultStorage
     defaultInference
     defaultLargeFiles
+    locked
+    byteLimit
+    usedBytes
     syncInterval
     nextSyncAt
     syncedAt

@@ -354,6 +354,7 @@ struct ResourceDetail: View {
                     LabeledContent("Items", value: resource.itemsCount.formatted())
                 }
                 LabeledContent("State", value: ResourceRow.state(of: resource))
+                if let usage = resource.usage { LabeledContent("Used", value: usage) }
                 if resource.defaultStorage { LabeledContent("Default storage", value: "Yes") }
                 if resource.defaultLargeFiles { LabeledContent("Big files land here", value: "Yes") }
                 if resource.defaultInference { LabeledContent("Default for models", value: "Yes") }
@@ -473,7 +474,7 @@ struct ResourceDetail: View {
                     }
                 }
 
-                if resource.manageable { removal }
+                if resource.manageable && !resource.isLocked { removal }
             }
 
             if !resource.manageable {

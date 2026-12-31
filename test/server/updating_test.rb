@@ -38,6 +38,34 @@ class UpdatingTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "reader"
   end
 
+  test "a locked resource has no form, says how full it is, and refuses a change, an archive, and a delete" do
+    held = Tenant.switch(@tenant) do
+      Resource.declare!("locked-files" => {
+        "type" => "s3", "locked" => true, "limit" => 5000,
+        "settings" => { "endpoint" => FakeS3::ENDPOINT, "access_key_id" => "k", "secret_access_key" => "s" }
+      }).first
+    end
+
+    read = execute("{ resources { id key changeable locked byteLimit usedBytes } }")
+           .dig("data", "resources").find { |resource| resource["key"] == "locked-files" }
+
+    assert_equal({ "changeable" => false, "locked" => true, "byteLimit" => "5000", "usedBytes" => "0" },
+                 read.slice("changeable", "locked", "byteLimit", "usedBytes"))
+
+    changed = execute(UPDATE, variables: { id: held.id.to_s, settings: { "prefix" => "elsewhere/" } })
+    archived = execute("mutation($id: ID!) { archiveResource(input: { id: $id, archived: true }) { resource { id } } }",
+                       variables: { id: held.id.to_s })
+    deleted = execute("mutation($id: ID!) { deleteResource(input: { id: $id, archive: true }) { deleted } }",
+                      variables: { id: held.id.to_s })
+
+    [ changed, archived, deleted ].each { |body| assert_match(/set by whoever runs this xixo/, body["errors"].to_s) }
+
+    Tenant.switch(@tenant) do
+      assert_nil held.reload.archived_at
+      assert_nil held.details["prefix"]
+    end
+  end
+
   test "a change is saved and checked, and a secret left empty keeps what it held" do
     body = execute(UPDATE, variables: {
       id: @server.id, name: "Exa search",

@@ -24,6 +24,21 @@ import Masks
         #expect(read.resource.syncedAt != nil)
     }
 
+    @Test func aLockedResourceSaysHowFullItIsAndIsNotRemoved() throws {
+        let locked = Self.resource.replacingOccurrences(
+            of: "\"defaultLargeFiles\":false",
+            with: "\"defaultLargeFiles\":false,\"locked\":true,\"byteLimit\":\"10737418240\",\"usedBytes\":\"1073741824\""
+        )
+        let read = try GraphQLJSON.decoder.decode(Resource.self, from: Data(locked.utf8))
+        let plain = try GraphQLJSON.decoder.decode(Resource.self, from: Data(Self.resource.utf8))
+
+        #expect(read.isLocked)
+        #expect(read.usage == "1.07 GB of 10.74 GB")
+        #expect(!read.removable(among: []))
+        #expect(!plain.isLocked)
+        #expect(plain.usage == nil)
+    }
+
     @Test func troubleNamesTheFirstThingWrong() throws {
         let offline = Self.resource.replacingOccurrences(of: "\"offline\":false,\"offlineHost\":null", with: "\"offline\":true,\"offlineHost\":\"media\"")
         let read = try GraphQLJSON.decoder.decode(Resource.self, from: Data(offline.utf8))

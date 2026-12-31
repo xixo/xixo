@@ -45,6 +45,7 @@ import {
   memory,
   reads,
   sized,
+  stored,
   typeName,
   unanswered,
   upFor,
@@ -116,6 +117,9 @@ interface Resource {
   heldCredentials: string[]
   changeable: boolean
   manageable: boolean
+  locked?: boolean
+  byteLimit?: string | number | null
+  usedBytes?: string | number | null
   personal: boolean
   forOperators: boolean
   delegated: boolean
@@ -1320,6 +1324,8 @@ function Leaving({
   putting: boolean
   acts: Acts
 }) {
+  if (resource.locked) return null
+
   if (!resource.manageable)
     return administrator ? (
       <p className="inset-note">
@@ -1682,6 +1688,11 @@ function Details({ resource, acts }: { resource: Resource; acts: Acts }) {
           </button>
         )}
       </CopyButton>,
+    ])
+  if (resource.byteLimit)
+    rows.push([
+      'Used',
+      `${stored(resource.usedBytes)} of ${stored(resource.byteLimit)}`,
     ])
   if (defaults.length > 0) rows.push(['Default for', defaults.join(', ')])
   if (resource.personal || resource.forOperators)

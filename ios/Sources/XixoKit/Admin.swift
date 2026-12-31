@@ -45,6 +45,9 @@ public struct Resource: Decodable, Identifiable, Hashable, Sendable {
     public let machine: Machine?
     public let capabilities: [String]
     public let defaultLargeFiles: Bool
+    public let locked: Bool?
+    public let byteLimit: String?
+    public let usedBytes: String?
     public let forOperators: Bool
     public let movable: Bool
     public let copyable: Bool
@@ -54,10 +57,21 @@ public struct Resource: Decodable, Identifiable, Hashable, Sendable {
     public let heldCredentials: [String]
 
     public var stores: Bool { capabilities.contains("storage") }
+    public var isLocked: Bool { locked == true }
+
+    public var usage: String? {
+        guard let limit = byteLimit.flatMap(Int64.init) else { return nil }
+
+        let used = usedBytes.flatMap(Int64.init) ?? 0
+        let shown = { (bytes: Int64) in ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+
+        return "\(shown(used)) of \(shown(limit))"
+    }
     public var infers: Bool { capabilities.contains("inference") }
     public var sharedFolder: Bool { type == "filesystem" && (movable || copyable) }
 
     public func removable(among machines: [Resource]) -> Bool {
+        if isLocked { return false }
         if isMachine { return key != ResourceGroup.local }
         guard !archived, type == "filesystem", case .text(let folder)? = settings["folder"] else { return true }
         return !machines.contains { $0.id == machineId && $0.machine?.folders.contains(folder) == true }
@@ -198,7 +212,7 @@ extension Operations {
     static let resourceFields = """
     id type key name itemsCount defaultStorage defaultInference syncInterval nextSyncAt syncedAt syncing syncable
     checkedAt checkError healthy checking offline offlineHost needsConnect manageable changeable personal archivedAt machineId
-    capabilities defaultLargeFiles forOperators movable copyable via connectUrl settings heldCredentials
+    capabilities defaultLargeFiles locked byteLimit usedBytes forOperators movable copyable via connectUrl settings heldCredentials
     machine { hostname system model kind version release current updates updateState connected seenAt folders writable plan { key says why on possible } }
     """
 

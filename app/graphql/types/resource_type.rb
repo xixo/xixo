@@ -49,7 +49,8 @@ module Types
           description: "What each field the type declares holds, for the fields kept in the clear. " \
                        "Nothing held encrypted is ever read back."
     field :changeable, Boolean, null: false,
-          description: "Whether it has a form to change. A type xixo makes for itself does not."
+          description: "Whether it has a form to change. A type xixo makes for itself does not, and neither does " \
+                       "a locked resource."
     field :manageable, Boolean, null: false,
           description: "Whether this token changes it, puts it away, or deletes it. A person manages their own " \
                        "personal resources, and an administrator also manages every shared one."
@@ -155,7 +156,7 @@ module Types
     end
 
     def changeable
-      Array(object.class.attaching&.fetch(:fields)).any?
+      !object.locked? && Array(object.class.attaching&.fetch(:fields)).any?
     end
 
     def held_credentials
