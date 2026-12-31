@@ -3886,7 +3886,7 @@ a.tag:hover {
   margin-left: auto;
 }
 
-.artist-covers .art {
+.artist .artist-covers .art {
   border-radius: 4px;
 }
 
@@ -3978,7 +3978,10 @@ a.tag:hover {
 }
 
 .shelves[data-railed="true"] {
-  padding-right: var(--s5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s1);
+  margin-right: calc(var(--s3) * -1);
 }
 
 .shelf-start {
@@ -3987,11 +3990,11 @@ a.tag:hover {
 }
 
 .rail {
-  position: fixed;
-  top: 50%;
-  right: max(var(--s1), env(safe-area-inset-right));
+  position: sticky;
+  top: 50vh;
   z-index: 5;
   display: grid;
+  align-self: start;
   transform: translateY(-50%);
   touch-action: none;
   user-select: none;
