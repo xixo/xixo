@@ -463,6 +463,65 @@ check "xixo enrolls a machine for acme, and its token is for acme's address alon
     [ inside.slice("aud", "org", "scope"), elsewhere.except("access_token") ]
 end
 
+APP_SCOPE = "openid profile email offline_access memberships xixo:catalog:read".freeze
+
+def reach(held, key)
+  JSON.parse(Browser.new.post("#{MASKS}/token", form: { grant_type: "refresh_token", refresh_token: held["refresh_token"],
+                                                       client_id: @app["client_id"], resource: tenant(key, "/mcp") }).body)
+end
+
+check "an app signs in once at the front door's address and learns ada's tenants" do
+  @app = JSON.parse(Browser.new.post("#{MASKS}/register", json: {
+    client_name: "Shared run app", redirect_uris: [ AGENT_CALLBACK ], grant_types: %w[authorization_code refresh_token],
+    token_endpoint_auth_method: "none", scope: APP_SCOPE
+  }).body)
+  told = JSON.parse(Browser.new.get("#{FRONT}/.well-known/xixo").body)
+  verifier = SecureRandom.urlsafe_base64(48)
+  query = URI.encode_www_form(
+    response_type: "code", client_id: @app["client_id"], redirect_uri: AGENT_CALLBACK, scope: APP_SCOPE, resource: told["resource"],
+    state: "shared", code_challenge: Base64.urlsafe_encode64(Digest::SHA256.digest(verifier), padding: false), code_challenge_method: "S256"
+  )
+  answer, at = through_masks(ada, "#{MASKS}/authorize?#{query}")
+  code = at.start_with?(AGENT_CALLBACK) ? URI.decode_www_form(URI(at).query.to_s).assoc("code")&.last : nil
+  next [ answer.code, auth_data(answer)&.slice("prompt", "error"), at[0, 300] ] if code.nil?
+
+  @front = JSON.parse(Browser.new.post("#{MASKS}/token", form: {
+    grant_type: "authorization_code", code: code, redirect_uri: AGENT_CALLBACK, client_id: @app["client_id"], code_verifier: verifier
+  }).body)
+  next @front.except("access_token", "refresh_token") if @front["access_token"].nil?
+
+  inside = claims(@front["access_token"])
+  listed = JSON.parse(Browser.new.get("#{MASKS}/userinfo", headers: bearer(@front["access_token"])).body)
+
+  (inside["aud"] == told["resource"] && inside["org"].nil? && Array(listed["orgs"]).map { |org| org["key"] } == [ "acme" ]) ||
+    [ inside.slice("aud", "org"), listed.slice("orgs") ]
+end
+
+check "the app reaches acme with its refresh token alone, and reads acme's catalog" do
+  @reached = reach(@front, "acme")
+  next @reached.except("access_token", "refresh_token") if @reached["access_token"].nil?
+
+  inside = claims(@reached["access_token"])
+  answer = Browser.new.post(tenant("acme", "/graphql"), json: { query: "{ tenant { subdomain } }" }, headers: bearer(@reached["access_token"]))
+
+  (inside["aud"] == tenant("acme", "/mcp") && inside.dig("org", "key") == "acme" &&
+    JSON.parse(answer.body).dig("data", "tenant", "subdomain") == "acme") || [ inside.slice("aud", "org"), answer.code, answer.body[0, 200] ]
+end
+
+check "the app's front door token is nobody at acme" do
+  answer = Browser.new.post(tenant("acme", "/graphql"), json: { query: "{ tenant { subdomain } }" }, headers: bearer(@front["access_token"]))
+
+  %w[401 403].include?(answer.code) || [ answer.code, answer.body[0, 200] ]
+end
+
+check "the app cannot reach globex, where ada is not a member, and stays signed in" do
+  refused = reach(@reached, "globex")
+  again = reach(@reached, "acme")
+
+  (refused["error"] == "invalid_target" && claims(again["access_token"].to_s).dig("org", "key") == "acme") ||
+    [ refused.except("access_token", "refresh_token"), again.except("access_token", "refresh_token") ]
+end
+
 failed = RESULTS.reject { |_name, outcome| outcome == true }
 puts "\n#{RESULTS.size - failed.size} of #{RESULTS.size} passed"
 exit(failed.empty? ? 0 : 1)

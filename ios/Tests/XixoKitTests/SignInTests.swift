@@ -162,6 +162,37 @@ import Testing
         #expect(found.address(of: SignIn.Place(key: "acme", name: "Acme")) == "https://acme.xixo.example.com")
     }
 
+    @Test func aServiceThatNamesItsOwnAddressAsAResourceIsSignedInToOnce() async throws {
+        let fake = Fake()
+        fake.on("GET", "xixo.example.com/.well-known/xixo") { _ in
+            (200, ["issuer": "https://id.example.com", "tenant_origin": "https://{tenant}.xixo.example.com",
+                   "resource": "https://xixo.example.com/mcp", "scopes_supported": ["xixo:catalog:read", "xixo:settings:admin"]])
+        }
+
+        let found = try #require(await SignIn(transport: fake).service(address: "xixo.example.com"))
+
+        #expect(found.resource?.absoluteString == "https://xixo.example.com/mcp")
+        #expect(found.scopes == ["openid", "profile", "email", "offline_access", "memberships", "xixo:catalog:read",
+                                 "xixo:settings:read", "xixo:settings:write"])
+    }
+
+    @Test func aServiceWhoseResourceIsSomewhereElseIsSignedInToTheOldWay() async throws {
+        let fake = Fake()
+        fake.on("GET", "xixo.example.com/.well-known/xixo") { _ in
+            (200, ["issuer": "https://id.example.com", "tenant_origin": "https://{tenant}.xixo.example.com",
+                   "resource": "https://other.example.com/mcp", "scopes_supported": ["xixo:catalog:read"]])
+        }
+
+        #expect(try #require(await SignIn(transport: fake).service(address: "xixo.example.com")).resource == nil)
+    }
+
+    @Test func aServiceThatNamesNoResourceIsSignedInToTheOldWay() async throws {
+        let fake = Fake()
+        service(fake)
+
+        #expect(try #require(await SignIn(transport: fake).service(address: "xixo.example.com")).resource == nil)
+    }
+
     @Test func oneXixoIsNotAService() async {
         #expect(await SignIn(transport: Fake()).service(address: "xixo.example.com") == nil)
     }

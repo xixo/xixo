@@ -25,8 +25,15 @@ class FrontDoorController < ActionController::Base
     render :welcome
   end
 
+  def resource
+    expires_in 5.minutes, public: true
+    render json: { resource: "#{request.base_url}/mcp", authorization_servers: [ Tenant.issuer_url(request) ],
+                   scopes_supported: Grant::SCOPES, scope_descriptions: Grant::OFFERED }
+  end
+
   def service
     expires_in 5.minutes, public: true
-    render json: { issuer: Tenant.issuer_url(request), tenant_origin: ENV["XIXO_PUBLIC_ORIGIN"].sub("%{subdomain}", "{tenant}") }
+    render json: { issuer: Tenant.issuer_url(request), tenant_origin: ENV["XIXO_PUBLIC_ORIGIN"].sub("%{subdomain}", "{tenant}"),
+                   resource: "#{request.base_url}/mcp", scopes_supported: Grant::SCOPES }
   end
 end

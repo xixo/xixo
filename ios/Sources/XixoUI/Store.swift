@@ -81,15 +81,57 @@ public final class Store {
 
     func signIn(to place: SignIn.Place, in service: SignIn.Service) async {
         choosing = nil
-        await signIn(at: service.address(of: place), username: service.username, finder: SignIn(transport: transport))
+        let finder = SignIn(transport: transport)
+
+        if let session = masks.session, service.resource != nil, await enter(place, in: service, session: session, finder: finder) { return }
+
+        await masks.signOut()
+        await signIn(at: service.address(of: place), username: service.username, finder: finder)
+    }
+
+    private func enter(_ place: SignIn.Place, in service: SignIn.Service, session: Session, finder: SignIn) async -> Bool {
+        do {
+            let found = try await finder.find(address: service.address(of: place))
+            try await session.reach(found.resource.resource)
+            hold(try Connection.open(found, session: session, vaults: vaults))
+            Trace.log("signIn reached \(place.key)")
+            return true
+        } catch {
+            Trace.log("signIn could not reach \(place.key): \(error.localizedDescription)")
+            return false
+        }
     }
 
     private func signIn(through service: SignIn.Service, finder: SignIn) async {
+        guard let front = service.resource else { return await signInTwice(through: service, finder: finder) }
+
+        var listed: [SignIn.Place] = []
+
+        Trace.log("signIn through \(service.origin)")
+        let session = await masks.signIn {
+            SignInPlan(issuer: service.issuer, scopes: service.scopes, resource: front, loginHint: service.username, dpop: false,
+                       clientName: Address.display(service.origin))
+        } opened: { session in
+            listed = try await finder.places(in: service, accessToken: try await session.accessToken())
+            if listed.isEmpty { throw XixoError.noPlace(service.origin) }
+        }
+
+        guard session != nil else { return }
+
+        if listed.count == 1 {
+            await signIn(to: listed[0], in: service)
+        } else {
+            choosing = Choosing(service: service, places: listed)
+        }
+    }
+
+    private func signInTwice(through service: SignIn.Service, finder: SignIn) async {
         var listed: [SignIn.Place]?
 
         Trace.log("signIn lists \(service.origin)")
         await masks.signIn {
-            SignInPlan(issuer: service.issuer, scopes: SignIn.listingScopes, loginHint: service.username, dpop: false)
+            SignInPlan(issuer: service.issuer, scopes: SignIn.listingScopes, loginHint: service.username, dpop: false,
+                       clientName: Address.display(service.origin))
         } opened: { session in
             listed = try await finder.places(in: service, accessToken: try await session.accessToken())
             throw MasksError.signInCancelled
@@ -101,10 +143,14 @@ public final class Store {
             failure = XixoError.noPlace(service.origin).localizedDescription
         } else if listed.count == 1 {
             try? await Task.sleep(for: Self.betweenSheets)
-            await signIn(to: listed[0], in: service)
+            await signInBySheet(to: listed[0], in: service)
         } else {
             choosing = Choosing(service: service, places: listed)
         }
+    }
+
+    private func signInBySheet(to place: SignIn.Place, in service: SignIn.Service) async {
+        await signIn(at: service.address(of: place), username: service.username, finder: SignIn(transport: transport))
     }
 
     private func signIn(at address: String, username: String? = nil, finder: SignIn) async {
@@ -115,7 +161,7 @@ public final class Store {
             let site = try await finder.find(address: address)
             found = site
             return SignInPlan(issuer: site.issuer, scopes: site.scopes, resource: site.resource.resource, loginHint: site.username ?? username,
-                              dpop: site.offersPasses)
+                              dpop: site.offersPasses, clientName: Address.display(site.origin))
         } opened: { session in
             if let found { hold(try Connection.open(found, session: session, vaults: vaults)) }
         }

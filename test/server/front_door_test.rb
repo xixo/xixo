@@ -157,11 +157,21 @@ class FrontDoorTest < ActionDispatch::IntegrationTest
     get "/.well-known/xixo", headers: FRONT
 
     assert_response :success
-    assert_equal({ "issuer" => issuer.url_for(POOL), "tenant_origin" => "http://{tenant}.xixo.test" }, response.parsed_body)
+    assert_equal({ "issuer" => issuer.url_for(POOL), "tenant_origin" => "http://{tenant}.xixo.test", "resource" => "http://xixo.test/mcp",
+                   "scopes_supported" => Grant::SCOPES }, response.parsed_body)
 
     get "/.well-known/xixo", headers: { "HTTP_HOST" => "demo.xixo.test" }
 
     assert_not_equal "application/json", response.media_type
+  end
+
+  test "the front door describes its scopes, so a sign-in there reads in plain words" do
+    get "/.well-known/oauth-protected-resource/mcp", headers: FRONT
+
+    assert_response :success
+    assert_equal "http://xixo.test/mcp", response.parsed_body["resource"]
+    assert_equal [ issuer.url_for(POOL) ], response.parsed_body["authorization_servers"]
+    assert_equal Grant::OFFERED, response.parsed_body["scope_descriptions"]
   end
 
   test "a machine is enrolled for its own tenant's address" do

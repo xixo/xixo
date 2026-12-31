@@ -23,6 +23,8 @@ public struct SignIn: Sendable {
         public let origin: URL
         public let username: String?
         public let issuer: URL
+        public let resource: URL?
+        public let scopes: [String]
         let tenantOrigin: String
 
         public func address(of place: Place) -> String {
@@ -65,7 +67,12 @@ public struct SignIn: Sendable {
         let port = id.origin.port.map { ":\($0)" } ?? ""
         guard told.tenantOrigin == "\(scheme)://{tenant}.\(host)\(port)" else { return nil }
 
-        return Service(origin: id.origin, username: id.username, issuer: told.issuer, tenantOrigin: told.tenantOrigin)
+        let front = told.resource.flatMap { Self.sameOrigin($0, id.origin) ? $0 : nil }
+        let offered = (told.scopesSupported ?? []).filter { $0 != Self.administratorScope }
+        let wanted = Discovery.identityScopes + Self.listingScopes + offered + Self.settingsScopes
+
+        return Service(origin: id.origin, username: id.username, issuer: told.issuer, resource: offered.isEmpty ? nil : front,
+                       scopes: wanted.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }, tenantOrigin: told.tenantOrigin)
     }
 
     public func places(in service: Service, accessToken: String) async throws -> [Place] {
@@ -120,6 +127,8 @@ public struct SignIn: Sendable {
 struct Told: Decodable {
     let issuer: URL
     let tenantOrigin: String
+    let resource: URL?
+    let scopesSupported: [String]?
 }
 
 struct Listed: Decodable {

@@ -50,6 +50,7 @@ Rails.application.routes.draw do
   get "/mcp", to: "mcp#stream"
   match "/mcp", to: "mcp#handle", via: %i[post delete]
 
+  get "/.well-known/oauth-protected-resource(/mcp)", to: "front_door#resource", constraints: ->(req) { Tenant.front_door?(req.host) }
   get "/.well-known/oauth-protected-resource", to: "oauth_metadata#protected_resource"
   get "/.well-known/oauth-protected-resource/mcp", to: "oauth_metadata#protected_resource"
 

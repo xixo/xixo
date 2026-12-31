@@ -2,7 +2,7 @@ module Tenancy
   class Middleware
     UNSERVED = "Unknown tenant".freeze
     TENANTLESS = %w[/up].freeze
-    FRONT_DOOR = %r{\A/(?:auth(?:/.*)?|\.well-known/xixo)?\z}
+    FRONT_DOOR = %r{\A/(?:auth(?:/.*)?|\.well-known/(?:xixo|oauth-protected-resource(?:/mcp)?))?\z}
 
     def initialize(app)
       @app = app
