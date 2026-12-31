@@ -325,9 +325,13 @@ function AlbumTile({
   by?: string
 }) {
   return (
-    <Link to={`/music/${album.key}`} className="album">
+    <Link
+      to={`/music/${album.key}`}
+      className="album"
+      aria-label={`${album.title}, ${by}`}
+    >
       <Art url={album.artUrl ?? null} drawn={drawnOf(album)} />
-      <span className="album-title">{album.title}</span>
+      {album.artUrl && <span className="album-title">{album.title}</span>}
       <span className="album-by">{by}</span>
     </Link>
   )

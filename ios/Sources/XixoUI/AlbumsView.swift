@@ -214,11 +214,13 @@ struct AlbumTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             AlbumCover(album: album, connection: connection)
-            Text(album.title)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
+            if album.artUrl != nil {
+                Text(album.title)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
             Text(byline ?? album.byline)
                 .font(.caption)
                 .foregroundStyle(.secondary)
