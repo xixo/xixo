@@ -14,8 +14,8 @@ module Delegations
 
       Masks::Client::Delegations.new(
         issuer: tenant.issuer,
-        client_id: tenant.client_id,
-        client_secret: tenant.client_secret,
+        client_id: tenant.masks_credentials[:client_id],
+        client_secret: tenant.masks_credentials[:client_secret],
         redirect_uri: "#{origin || tenant.origin}#{CALLBACK_PATH}"
       )
     end

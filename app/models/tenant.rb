@@ -29,18 +29,26 @@ class Tenant < ApplicationRecord
 
   after_create_commit { SearchIndex.create_alias!(self) }
 
+  def connection
+    self.class.shared? ? MasksConnection.held : self
+  end
+
   def connected?
-    client_id.present? && client_secret.present?
+    held = connection
+
+    held.client_id.present? && held.client_secret.present?
   end
 
   def masks_credentials
-    return nil unless connected?
+    held = connection
+
+    return nil unless held.client_id.present? && held.client_secret.present?
 
     {
-      client_id: client_id,
-      client_secret: client_secret,
-      registration_access_token: registration_access_token,
-      registration_client_uri: registration_client_uri
+      client_id: held.client_id,
+      client_secret: held.client_secret,
+      registration_access_token: held.registration_access_token,
+      registration_client_uri: held.registration_client_uri
     }
   end
 
@@ -53,11 +61,12 @@ class Tenant < ApplicationRecord
   end
 
   def disconnect!
-    update!(
+    connection.update!(
       client_id: nil, client_secret: nil,
       registration_access_token: nil, registration_client_uri: nil,
-      connected_at: nil, administered_at: nil
+      connected_at: nil
     )
+    update!(administered_at: nil)
   end
 
   def administered?
@@ -69,7 +78,7 @@ class Tenant < ApplicationRecord
   end
 
   def connect!(registration)
-    update!(
+    connection.update!(
       client_id: registration.client_id,
       client_secret: registration.client_secret,
       registration_access_token: registration.access_token,
@@ -137,11 +146,8 @@ class Tenant < ApplicationRecord
       pinned.nil? && template.present? && template.exclude?("%{subdomain}")
     end
 
-    def manages?(request, masked)
-      return false unless masked&.privilege?(:admin)
-      return true unless shared?
-
-      masked.organization&.key == subdomain_for(request.host) && masked.role?(Grant::OWNER)
+    def manages?(_request, masked)
+      !shared? && masked&.privilege?(:admin) == true
     end
 
     def resolve(host)

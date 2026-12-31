@@ -39,9 +39,65 @@ class SharedMasksTest < ActionDispatch::IntegrationTest
     assert_refused
   end
 
+  test "the connection is asked for once, with a pattern that covers every tenant's address" do
+    skip "needs a masks client that asks for one connection for every organization" unless Masks::Rails.config.respond_to?(:organization_addresses=)
+
+    post "/auth/handshake", headers: { "HTTP_HOST" => "demo.xixo.test" }
+
+    assert_response :redirect
+
+    query = Rack::Utils.parse_query(URI.parse(response.location).query)
+
+    assert response.location.start_with?("#{issuer.url_for(POOL)}/handshake")
+    assert_equal "http://{organization}.xixo.test/mcp", query["resource"]
+    assert_equal [ "http://{organization}.xixo.test/auth/callback", "http://{organization}.xixo.test/connect/callback" ],
+                 query["redirect_uris"]
+    assert_equal "http://demo.xixo.test/auth/handshake/callback", query["return_to"]
+  end
+
+  test "every tenant uses the one connection, and it is kept apart from any tenant's row" do
+    registration = Struct.new(:client_id, :client_secret, :access_token, :uri)
+      .new("the-service", "kept-once", "registration-token", "#{issuer.url_for(POOL)}/register/the-service")
+
+    @demo.connect!(registration)
+
+    assert @acme.reload.connected?
+    assert_equal "the-service", @acme.masks_credentials[:client_id]
+    assert_equal @demo.masks_credentials, @acme.masks_credentials
+    assert_nil @demo.reload.client_id
+    assert_nil @acme.client_id
+    assert_equal 1, MasksConnection.count
+    assert_no_match(/kept-once/, MasksConnection.connection.select_value("SELECT client_secret FROM masks_connections"))
+  end
+
+  test "no tenant's administrator can disconnect the service" do
+    owner = Struct.new(:organization) do
+      def privilege?(*) = true
+      def role?(*) = true
+    end.new(Struct.new(:key).new("demo"))
+
+    request = Struct.new(:host).new("demo.xixo.test")
+
+    assert_not Tenant.manages?(request, owner)
+
+    ENV["MASKS_ISSUER_TEMPLATE"] = FakeIssuer.template
+
+    assert Tenant.manages?(request, owner)
+  end
+
+  test "a tenant behind its own masks keeps its connection on its own row" do
+    ENV["MASKS_ISSUER_TEMPLATE"] = FakeIssuer.template
+    connect!(@demo)
+
+    assert @demo.connected?
+    assert_not @acme.reload.connected?
+    assert_equal 0, MasksConnection.count
+  end
+
   private
 
-    def ask(tenant, member_of:, audience: tenant, role: "member")
+    def ask(
+tenant, member_of:, audience: tenant, role: "member")
       token = issuer.mint(
         subdomain: POOL, scopes: Grant::SIGN_IN, audience: "http://#{audience.subdomain}.xixo.test/mcp",
         org: member_of && { "id" => SecureRandom.uuid, "key" => member_of, "name" => member_of, "role" => role }

@@ -91,15 +91,20 @@ the tenant's name.
 
 | | |
 | --- | --- |
-| Who gets in | Only a member of the tenant's organization. xixo names the organization when it sends someone to sign in, and refuses a token that names another or none. |
+| Who gets in | Only a member of the tenant's organization. masks reads the organization from the tenant's address, and xixo refuses a token that names another or none. |
 | Who administers | A member in the `owner` role, with the administrator scope. |
 | Who invites | An owner, from **Organizations** on their masks account page. |
-| A new tenant | Add an organization with the tenant's name in masks, then [create the tenant](#create-a-tenant-while-xixo-runs). |
+| A new tenant | Add an organization with the tenant's name in masks, then [create the tenant](#create-a-tenant-while-xixo-runs). Nothing is connected for it. |
+| The connection | xixo connects to masks once, for every tenant. Open any tenant's address before xixo is connected, and approve **xixo** as a masks manager. |
+| Disconnecting | Only on the server: `bin/rails runner 'MasksConnection.held.destroy!'`. No tenant's administrator can disconnect the others. |
 
 One tenant behind one masks, with `XIXO_TENANT` set, asks for no organization.
 
-An MCP client must ask masks for the `organization` scope, so that its token names one. A token
-without an organization is refused.
+An MCP client connects to a tenant's address and asks for nothing more. Its token names the
+tenant's organization because of the address it is for.
+
+This needs a masks with
+[an address for each organization](https://masks.pages.dev/build/organizations/#an-address-for-each-organization).
 
 ## xixo link beside the server
 

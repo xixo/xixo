@@ -751,6 +751,41 @@ ALTER SEQUENCE public.listens_id_seq OWNED BY public.listens.id;
 
 
 --
+-- Name: masks_connections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.masks_connections (
+    id bigint NOT NULL,
+    client_id character varying,
+    client_secret text,
+    registration_access_token text,
+    registration_client_uri character varying,
+    connected_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: masks_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.masks_connections_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: masks_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.masks_connections_id_seq OWNED BY public.masks_connections.id;
+
+
+--
 -- Name: measures; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1751,6 +1786,13 @@ ALTER TABLE ONLY public.listens ALTER COLUMN id SET DEFAULT nextval('public.list
 
 
 --
+-- Name: masks_connections id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.masks_connections ALTER COLUMN id SET DEFAULT nextval('public.masks_connections_id_seq'::regclass);
+
+
+--
 -- Name: measures id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2032,6 +2074,14 @@ ALTER TABLE ONLY public.link_rollouts
 
 ALTER TABLE ONLY public.listens
     ADD CONSTRAINT listens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: masks_connections masks_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.masks_connections
+    ADD CONSTRAINT masks_connections_pkey PRIMARY KEY (id);
 
 
 --
@@ -4317,6 +4367,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231190000'),
 ('20261231180000'),
 ('20261231170000'),
 ('20261221020000'),
