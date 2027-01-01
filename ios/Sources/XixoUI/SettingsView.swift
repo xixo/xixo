@@ -93,7 +93,7 @@ struct SettingsView: View {
                 }
             }
             .alert("Delete \(name)", isPresented: $closing) {
-                TextField(name, text: $typed)
+                TextField("Name", text: $typed)
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
