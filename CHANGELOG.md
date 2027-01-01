@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.57.1](https://github.com/xixo/xixo/compare/server-v0.57.0...server-v0.57.1) (2027-01-01)
+
+
+### Fixes
+
+* email in a grid is a row, and a wide message fits the screen ([2f30c17](https://github.com/xixo/xixo/commit/2f30c172406dffb5d6e59560a4d0c8aa22632e30))
+
 ## [0.57.0](https://github.com/xixo/xixo/compare/server-v0.56.0...server-v0.57.0) (2027-01-01)
 
 
