@@ -95,6 +95,15 @@ public struct SignIn: Sendable {
         return await served(listed.orgs ?? [], in: service)
     }
 
+    public func invitations(in service: Service, session: Session) async throws -> [Place] {
+        let issuer = try await Discovery(transport: transport).issuer(service.issuer)
+        guard let endpoint = issuer.userinfoEndpoint else { throw MasksError.issuerUnreachable(service.issuer) }
+
+        let listed: Listed = try await transport.json(try await session.signed(.json(endpoint, method: "GET")))
+
+        return listed.orgInvitations ?? []
+    }
+
     func served(_ places: [Place], in service: Service) async -> [Place] {
         let discovery = Discovery(transport: transport)
 
@@ -142,6 +151,7 @@ struct Told: Decodable {
 
 struct Listed: Decodable {
     let orgs: [SignIn.Place]?
+    let orgInvitations: [SignIn.Place]?
 }
 
 struct Offered: Decodable {

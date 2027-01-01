@@ -62,6 +62,8 @@ struct SettingsView: View {
 
                 LockToggle()
 
+                ServerSettings(connection: connection)
+
                 Section {
                     SignOutButton(of: "xixo", busy: store.busy) {
                         await store.signOut()
@@ -86,7 +88,7 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Self.version)
                 }
             }
-            .navigationTitle("Account")
+            .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

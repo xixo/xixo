@@ -2,7 +2,7 @@ import MasksUI
 import SwiftUI
 import XixoKit
 
-struct ServerSettingsView: View {
+struct ServerSettings: View {
     let connection: Connection
 
     @Environment(Store.self) private var store
@@ -23,9 +23,19 @@ struct ServerSettingsView: View {
     ]
 
     var body: some View {
-        Form {
+        Group {
             if let failure {
                 Section { Text(failure).foregroundStyle(.red) }
+            }
+
+            if needsPermission {
+                Section {
+                    PermissionButton("Allow settings", scopes: SignIn.settingsScopes, reason: "Let this app read and change settings",
+                                     refusal: "This account cannot have that permission. Ask an administrator of this xixo.",
+                                     store: store.masks, failure: $refused, gained: load)
+                } footer: {
+                    if let refused { Text(refused) }
+                }
             }
 
             ForEach(Self.levels, id: \.key) { level in
@@ -53,24 +63,6 @@ struct ServerSettingsView: View {
                 AdministratorSection(about: "Administrators can change the settings for everyone and for this server.", reload: load)
             }
         }
-        .overlay {
-            if needsPermission {
-                ContentUnavailableView {
-                    Label("Allow settings", systemImage: "gearshape")
-                } description: {
-                    Text(refused ?? "This app does not have permission to read or change settings yet. You stay signed in.")
-                } actions: {
-                    PermissionButton("Allow settings", scopes: SignIn.settingsScopes, reason: "Let this app read and change settings",
-                                     refusal: "This account cannot have that permission. Ask an administrator of this xixo.",
-                                     store: store.masks, failure: $refused, gained: load)
-                        .buttonStyle(.borderedProminent)
-                }
-            } else if !loaded && failure == nil {
-                ProgressView()
-            }
-        }
-        .navigationTitle("Settings")
-        .refreshable { await load() }
         .task { await load() }
     }
 

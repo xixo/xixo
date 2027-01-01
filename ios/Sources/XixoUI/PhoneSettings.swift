@@ -151,7 +151,7 @@ struct PhoneSettings: View {
     private func choose(_ id: String) {
         guard let place = places.first(where: { $0.id == id }) else { return }
         destination = place.defaultStorage ? nil : Destination(origin: connection.origin, id: place.id, name: place.shown)
-        Destination.set(destination)
+        Destination.set(destination, for: connection.origin)
     }
 
     private var promptSheet: some View {
@@ -207,7 +207,7 @@ struct PhoneSettings: View {
             self.organizers = try await organizers
             if let destination, !self.places.contains(where: { $0.id == destination.id }) {
                 self.destination = nil
-                Destination.set(nil)
+                Destination.set(nil, for: connection.origin)
             }
             loaded = true
         } catch is CancellationError {

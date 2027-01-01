@@ -251,6 +251,24 @@ import Testing
         #expect(places.map(\.key) == ["acme", "globex"])
     }
 
+    @Test func aSignedInSessionListsItsInvitations() async throws {
+        let fake = Fake()
+        service(fake)
+        fake.on("GET", "id.example.com/.well-known/openid-configuration") { _ in
+            (200, ["issuer": "https://id.example.com", "authorization_endpoint": "https://id.example.com/authorize",
+                   "token_endpoint": "https://id.example.com/token", "userinfo_endpoint": "https://id.example.com/userinfo"])
+        }
+        fake.on("GET", "id.example.com/userinfo") { _ in
+            (200, ["sub": "ada", "orgs": [], "org_invitations": [["id": "3", "key": "initech", "name": "Initech", "role": "owner"]]])
+        }
+        let finder = SignIn(transport: fake)
+        let found = try #require(await finder.service(address: "xixo.example.com"))
+    
+        let invited = try await finder.invitations(in: found, session: Session(account: .example(), transport: fake, vault: MemoryVault()))
+    
+        #expect(invited.map(\.name) == ["Initech"])
+    }
+
     @Test func anOrganizationWithNoXixoIsLeftOut() async throws {
         let fake = Fake()
         service(fake)

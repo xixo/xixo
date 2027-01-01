@@ -7,15 +7,19 @@ struct Destination: Codable, Equatable {
 
     static let key = "destination"
 
+    static func key(for origin: URL) -> String { "\(key) \(origin.absoluteString)" }
+
     static func current(for origin: URL) -> Destination? {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let held = try? JSONDecoder().decode(Destination.self, from: data),
-              held.origin == origin else { return nil }
+        let kept = UserDefaults.standard.data(forKey: key(for: origin)) ?? UserDefaults.standard.data(forKey: key)
+        guard let kept, let held = try? JSONDecoder().decode(Destination.self, from: kept), held.origin == origin else { return nil }
 
         return held
     }
 
-    static func set(_ destination: Destination?) {
-        UserDefaults.standard.set(destination.flatMap { try? JSONEncoder().encode($0) }, forKey: key)
+    static func set(_ destination: Destination?, for origin: URL) {
+        UserDefaults.standard.set(destination.flatMap { try? JSONEncoder().encode($0) }, forKey: key(for: origin))
+        if let data = UserDefaults.standard.data(forKey: key), (try? JSONDecoder().decode(Destination.self, from: data))?.origin == origin {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
 }

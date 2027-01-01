@@ -32,6 +32,9 @@ public final class PhoneSync: NSObject {
         var lastRunAt: Date?
         var lastTold: String?
         var later: Set<String>?
+        var cellular: Bool?
+        var categories: [String]?
+        var offered: Bool?
     }
 
     private(set) var ledger = Ledger()
@@ -42,8 +45,6 @@ public final class PhoneSync: NSObject {
     private(set) var running = false
     private(set) var onWiFi = true
     private(set) var online = true
-    private(set) var cellular = UserDefaults.standard.bool(forKey: "syncCellular")
-    private(set) var categories = Category.stored()
 
     enum Category: String, CaseIterable, Identifiable {
         case photos, videos, screenshots
@@ -60,11 +61,6 @@ public final class PhoneSync: NSObject {
 
         static let key = "syncCategories"
 
-        static func stored() -> Set<Category> {
-            guard let kept = UserDefaults.standard.stringArray(forKey: key) else { return Set(allCases) }
-            return Set(kept.compactMap(Category.init))
-        }
-
         var predicate: String {
             let screenshot = PHAssetMediaSubtype.photoScreenshot.rawValue
             return switch self {
@@ -75,8 +71,12 @@ public final class PhoneSync: NSObject {
         }
     }
 
-    var photos: Bool { ledger.since != nil && home }
-    var home: Bool { ledger.origin == nil || connection == nil || ledger.origin == connection?.origin.absoluteString }
+    var photos: Bool { ledger.since != nil }
+    var cellular: Bool { ledger.cellular ?? false }
+    var offered: Bool { ledger.offered ?? false }
+    var categories: Set<Category> {
+        ledger.categories.map { Set($0.compactMap(Category.init(rawValue:))) } ?? Set(Category.allCases)
+    }
     var busy: Bool { inFlight > 0 || waiting > 0 || memos > 0 }
     var canSend: Bool { onWiFi || (cellular && online) }
     var moving: Bool { running || (inFlight > 0 && canSend) }
@@ -118,8 +118,7 @@ public final class PhoneSync: NSObject {
 
     override private init() {
         super.init()
-        ledger = Self.load()
-        if ledger.lastTold?.contains("Domain") == true { ledger.lastTold = nil }
+        if let origin = Connection.site(in: .keychain)?.origin { ledger = Self.load(origin.absoluteString) }
         memos = Self.outboxed().count
         observe()
         watchNetwork()
@@ -143,16 +142,18 @@ public final class PhoneSync: NSObject {
 
     func useCellular(_ on: Bool) {
         guard on != cellular else { return }
-        cellular = on
-        UserDefaults.standard.set(on, forKey: "syncCellular")
+        ledger.cellular = on
+        save()
         held?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
         heldDirect?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
         Task { await sync() }
     }
 
     func sync(_ category: Category, on: Bool) {
-        if on { categories.insert(category) } else { categories.remove(category) }
-        UserDefaults.standard.set(categories.map(\.rawValue).sorted(), forKey: Category.key)
+        var chosen = categories
+        if on { chosen.insert(category) } else { chosen.remove(category) }
+        ledger.categories = chosen.map(\.rawValue).sorted()
+        save()
         Task { await sync() }
     }
 
@@ -160,8 +161,9 @@ public final class PhoneSync: NSObject {
         authorized = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         guard authorized == .authorized || authorized == .limited else { return false }
 
-        if let connection { remember(connection.origin) }
+        if let connection { open(connection.origin) }
         ledger.since = .distantPast
+        ledger.offered = true
         ledger.lastTold = nil
         save()
         observe()
@@ -182,38 +184,57 @@ public final class PhoneSync: NSObject {
         save()
     }
 
+    func offer() {
+        ledger.offered = true
+        save()
+    }
+
+    func attach(_ connection: Connection) {
+        self.connection = connection
+        open(connection.origin)
+    }
+
     func away() {
+        save()
         waiting = 0
         connection = nil
+        stopUploads()
     }
 
     func forget(at origin: URL?) {
-        if ledger.origin == nil || origin == nil || ledger.origin == origin?.absoluteString { forget() } else { away() }
+        if let origin, let loaded = ledger.origin, loaded != origin.absoluteString {
+            try? FileManager.default.removeItem(at: Self.file(for: origin.absoluteString))
+        } else {
+            forget()
+        }
     }
 
     func forget() {
-        ledger.since = nil
-        ledger.later = nil
-        ledger.lastTold = nil
+        if let origin = ledger.origin { try? FileManager.default.removeItem(at: Self.file(for: origin)) }
+        ledger = Ledger()
         waiting = 0
-        save()
-        held?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
-        heldDirect?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+        stopUploads()
         try? FileManager.default.removeItem(at: Self.outbox)
         try? FileManager.default.removeItem(at: Self.bodies)
         memos = 0
         connection = nil
     }
 
-    private func remember(_ origin: URL) {
+    private func stopUploads() {
+        held?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+        heldDirect?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+    }
+
+    private func open(_ origin: URL) {
         let shown = origin.absoluteString
         guard ledger.origin != shown else { return }
+
         if ledger.origin != nil {
-            ledger.done = []
-            ledger.failed = [:]
-            ledger.later = nil
+            save()
+            stopUploads()
         }
-        ledger.origin = shown
+        waiting = 0
+        ledger = Self.load(shown)
         save()
     }
 
@@ -325,7 +346,7 @@ public final class PhoneSync: NSObject {
 
         guard let connection = connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain) else { return }
         self.connection = connection
-        if ledger.since == nil || home { remember(connection.origin) }
+        open(connection.origin)
 
         var queued = await session.allTasks
         if awake {
@@ -533,7 +554,7 @@ public final class PhoneSync: NSObject {
         request.allowsCellularAccess = cellular
 
         let task = (awake ? direct : session).uploadTask(with: request, fromFile: body)
-        task.taskDescription = sent.description(body: body.lastPathComponent)
+        task.taskDescription = sent.description(body: body.lastPathComponent, origin: ledger.origin)
         task.resume()
         inFlight += 1
         return true
@@ -584,7 +605,7 @@ public final class PhoneSync: NSObject {
         request.allowsCellularAccess = cellular
 
         let task = (awake ? direct : session).uploadTask(with: request, fromFile: body)
-        task.taskDescription = sent.description(body: body.lastPathComponent, ticket: ticket.id)
+        task.taskDescription = sent.description(body: body.lastPathComponent, ticket: ticket.id, origin: ledger.origin)
         task.resume()
         inFlight += 1
         return true
@@ -626,6 +647,8 @@ public final class PhoneSync: NSObject {
     }
 
     private func settle(_ description: String?, status: Int?, cancelled: Bool) {
+        let cancelled = cancelled || Sent.origin(of: description).map { $0 != ledger.origin } ?? false
+
         if !cancelled, let status, (200..<300).contains(status), let ticket = Sent.ticket(of: description) {
             let connection = connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain)
             Task {
@@ -704,20 +727,38 @@ public final class PhoneSync: NSObject {
         ((try? FileManager.default.contentsOfDirectory(at: outbox, includingPropertiesForKeys: nil)) ?? []).sorted { $0.path < $1.path }
     }
 
-    private static var file: URL {
-        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
-        return URL.applicationSupportDirectory.appending(path: "photos.json")
+    private static var legacy: URL { URL.applicationSupportDirectory.appending(path: "photos.json") }
+
+    private static func file(for origin: String) -> URL {
+        let folder = URL.applicationSupportDirectory.appending(path: "sync")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = String(origin.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+        return folder.appending(path: "\(name).json")
     }
 
-    private static func load() -> Ledger {
-        guard let data = try? Data(contentsOf: file), let ledger = try? JSONDecoder().decode(Ledger.self, from: data) else { return Ledger() }
+    private static func load(_ origin: String) -> Ledger {
+        if let data = try? Data(contentsOf: file(for: origin)), let ledger = try? JSONDecoder().decode(Ledger.self, from: data) {
+            return ledger
+        }
+
+        var ledger = Ledger()
+        if let data = try? Data(contentsOf: legacy), let old = try? JSONDecoder().decode(Ledger.self, from: data),
+           old.origin == nil || old.origin == origin {
+            ledger = old
+            ledger.cellular = UserDefaults.standard.bool(forKey: "syncCellular")
+            ledger.categories = UserDefaults.standard.stringArray(forKey: Category.key)
+            ledger.offered = UserDefaults.standard.bool(forKey: "syncOffered")
+            if ledger.lastTold?.contains("Domain") == true { ledger.lastTold = nil }
+            try? FileManager.default.removeItem(at: legacy)
+        }
+        ledger.origin = origin
         return ledger
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(ledger) {
-            try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        }
+        guard let origin = ledger.origin, let data = try? JSONEncoder().encode(ledger) else { return }
+
+        try? data.write(to: Self.file(for: origin), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }
 
@@ -737,13 +778,21 @@ enum Sent: Hashable {
         }
     }
 
-    func description(body: String, ticket: String? = nil) -> String {
+    func description(body: String, ticket: String? = nil, origin: String? = nil) -> String {
         let plain = switch self {
         case .photo(let identifier): "photo:\(identifier)|\(body)"
         case .memo(let name): "memo:\(name)|\(body)"
         }
 
-        return ticket.map { "\(plain)|\($0)" } ?? plain
+        guard let origin else { return ticket.map { "\(plain)|\($0)" } ?? plain }
+
+        return "\(plain)|\(ticket ?? Self.none)|\(origin)"
+    }
+
+    static let none = "-"
+
+    static func origin(of description: String?) -> String? {
+        description?.split(separator: "|").dropFirst(3).first.map(String.init)
     }
 
     static func body(of description: String?) -> String? {
@@ -751,11 +800,15 @@ enum Sent: Hashable {
     }
 
     static func ticket(of description: String?) -> String? {
-        description?.split(separator: "|").dropFirst(2).first.map(String.init)
+        description?.split(separator: "|").dropFirst(2).first.map(String.init).flatMap { $0 == none ? nil : $0 }
     }
 
     static func plain(_ description: String?) -> String? {
-        description.map { $0.split(separator: "|").prefix(2).joined(separator: "|") }
+        description.map { text in
+            let parts = text.split(separator: "|")
+            let plain = parts.prefix(2).joined(separator: "|")
+            return parts.count > 3 ? "\(plain)|\(none)|\(parts[3])" : plain
+        }
     }
 }
 

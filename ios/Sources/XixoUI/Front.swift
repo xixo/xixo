@@ -22,7 +22,7 @@ struct FrontButton: View {
 }
 
 enum AccountPage: String, Identifiable {
-    case resources, settings, account
+    case resources, account
 
     var id: String { rawValue }
 }
@@ -174,18 +174,18 @@ private var here: String {
             page(.account) {
                 HStack(spacing: 10) {
                     PersonBadge(person, size: 28)
-                    Text(person?.shown ?? "Account").font(.body.weight(.semibold)).lineLimit(1)
+                    Text(person?.shown ?? "Settings").font(.body.weight(.semibold)).lineLimit(1)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("Account")
+            .accessibilityLabel("Settings")
 
             Spacer(minLength: 8)
 
             page(.resources) { key("externaldrive.connected.to.line.below") }
                 .accessibilityLabel("Resources")
-            page(.settings) { key("gearshape") }
+            page(.account) { key("gearshape") }
                 .accessibilityLabel("Settings")
         }
         .padding(.horizontal, 6)

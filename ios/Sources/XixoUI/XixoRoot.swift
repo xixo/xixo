@@ -55,7 +55,7 @@ public struct XixoRoot: View {
             case .loading:
                 ProgressView()
             case .signedOut:
-                ConnectView()
+                if let waiting = store.waiting { WaitingView(waiting: waiting) } else { ConnectView() }
             case .signedIn(let connection):
                 CatalogView(connection: connection)
                     .id(ObjectIdentifier(connection))

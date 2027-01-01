@@ -15,6 +15,7 @@ struct ConnectView: View {
     @AppStorage("address") private var address = ""
     @FocusState private var editing: Bool
     @State private var at = 0
+    @State private var elsewhere = false
 
     var body: some View {
         ZStack {
@@ -36,11 +37,8 @@ struct ConnectView: View {
                     line
                         .padding(.top, 6)
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Enter your xixo address")
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.78))
-                        TextField("", text: $address, prompt: Text("username or xixo.example.com").foregroundStyle(.white.opacity(0.45)))
+                    if elsewhere {
+                        TextField("", text: $address, prompt: Text("xixo.example.com").foregroundStyle(.white.opacity(0.45)))
                             .textFieldStyle(.plain)
                             .font(.title3)
                             .foregroundStyle(.white)
@@ -50,13 +48,24 @@ struct ConnectView: View {
                             .onSubmit { Task { await connect() } }
                             .padding(14)
                             .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .accessibilityLabel("Address")
+                            .padding(.top, 36)
                     }
-                    .padding(.top, 36)
 
                     SignInButton(store: store.masks) { await connect() }
                         .buttonStyle(WhiteCapsule())
-                        .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .padding(.top, 16)
+                        .disabled(elsewhere && address.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .padding(.top, elsewhere ? 16 : 36)
+
+                    Button(elsewhere ? "Use xixo.network" : "Use another address") {
+                        elsewhere.toggle()
+                        editing = elsewhere
+                    }
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
 
                     if !store.logins.isEmpty { back.padding(.top, 28) }
                 }
@@ -68,13 +77,8 @@ struct ConnectView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .onAppear { editing = address.isEmpty }
-        .confirmationDialog("Open", isPresented: Binding(get: { store.choosing != nil }, set: { if !$0 { store.choosing = nil } }),
-                            presenting: store.choosing) { choosing in
-            ForEach(choosing.places) { place in
-                Button(place.name) { Task { await store.signIn(to: place, in: choosing.service) } }
-            }
-        }
+        .onAppear { elsewhere = !address.trimmingCharacters(in: .whitespaces).isEmpty && !hosted }
+        .choosesPlace(store)
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.beat)
@@ -127,9 +131,116 @@ private var back: some View {
         .accessibilityLabel("Yours to \(Self.verbs.map(\.word).joined(separator: ", "))")
     }
 
+    private var hosted: Bool {
+        (try? Address.origin(from: address)) == Address.hosted
+    }
+
     private func connect() async {
         editing = false
-        await store.signIn(address: address)
+        await store.signIn(address: elsewhere ? address : Address.display(Address.hosted))
+    }
+}
+
+struct WaitingView: View {
+    let waiting: Store.Waiting
+
+    @Environment(Store.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+    @State private var looking = false
+
+    var body: some View {
+        ZStack {
+            Color.accentColor.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                Spacer()
+
+                VStack(alignment: .leading, spacing: 0) {
+                    Mark()
+                        .stroke(.white, style: StrokeStyle(lineWidth: 46 * 72 / 288, lineCap: .round, lineJoin: .round))
+                        .frame(width: 72, height: 48)
+
+                    Text(waiting.name)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .padding(.top, 18)
+
+                    Text(waiting.invited.isEmpty ? "You have no xixo here yet." : "You are invited.")
+                        .font(.custom("HelveticaNeue-Bold", size: 34))
+                        .tracking(-1)
+                        .foregroundStyle(.white)
+                        .padding(.top, 6)
+
+                    ForEach(waiting.invited) { place in
+                        Button {
+                            openURL(waiting.service.issuer)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(place.name).font(.body.weight(.semibold))
+                                Spacer(minLength: 8)
+                                Text("Accept").opacity(0.78)
+                                Image(systemName: "arrow.up.right").font(.footnote).opacity(0.7)
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 50)
+                            .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, place == waiting.invited.first ? 28 : 8)
+                    }
+
+                    Button {
+                        Task { await look() }
+                    } label: {
+                        Text("Check again")
+                            .opacity(looking ? 0 : 1)
+                            .frame(maxWidth: .infinity)
+                            .overlay { if looking { ProgressView() } }
+                    }
+                    .buttonStyle(WhiteCapsule())
+                    .disabled(looking)
+                    .padding(.top, 28)
+
+                    Button("Sign out") { Task { await store.leave() } }
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .buttonStyle(.plain)
+                        .padding(.top, 4)
+                }
+                .frame(maxWidth: 420, alignment: .leading)
+                .padding(24)
+
+                Spacer()
+                Spacer()
+            }
+        }
+        .preferredColorScheme(.dark)
+        .choosesPlace(store)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await look() } }
+        }
+    }
+
+    private func look() async {
+        guard !looking else { return }
+
+        looking = true
+        await store.look()
+        looking = false
+    }
+}
+
+extension View {
+    func choosesPlace(_ store: Store) -> some View {
+        confirmationDialog("Open", isPresented: Binding(get: { store.choosing != nil }, set: { if !$0 { store.choosing = nil } }),
+                           presenting: store.choosing) { choosing in
+            ForEach(choosing.places) { place in
+                Button(place.name) { Task { await store.signIn(to: place, in: choosing.service) } }
+            }
+        }
     }
 }
 

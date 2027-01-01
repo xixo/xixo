@@ -31,6 +31,7 @@ public final class Store {
     private(set) var site: Site?
     private(set) var logins: [Login] = []
     private(set) var switching = false
+    private(set) var waiting: Waiting?
     var told: String?
 
     var roster: Roster { Roster(vaults: vaults) }
@@ -63,6 +64,10 @@ public final class Store {
     }
 
     private func hold(_ connection: Connection) {
+        waiting = nil
+        #if os(iOS)
+        PhoneSync.shared.attach(connection)
+        #endif
         site = Connection.site(in: vaults)
         logins = roster.parked
         stage = .signedIn(connection)
@@ -76,6 +81,13 @@ public final class Store {
     }
 
     static let betweenSheets: Duration = .milliseconds(700)
+
+    struct Waiting {
+        let service: SignIn.Service
+        var invited: [SignIn.Place]
+
+        var name: String { Address.display(service.origin) }
+    }
 
     struct Choosing: Identifiable {
         let service: SignIn.Service
@@ -130,16 +142,38 @@ public final class Store {
                        clientName: Address.display(service.origin))
         } opened: { session in
             listed = try await finder.places(in: service, accessToken: try await session.accessToken())
-            if listed.isEmpty { throw XixoError.noPlace(service.origin) }
         }
 
-        guard session != nil else { return }
+        guard let session else { return }
 
-        if listed.count == 1 {
+        if listed.isEmpty {
+            waiting = Waiting(service: service, invited: (try? await finder.invitations(in: service, session: session)) ?? [])
+        } else if listed.count == 1 {
             await signIn(to: listed[0], in: service)
         } else {
             choosing = Choosing(service: service, places: listed)
         }
+    }
+
+    func look() async {
+        guard let held = waiting, let session = masks.session else { return }
+
+        let finder = SignIn(transport: transport)
+        guard let listed = try? await finder.places(in: held.service, session: session) else { return }
+
+        if listed.isEmpty {
+            waiting?.invited = (try? await finder.invitations(in: held.service, session: session)) ?? held.invited
+        } else if listed.count == 1 {
+            await signIn(to: listed[0], in: held.service)
+        } else {
+            choosing = Choosing(service: held.service, places: listed)
+        }
+    }
+
+    func leave() async {
+        waiting = nil
+        await masks.signOut()
+        restore()
     }
 
     private func signInTwice(through service: SignIn.Service, finder: SignIn) async {
@@ -299,7 +333,7 @@ public final class Store {
 
     public func syncPhone(retrying: Bool = false) async {
         #if os(iOS)
-        if case .signedIn(let connection) = stage { PhoneSync.shared.connection = connection }
+        if case .signedIn(let connection) = stage { PhoneSync.shared.attach(connection) }
         if retrying { PhoneSync.shared.retry() }
         await PhoneSync.shared.sync()
         if UIApplication.shared.applicationState == .active { PhoneSync.shared.keepGoing() }

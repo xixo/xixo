@@ -21,7 +21,6 @@ struct CatalogView: View {
     @State private var familyCounts: [Operations.SliceCount]?
     @AppStorage("catalogGrid") private var grid = false
     @State private var asking: Row?
-    @AppStorage("syncOffered") private var syncOffered = false
     @State private var moreShown = false
     @State private var moreFailed = false
     @State private var loadedFor: String?
@@ -204,7 +203,6 @@ struct CatalogView: View {
             .sheet(item: $visiting) { page in
                 switch page {
                 case .resources: ResourcesView(connection: connection).closable { visiting = nil }
-                case .settings: ServerSettingsView(connection: connection).closable { visiting = nil }
                 case .account: SettingsView(connection: connection)
                 }
             }
@@ -547,7 +545,7 @@ struct CatalogView: View {
         if sync.busy {
             SyncCard(sync: sync) { Task { await store.syncPhone(retrying: true) } }
                 .listRowSeparator(.hidden)
-        } else if !sync.photos && !syncOffered {
+        } else if !sync.photos && !sync.offered {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Sync this phone", systemImage: "arrow.triangle.2.circlepath")
                     .font(.headline)
@@ -556,11 +554,10 @@ struct CatalogView: View {
                     .foregroundStyle(.secondary)
                 HStack {
                     Button("Turn on sync") {
-                        syncOffered = true
                         Task { if await sync.turnOnPhotos() { await store.syncPhone() } }
                     }
                     .buttonStyle(.borderedProminent)
-                    Button("Not now") { syncOffered = true }
+                    Button("Not now") { sync.offer() }
                         .buttonStyle(.bordered)
                 }
             }
