@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/xixo/xixo/compare/client-v0.35.0...client-v0.36.0) (2027-01-01)
+
+
+### Features
+
+* the app holds several sign-ins and switches between xixos ([a641d19](https://github.com/xixo/xixo/commit/a641d19af392aee22e4e27da0bd76176ddde6fba)), refs [#151](https://github.com/xixo/xixo/issues/151)
+
 ## [0.35.0](https://github.com/xixo/xixo/compare/client-v0.34.0...client-v0.35.0) (2027-01-01)
 
 

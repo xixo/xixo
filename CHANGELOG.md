@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.59.0](https://github.com/xixo/xixo/compare/server-v0.58.0...server-v0.59.0) (2027-01-01)
+
+
+### Features
+
+* files in direct object storage are read from the bucket ([bcd5f6c](https://github.com/xixo/xixo/commit/bcd5f6c352e34207b5b5527cd89cab7e5f0495f6)), refs [#158](https://github.com/xixo/xixo/issues/158)
+* **ios:** one script sends a build to TestFlight ([b5433dc](https://github.com/xixo/xixo/commit/b5433dc979968c2a388cc0da85eb9c8bf06fc274))
+* **ios:** the app sends the error reports the share sheet could not ([41782fd](https://github.com/xixo/xixo/commit/41782fd05a628ea1ff357511b651fe7f10cd610a))
+* **ios:** the phone sends an upload straight to object storage ([1ef4bde](https://github.com/xixo/xixo/commit/1ef4bde150998379f3000ecef96df441df090559)), refs [#158](https://github.com/xixo/xixo/issues/158)
+* the app holds several sign-ins and switches between xixos ([a641d19](https://github.com/xixo/xixo/commit/a641d19af392aee22e4e27da0bd76176ddde6fba)), refs [#151](https://github.com/xixo/xixo/issues/151)
+* the browser sends an upload straight to object storage ([f646d2c](https://github.com/xixo/xixo/commit/f646d2c988d2b86278eddb24b69e2e3a5f0879bf)), refs [#158](https://github.com/xixo/xixo/issues/158)
+
+
+### Fixes
+
+* a grid is two tiles across on a phone ([7c7c9c4](https://github.com/xixo/xixo/commit/7c7c9c4b9a3dbb47854beb8ed474b0775940b6b8))
+* a message fits the screen, and email in a grid is full width ([fbdf444](https://github.com/xixo/xixo/commit/fbdf44403eff73fcadce6a2d4da9b5809178697e))
+* **ios:** the app icon has no transparency channel ([9f8363b](https://github.com/xixo/xixo/commit/9f8363bd313391b0fe5d04b127d93da405b635a1))
+* **ios:** the TestFlight script leaves its temporary folder before removing it ([0b13460](https://github.com/xixo/xixo/commit/0b13460620b5cb7cd5d3eadc58689629212aee2f))
+* the browser takes the ordinary upload path on a server without direct uploads ([075064a](https://github.com/xixo/xixo/commit/075064adad45a6aa6914d151131961a1e230b7ae)), refs [#158](https://github.com/xixo/xixo/issues/158)
+
 ## [0.58.0](https://github.com/xixo/xixo/compare/server-v0.57.1...server-v0.58.0) (2027-01-01)
 
 
