@@ -158,28 +158,6 @@ export function EmailCopy({ row, email }: { row: RowFragment; email: Email }) {
   )
 }
 
-export function EmailPoster({
-  row,
-  email,
-}: {
-  row: RowFragment
-  email: Email
-}) {
-  const gist = gistOf(row, email)
-
-  return (
-    <span className="tile-poster email-poster">
-      <span className="email-from">
-        <Initials email={email} size={32} />
-        <span className="tile-title email-sender">{senderOf(email)}</span>
-        <EmailSide row={row} email={email} />
-      </span>
-      <span className="email-subject">{email.subject ?? 'No subject'}</span>
-      {gist && <span className="tile-summary email-gist">{gist}</span>}
-    </span>
-  )
-}
-
 export type MailLine<T extends RowFragment> =
   | { key: string; row: T }
   | { key: string; address: string; name: string; rows: T[] }

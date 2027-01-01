@@ -66,10 +66,18 @@ private final class MessageNavigator: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        webView.evaluateJavaScript("document.documentElement.scrollHeight") { [weak self] found, _ in
+        webView.evaluateJavaScript(Self.fitted) { [weak self] found, _ in
             if let tall = found as? Double { self?.measured(CGFloat(tall)) }
         }
     }
+
+    private static let fitted = """
+    (function () {
+      var page = document.documentElement
+      if (page.scrollWidth > page.clientWidth + 1) { document.body.style.zoom = page.clientWidth / page.scrollWidth }
+      return page.scrollHeight
+    })()
+    """
 
     private static func open(_ url: URL) {
         #if os(iOS)

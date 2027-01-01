@@ -67,7 +67,10 @@ struct CatalogView: View {
                     list
                 }
             }
-            .refreshable { await load() }
+            .refreshable {
+                if showsEmail { await connection.checkMail() } else { await connection.checkMail(waiting: 0) }
+                await load()
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if asks {
                     askInstead
@@ -501,18 +504,34 @@ struct CatalogView: View {
             }
             .padding(.vertical, 4)
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(days) { day in
-                    Section {
-                        ForEach(day.rows) { row in
-                            NavigationLink(value: row.id) {
-                                Tile(row: row, connection: connection)
+                    if let title = day.title { DayHeader(title: title) }
+                    ForEach(Stretch.of(day.rows)) { stretch in
+                        if stretch.mail {
+                            ForEach(stretch.rows) { row in
+                                NavigationLink(value: row.id) {
+                                    RowCell(row: row, connection: connection)
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 10)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu { actions(for: row) }
+                                Divider().padding(.leading, 16)
                             }
-                            .buttonStyle(.plain)
-                            .contextMenu { actions(for: row) }
+                        } else {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+                                ForEach(stretch.rows) { row in
+                                    NavigationLink(value: row.id) {
+                                        Tile(row: row, connection: connection)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .contextMenu { actions(for: row) }
+                                }
+                            }
                         }
-                    } header: {
-                        if let title = day.title { DayHeader(title: title) }
                     }
                 }
             }
@@ -710,5 +729,17 @@ struct CatalogView: View {
         total = page.total
         nextCursor = page.nextCursor
         hasMore = page.hasMore && page.nextCursor != nil
+    }
+}
+
+private struct Stretch: Identifiable {
+    let mail: Bool
+    let rows: [Row]
+
+    var id: String { rows.first?.id ?? "" }
+
+    static func of(_ rows: [Row]) -> [Stretch] {
+        [Stretch(mail: false, rows: rows.filter { $0.email == nil }), Stretch(mail: true, rows: rows.filter { $0.email != nil })]
+            .filter { !$0.rows.isEmpty }
     }
 }

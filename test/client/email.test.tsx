@@ -145,10 +145,11 @@ describe('email rows', () => {
     expect(document.querySelector('.entry')).toBeTruthy()
   })
 
-  test('an email among other things keeps its card', () => {
+  test('an email among cards is a row, and the other things keep their cards', () => {
     shown([row(), row({ id: '8', email: null, mime: 'text/plain' })], 'cards')
 
-    expect(document.querySelectorAll('.tile')).toHaveLength(2)
+    expect(document.querySelectorAll('.tile')).toHaveLength(1)
+    expect(document.querySelectorAll('.entry')).toHaveLength(1)
   })
 
   test('a page of only email is grouped by the day each was sent', () => {

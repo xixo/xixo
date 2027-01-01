@@ -8,7 +8,6 @@ import {
   digestOf,
   EmailBundle,
   EmailCopy,
-  EmailPoster,
   EmailSide,
   Initials,
   type MailLine,
@@ -90,6 +89,15 @@ function lined(rows: Row[], bundled: boolean): MailLine<Row>[] {
   return bundled ? digestOf(rows) : rows.map((row) => ({ key: row.id, row }))
 }
 
+function stretches(rows: Row[], cards: boolean) {
+  if (!cards) return [{ key: 'all', tiled: false, rows }]
+
+  return [
+    { key: 'tiles', tiled: true, rows: rows.filter((row) => !row.email) },
+    { key: 'mail', tiled: false, rows: rows.filter((row) => row.email) },
+  ].filter((stretch) => stretch.rows.length > 0)
+}
+
 export const Rows = memo(function Rows({
   rows,
   view = 'list',
@@ -117,45 +125,49 @@ export const Rows = memo(function Rows({
       {groups.map((group, index) => (
         <section key={group.key}>
           {group.title && <h2 className="day">{group.title}</h2>}
-          <div className={cards ? 'grid' : 'entries'}>
-            {lined(
-              group.rows,
-              bundled &&
-                !cards &&
-                !pick &&
-                !(more && index === groups.length - 1),
-            ).map((line) =>
-              'rows' in line ? (
-                <EmailBundle key={line.key} line={line} />
-              ) : cards ? (
-                <Link
-                  key={line.key}
-                  to={hrefFor(line.row)}
-                  className="tile"
-                  title={named(line.row)}
-                >
-                  {line.row.email ? (
-                    <EmailPoster row={line.row} email={line.row.email} />
-                  ) : (
+          {stretches(group.rows, cards).map((stretch) =>
+            stretch.tiled ? (
+              <div key={stretch.key} className="grid">
+                {stretch.rows.map((row) => (
+                  <Link
+                    key={row.id}
+                    to={hrefFor(row)}
+                    className="tile"
+                    title={named(row)}
+                  >
                     <Tile
-                      url={line.row.thumbnailUrl}
-                      looked={line.row}
-                      title={named(line.row)}
-                      summary={<Gist row={line.row} className="tile-summary" />}
+                      url={row.thumbnailUrl}
+                      looked={row}
+                      title={named(row)}
+                      summary={<Gist row={row} className="tile-summary" />}
                       foot={
                         <>
-                          <Within row={line.row} />
-                          <Side row={line.row} />
+                          <Within row={row} />
+                          <Side row={row} />
                         </>
                       }
                     />
-                  )}
-                </Link>
-              ) : (
-                <Entry key={line.key} row={line.row} pick={pick} />
-              ),
-            )}
-          </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div key={stretch.key} className="entries">
+                {lined(
+                  stretch.rows,
+                  bundled &&
+                    !cards &&
+                    !pick &&
+                    !(more && index === groups.length - 1),
+                ).map((line) =>
+                  'rows' in line ? (
+                    <EmailBundle key={line.key} line={line} />
+                  ) : (
+                    <Entry key={line.key} row={line.row} pick={pick} />
+                  ),
+                )}
+              </div>
+            ),
+          )}
         </section>
       ))}
     </div>
