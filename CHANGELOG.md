@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.60.0](https://github.com/xixo/xixo/compare/server-v0.59.0...server-v0.60.0) (2027-01-01)
+
+
+### Features
+
+* **email:** the Email page shows cards when cards are chosen, and the sync offer is gone ([fe1c093](https://github.com/xixo/xixo/commit/fe1c093db387f4feb0c1b762065c1cc4e7c953ca))
+* the app signs in first, and each xixo keeps its own phone settings ([4347770](https://github.com/xixo/xixo/commit/4347770324ea0fb5c26b287ac411691bc0a18a81)), refs [#151](https://github.com/xixo/xixo/issues/151)
+
+
+### Fixes
+
+* **email:** a message fits the screen, runs edge to edge, and shows images from an icon ([be379dd](https://github.com/xixo/xixo/commit/be379dd5d932bfa68c0863120319d54eea53f0cc))
+
 ## [0.59.0](https://github.com/xixo/xixo/compare/server-v0.58.0...server-v0.59.0) (2027-01-01)
 
 
