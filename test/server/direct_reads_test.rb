@@ -81,14 +81,14 @@ class DirectReadsTest < ActionDispatch::IntegrationTest
   test "the page may load pictures and media from the bucket, and only this tenant's" do
     other = Tenant.create!(subdomain: "reads-#{SecureRandom.hex(4)}", name: "Elsewhere")
 
-    get "/", headers: host
+    get "/auth/session", headers: host
 
     policy = response.headers["Content-Security-Policy"]
 
     assert_match(%r{img-src [^;]*http://s3\.fake}, policy)
     assert_match(%r{media-src [^;]*http://s3\.fake}, policy)
 
-    get "/", headers: { "HOST" => "#{other.subdomain}.xixo.test" }
+    get "/auth/session", headers: { "HOST" => "#{other.subdomain}.xixo.test" }
 
     assert_no_match(/s3\.fake/, response.headers["Content-Security-Policy"])
   end
