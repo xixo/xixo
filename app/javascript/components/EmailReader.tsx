@@ -1,4 +1,4 @@
-import { Button, Loader, Text } from '@mantine/core'
+import { ActionIcon, Loader, Tooltip } from '@mantine/core'
 import { IconPhoto } from '@tabler/icons-react'
 import { useRef, useState } from 'react'
 import { EmailMessageDocument } from 'xixo'
@@ -21,12 +21,20 @@ export function EmailReader({ id }: { id: string }) {
     if (frame.current && page) {
       const body = page.ownerDocument.body
       const wide = page.clientWidth
-      if (page.scrollWidth > wide + 1) {
+      const full = page.scrollWidth
+      let tall = page.scrollHeight
+      if (full > wide + 1) {
+        const scale =
+          wide / (full + Number.parseFloat(getComputedStyle(body).paddingLeft))
         body.style.boxSizing = 'border-box'
         body.style.width = `${wide}px`
-        body.style.zoom = String(wide / page.scrollWidth)
+        body.style.transformOrigin = '0 0'
+        body.style.transform = `scale(${scale})`
+        tall = Math.ceil(Math.max(body.scrollHeight, body.offsetHeight) * scale)
+        page.style.height = `${tall}px`
+        page.style.overflow = 'hidden'
       }
-      frame.current.style.height = `${page.scrollHeight}px`
+      frame.current.style.height = `${tall}px`
     }
   }
 
@@ -36,22 +44,17 @@ export function EmailReader({ id }: { id: string }) {
   return (
     <section className="email-reader" aria-label="Message">
       {message.remoteImages > 0 && !remote && (
-        <div className="email-remote">
-          <Text size="sm">
-            {message.remoteImages === 1
-              ? 'This email has 1 image on the web.'
-              : `This email has ${message.remoteImages} images on the web.`}{' '}
-            The sender can see when you load them.
-          </Text>
-          <Button
+        <Tooltip label="Show images. The sender can see when you load them.">
+          <ActionIcon
+            className="email-remote"
             variant="default"
-            size="xs"
-            leftSection={<IconPhoto size={15} />}
+            radius="xl"
+            aria-label="Show images"
             onClick={() => setRemote(true)}
           >
-            Show images
-          </Button>
-        </div>
+            <IconPhoto size={16} />
+          </ActionIcon>
+        </Tooltip>
       )}
       <iframe
         ref={frame}

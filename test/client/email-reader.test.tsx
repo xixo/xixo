@@ -21,7 +21,6 @@ test('an email shows in a sandbox and loads web images only when asked', async (
   const frame = (await screen.findByTitle('Message')) as HTMLIFrameElement
   expect(frame.getAttribute('srcdoc')).toBe('<p>without images</p>')
   expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts')
-  expect(screen.getByText(/This email has 2 images on the web\./)).toBeTruthy()
 
   await userEvent.click(screen.getByRole('button', { name: 'Show images' }))
   await waitFor(() =>

@@ -14,27 +14,30 @@ struct EmailReader: View {
     var body: some View {
         Section {
             if let message {
-                if message.remoteImages > 0, !remote {
-                    HStack {
-                        Text(message.remoteImages == 1
-                             ? "This email has 1 image on the web. The sender can see when you load it."
-                             : "This email has \(message.remoteImages) images on the web. The sender can see when you load them.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Show images") { remote = true }
-                            .buttonStyle(.bordered)
-                    }
-                }
                 MessagePage(html: message.html, height: $height)
                     .frame(height: height)
                     .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.white)
+                    .overlay(alignment: .topTrailing) {
+                        if message.remoteImages > 0, !remote {
+                            Button { remote = true } label: {
+                                Image(systemName: "photo")
+                                    .font(.footnote.weight(.semibold))
+                                    .frame(width: 32, height: 32)
+                                    .background(.regularMaterial, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Show images")
+                            .padding(8)
+                        }
+                    }
             } else if let failure {
                 Text(failure).foregroundStyle(.secondary)
             } else {
                 ProgressView()
             }
         }
+        .edgeToEdge()
         .task(id: remote) { await load() }
     }
 
@@ -46,6 +49,21 @@ struct EmailReader: View {
         } catch {
             failure = error.localizedDescription
         }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func edgeToEdge() -> some View {
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            listSectionMargins(.horizontal, 0)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 
@@ -76,12 +94,17 @@ private final class MessageNavigator: NSObject, WKNavigationDelegate {
       var page = document.documentElement
       var body = document.body
       var wide = page.clientWidth
-      if (page.scrollWidth > wide + 1) {
-        body.style.boxSizing = 'border-box'
-        body.style.width = wide + 'px'
-        body.style.zoom = wide / page.scrollWidth
-      }
-      return page.scrollHeight
+      var full = page.scrollWidth
+      if (full <= wide + 1) return page.scrollHeight
+      var scale = wide / (full + parseFloat(getComputedStyle(body).paddingLeft))
+      body.style.boxSizing = 'border-box'
+      body.style.width = wide + 'px'
+      body.style.transformOrigin = '0 0'
+      body.style.transform = 'scale(' + scale + ')'
+      var tall = Math.ceil(Math.max(body.scrollHeight, body.offsetHeight) * scale)
+      page.style.height = tall + 'px'
+      page.style.overflow = 'hidden'
+      return tall
     })()
     """
 

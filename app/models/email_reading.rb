@@ -6,6 +6,7 @@ class EmailReading
   REMOTE = %r{\A\s*(?:https?:)?//}i
   CSS_URL = /url\(\s*(['"]?)(.*?)\1\s*\)/i
   DROPPED = %w[link meta base style title head form input button select textarea option].freeze
+  LAYOUT = 'table[role="presentation"], table[cellpadding], table[width]'.freeze
 
   class Unreadable < StandardError; end
 
@@ -60,6 +61,7 @@ class EmailReading
 
   def read(remote: false)
     doc = Loofah.html5_fragment(body)
+    designed = doc.at_css(LAYOUT).present?
     counted = guard(doc, remote)
     doc.scrub!(:prune)
     doc.css(DROPPED.join(",")).each(&:remove)
@@ -67,7 +69,7 @@ class EmailReading
       link["target"] = "_blank"
       link["rel"] = "noopener noreferrer"
     end
-    Result.new(html: page(doc.to_html, remote), remote_images: counted)
+    Result.new(html: page(doc.to_html, remote, designed), remote_images: counted)
   end
 
   private
@@ -129,7 +131,7 @@ class EmailReading
       "data:#{piece.mime_type};base64,#{Base64.strict_encode64(data)}" if data.bytesize <= MOST_INLINE
     end
 
-    def page(inner, remote)
+    def page(inner, remote, designed)
       images = remote ? "data: https: http:" : "data:"
 
       <<~HTML
@@ -141,11 +143,13 @@ class EmailReading
         <style>
           :root { color-scheme: light; }
           body { margin: 0; padding: 16px; background: #fff; color: #1d1d1f; font: 15px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; overflow-wrap: anywhere; }
+          body.designed { padding: 0; }
           img { max-width: 100%; height: auto; }
+          [style*="max-width:100%"], [style*="max-width: 100%"] { box-sizing: border-box; }
           table { max-width: 100%; }
           pre.plain { white-space: pre-wrap; font: inherit; margin: 0; }
         </style>
-        </head><body>#{inner}</body></html>
+        </head><body#{' class="designed"' if designed}>#{inner}</body></html>
       HTML
     end
 end

@@ -6110,16 +6110,16 @@ a.entry:hover + .entry::before {
 }
 
 .email-reader {
+  position: relative;
   display: grid;
   gap: var(--s3);
 }
 
 .email-remote {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  z-index: 1;
 }
 
 .email-frame {

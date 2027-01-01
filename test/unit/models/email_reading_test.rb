@@ -70,6 +70,14 @@ class EmailReadingTest < ActiveSupport::TestCase
     assert_includes shown, %(<meta name="referrer" content="no-referrer">)
   end
 
+  test "a message laid out with tables runs to the edges, and a written one keeps its margin" do
+    laid = read(composed(html: '<table role="presentation" width="600"><tr><td>Sale</td></tr></table>'))
+    written = read(composed(html: "<p>See you Friday</p>"))
+
+    assert_includes laid.html, '<body class="designed">'
+    assert_includes written.html, "<body>"
+  end
+
   test "a plain text email is shown as text, escaped" do
     shown = read(composed(text: "Line one\n<b>not bold</b>")).html
 
