@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.57.0](https://github.com/xixo/xixo/compare/server-v0.56.0...server-v0.57.0) (2027-01-01)
+
+
+### Features
+
+* a tenant can be deleted, from the account screen or by whoever runs the server ([8f42114](https://github.com/xixo/xixo/commit/8f42114809df787f45d751a0878912a41b86458c))
+* refreshing the Email page checks each mailbox for new mail ([a2ff5b3](https://github.com/xixo/xixo/commit/a2ff5b37de4954b05d6f117dc46699e06d6b30bd))
+
+
+### Fixes
+
+* a sender's page lists each message, and the inbox keeps its place when you come back ([0d31971](https://github.com/xixo/xixo/commit/0d319717f0b2f7883e1ec439fb3e98b6a482fb30))
+* bulk mail is decided by its list headers, and the inbox holds up when things go wrong ([cc8234b](https://github.com/xixo/xixo/commit/cc8234b69afafed0aacfb5807be3f59cd1a35b88))
+* **ios:** the delete confirmation's field no longer looks filled in ([413c877](https://github.com/xixo/xixo/commit/413c877f8bb50c86881eecd0029e95b0532c6daa))
+
 ## [0.56.0](https://github.com/xixo/xixo/compare/server-v0.55.0...server-v0.56.0) (2026-12-31)
 
 
