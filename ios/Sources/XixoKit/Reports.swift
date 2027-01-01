@@ -72,7 +72,9 @@ public final class Reports: Sendable {
     static let batch = 20
 
     #if os(iOS)
-    public static let shared = Reports(folder: .applicationSupportDirectory.appending(path: "reports"))
+    public static let group = "group.network.xixo.app"
+    public static let shared = Reports(folder: (FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+                                                ?? .applicationSupportDirectory).appending(path: "reports"))
     #else
     public static let shared = Reports(folder: nil)
     #endif

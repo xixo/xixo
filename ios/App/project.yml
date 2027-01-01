@@ -37,6 +37,8 @@ targets:
       properties:
         keychain-access-groups:
           - $(AppIdentifierPrefix)network.xixo.app
+        com.apple.security.application-groups:
+          - group.network.xixo.app
     info:
       path: Xixo/Info.plist
       properties:
@@ -112,6 +114,8 @@ targets:
       properties:
         keychain-access-groups:
           - $(AppIdentifierPrefix)network.xixo.app
+        com.apple.security.application-groups:
+          - group.network.xixo.app
     info:
       path: Share/Info.plist
       properties:
