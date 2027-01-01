@@ -74,7 +74,13 @@ private final class MessageNavigator: NSObject, WKNavigationDelegate {
     private static let fitted = """
     (function () {
       var page = document.documentElement
-      if (page.scrollWidth > page.clientWidth + 1) { document.body.style.zoom = page.clientWidth / page.scrollWidth }
+      var body = document.body
+      var wide = page.clientWidth
+      if (page.scrollWidth > wide + 1) {
+        body.style.boxSizing = 'border-box'
+        body.style.width = wide + 'px'
+        body.style.zoom = wide / page.scrollWidth
+      }
       return page.scrollHeight
     })()
     """

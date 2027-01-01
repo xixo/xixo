@@ -509,7 +509,7 @@ struct CatalogView: View {
                     if let title = day.title { DayHeader(title: title) }
                     ForEach(Stretch.of(day.rows)) { stretch in
                         if stretch.mail {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                            LazyVStack(spacing: 8) {
                                 ForEach(stretch.rows) { row in
                                     NavigationLink(value: row.id) {
                                         Tile(row: row, connection: connection)

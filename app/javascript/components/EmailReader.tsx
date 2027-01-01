@@ -19,10 +19,12 @@ export function EmailReader({ id }: { id: string }) {
   const fit = () => {
     const page = frame.current?.contentDocument?.documentElement
     if (frame.current && page) {
-      if (page.scrollWidth > page.clientWidth + 1) {
-        page.ownerDocument.body.style.zoom = String(
-          page.clientWidth / page.scrollWidth,
-        )
+      const body = page.ownerDocument.body
+      const wide = page.clientWidth
+      if (page.scrollWidth > wide + 1) {
+        body.style.boxSizing = 'border-box'
+        body.style.width = `${wide}px`
+        body.style.zoom = String(wide / page.scrollWidth)
       }
       frame.current.style.height = `${page.scrollHeight}px`
     }
