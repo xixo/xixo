@@ -209,7 +209,24 @@ public struct Outgoing: Sendable {
 
 extension Connection {
     public func upload(_ data: Data, named filename: String, type contentType: String, at path: String? = nil,
-                       into resource: String? = nil) async throws -> Upload {
+                       into resource: String? = nil, storage: Transport = URLSessionTransport()) async throws -> Upload {
+        switch try await direct(at: path ?? filename, size: data.count, sha256: Fingerprint.sha256(of: data), into: resource) {
+        case .held(let upload):
+            return upload
+        case .direct(let ticket):
+            var request = ticket.request
+            request.httpBody = data
+
+            let (_, stored) = try await storage.send(request)
+            guard (200..<300).contains(stored.statusCode) else {
+                throw XixoError.unexpectedStatus(stored.statusCode, "The storage refused the upload.")
+            }
+
+            return try await arrived(ticket.id)
+        case .ordinary:
+            break
+        }
+
         var parts = [Part(name: "file", filename: filename, contentType: contentType, data: data)]
         if let path { parts.append(Part(name: "path", value: path)) }
         if let resource { parts.append(Part(name: "resource", value: resource)) }

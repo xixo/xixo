@@ -88,6 +88,7 @@ public final class PhoneSync: NSObject {
     @ObservationIgnored private var finishedBackgroundEvents: (() -> Void)?
     @ObservationIgnored private let path = NWPathMonitor()
     @ObservationIgnored private var again = false
+    @ObservationIgnored private var ordinary = false
     @ObservationIgnored private var continuing = false
     @ObservationIgnored private var observing = false
 
@@ -356,11 +357,12 @@ public final class PhoneSync: NSObject {
 
         let destination = Destination.current(for: connection.origin)?.id
         var sent = 0
+        ordinary = false
 
         for memo in outboxed where sent < room {
             guard !Task.isCancelled else { break }
             let name = memo.lastPathComponent
-            if enqueue(memo, named: name, type: UTType(filenameExtension: memo.pathExtension)?.preferredMIMEType ?? "audio/mp4",
+            if await enqueue(memo, named: name, type: UTType(filenameExtension: memo.pathExtension)?.preferredMIMEType ?? "audio/mp4",
                        path: Phone.path(.memos, name), into: destination, as: .memo(name), connection: connection, authorization: authorization) {
                 sent += 1
             }
@@ -376,7 +378,7 @@ public final class PhoneSync: NSObject {
 
             for found in prepared {
                 let identifier = found.identifier
-                switch enqueue(found, into: destination, connection: connection, authorization: authorization) {
+                switch await enqueue(found, into: destination, connection: connection, authorization: authorization) {
                 case .sent:
                     sent += 1
                     misses = []
@@ -459,7 +461,7 @@ public final class PhoneSync: NSObject {
         }
     }
 
-    private func enqueue(_ prepared: Prepared, into destination: String?, connection: Connection, authorization: String) -> Outcome {
+    private func enqueue(_ prepared: Prepared, into destination: String?, connection: Connection, authorization: String) async -> Outcome {
         defer { try? FileManager.default.removeItem(at: prepared.file) }
         let identifier = prepared.identifier
 
@@ -472,15 +474,32 @@ public final class PhoneSync: NSObject {
             return .gone
         }
 
-        let queued = enqueue(prepared.file, named: exported.filename, type: exported.type,
+        let queued = await enqueue(prepared.file, named: exported.filename, type: exported.type,
                              path: Phone.path(.photos, exported.filename, at: exported.taken),
                              into: destination, as: .photo(identifier), connection: connection, authorization: authorization)
         return queued ? .sent : .missed
     }
 
     private func enqueue(_ source: URL, named name: String, type: String, path: String, into destination: String?,
-                         as sent: Sent, connection: Connection, authorization: String) -> Bool {
+                         as sent: Sent, connection: Connection, authorization: String) async -> Bool {
         try? FileManager.default.createDirectory(at: Self.bodies, withIntermediateDirectories: true)
+
+        if !ordinary {
+            switch await Self.opened(source, at: path, into: destination, through: connection) {
+            case .success(.held):
+                kept(sent)
+                save()
+                return true
+            case .success(.direct(let ticket)):
+                return put(source, with: ticket, as: sent)
+            case .success(.ordinary):
+                ordinary = true
+            case .failure(let refusal):
+                refused(sent, because: refusal)
+                return false
+            }
+        }
+
         let body = Self.bodies.appending(path: UUID().uuidString + ".multipart")
 
         var fields = [Part(name: "path", value: path)]
@@ -509,6 +528,85 @@ public final class PhoneSync: NSObject {
         return true
     }
 
+    nonisolated static func opened(_ source: URL, at path: String, into destination: String?,
+                                   through connection: Connection) async -> Result<Opened, Error> {
+        do {
+            let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            let digest = try Fingerprint.sha256(of: source)
+            return .success(try await connection.direct(at: path, size: size, sha256: digest, into: destination))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    nonisolated static func closed(_ ticket: String, through connection: Connection) async -> Int? {
+        for attempt in 1...3 {
+            do {
+                _ = try await connection.arrived(ticket)
+                return 202
+            } catch XixoError.unexpectedStatus(let status, _) {
+                return status
+            } catch MasksError.signedOut {
+                return 401
+            } catch {
+                try? await Task.sleep(for: .seconds(2 * attempt))
+            }
+        }
+        return nil
+    }
+
+    private func put(_ source: URL, with ticket: Ticket, as sent: Sent) -> Bool {
+        let body = Self.bodies.appending(path: UUID().uuidString + ".direct")
+
+        do {
+            do {
+                try FileManager.default.linkItem(at: source, to: body)
+            } catch {
+                try FileManager.default.copyItem(at: source, to: body)
+            }
+        } catch {
+            ledger.lastTold = "The phone could not prepare an upload. It may be low on storage."
+            return false
+        }
+
+        var request = ticket.request
+        request.allowsCellularAccess = cellular
+
+        let task = (awake ? direct : session).uploadTask(with: request, fromFile: body)
+        task.taskDescription = sent.description(body: body.lastPathComponent, ticket: ticket.id)
+        task.resume()
+        inFlight += 1
+        return true
+    }
+
+    private func refused(_ sent: Sent, because refusal: Error) {
+        switch (refusal, sent) {
+        case (MasksError.signedOut, _), (XixoError.unexpectedStatus(401, _), _):
+            ledger.lastTold = "xixo refused the sign-in. Open xixo to sign in again."
+        case (XixoError.unexpectedStatus(let status, _), .photo(let identifier)):
+            strike(identifier, why: "xixo answered \(status)")
+            ledger.lastTold = "xixo answered \(status) to a photo."
+        case (XixoError.unexpectedStatus(let status, _), .memo):
+            ledger.lastTold = "xixo answered \(status) to a voice memo."
+        default:
+            ledger.lastTold = "An upload did not reach xixo. Syncing tries it again."
+        }
+    }
+
+    private func kept(_ sent: Sent) {
+        switch sent {
+        case .photo(let identifier):
+            ledger.done.insert(identifier)
+            ledger.failed[identifier] = nil
+            ledger.later?.remove(identifier)
+            waiting = max(waiting - 1, 0)
+        case .memo(let name):
+            try? FileManager.default.removeItem(at: Self.outbox.appending(path: name))
+            memos = Self.outboxed().count
+        }
+        ledger.lastTold = nil
+    }
+
     private func strike(_ identifier: String, why: String) {
         ledger.failed[identifier, default: 0] += 1
         guard ledger.failed[identifier] == Self.attempts else { return }
@@ -517,6 +615,15 @@ public final class PhoneSync: NSObject {
     }
 
     private func settle(_ description: String?, status: Int?, cancelled: Bool) {
+        if !cancelled, let status, (200..<300).contains(status), let ticket = Sent.ticket(of: description) {
+            let connection = connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain)
+            Task {
+                let closed: Int? = if let connection { await Self.closed(ticket, through: connection) } else { nil }
+                self.settle(Sent.plain(description), status: closed, cancelled: false)
+            }
+            return
+        }
+
         inFlight = max(inFlight - 1, 0)
         guard let sent = Sent(description: description) else { return }
         if let body = Sent.body(of: description) { try? FileManager.default.removeItem(at: Self.bodies.appending(path: body)) }
@@ -524,16 +631,8 @@ public final class PhoneSync: NSObject {
         switch cancelled ? nil : (status, sent) {
         case nil:
             break
-        case (200, .photo(let identifier))?, (202, .photo(let identifier))?:
-            ledger.done.insert(identifier)
-            ledger.failed[identifier] = nil
-            ledger.later?.remove(identifier)
-            ledger.lastTold = nil
-            waiting = max(waiting - 1, 0)
-        case (200, .memo(let name))?, (202, .memo(let name))?:
-            try? FileManager.default.removeItem(at: Self.outbox.appending(path: name))
-            memos = Self.outboxed().count
-            ledger.lastTold = nil
+        case (200, _)?, (202, _)?:
+            kept(sent)
         case (401, _)?:
             ledger.lastTold = "xixo refused the sign-in. Open xixo to sign in again."
         case (nil, _)?:
@@ -627,15 +726,25 @@ enum Sent: Hashable {
         }
     }
 
-    func description(body: String) -> String {
-        switch self {
+    func description(body: String, ticket: String? = nil) -> String {
+        let plain = switch self {
         case .photo(let identifier): "photo:\(identifier)|\(body)"
         case .memo(let name): "memo:\(name)|\(body)"
         }
+
+        return ticket.map { "\(plain)|\($0)" } ?? plain
     }
 
     static func body(of description: String?) -> String? {
-        description?.split(separator: "|", maxSplits: 1).dropFirst().first.map(String.init)
+        description?.split(separator: "|").dropFirst().first.map(String.init)
+    }
+
+    static func ticket(of description: String?) -> String? {
+        description?.split(separator: "|").dropFirst(2).first.map(String.init)
+    }
+
+    static func plain(_ description: String?) -> String? {
+        description.map { $0.split(separator: "|").prefix(2).joined(separator: "|") }
     }
 }
 
