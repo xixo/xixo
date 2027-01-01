@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.58.0](https://github.com/xixo/xixo/compare/server-v0.57.1...server-v0.58.0) (2027-01-01)
+
+
+### Features
+
+* email has a card of its own in grid view ([15cf828](https://github.com/xixo/xixo/commit/15cf8281416c69368c95737bc3ff47b9799b72b7))
+
 ## [0.57.1](https://github.com/xixo/xixo/compare/server-v0.57.0...server-v0.57.1) (2027-01-01)
 
 
