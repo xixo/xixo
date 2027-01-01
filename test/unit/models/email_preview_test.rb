@@ -110,6 +110,25 @@ class EmailPreviewTest < ActiveSupport::TestCase
     end
   end
 
+  test "checking mail starts one sync for each mailbox, and none while one is running" do
+    Tenant.switch(@tenant) do
+      Resource::Imap.create!(key: "box-#{SecureRandom.hex(4)}@localhost", name: "Mail",
+                             details: { "host" => "localhost", "port" => 143, "ssl" => false },
+                             credentials: { "username" => "someone", "password" => "irrelevant" })
+      grant = Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => "bob", "scope" => Grant::SCOPES.join(" ")))
+      check = -> {
+        XixoSchema.execute("mutation { checkMail(input: {}) { runs { id status } } }",
+                           context: { tenant: @tenant, tenant_id: @tenant.id, grant: grant })
+      }
+      first = check.call
+      again = check.call
+
+      assert_nil first["errors"]
+      assert_equal 1, first.dig("data", "checkMail", "runs").size
+      assert_equal [], again.dig("data", "checkMail", "runs")
+    end
+  end
+
   test "an email that offers a way to unsubscribe, or takes no replies, is bulk" do
     Tenant.switch(@tenant) do
       letter = email("headers" => { "from" => "Ash Park <ash@example.invalid>" }, "text" => "Thursday works.")

@@ -100,6 +100,50 @@ extension Operations {
     """)
 }
 
+extension Operations {
+    public struct CheckMailResult: Decodable, Sendable {
+        public struct Started: Decodable, Sendable {
+            public let id: String
+            public let status: String
+        }
+
+        public struct Payload: Decodable, Sendable {
+            public let runs: [Started]
+        }
+
+        public let checkMail: Payload
+    }
+
+    public static let checkMail = Operation<Empty, CheckMailResult>(name: "CheckMail", document: """
+    mutation CheckMail { checkMail(input: {}) { runs { id status } } }
+    """)
+
+    public struct RunStateResult: Decodable, Sendable {
+        public let run: CheckMailResult.Started?
+    }
+
+    public static let runState = Operation<ResourceVariables, RunStateResult>(name: "RunState", document: """
+    query RunState($id: ID!) { run(id: $id) { id status } }
+    """)
+}
+
+extension Connection {
+    public func checkMail(waiting seconds: Int = 20) async {
+        guard var open = try? await run(Operations.checkMail).checkMail.runs.map(\.id), !open.isEmpty else { return }
+
+        for _ in 0..<seconds where !open.isEmpty {
+            try? await Task.sleep(for: .seconds(1))
+            if Task.isCancelled { return }
+            var still: [String] = []
+            for id in open {
+                let status = try? await run(Operations.runState, .init(id: id)).run?.status
+                if status == "queued" || status == "running" { still.append(id) }
+            }
+            open = still
+        }
+    }
+}
+
 public enum MailLine: Identifiable, Sendable {
     case message(Row)
     case bundle(Sender, [Row])

@@ -44,6 +44,7 @@ module Types
     field :delete_resource, mutation: Mutations::DeleteResource, grants: "xixo:resources:command"
     field :sync_resource, mutation: Mutations::SyncResource, grants: "xixo:resources:command"
     field :check_resource, mutation: Mutations::CheckResource, grants: "xixo:resources:command"
+    field :check_mail, mutation: Mutations::CheckMail, grants: "xixo:resources:command"
     field :set_default_storage, mutation: Mutations::SetDefaultStorage, grants: "xixo:resources:command"
     field :set_default_inference, mutation: Mutations::SetDefaultInference, grants: "xixo:resources:command"
     field :set_default_large_files, mutation: Mutations::SetDefaultLargeFiles, grants: "xixo:resources:command"

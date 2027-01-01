@@ -90,7 +90,10 @@ struct EmailView: View {
             .padding(.bottom, 24)
         }
         .overlay { MailState(mailbox: mailbox, nothing: "No email yet", hint: "Attach a mailbox in Resources to read your email here.") }
-        .refreshable { await load() }
+        .refreshable {
+            await connection.checkMail()
+            await load()
+        }
         .task { if !mailbox.loaded { await load() } }
     }
 
@@ -197,7 +200,10 @@ struct SenderView: View {
             .padding(.bottom, 24)
         }
         .overlay { if mailbox.failure != nil { MailState(mailbox: mailbox, nothing: "", hint: "") } }
-        .refreshable { await mailbox.load() }
+        .refreshable {
+            await connection.checkMail()
+            await mailbox.load()
+        }
         .task { if !mailbox.loaded { await mailbox.load() } }
         .navigationTitle(named.shown)
         .inlineTitle()

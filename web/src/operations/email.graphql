@@ -23,3 +23,12 @@ query FromSender($sender: String!, $after: ID, $limit: Int) {
     }
   }
 }
+
+mutation CheckMail {
+  checkMail(input: {}) {
+    runs {
+      id
+      status
+    }
+  }
+}

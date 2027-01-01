@@ -1,7 +1,13 @@
-import { Button, Group, Loader, Stack } from '@mantine/core'
+import { ActionIcon, Button, Group, Loader, Stack } from '@mantine/core'
+import { IconRefresh } from '@tabler/icons-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { FromSenderDocument, SendersDocument, type SendersQuery } from 'xixo'
-import { useQuery } from 'xixo/react'
+import {
+  CheckMailDocument,
+  FromSenderDocument,
+  SendersDocument,
+  type SendersQuery,
+} from 'xixo'
+import { useMutation, useQuery } from 'xixo/react'
 import { useEndless } from '../hooks/useEndless'
 import { useCursor, usePages } from '../hooks/usePages'
 import { useTitle } from '../hooks/useTitle'
@@ -47,6 +53,7 @@ export function useSenders(shown: boolean) {
 export function Mail({ senders }: { senders: Sender[] }) {
   const [params, setParams] = useSearchParams()
   const bySender = useBySender()
+  const check = useMutation(CheckMailDocument)
 
   if (senders.length === 0) return null
 
@@ -97,6 +104,17 @@ export function Mail({ senders }: { senders: Sender[] }) {
         >
           Senders
         </button>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          radius="xl"
+          aria-label="Check for new email"
+          title="Check for new email"
+          loading={check.loading}
+          onClick={() => check.execute({})}
+        >
+          <IconRefresh size={18} aria-hidden />
+        </ActionIcon>
       </div>
 
       {bySender && (
