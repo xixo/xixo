@@ -167,4 +167,81 @@ describe('upload', () => {
 
     expect(seen.failures).toEqual([])
   })
+
+  test('sends a file straight to the storage when the server offers it', async () => {
+    const fetching = vi.fn(async (url: string, _asked?: RequestInit) => {
+      if (url === '/uploads/direct')
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            direct: true,
+            id: 'ticket-1',
+            method: 'PUT',
+            url: 'https://bucket.example/files/file-0.txt?signed',
+            headers: { 'content-type': 'text/plain' },
+          }),
+        }
+
+      return {
+        ok: true,
+        status: url.startsWith('https:') ? 200 : 202,
+        json: async () => ({}),
+      }
+    })
+
+    vi.stubGlobal('fetch', fetching)
+
+    const seen = watching()
+
+    await upload(
+      { files: batch(1) },
+      seen.handlers,
+      null,
+      new AbortController().signal,
+    )
+
+    expect(fetching.mock.calls.map(([url]) => url)).toEqual([
+      '/uploads/direct',
+      'https://bucket.example/files/file-0.txt?signed',
+      '/uploads/direct/ticket-1',
+    ])
+    expect(fetching.mock.calls[1][1]?.method).toBe('PUT')
+    expect(seen.sent).toEqual(['file-0.txt'])
+    expect(seen.failures).toEqual([])
+  })
+
+  test.each([
+    [
+      'storage that is not direct',
+      { ok: true, status: 200, body: { direct: false } },
+    ],
+    [
+      'a server from before direct uploads',
+      { ok: false, status: 404, body: null },
+    ],
+  ])('takes the ordinary path for %s', async (_name, first) => {
+    const fetching = vi.fn(async (url: string) =>
+      url === '/uploads/direct'
+        ? { ok: first.ok, status: first.status, json: async () => first.body }
+        : { ok: true, status: 202, json: async () => ({}) },
+    )
+
+    vi.stubGlobal('fetch', fetching)
+
+    const seen = watching()
+
+    await upload(
+      { files: batch(1) },
+      seen.handlers,
+      null,
+      new AbortController().signal,
+    )
+
+    expect(fetching.mock.calls.map(([url]) => url)).toEqual([
+      '/uploads/direct',
+      '/uploads',
+    ])
+    expect(seen.sent).toEqual(['file-0.txt'])
+  })
 })

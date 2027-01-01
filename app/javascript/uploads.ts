@@ -181,12 +181,26 @@ async function fingerprint(file: File): Promise<string | null> {
   ).join('')
 }
 
+type Answer = {
+  ok: boolean
+  status: number
+  body: { error?: string; duplicate?: boolean; twin?: string | null } | null
+}
+
+async function answered(response: Response): Promise<Answer> {
+  return {
+    ok: response.ok,
+    status: response.status,
+    body: await response.json().catch(() => null),
+  }
+}
+
 async function straight(
   item: Dropped,
   file: File,
   csrf: string | null,
   signal: AbortSignal,
-): Promise<Response | null> {
+): Promise<Answer | null> {
   const asked = await fetch('/uploads/direct', {
     method: 'POST',
     body: JSON.stringify({
@@ -202,18 +216,17 @@ async function straight(
     },
   })
 
+  if (asked.status === 404) return null
+
+  const opened = await asked.json().catch(() => null)
+
   if (asked.status !== 201) {
-    if (!asked.ok) return asked
+    if (asked.ok && opened?.direct === false) return null
 
-    const held = await asked
-      .clone()
-      .json()
-      .catch(() => null)
-
-    return held?.direct === false ? null : asked
+    return { ok: asked.ok, status: asked.status, body: opened }
   }
 
-  const ticket = (await asked.json()) as Ticket
+  const ticket = opened as Ticket
   const stored = await fetch(ticket.url, {
     method: ticket.method,
     body: file,
@@ -223,12 +236,14 @@ async function straight(
 
   if (!stored.ok) throw new Error(`the storage said ${stored.status}`)
 
-  return fetch(`/uploads/direct/${encodeURIComponent(ticket.id)}`, {
-    method: 'POST',
-    signal,
-    credentials: 'same-origin',
-    headers: { 'X-CSRF-Token': csrf ?? '' },
-  })
+  return answered(
+    await fetch(`/uploads/direct/${encodeURIComponent(ticket.id)}`, {
+      method: 'POST',
+      signal,
+      credentials: 'same-origin',
+      headers: { 'X-CSRF-Token': csrf ?? '' },
+    }),
+  )
 }
 
 async function staged(
@@ -236,19 +251,21 @@ async function staged(
   file: File,
   csrf: string | null,
   signal: AbortSignal,
-): Promise<Response> {
+): Promise<Answer> {
   const form = new FormData()
 
   form.append('file', file, file.name)
   form.append('path', item.path)
 
-  return fetch('/uploads', {
-    method: 'POST',
-    body: form,
-    signal,
-    credentials: 'same-origin',
-    headers: { 'X-CSRF-Token': csrf ?? '' },
-  })
+  return answered(
+    await fetch('/uploads', {
+      method: 'POST',
+      body: form,
+      signal,
+      credentials: 'same-origin',
+      headers: { 'X-CSRF-Token': csrf ?? '' },
+    }),
+  )
 }
 
 async function send(
@@ -257,24 +274,19 @@ async function send(
   signal: AbortSignal,
 ): Promise<Twin | null> {
   const file = await item.open()
-  const response =
+  const { ok, status, body } =
     (await straight(item, file, csrf, signal)) ??
     (await staged(item, file, csrf, signal))
 
-  if (response.status === 401)
-    throw new Unauthorized('sign in again to add items')
-  if (response.ok) {
-    if (response.status !== 200) return null
-
-    const held = await response.json().catch(() => null)
-
-    return held?.duplicate ? { path: item.path, twin: held.twin ?? null } : null
+  if (status === 401) throw new Unauthorized('sign in again to add items')
+  if (ok) {
+    return status === 200 && body?.duplicate
+      ? { path: item.path, twin: body.twin ?? null }
+      : null
   }
 
-  const body = await response.json().catch(() => null)
-  const reason = body?.error ?? `the server said ${response.status}`
-  const permanent =
-    response.status >= 400 && response.status < 500 && response.status !== 429
+  const reason = body?.error ?? `the server said ${status}`
+  const permanent = status >= 400 && status < 500 && status !== 429
 
   throw permanent ? new Refused(reason) : new Error(reason)
 }
