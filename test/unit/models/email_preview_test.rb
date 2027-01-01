@@ -123,6 +123,15 @@ class EmailPreviewTest < ActiveSupport::TestCase
       assert_nil result["errors"]
       assert_equal true, result.dig("data", "feeds", "nodes", 0, "email", "bulk")
       assert_not Feed.bulk?("newsroom@example.invalid", nil)
+      assert_not Feed.bulk?("ash@example.invalid", "Unsubscribe here.", { "subject" => "Fwd: Sale" })
+      assert_equal false, Feed.bulk?("ash@example.invalid", "Unsubscribe here.", { "bulk" => "false" })
+      assert Feed.bulk?("ash@example.invalid", "Thursday works.", { "bulk" => "true" })
+      assert Feed.bulk?("no-reply@example.invalid", "Your code.", { "bulk" => "false" })
+
+      again = Analysis.open!(feed: news, cause: "manual")
+      again.write_step!("headers", { "result" => { "from" => "Shop <hello@example.invalid>" } })
+      again.refiled!(tagged: false)
+      assert_equal true, news.reload.bulk
     end
   end
 

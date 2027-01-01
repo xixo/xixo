@@ -26,6 +26,12 @@ struct FeedView: View {
     @State private var episode: EpisodePage?
     @State private var showingFile = false
 
+    private var staged: some View {
+        Label("Not stored yet. xixo holds it while a pass reads it and picks the place it belongs in.", systemImage: "clock")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+    }
+
     var body: some View {
         Group {
             if let episode, !showingFile {
@@ -289,9 +295,12 @@ struct FeedView: View {
             }
 
             if let email = feed.email {
-                EmailHeading(email: email, added: feed.createdAt)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                VStack(alignment: .leading, spacing: 10) {
+                    EmailHeading(email: email, added: feed.createdAt)
+                    if feed.staged { staged }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
             } else {
             VStack(alignment: .leading, spacing: 6) {
                 Label(look.name, systemImage: look.symbol)
@@ -303,12 +312,7 @@ struct FeedView: View {
                 Text("Added \(feed.createdAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                if feed.staged {
-                    Label("Not stored yet. xixo holds it while a pass reads it and picks the place it belongs in.", systemImage: "clock")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 4)
-                }
+                if feed.staged { staged.padding(.top, 4) }
             }
             .padding(.horizontal, 16)
             }

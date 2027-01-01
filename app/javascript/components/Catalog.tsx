@@ -29,7 +29,7 @@ import { useTitle } from '../hooks/useTitle'
 import { KEPT, pluralOf, TYPE, typeFrom } from '../looks'
 import { useAdd } from './Add'
 import { PROGRAMS, useAskMachines } from './Ask'
-import { Mail, useBySender } from './Email'
+import { Mail, useBySender, useSenders } from './Email'
 import { Export } from './Export'
 import { Failed } from './Failed'
 import { FeedForm } from './FeedForm'
@@ -272,7 +272,8 @@ function Listing({
   const error = searching ? found.error : catalog.error
   const rows = error && stale ? [] : kept
   const shelf = mail && rows.length > 0
-  const bySender = useBySender() && shelf
+  const senders = useSenders(shelf)
+  const bySender = useBySender() && senders.length > 0
   const next = page?.hasMore ? (page.nextCursor ?? null) : null
   const edge = useEndless(
     () => setCursor(next),
@@ -354,7 +355,7 @@ function Listing({
         />
       )}
 
-      {shelf && <Mail />}
+      {shelf && <Mail senders={senders} />}
 
       {!bySender && (
         <Rows
@@ -363,6 +364,7 @@ function Listing({
           days={!searching && type !== TYPE.tag && type !== TYPE.mime}
           sent={!searching && slice.kind === 'email'}
           bundled={mail}
+          more={next !== null}
         />
       )}
 

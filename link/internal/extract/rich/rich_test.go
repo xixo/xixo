@@ -134,6 +134,16 @@ func TestEmailDecodesEncodedHeaders(t *testing.T) {
 	}
 }
 
+func TestEmailSaysWhetherAListSentIt(t *testing.T) {
+	for name, want := range map[string]string{"plain.eml": "false", "newsletter.eml": "true"} {
+		out := extracted(t, Email{}, name, "message/rfc822")
+
+		if got := result[map[string]string](t, out, "headers")["bulk"]; got != want {
+			t.Fatalf("%s: bulk %q, want %q", name, got, want)
+		}
+	}
+}
+
 func TestEmailSplitsQuotedHistoryIntoItsOwnSection(t *testing.T) {
 	out := extracted(t, Email{}, "flight-lisbon.eml", "message/rfc822")
 	text := result[string](t, out, "text")

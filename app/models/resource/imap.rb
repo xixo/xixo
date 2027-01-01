@@ -116,6 +116,7 @@ class Resource
         sent = sent_of(message)
         Feed.where(id: reference.feed_id, sent_at: nil).update_all(sent_at: sent) if sent && reference&.feed_id
         from = Feed.sender_columns(message.from)
+        from[:bulk] = true if Feed.bulk?(from[:sender], nil)
         Feed.where(id: reference.feed_id, sender: nil).update_all(from) if from.any? && reference&.feed_id
       end
     end

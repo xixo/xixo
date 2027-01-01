@@ -413,8 +413,15 @@ class Feed < ApplicationRecord
   NO_REPLY = /\A(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?|newsletter|news|alerts?|updates?|digest)(?![a-z])/i
   UNSUBSCRIBE = /\bunsubscribe\b/i
 
-  def self.bulk?(address, text)
-    address.to_s.match?(NO_REPLY) || text.to_s.match?(UNSUBSCRIBE)
+  ANSWER = /\A\s*(?:re|fwd?)\s*:/i
+
+  def self.bulk?(address, text, headers = nil)
+    held = headers.is_a?(Hash) ? headers : {}
+    return true if address.to_s.match?(NO_REPLY)
+    return held["bulk"] == "true" if held.key?("bulk")
+    return nil if text.blank?
+
+    !held["subject"].to_s.match?(ANSWER) && text.match?(UNSUBSCRIBE)
   end
 
   def self.sender_columns(raw)

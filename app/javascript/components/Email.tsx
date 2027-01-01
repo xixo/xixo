@@ -38,10 +38,14 @@ function Face({ sender, size }: { sender: Sender; size: number }) {
   )
 }
 
-export function Mail() {
+export function useSenders(shown: boolean) {
+  const held = useQuery(SendersDocument, undefined, { skip: !shown })
+
+  return shown ? (held.data?.senders ?? []) : []
+}
+
+export function Mail({ senders }: { senders: Sender[] }) {
   const [params, setParams] = useSearchParams()
-  const held = useQuery(SendersDocument)
-  const senders = held.data?.senders ?? []
   const bySender = useBySender()
 
   if (senders.length === 0) return null
@@ -126,6 +130,11 @@ export function Mail() {
 
 export function SenderPage() {
   const { address = '' } = useParams()
+
+  return <SenderMail key={address} address={address} />
+}
+
+function SenderMail({ address }: { address: string }) {
   const [cursor, setCursor] = useCursor(address)
   const held = useQuery(FromSenderDocument, {
     sender: address,

@@ -97,6 +97,7 @@ export const Rows = memo(function Rows({
   days = false,
   sent = false,
   bundled = false,
+  more = false,
 }: {
   rows: Row[]
   view?: View
@@ -104,6 +105,7 @@ export const Rows = memo(function Rows({
   days?: boolean
   sent?: boolean
   bundled?: boolean
+  more?: boolean
 }) {
   if (rows.length === 0) return null
 
@@ -112,11 +114,17 @@ export const Rows = memo(function Rows({
 
   return (
     <div className="days">
-      {groups.map((group) => (
+      {groups.map((group, index) => (
         <section key={group.key}>
           {group.title && <h2 className="day">{group.title}</h2>}
           <div className={cards ? 'grid' : 'entries'}>
-            {lined(group.rows, bundled && !cards && !pick).map((line) =>
+            {lined(
+              group.rows,
+              bundled &&
+                !cards &&
+                !pick &&
+                !(more && index === groups.length - 1),
+            ).map((line) =>
               'rows' in line ? (
                 <EmailBundle key={line.key} line={line} />
               ) : cards ? (

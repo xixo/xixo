@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -140,7 +141,22 @@ func headersOf(header mail.Header) map[string]string {
 		held["message_id"] = extract.Truncate(id, 998)
 	}
 
+	held["bulk"] = strconv.FormatBool(listed(header))
+
 	return held
+}
+
+func listed(header mail.Header) bool {
+	if header.Get("List-Unsubscribe") != "" || header.Get("List-Id") != "" {
+		return true
+	}
+
+	switch strings.ToLower(strings.TrimSpace(header.Get("Precedence"))) {
+	case "bulk", "list", "junk":
+		return true
+	}
+
+	return false
 }
 
 func addresses(header mail.Header, name string) string {

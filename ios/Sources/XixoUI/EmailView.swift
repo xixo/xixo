@@ -62,8 +62,11 @@ struct EmailView: View {
 
     private static let shelved = 12
 
-    init(connection: Connection) {
+    private let actions: (Row) -> AnyView
+
+    init(connection: Connection, actions: @escaping (Row) -> AnyView) {
         self.connection = connection
+        self.actions = actions
         _mailbox = State(initialValue: Mailbox(connection: connection))
     }
 
@@ -80,7 +83,7 @@ struct EmailView: View {
                             Divider().padding(.leading, 76)
                         }
                     } else {
-                        MailList(mailbox: mailbox, days: true)
+                        MailList(mailbox: mailbox, days: true, actions: actions)
                     }
                 }
             }
@@ -204,14 +207,17 @@ struct SenderView: View {
 private struct MailList: View {
     let mailbox: Mailbox
     let days: Bool
+    var actions: ((Row) -> AnyView)?
 
     @State private var moreShown = false
 
     var body: some View {
         if days {
-            ForEach(Day.group(mailbox.rows, sent: true)) { day in
+            let grouped = Day.group(mailbox.rows, sent: true)
+            ForEach(grouped) { day in
                 if let title = day.title { DayHeader(title: title) }
-                ForEach(XixoKit.MailLine.digest(day.rows)) { line in
+                let whole = !mailbox.hasMore || day.id != grouped.last?.id
+                ForEach(whole ? XixoKit.MailLine.digest(day.rows) : day.rows.map { .message($0) }) { line in
                     switch line {
                     case .message(let row): lines([row])
                     case .bundle(let sender, let rows):
@@ -232,6 +238,7 @@ private struct MailList: View {
             if let email = row.email {
                 NavigationLink(value: row.id) { MailRow(row: row, email: email, dated: !days) }
                     .buttonStyle(.plain)
+                    .contextMenu { actions?(row) }
                 Divider().padding(.leading, days ? 76 : 16)
             }
         }

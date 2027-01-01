@@ -139,11 +139,13 @@ class Analysis < ApplicationRecord
       Video.file!(feed, self)
     end
     Feed.where(id: feed_id).where.not(embedded_at: nil).update_all(embedded_at: nil)
-    sent = Feed.sent_from(step_result("headers"))
+    headers = step_result("headers")
+    sent = Feed.sent_from(headers)
     filed = { thread_ids: Feed.thread_ids_from(step_result("thread")).presence }
     filed[:sent_at] = sent if sent
-    filed.merge!(Feed.sender_columns(step_result("headers").then { |held| held["from"] if held.is_a?(Hash) }))
-    filed[:bulk] = Feed.bulk?(filed[:sender] || feed.sender, step_result("text")) if filed[:sender] || feed.sender
+    filed.merge!(Feed.sender_columns(headers.is_a?(Hash) ? headers["from"] : nil))
+    bulk = Feed.bulk?(filed[:sender] || feed.sender, step_result("text"), headers) if filed[:sender] || feed.sender
+    filed[:bulk] = bulk unless bulk.nil?
     Feed.where(id: feed_id).update_all(filed)
     SearchIndex.index(feed.reload)
     publish!

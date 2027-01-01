@@ -53,7 +53,7 @@ struct CatalogView: View {
                 } else if showsMusic {
                     AlbumsView(albums: albums, failure: albumsFailure, query: query, connection: connection, reload: loadAlbums)
                 } else if showsMail {
-                    EmailView(connection: connection)
+                    EmailView(connection: connection) { AnyView(actions(for: $0)) }
                 } else if showsVideos {
                     VideosView(query: query, connection: connection) { videos = $0 }
                 } else if showsPodcasts {

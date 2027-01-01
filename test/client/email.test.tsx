@@ -110,6 +110,34 @@ describe('email rows', () => {
     expect(document.querySelector('.email-bundled')).toBeNull()
   })
 
+  test('the last day stays unbundled while more mail is still to load', () => {
+    const bulk = (id: string, at: string) =>
+      row({ id, email: email({ sentAt: at, bulk: true }) })
+
+    render(
+      <MantineProvider>
+        <MemoryRouter>
+          <Rows
+            rows={[
+              bulk('1', '2024-03-02T12:00:00Z'),
+              bulk('2', '2024-03-02T12:00:00Z'),
+              bulk('3', '2024-03-01T12:00:00Z'),
+              bulk('4', '2024-03-01T12:00:00Z'),
+            ]}
+            view="list"
+            days
+            sent
+            bundled
+            more
+          />
+        </MemoryRouter>
+      </MantineProvider>,
+    )
+
+    expect(screen.getAllByRole('link')).toHaveLength(3)
+    expect(document.querySelectorAll('.email-bundled')).toHaveLength(1)
+  })
+
   test('a page of only email stays a list when cards are chosen', () => {
     shown([row()], 'cards')
 
@@ -218,9 +246,10 @@ describe('the email page', () => {
   }))
 
   test('people who wrote last lead to their own page, and senders can be listed', async () => {
-    const { Mail, SenderPage } = await import(
+    const { Mail, SenderPage, useSenders } = await import(
       '../../app/javascript/components/Email'
     )
+    const Shelf = () => <Mail senders={useSenders(true)} />
     const { fakeClient, page, show } = await import('./support/screen')
     const { Route, Routes } = await import('react-router-dom')
     const { fireEvent, waitFor } = await import('@testing-library/react')
@@ -231,7 +260,7 @@ describe('the email page', () => {
 
     show(
       <Routes>
-        <Route path="/" element={<Mail />} />
+        <Route path="/" element={<Shelf />} />
         <Route path="/email/:address" element={<SenderPage />} />
       </Routes>,
       client,
