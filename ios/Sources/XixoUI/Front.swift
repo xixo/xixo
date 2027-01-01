@@ -38,6 +38,7 @@ struct FrontSheet: View {
     let visit: (AccountPage) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
     @State private var height: CGFloat = 420
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
@@ -56,8 +57,12 @@ struct FrontSheet: View {
             Divider()
             form
             Divider()
-            foot
+            VStack(spacing: 2) {
+                switcher
+                foot
+            }
         }
+        .task { await store.refresh() }
         .padding(.horizontal, 16)
         .padding(.top, 28)
         .padding(.bottom, 10)
@@ -117,6 +122,51 @@ struct FrontSheet: View {
         }
         .accessibilityLabel(name)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+private var here: String {
+        guard let site = store.site else { return "xixo" }
+        return site.place?.name ?? Address.display(site.origin)
+    }
+    
+    private var switcher: some View {
+        Menu {
+            ForEach(store.site?.others ?? []) { place in
+                Button(place.name) {
+                    dismiss()
+                    Task { await store.open(place) }
+                }
+            }
+            ForEach(store.logins) { login in
+                Button {
+                    dismiss()
+                    Task { await store.open(login) }
+                } label: {
+                    Text(login.name)
+                    if let person = login.person { Text(person) }
+                }
+            }
+            Divider()
+            Button {
+                dismiss()
+                store.add()
+            } label: {
+                Label("Add a xixo…", systemImage: "plus")
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.body)
+                    .frame(width: 28)
+                Text(here).font(.body.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .padding(.horizontal, 6)
+        .accessibilityLabel("Switch xixo, now \(here)")
     }
 
     private var foot: some View {

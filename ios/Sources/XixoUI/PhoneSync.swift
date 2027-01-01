@@ -75,7 +75,8 @@ public final class PhoneSync: NSObject {
         }
     }
 
-    var photos: Bool { ledger.since != nil }
+    var photos: Bool { ledger.since != nil && home }
+    var home: Bool { ledger.origin == nil || connection == nil || ledger.origin == connection?.origin.absoluteString }
     var busy: Bool { inFlight > 0 || waiting > 0 || memos > 0 }
     var canSend: Bool { onWiFi || (cellular && online) }
     var moving: Bool { running || (inFlight > 0 && canSend) }
@@ -159,6 +160,7 @@ public final class PhoneSync: NSObject {
         authorized = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         guard authorized == .authorized || authorized == .limited else { return false }
 
+        if let connection { remember(connection.origin) }
         ledger.since = .distantPast
         ledger.lastTold = nil
         save()
@@ -178,6 +180,15 @@ public final class PhoneSync: NSObject {
         ledger.since = nil
         waiting = 0
         save()
+    }
+
+    func away() {
+        waiting = 0
+        connection = nil
+    }
+
+    func forget(at origin: URL?) {
+        if ledger.origin == nil || origin == nil || ledger.origin == origin?.absoluteString { forget() } else { away() }
     }
 
     func forget() {
@@ -314,7 +325,7 @@ public final class PhoneSync: NSObject {
 
         guard let connection = connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain) else { return }
         self.connection = connection
-        remember(connection.origin)
+        if ledger.since == nil || home { remember(connection.origin) }
 
         var queued = await session.allTasks
         if awake {

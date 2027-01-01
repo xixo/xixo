@@ -27,7 +27,14 @@ public final class Store {
         set { masks.failure = newValue }
     }
 
-    let masks: SignInStore
+    private(set) var masks: SignInStore
+    private(set) var site: Site?
+    private(set) var logins: [Login] = []
+    private(set) var switching = false
+    var told: String?
+
+    var roster: Roster { Roster(vaults: vaults) }
+    var adding: Bool { if case .signedOut = stage { !logins.isEmpty } else { false } }
     let transport: Transport
     let vaults: Vaults
 
@@ -35,21 +42,29 @@ public final class Store {
         UserDefaults.standard.removeObject(forKey: "searched")
         self.transport = transport
         self.vaults = vaults
-        masks = SignInStore(app: "xixo", clientName: Self.clientName, redirectURI: SignIn.redirectURI, transport: transport, vault: vaults.masks)
+        masks = Self.masks(transport: transport, vaults: vaults)
+    }
+
+    private static func masks(transport: Transport, vaults: Vaults) -> SignInStore {
+        SignInStore(app: "xixo", clientName: clientName, redirectURI: SignIn.redirectURI, transport: transport, vault: vaults.masks)
     }
 
     public func restore() {
         if masks.session == nil { masks.restore() }
+        logins = roster.parked
         if let site = Connection.site(in: vaults), let session = masks.session {
             hold(Connection(origin: site.origin, session: session, vaults: vaults))
         } else {
             vaults.erase()
+            site = nil
             stage = .signedOut
         }
         Trace.log("restore -> \(stage)")
     }
 
     private func hold(_ connection: Connection) {
+        site = Connection.site(in: vaults)
+        logins = roster.parked
         stage = .signedIn(connection)
         Task { await connection.protect(transport: transport) }
     }
@@ -93,7 +108,9 @@ public final class Store {
         do {
             let found = try await finder.find(address: service.address(of: place))
             try await session.reach(found.resource.resource)
-            hold(try Connection.open(found, session: session, vaults: vaults))
+            let places = (try? await finder.places(in: service, session: session)) ?? site?.places ?? [place]
+            forgetPlace()
+            hold(try Connection.open(found, session: session, vaults: vaults, service: service, places: places))
             Trace.log("signIn reached \(place.key)")
             return true
         } catch {
@@ -168,7 +185,78 @@ public final class Store {
         Trace.log(session == nil ? "signIn ended \(failure ?? "cancelled")" : "signIn finished")
     }
 
+    func refresh() async {
+        logins = roster.parked
+        guard case .signedIn(let connection) = stage, let site, let service = site.service,
+              let places = try? await SignIn(transport: transport).places(in: service, session: connection.session), places != site.places
+        else { return }
+
+        let kept = Site(origin: site.origin, service: service, places: places)
+        if let data = try? Masks.JSON.encoder.encode(kept) { try? vaults.origin.write(data) }
+        self.site = kept
+    }
+
+    func open(_ place: SignIn.Place) async {
+        guard !switching, case .signedIn(let connection) = stage, let service = site?.service else { return }
+        switching = true
+        defer { switching = false }
+
+        if await !enter(place, in: service, session: connection.session, finder: SignIn(transport: transport)) {
+            told = "\(place.name) asks for its own sign-in. Add it with its address, \(Address.display(URL(string: service.address(of: place)) ?? service.origin))."
+        }
+    }
+
+    func open(_ login: Login) async {
+        guard !switching else { return }
+        switching = true
+        defer { switching = false }
+
+        do {
+            try park()
+            try roster.resume(login)
+        } catch {
+            told = error.localizedDescription
+        }
+        masks = Self.masks(transport: transport, vaults: vaults)
+        restore()
+    }
+
+    func add() {
+        guard !switching else { return }
+
+        do {
+            try park()
+        } catch {
+            told = error.localizedDescription
+            return
+        }
+        masks = Self.masks(transport: transport, vaults: vaults)
+        restore()
+    }
+
+    private func park() throws {
+        guard case .signedIn = stage else { return }
+        try roster.park(person: masks.person?.shown)
+        forgetPlace()
+    }
+
+    private func forgetPlace() {
+        Music.shared.stop()
+        AskHistory.save([])
+        Reports.shared.forget()
+        CatalogCache.forget()
+        CategoryCards.forget()
+        Shelf.forget()
+        Plays.forget()
+        Task { await Images.shared.forget() }
+        #if os(iOS)
+        Spotlight.forget()
+        PhoneSync.shared.away()
+        #endif
+    }
+
     public func signOut() async {
+        let left = site?.origin
         Music.shared.stop()
         await masks.signOut()
         vaults.erase()
@@ -181,10 +269,15 @@ public final class Store {
         await Images.shared.forget()
         #if os(iOS)
         Spotlight.forget()
-        PhoneSync.shared.forget()
+        PhoneSync.shared.forget(at: left)
         #endif
 
-        stage = .signedOut
+        site = nil
+        if let next = roster.parked.last {
+            await open(next)
+        } else {
+            stage = .signedOut
+        }
     }
 
     public func open(_ url: URL) {

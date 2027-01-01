@@ -57,6 +57,11 @@ query Songs($query: String!) {
 }
 
 query FrontCounts($types: [String!]) {
+  tenant {
+    id
+    name
+    frontDoorUrl
+  }
   podcasts {
     id
   }

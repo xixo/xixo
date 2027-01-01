@@ -3,9 +3,23 @@ import Masks
 
 public struct Site: Codable, Sendable, Equatable {
     public var origin: URL
+    public var service: SignIn.Service?
+    public var places: [SignIn.Place]?
 
-    public init(origin: URL) {
+    public init(origin: URL, service: SignIn.Service? = nil, places: [SignIn.Place]? = nil) {
         self.origin = origin
+        self.service = service
+        self.places = places
+    }
+
+    public var place: SignIn.Place? {
+        guard let service else { return nil }
+        return places?.first { (try? Address.origin(from: service.address(of: $0))) == origin }
+    }
+
+    public var others: [SignIn.Place] {
+        let here = place
+        return (places ?? []).filter { $0 != here }
     }
 }
 
@@ -14,22 +28,42 @@ public struct Vaults: Sendable {
 
     public let masks: Vault
     public let origin: Vault
+    public let roster: Vault
+    public let parked: @Sendable (String) -> Vault
 
-    public init(masks: Vault, origin: Vault) {
+    public init(masks: Vault, origin: Vault, roster: Vault, parked: @escaping @Sendable (String) -> Vault) {
         self.masks = masks
         self.origin = origin
+        self.roster = roster
+        self.parked = parked
     }
 
     public static let keychain = Vaults(masks: Keychain(service: service, account: "masks"),
-                                        origin: Keychain(service: service, account: "origin"))
+                                        origin: Keychain(service: service, account: "origin"),
+                                        roster: Keychain(service: service, account: "roster")) { Keychain(service: service, account: $0) }
 
     public static func memory() -> Vaults {
-        Vaults(masks: MemoryVault(), origin: MemoryVault())
+        let slots = Slots()
+        return Vaults(masks: MemoryVault(), origin: MemoryVault(), roster: MemoryVault()) { slots.vault($0) }
     }
 
     public func erase() {
         try? masks.erase()
         try? origin.erase()
+    }
+}
+
+final class Slots: @unchecked Sendable {
+    private let lock = NSLock()
+    private var vaults: [String: Vault] = [:]
+
+    func vault(_ name: String) -> Vault {
+        lock.withLock {
+            if let vault = vaults[name] { return vault }
+            let vault = MemoryVault()
+            vaults[name] = vault
+            return vault
+        }
     }
 }
 
@@ -59,8 +93,9 @@ public actor Connection {
         (try? vaults.origin.read()).flatMap { try? Masks.JSON.decoder.decode(Site.self, from: $0) }
     }
 
-    public static func open(_ found: SignIn.Found, session: Masks.Session, vaults: Vaults = .keychain) throws -> Connection {
-        try vaults.origin.write(try Masks.JSON.encoder.encode(Site(origin: found.origin)))
+    public static func open(_ found: SignIn.Found, session: Masks.Session, vaults: Vaults = .keychain,
+                            service: SignIn.Service? = nil, places: [SignIn.Place]? = nil) throws -> Connection {
+        try vaults.origin.write(try Masks.JSON.encoder.encode(Site(origin: found.origin, service: service, places: places)))
 
         return Connection(origin: found.origin, session: session, vaults: vaults)
     }

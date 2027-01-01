@@ -10,6 +10,7 @@ import {
   IconPhoto,
   IconSettings,
   IconSparkles,
+  IconSwitchHorizontal,
 } from '@tabler/icons-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { FrontCountsDocument } from 'xixo'
@@ -167,6 +168,17 @@ export function Front({ account, who }: { account: Account; who: string }) {
               className="front-filters"
               aria-label="Filters"
             />
+          )}
+          {data?.tenant?.frontDoorUrl && (
+            <a
+              href={data.tenant.frontDoorUrl}
+              className="front-row front-switch"
+              title="Switch xixo"
+              aria-label={`Switch xixo, now ${data.tenant.name}`}
+            >
+              <IconSwitchHorizontal size={22} />
+              <span className="front-who">{data.tenant.name}</span>
+            </a>
           )}
           <div className="front-foot">
             <Link

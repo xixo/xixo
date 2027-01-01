@@ -69,6 +69,9 @@ public struct XixoRoot: View {
         .overlay { if covered { LockCover(lock: lock, asleep: scenePhase != .active) } }
         #endif
         .environment(store)
+        .alert(store.told ?? "", isPresented: Binding(get: { store.told != nil }, set: { if !$0 { store.told = nil } })) {
+            Button("OK") { store.told = nil }
+        }
         .task { store.restore() }
         .onChange(of: store.masks.session == nil) { _, gone in
             if gone, signedIn, store.failure != nil { store.lost() }

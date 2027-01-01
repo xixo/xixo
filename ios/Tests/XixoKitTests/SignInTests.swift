@@ -229,6 +229,28 @@ import Testing
         #expect(places.map(\.name) == ["Acme", "Globex"])
     }
 
+@Test func aSignedInSessionListsItsTenantsWithItsOwnToken() async throws {
+        let fake = Fake()
+        service(fake)
+        answering(fake, "acme", "globex")
+        fake.on("GET", "id.example.com/.well-known/openid-configuration") { _ in
+            (200, ["issuer": "https://id.example.com", "authorization_endpoint": "https://id.example.com/authorize",
+                   "token_endpoint": "https://id.example.com/token", "userinfo_endpoint": "https://id.example.com/userinfo"])
+        }
+        fake.on("GET", "id.example.com/userinfo") { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer ") == true)
+            return (200, ["sub": "ada", "orgs": [["id": "1", "key": "acme", "name": "Acme", "role": "owner"],
+                                                 ["id": "2", "key": "globex", "name": "Globex", "role": "member"]]])
+        }
+        let finder = SignIn(transport: fake)
+        let found = try #require(await finder.service(address: "xixo.example.com"))
+        let vault = MemoryVault()
+    
+        let places = try await finder.places(in: found, session: Session(account: .example(), transport: fake, vault: vault))
+    
+        #expect(places.map(\.key) == ["acme", "globex"])
+    }
+
     @Test func anOrganizationWithNoXixoIsLeftOut() async throws {
         let fake = Fake()
         service(fake)

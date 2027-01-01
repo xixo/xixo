@@ -30,6 +30,20 @@ class FrontDoorTest < ActionDispatch::IntegrationTest
     assert_not Tenant.front_door?("xixo.test")
   end
 
+test "a tenant names the list of every xixo a person can open, and only when one masks serves them all" do
+    asked = lambda do
+      claims = { "sub" => "ada", "scope" => Grant::SCOPES.join(" "), "org" => { "key" => "demo", "role" => "member" } }
+      grant = Grant.new(tenant: @demo, claims: Masks::Client::Claims.new(claims))
+      XixoSchema.execute("{ tenant { name frontDoorUrl } }", context: { tenant: @demo, tenant_id: @demo.id, grant: grant }).to_h.dig("data", "tenant")
+    end
+
+    assert_equal({ "name" => "Demo", "frontDoorUrl" => "http://xixo.test/?all=1" }, asked.call)
+
+    ENV["MASKS_ISSUER_TEMPLATE"] = FakeIssuer.template
+
+    assert_nil asked.call["frontDoorUrl"]
+  end
+
   test "an unconnected front door asks masks for one connection that covers every tenant and itself" do
     get "/", headers: FRONT
 

@@ -57,6 +57,8 @@ struct ConnectView: View {
                         .buttonStyle(WhiteCapsule())
                         .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
                         .padding(.top, 16)
+
+                    if !store.logins.isEmpty { back.padding(.top, 28) }
                 }
                 .frame(maxWidth: 420, alignment: .leading)
                 .padding(24)
@@ -77,6 +79,30 @@ struct ConnectView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.beat)
                 at = (at + 1) % Self.verbs.count
+            }
+        }
+    }
+
+private var back: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Signed in")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.white.opacity(0.78))
+            ForEach(store.logins) { login in
+                Button {
+                    Task { await store.open(login) }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(login.name).font(.body.weight(.semibold))
+                        if let person = login.person { Text(person).opacity(0.7) }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").font(.footnote).opacity(0.7)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
     }

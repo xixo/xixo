@@ -19,7 +19,7 @@ public struct SignIn: Sendable {
 
     public static let listingScopes = ["openid", "profile", "email", "memberships"]
 
-    public struct Service: Sendable, Equatable {
+    public struct Service: Codable, Sendable, Equatable {
         public let origin: URL
         public let username: String?
         public let issuer: URL
@@ -32,7 +32,7 @@ public struct SignIn: Sendable {
         }
     }
 
-    public struct Place: Decodable, Sendable, Equatable, Identifiable {
+    public struct Place: Codable, Sendable, Equatable, Identifiable {
         public let key: String
         public let name: String
 
@@ -82,6 +82,15 @@ public struct SignIn: Sendable {
         var request = URLRequest.json(endpoint, method: "GET")
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         let listed: Listed = try await transport.json(request)
+
+        return await served(listed.orgs ?? [], in: service)
+    }
+
+    public func places(in service: Service, session: Session) async throws -> [Place] {
+        let issuer = try await Discovery(transport: transport).issuer(service.issuer)
+        guard let endpoint = issuer.userinfoEndpoint else { throw MasksError.issuerUnreachable(service.issuer) }
+
+        let listed: Listed = try await transport.json(try await session.signed(.json(endpoint, method: "GET")))
 
         return await served(listed.orgs ?? [], in: service)
     }
