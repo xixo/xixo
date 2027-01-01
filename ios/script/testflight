@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+
+[ -n "${DEVELOPMENT_TEAM:-}" ] || {
+  echo "usage: DEVELOPMENT_TEAM=<your Apple team ID> script/testflight"
+  exit 64
+}
+
+here="$(cd "$(dirname "$0")/.." && pwd)"
+repo="$(git -C "$here" rev-parse --show-toplevel)"
+commit="$(git -C "$repo" rev-parse HEAD)"
+build="$(git -C "$repo" rev-list --count HEAD)"
+work="$(mktemp -d)"
+
+tidy() {
+  git -C "$repo" worktree remove --force "$work/source" 2>/dev/null || true
+  rm -rf "$work"
+}
+trap tidy EXIT
+
+git -C "$repo" worktree add --quiet --detach "$work/source" "$commit"
+
+cat > "$work/export.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>upload</string>
+	<key>teamID</key>
+	<string>$DEVELOPMENT_TEAM</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+</dict>
+</plist>
+PLIST
+
+cd "$work/source/ios/App"
+xcodegen generate --quiet
+
+echo "Archiving build $build from $(git -C "$repo" rev-parse --short "$commit")"
+xcodebuild -quiet -project Xixo.xcodeproj -scheme Xixo -configuration Release \
+  -destination 'generic/platform=iOS' -allowProvisioningUpdates \
+  -derivedDataPath "$work/derived" -archivePath "$work/Xixo.xcarchive" \
+  DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CURRENT_PROJECT_VERSION="$build" archive
+
+"$here/script/symbols" keep "$work/Xixo.xcarchive/dSYMs"
+
+echo "Uploading build $build to App Store Connect"
+PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -quiet -exportArchive \
+  -archivePath "$work/Xixo.xcarchive" -exportOptionsPlist "$work/export.plist" \
+  -exportPath "$work/export" -allowProvisioningUpdates
+
+echo "Uploaded build $build. TestFlight offers it once Apple has processed it."

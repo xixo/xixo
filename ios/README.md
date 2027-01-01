@@ -69,6 +69,19 @@ They go to `ios/.symbols`, which git ignores. Then read a line, or add more offs
 ios/script/symbols read "ios/Xixo/6C1F…:in '0x1a2b4'" 0x1a300
 ```
 
+## Send a build to TestFlight
+
+The script archives the commit you are on and uploads it to App Store Connect. It needs Xcode signed in
+to an Apple Developer Program team, and an app record for the bundle ID in App Store Connect.
+
+```sh
+DEVELOPMENT_TEAM=<your Apple team ID> ios/script/testflight
+```
+
+- The build comes from a clean copy of the commit, so uncommitted changes stay out of it.
+- The build number is the number of commits, so each upload has a higher number than the last.
+- The symbols of the build go to `ios/.symbols`.
+
 ## The masks dependency
 
 `Package.swift` follows the `main` branch of masks, and `Package.resolved` pins the commit CI builds
