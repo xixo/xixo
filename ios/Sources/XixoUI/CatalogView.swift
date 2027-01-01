@@ -521,7 +521,7 @@ struct CatalogView: View {
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
                         } else {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 2), spacing: 2) {
                                 ForEach(stretch.rows) { row in
                                     NavigationLink(value: row.id) {
                                         Tile(row: row, connection: connection)
