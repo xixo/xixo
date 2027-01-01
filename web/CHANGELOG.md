@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.35.0](https://github.com/xixo/xixo/compare/client-v0.34.0...client-v0.35.0) (2027-01-01)
+
+
+### Features
+
+* a tenant can be deleted, from the account screen or by whoever runs the server ([8f42114](https://github.com/xixo/xixo/commit/8f42114809df787f45d751a0878912a41b86458c))
+* refreshing the Email page checks each mailbox for new mail ([a2ff5b3](https://github.com/xixo/xixo/commit/a2ff5b37de4954b05d6f117dc46699e06d6b30bd))
+
 ## [0.34.0](https://github.com/xixo/xixo/compare/client-v0.33.0...client-v0.34.0) (2026-12-31)
 
 
