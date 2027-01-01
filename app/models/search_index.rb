@@ -147,6 +147,15 @@ module SearchIndex
       )
     end
 
+    def forget!(tenant)
+      client.delete_by_query(index: alias_name, body: { query: { term: { tenant_id: tenant.id } } }, conflicts: "proceed", refresh: true)
+      held = client.indices.get_alias(name: alias_for(tenant)).keys
+
+      client.indices.update_aliases(body: { actions: held.map { |index| { remove: { index: index, alias: alias_for(tenant) } } } }) if held.any?
+    rescue OpenSearch::Transport::Transport::Errors::NotFound
+      nil
+    end
+
     def promote!(target, at_least:)
       refresh!(index: target)
       held = client.count(index: target)["count"]

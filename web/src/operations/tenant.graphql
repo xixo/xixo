@@ -1,0 +1,5 @@
+mutation CloseTenant($confirm: String!) {
+  closeTenant(input: { confirm: $confirm }) {
+    closed
+  }
+}

@@ -54,11 +54,15 @@ module Tenancy
 
       raise Homeless, self.class.name if @tenant_held.blank?
 
-      Tenant.switch(held_tenant, &block)
+      tenant = held_tenant
+
+      return Rails.logger.info("#{self.class.name} was dropped: #{@tenant_held} is closed") if tenant.nil?
+
+      Tenant.switch(tenant, &block)
     end
 
     def held_tenant
-      @tenant_held.presence && Tenant.find_by!(subdomain: @tenant_held)
+      @tenant_held.presence && Tenant.serving.find_by(subdomain: @tenant_held)
     end
 
     private

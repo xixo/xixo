@@ -11,7 +11,7 @@ class FrontDoor
   def tenants
     @tenants ||= begin
       joined = held(JOINED)
-      served = Tenant.where(subdomain: joined.map { |organization| organization["key"].to_s }).index_by(&:subdomain)
+      served = Tenant.serving.where(subdomain: joined.map { |organization| organization["key"].to_s }).index_by(&:subdomain)
 
       joined.filter_map do |organization|
         tenant = served[organization["key"].to_s]

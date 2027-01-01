@@ -60,6 +60,23 @@ admin api app assets auth cdn docs help id login mail static status support www
 The first label of `XIXO_HOST_SUFFIX` is refused too. With `XIXO_HOST_SUFFIX=xixo.example.com`, a
 tenant named `xixo` would answer at the bare domain.
 
+## Delete a tenant
+
+```sh
+docker compose exec xixo bin/rails runner 'Tenant.find_by!(subdomain: "acme").close!'
+```
+
+An administrator of the tenant can do the same from **Account**, with **Delete this xixo…**.
+
+- The tenant stops answering at once, and its waiting jobs are dropped.
+- A job then erases its rows, its search entries, its uploads, and its built-in masks tenant.
+- Files in [locked storage with a folder](#give-each-tenant-object-storage) are erased too.
+- Files on a machine, and in storage somebody attached, stay where they are.
+- A sweep runs every 10 minutes and finishes a tenant the first job did not.
+- A tenant that `XIXO_TENANT` or `XIXO_TENANTS` declares is refused. Take it out of the variable first.
+- With [one masks for every tenant](#one-masks-for-every-tenant), delete the organization in masks yourself.
+- Nothing brings a deleted tenant back.
+
 ## Give each tenant object storage
 
 Mount your own file over `config/resources.yml`. Each tenant gets the resource when it is created.

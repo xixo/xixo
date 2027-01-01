@@ -68,12 +68,33 @@ extension Operations {
         }
 
         public let administrator: Bool
+        public let closable: Bool?
         public let problems: [Held]?
 
         public var open: Int? { administrator ? problems?.count : nil }
     }
 
     public static let problemCount = Operation<Empty, ProblemCount>(name: "ProblemCount", document: """
-    query ProblemCount { administrator problems { id } }
+    query ProblemCount { administrator closable problems { id } }
+    """)
+
+    public struct CloseTenantVariables: Encodable, Sendable {
+        public let confirm: String
+
+        public init(confirm: String) {
+            self.confirm = confirm
+        }
+    }
+
+    public struct CloseTenantResult: Decodable, Sendable {
+        public struct Closed: Decodable, Sendable {
+            public let closed: Bool
+        }
+
+        public let closeTenant: Closed
+    }
+
+    public static let closeTenant = Operation<CloseTenantVariables, CloseTenantResult>(name: "CloseTenant", document: """
+    mutation CloseTenant($confirm: String!) { closeTenant(input: { confirm: $confirm }) { closed } }
     """)
 }

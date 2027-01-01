@@ -11,6 +11,10 @@ struct SettingsView: View {
     @State private var account: Account?
     @State private var problems: Int?
     @State private var administrator: Bool?
+    @State private var closable = false
+    @State private var closing = false
+    @State private var typed = ""
+    @State private var closeFailure: String?
 
     var body: some View {
         NavigationStack {
@@ -67,6 +71,17 @@ struct SettingsView: View {
                     Text("Signing out removes this app's registration from masks and forgets its tokens on this device.")
                 }
 
+                if let account {
+                    Section {
+                        Link("Manage or delete account", destination: account.issuer.issuer)
+                        if closable {
+                            Button("Delete this xixo…", role: .destructive) { closing = true }
+                        }
+                    } footer: {
+                        if let closeFailure { Text(closeFailure).foregroundStyle(.red) }
+                    }
+                }
+
                 Section {
                     LabeledContent("Version", value: Self.version)
                 }
@@ -76,6 +91,17 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .alert("Delete \(name)", isPresented: $closing) {
+                TextField(name, text: $typed)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                Button("Delete", role: .destructive) { Task { await close() } }
+                Button("Cancel", role: .cancel) { typed = "" }
+            } message: {
+                Text("Everything in this xixo is erased for everyone in it. This cannot be undone. Type \(name) to delete it.")
             }
             .task {
                 await load()
@@ -88,6 +114,23 @@ struct SettingsView: View {
         if let held = try? await connection.run(Operations.problemCount) {
             problems = held.open
             administrator = held.administrator
+            closable = held.closable == true
+        }
+    }
+
+    private var name: String {
+        connection.origin.host()?.split(separator: ".").first.map(String.init) ?? "xixo"
+    }
+
+    private func close() async {
+        defer { typed = "" }
+
+        do {
+            _ = try await connection.run(Operations.closeTenant, .init(confirm: typed.trimmingCharacters(in: .whitespaces)))
+            await store.signOut()
+            dismiss()
+        } catch {
+            closeFailure = error.localizedDescription
         }
     }
 

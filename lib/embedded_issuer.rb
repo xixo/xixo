@@ -33,6 +33,17 @@ module EmbeddedIssuer
     (held.active.find_by(subdomain: tenant.subdomain) || held.create!(subdomain: tenant.subdomain, name: tenant.name)).tap { |found| brand!(found) }
   end
 
+  def forget!(tenant)
+    held = Masks::Server::Tenant.find_by(subdomain: tenant.subdomain)
+
+    return if held.nil?
+
+    Masks::Server::Tenancy.switch(held) do
+      Tenant::Rows.new(Masks::Server::ApplicationRecord.connection, held.id, named: "the built-in masks of #{tenant.subdomain}").delete!
+    end
+    held.delete
+  end
+
   def brand!(held)
     colors = %w[accent_color background_color].select { |name| held[name].blank? }
 

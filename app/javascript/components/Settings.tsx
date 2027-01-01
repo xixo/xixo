@@ -1,8 +1,10 @@
-import { Alert, Loader } from '@mantine/core'
+import { Alert, Button, Loader, Modal, TextInput } from '@mantine/core'
 import type { Account } from '@masks/client'
 import { IconActivity, IconHeartbeat } from '@tabler/icons-react'
+import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import {
+  CloseTenantDocument,
   OpenProblemsDocument,
   SetSettingDocument,
   SettingsDocument,
@@ -39,6 +41,7 @@ export function SignedIn({
   const open = data?.problems?.length ?? 0
   const profile = (account as Account & { account_url?: string }).account_url
   const named = account.name ?? who
+  const [closing, setClosing] = useState(false)
 
   return (
     <Page title="Account">
@@ -52,7 +55,9 @@ export function SignedIn({
         )}
         {account.email && <Line name="Email" value={account.email} />}
         {tenant && <Line name="xixo" value={tenant} />}
-        {profile && <Line tone="act" name="Manage account" href={profile} />}
+        {profile && (
+          <Line tone="act" name="Manage or delete account" href={profile} />
+        )}
       </Section>
 
       <Section label="This xixo">
@@ -74,7 +79,22 @@ export function SignedIn({
           name="Activity"
           to="/settings/activity"
         />
+        {data?.closable && (
+          <Line
+            tone="danger"
+            name="Delete this xixo…"
+            onClick={() => setClosing(true)}
+          />
+        )}
       </Section>
+
+      {closing && (
+        <Closing
+          tenant={window.location.hostname.split('.')[0]}
+          onClose={() => setClosing(false)}
+          onClosed={logout}
+        />
+      )}
 
       <Section
         label="Sign out"
@@ -88,6 +108,55 @@ export function SignedIn({
         />
       </Section>
     </Page>
+  )
+}
+
+function Closing({
+  tenant,
+  onClose,
+  onClosed,
+}: {
+  tenant: string
+  onClose: () => void
+  onClosed: () => void
+}) {
+  const close = useAloud(CloseTenantDocument, 'That could not be deleted.')
+  const [typed, setTyped] = useState('')
+  const matches = typed.trim().toLowerCase() === tenant.toLowerCase()
+
+  return (
+    <Modal opened onClose={onClose} title={`Delete ${tenant}`} size={460}>
+      <form
+        className="inset-page"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          const done = await close.execute({ confirm: typed.trim() })
+          if (done?.closeTenant?.closed) onClosed()
+        }}
+      >
+        <p className="inset-note">
+          Everything in this xixo is erased for everyone in it. This cannot be
+          undone.
+        </p>
+        <TextInput
+          label={`Type ${tenant} to delete it`}
+          value={typed}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={(event) => setTyped(event.currentTarget.value)}
+        />
+        <Button
+          type="submit"
+          color="red"
+          mt="md"
+          disabled={!matches}
+          loading={close.loading}
+        >
+          Delete
+        </Button>
+      </form>
+    </Modal>
   )
 }
 

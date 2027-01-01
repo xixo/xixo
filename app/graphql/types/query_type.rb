@@ -16,6 +16,14 @@ module Types
       context[:grant].administers?
     end
 
+    field :closable, Boolean, null: false, grants: "xixo:resources:read",
+          description: "Whether this token can delete this xixo. It takes an administrator, and a xixo the server " \
+                       "declares is never deleted from inside."
+
+    def closable
+      context[:grant].administers? && Current.tenant.closable?
+    end
+
     field :setup, Types::SetupType, null: false, grants: "xixo:resources:read",
           description: "What a new install still needs: storage, a model server, and an MCP client."
 

@@ -1399,7 +1399,8 @@ CREATE TABLE public.tenants (
     registration_client_uri character varying,
     connected_at timestamp(6) without time zone,
     administered_at timestamp(6) without time zone,
-    defaults_offered jsonb DEFAULT '[]'::jsonb NOT NULL
+    defaults_offered jsonb DEFAULT '[]'::jsonb NOT NULL,
+    closing_at timestamp(6) without time zone
 );
 
 
@@ -4394,6 +4395,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261231250000'),
 ('20261231240000'),
 ('20261231230000'),
 ('20261231220000'),

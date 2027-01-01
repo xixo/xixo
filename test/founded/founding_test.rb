@@ -25,6 +25,28 @@ class FoundingTest < FoundedTest
     assert_equal Resource::Defaults::ALL.map(&:key).sort, tenant.reload.defaults_offered.sort
   end
 
+  test "erasing a founded tenant takes its built-in masks with it, and leaves the other tenant signing in" do
+    Tenant.found!("demo")
+    Tenant.found!("acme")
+
+    closed = Tenant.find_by!(subdomain: "demo").close!
+    EraseTenantJob.perform_now(closed.id)
+
+    assert_nil Tenant.find_by(subdomain: "demo")
+    assert_nil masks_tenant("demo")
+
+    at "demo"
+    get "/id/.well-known/openid-configuration"
+
+    assert_response :not_found
+
+    at "acme"
+
+    assert_equal "https://acme.founded.test/id", issuer
+    assert_predicate Tenant.found!("demo"), :persisted?
+    assert_predicate masks_tenant("demo"), :present?
+  end
+
   test "two founded tenants share no issuer, no signing key, and no setup token" do
     Tenant.found!("demo")
     Tenant.found!("acme")

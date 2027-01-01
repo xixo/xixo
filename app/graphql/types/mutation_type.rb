@@ -59,6 +59,7 @@ module Types
     field :undo_proposal, mutation: Mutations::UndoProposal, grants: "xixo:resources:command"
     field :save_organizer, mutation: Mutations::SaveOrganizer, grants: "xixo:resources:command"
     field :remove_organizer, mutation: Mutations::RemoveOrganizer, grants: "xixo:resources:command"
+    field :close_tenant, mutation: Mutations::CloseTenant, grants: "xixo:settings:write"
     field :cancel_run, mutation: Mutations::CancelRun, grants: "xixo:catalog:write"
     field :cancel_analysis, mutation: Mutations::CancelAnalysis, grants: "xixo:catalog:write"
     field :tag_feeds, mutation: Mutations::TagFeeds, grants: "xixo:catalog:write"

@@ -1,6 +1,7 @@
 class Tenant < ApplicationRecord
   BRAND = "#4a4be2".freeze
   class Unconfigured < Masks::Client::Error; end
+  class Refused < StandardError; end
 
   class Exposed < StandardError
     def initialize(role)
@@ -29,6 +30,21 @@ class Tenant < ApplicationRecord
   validates :name, presence: true
 
   after_create_commit { SearchIndex.create_alias!(self) }
+
+  scope :serving, -> { where(closing_at: nil) }
+  scope :closing, -> { where.not(closing_at: nil) }
+
+  def closable?
+    self.class.declared.exclude?(subdomain)
+  end
+
+  def close!
+    raise Refused, "#{subdomain} is declared by this server, so only whoever runs it removes it" unless closable?
+
+    update!(closing_at: Time.current) if closing_at.nil?
+    EraseTenantJob.perform_later(id)
+    self
+  end
 
   def connection
     self.class.shared? ? MasksConnection.held : self
@@ -127,6 +143,8 @@ class Tenant < ApplicationRecord
     def found!(subdomain, name: nil)
       tenant = find_by(subdomain: subdomain) || create!(subdomain: subdomain, name: name.presence || subdomain.titleize)
 
+      raise Refused, "#{subdomain} is being deleted. Create it again once it is gone." if tenant.closing_at
+
       EmbeddedIssuer.found!(tenant) if EmbeddedIssuer.on?
 
       switch(tenant) do
@@ -201,7 +219,7 @@ class Tenant < ApplicationRecord
     end
 
     def resolve(host)
-      tenant = find_by(subdomain: subdomain_for(host))
+      tenant = serving.find_by(subdomain: subdomain_for(host))
 
       tenant if tenant && served_at?(tenant, host)
     end
@@ -306,7 +324,7 @@ class Tenant < ApplicationRecord
     end
 
     def every
-      find_each do |tenant|
+      serving.find_each do |tenant|
         switch(tenant) { yield tenant }
       rescue StandardError => e
         Rails.logger.warn("#{tenant.subdomain} failed its turn: #{e.class}: #{e.message.truncate(200)}")

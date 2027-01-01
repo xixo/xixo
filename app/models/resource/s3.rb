@@ -172,6 +172,21 @@ class Resource
       s3 { |client| client.get_object(bucket: locator.fetch("bucket"), key: locator.fetch("key")) }.body
     end
 
+    def empty!
+      folder = details["prefix"].to_s
+
+      raise Refused, "#{key} has no folder of its own to empty" if folder.blank?
+
+      loop do
+        page = s3 { |client| client.list_objects_v2(bucket: bucket, prefix: folder, max_keys: 1000) }
+        held = page.contents.map(&:key)
+
+        break if held.empty?
+
+        held.each { |name| s3 { |client| client.delete_object(bucket: bucket, key: name) } }
+      end
+    end
+
     def landing(path)
       folder = details["prefix"].to_s
       held = path.to_s
