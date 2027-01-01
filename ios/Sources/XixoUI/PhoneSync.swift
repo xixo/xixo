@@ -73,7 +73,6 @@ public final class PhoneSync: NSObject {
 
     var photos: Bool { ledger.since != nil }
     var cellular: Bool { ledger.cellular ?? false }
-    var offered: Bool { ledger.offered ?? false }
     var categories: Set<Category> {
         ledger.categories.map { Set($0.compactMap(Category.init(rawValue:))) } ?? Set(Category.allCases)
     }
@@ -181,11 +180,6 @@ public final class PhoneSync: NSObject {
     func turnOffPhotos() {
         ledger.since = nil
         waiting = 0
-        save()
-    }
-
-    func offer() {
-        ledger.offered = true
         save()
     }
 

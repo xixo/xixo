@@ -360,7 +360,7 @@ function Listing({
       {!bySender && (
         <Rows
           rows={rows}
-          view={mail ? 'list' : view}
+          view={view}
           days={!searching && type !== TYPE.tag && type !== TYPE.mime}
           sent={!searching && slice.kind === 'email'}
           bundled={mail}

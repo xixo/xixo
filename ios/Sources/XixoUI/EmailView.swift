@@ -57,6 +57,7 @@ struct EmailView: View {
     let connection: Connection
 
     @AppStorage("emailBySender") private var bySender = false
+    @AppStorage("catalogGrid") private var grid = false
     @State private var mailbox: Mailbox
     @State private var senders: [Sender] = []
 
@@ -83,7 +84,7 @@ struct EmailView: View {
                             Divider().padding(.leading, 76)
                         }
                     } else {
-                        MailList(mailbox: mailbox, days: true, actions: actions)
+                        MailList(mailbox: mailbox, days: true, cards: grid, actions: actions)
                     }
                 }
             }
@@ -213,6 +214,7 @@ struct SenderView: View {
 private struct MailList: View {
     let mailbox: Mailbox
     let days: Bool
+    var cards = false
     var actions: ((Row) -> AnyView)?
 
     @State private var moreShown = false
@@ -222,7 +224,7 @@ private struct MailList: View {
             let grouped = Day.group(mailbox.rows, sent: true)
             ForEach(grouped) { day in
                 if let title = day.title { DayHeader(title: title) }
-                let whole = !mailbox.hasMore || day.id != grouped.last?.id
+                let whole = !cards && (!mailbox.hasMore || day.id != grouped.last?.id)
                 ForEach(whole ? XixoKit.MailLine.digest(day.rows) : day.rows.map { .message($0) }) { line in
                     switch line {
                     case .message(let row): lines([row])
@@ -241,7 +243,13 @@ private struct MailList: View {
 
     private func lines(_ rows: [Row]) -> some View {
         ForEach(rows) { row in
-            if let email = row.email {
+            if cards, let email = row.email {
+                NavigationLink(value: row.id) { EmailTile(row: row, email: email) }
+                    .buttonStyle(.plain)
+                    .contextMenu { actions?(row) }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+            } else if let email = row.email {
                 NavigationLink(value: row.id) { MailRow(row: row, email: email, dated: !days) }
                     .buttonStyle(.plain)
                     .contextMenu { actions?(row) }

@@ -545,26 +545,6 @@ struct CatalogView: View {
         if sync.busy {
             SyncCard(sync: sync) { Task { await store.syncPhone(retrying: true) } }
                 .listRowSeparator(.hidden)
-        } else if !sync.photos && !sync.offered {
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Sync this phone", systemImage: "arrow.triangle.2.circlepath")
-                    .font(.headline)
-                Text("Keep every photo, video, and voice memo from this phone in xixo. They upload over Wi-Fi in the background, and nothing is uploaded twice.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                HStack {
-                    Button("Turn on sync") {
-                        Task { if await sync.turnOnPhotos() { await store.syncPhone() } }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    Button("Not now") { sync.offer() }
-                        .buttonStyle(.bordered)
-                }
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .listRowSeparator(.hidden)
         }
     }
     #endif
