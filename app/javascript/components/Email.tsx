@@ -6,7 +6,7 @@ import { useEndless } from '../hooks/useEndless'
 import { useCursor, usePages } from '../hooks/usePages'
 import { useTitle } from '../hooks/useTitle'
 import { ago } from '../when'
-import { lettersOf, Monogram } from './EmailRow'
+import { lettersOf, Monogram, senderPath } from './EmailRow'
 import { Failed } from './Failed'
 import { Lost } from './Lost'
 import { type Row, Rows } from './Rows'
@@ -17,10 +17,6 @@ const PAGE = 40
 const SHELVED = 12
 const BY = 'by'
 const SENDERS = 'senders'
-
-export function senderPath(address: string) {
-  return `/email/${encodeURIComponent(address.toLowerCase())}`
-}
 
 export function useBySender() {
   const [params] = useSearchParams()
@@ -46,7 +42,7 @@ export function Mail() {
   const [params, setParams] = useSearchParams()
   const held = useQuery(SendersDocument)
   const senders = held.data?.senders ?? []
-  const bySender = params.get(BY) === SENDERS
+  const bySender = useBySender()
 
   if (senders.length === 0) return null
 

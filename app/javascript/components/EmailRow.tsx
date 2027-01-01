@@ -29,6 +29,10 @@ export function shadeOf(seed: string) {
   return Number(sum % BigInt(SHADES.length))
 }
 
+export function senderPath(address: string) {
+  return `/email/${encodeURIComponent(address.toLowerCase())}`
+}
+
 export function initialsOf(email: Email) {
   return lettersOf(email.sender ?? email.senderAddress ?? '')
 }
@@ -104,10 +108,7 @@ export function SenderLine({ email }: { email: Email }) {
   )
 
   return email.senderAddress ? (
-    <Link
-      to={`/email/${encodeURIComponent(email.senderAddress.toLowerCase())}`}
-      className="artist sender-line"
-    >
+    <Link to={senderPath(email.senderAddress)} className="artist sender-line">
       {words}
     </Link>
   ) : (
@@ -115,9 +116,11 @@ export function SenderLine({ email }: { email: Email }) {
   )
 }
 
-function EmailCounts({ email }: { email: Email }) {
+export function EmailSide({ row, email }: { row: RowFragment; email: Email }) {
+  const at = email.sentAt ?? row.createdAt
+
   return (
-    <>
+    <span className="entry-side email-side">
       {email.attachments > 0 && (
         <span
           className="email-count"
@@ -136,25 +139,9 @@ function EmailCounts({ email }: { email: Email }) {
           {email.messages}
         </span>
       )}
-    </>
-  )
-}
-
-function EmailWhen({ row, email }: { row: RowFragment; email: Email }) {
-  const at = email.sentAt ?? row.createdAt
-
-  return (
-    <time className="entry-when" dateTime={at}>
-      {dated(at)}
-    </time>
-  )
-}
-
-export function EmailSide({ row, email }: { row: RowFragment; email: Email }) {
-  return (
-    <span className="entry-side email-side">
-      <EmailCounts email={email} />
-      <EmailWhen row={row} email={email} />
+      <time className="entry-when" dateTime={at}>
+        {dated(at)}
+      </time>
     </span>
   )
 }
@@ -185,10 +172,7 @@ export function EmailPoster({
       <span className="email-from">
         <Initials email={email} size={32} />
         <span className="tile-title email-sender">{senderOf(email)}</span>
-        <span className="entry-side email-side">
-          <EmailCounts email={email} />
-          <EmailWhen row={row} email={email} />
-        </span>
+        <EmailSide row={row} email={email} />
       </span>
       <span className="email-subject">{email.subject ?? 'No subject'}</span>
       {gist && <span className="tile-summary email-gist">{gist}</span>}
@@ -230,20 +214,18 @@ export function digestOf<T extends RowFragment>(rows: readonly T[]) {
   ]
 }
 
+type Bundle<T extends RowFragment> = Exclude<MailLine<T>, { row: T }>
+
 export function EmailBundle({
-  address,
-  name,
-  rows,
+  line: { address, name, rows },
 }: {
-  address: string
-  name: string
-  rows: RowFragment[]
+  line: Bundle<RowFragment>
 }) {
   const subjects = rows.map((row) => row.email?.subject ?? 'No subject')
 
   return (
     <Link
-      to={`/email/${encodeURIComponent(address)}`}
+      to={senderPath(address)}
       className="entry"
       aria-label={`${rows.length} messages from ${name}`}
     >

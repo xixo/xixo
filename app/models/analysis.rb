@@ -143,7 +143,7 @@ class Analysis < ApplicationRecord
     filed = { thread_ids: Feed.thread_ids_from(step_result("thread")).presence }
     filed[:sent_at] = sent if sent
     filed.merge!(Feed.sender_columns(step_result("headers").then { |held| held["from"] if held.is_a?(Hash) }))
-    filed[:bulk] = Feed.bulk?(filed[:sender] || feed.sender, step_result("text")) if feed.mime == EmailPreview::MIME
+    filed[:bulk] = Feed.bulk?(filed[:sender] || feed.sender, step_result("text")) if filed[:sender] || feed.sender
     Feed.where(id: feed_id).update_all(filed)
     SearchIndex.index(feed.reload)
     publish!

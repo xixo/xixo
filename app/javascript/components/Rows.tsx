@@ -11,6 +11,7 @@ import {
   EmailPoster,
   EmailSide,
   Initials,
+  type MailLine,
 } from './EmailRow'
 import { Thumb, Tile } from './Thumb'
 
@@ -85,18 +86,24 @@ function grouped(
   return groups
 }
 
+function lined(rows: Row[], bundled: boolean): MailLine<Row>[] {
+  return bundled ? digestOf(rows) : rows.map((row) => ({ key: row.id, row }))
+}
+
 export const Rows = memo(function Rows({
   rows,
   view = 'list',
   pick,
   days = false,
   sent = false,
+  bundled = false,
 }: {
   rows: Row[]
   view?: View
   pick?: Pick
   days?: boolean
   sent?: boolean
+  bundled?: boolean
 }) {
   if (rows.length === 0) return null
 
@@ -109,48 +116,37 @@ export const Rows = memo(function Rows({
         <section key={group.key}>
           {group.title && <h2 className="day">{group.title}</h2>}
           <div className={cards ? 'grid' : 'entries'}>
-            {sent && !cards && !pick
-              ? digestOf(group.rows).map((line) =>
-                  'row' in line ? (
-                    <Entry key={line.key} row={line.row} />
+            {lined(group.rows, bundled && !cards && !pick).map((line) =>
+              'rows' in line ? (
+                <EmailBundle key={line.key} line={line} />
+              ) : cards ? (
+                <Link
+                  key={line.key}
+                  to={hrefFor(line.row)}
+                  className="tile"
+                  title={named(line.row)}
+                >
+                  {line.row.email ? (
+                    <EmailPoster row={line.row} email={line.row.email} />
                   ) : (
-                    <EmailBundle
-                      key={line.key}
-                      address={line.address}
-                      name={line.name}
-                      rows={line.rows}
+                    <Tile
+                      url={line.row.thumbnailUrl}
+                      looked={line.row}
+                      title={named(line.row)}
+                      summary={<Gist row={line.row} className="tile-summary" />}
+                      foot={
+                        <>
+                          <Within row={line.row} />
+                          <Side row={line.row} />
+                        </>
+                      }
                     />
-                  ),
-                )
-              : group.rows.map((row) =>
-                  cards ? (
-                    <Link
-                      key={row.id}
-                      to={hrefFor(row)}
-                      className="tile"
-                      title={named(row)}
-                    >
-                      {row.email ? (
-                        <EmailPoster row={row} email={row.email} />
-                      ) : (
-                        <Tile
-                          url={row.thumbnailUrl}
-                          looked={row}
-                          title={named(row)}
-                          summary={<Gist row={row} className="tile-summary" />}
-                          foot={
-                            <>
-                              <Within row={row} />
-                              <Side row={row} />
-                            </>
-                          }
-                        />
-                      )}
-                    </Link>
-                  ) : (
-                    <Entry key={row.id} row={row} pick={pick} />
-                  ),
-                )}
+                  )}
+                </Link>
+              ) : (
+                <Entry key={line.key} row={line.row} pick={pick} />
+              ),
+            )}
           </div>
         </section>
       ))}

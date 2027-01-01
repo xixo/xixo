@@ -271,7 +271,8 @@ function Listing({
   const loading = searching ? found.loading : catalog.loading
   const error = searching ? found.error : catalog.error
   const rows = error && stale ? [] : kept
-  const bySender = useBySender() && mail && rows.length > 0
+  const shelf = mail && rows.length > 0
+  const bySender = useBySender() && shelf
   const next = page?.hasMore ? (page.nextCursor ?? null) : null
   const edge = useEndless(
     () => setCursor(next),
@@ -353,7 +354,7 @@ function Listing({
         />
       )}
 
-      {mail && rows.length > 0 && <Mail />}
+      {shelf && <Mail />}
 
       {!bySender && (
         <Rows
@@ -361,6 +362,7 @@ function Listing({
           view={view}
           days={!searching && type !== TYPE.tag && type !== TYPE.mime}
           sent={!searching && slice.kind === 'email'}
+          bundled={mail}
         />
       )}
 

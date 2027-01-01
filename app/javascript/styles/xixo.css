@@ -5418,9 +5418,6 @@ a.entry:hover + .entry::before {
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1;
-}
-
-.initials {
   display: grid;
   place-items: center;
   background: linear-gradient(

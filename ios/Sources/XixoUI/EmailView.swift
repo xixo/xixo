@@ -88,7 +88,7 @@ struct EmailView: View {
         }
         .overlay { MailState(mailbox: mailbox, nothing: "No email yet", hint: "Attach a mailbox in Resources to read your email here.") }
         .refreshable { await load() }
-        .task { await load() }
+        .task { if !mailbox.loaded { await load() } }
     }
 
     private func load() async {
@@ -195,7 +195,7 @@ struct SenderView: View {
         }
         .overlay { if mailbox.failure != nil { MailState(mailbox: mailbox, nothing: "", hint: "") } }
         .refreshable { await mailbox.load() }
-        .task { await mailbox.load() }
+        .task { if !mailbox.loaded { await mailbox.load() } }
         .navigationTitle(named.shown)
         .inlineTitle()
     }
@@ -312,12 +312,7 @@ private struct MailRow: View {
     @ViewBuilder
     private var facts: some View {
         if email.messages > 1 {
-            Text("\(email.messages)")
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-                .frame(minWidth: 20, minHeight: 20)
-                .background(.quaternary, in: Capsule())
+            Count(number: email.messages)
                 .accessibilityLabel("\(email.messages) messages in the thread")
         }
         if email.attachments > 0 {
@@ -326,6 +321,19 @@ private struct MailRow: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(email.attachments == 1 ? "1 attachment" : "\(email.attachments) attachments")
         }
+    }
+}
+
+private struct Count: View {
+    let number: Int
+
+    var body: some View {
+        Text("\(number)")
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .frame(minWidth: 20, minHeight: 20)
+            .background(.quaternary, in: Capsule())
     }
 }
 
@@ -345,12 +353,7 @@ private struct Bundle: View {
                         .font(.body.weight(.semibold))
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    Text("\(rows.count)")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .frame(minWidth: 20, minHeight: 20)
-                        .background(.quaternary, in: Capsule())
+                    Count(number: rows.count)
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tertiary)

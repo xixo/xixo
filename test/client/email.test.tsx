@@ -39,7 +39,7 @@ function shown(rows: Row[], view: 'list' | 'cards', sent = false) {
   render(
     <MantineProvider theme={theme} env="test">
       <MemoryRouter>
-        <Rows rows={rows} view={view} days sent={sent} />
+        <Rows rows={rows} view={view} days sent={sent} bundled={sent} />
       </MemoryRouter>
     </MantineProvider>,
   )
@@ -92,6 +92,22 @@ describe('email rows', () => {
     expect(links[1].textContent).toContain('Sale')
     expect(links[1].textContent).toContain('Last day')
     expect(links[1].textContent).toContain('2')
+  })
+
+  test('a list that is not bundled keeps each bulk message on its own line', () => {
+    const bulk = (id: string) =>
+      row({ id, email: email({ sentAt: '2024-03-01T12:00:00Z', bulk: true }) })
+
+    render(
+      <MantineProvider>
+        <MemoryRouter>
+          <Rows rows={[bulk('1'), bulk('2')]} view="list" days sent />
+        </MemoryRouter>
+      </MantineProvider>,
+    )
+
+    expect(screen.getAllByRole('link')).toHaveLength(2)
+    expect(document.querySelector('.email-bundled')).toBeNull()
   })
 
   test('a page of only email stays a list when cards are chosen', () => {
