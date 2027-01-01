@@ -61,7 +61,7 @@ struct CatalogView: View {
                 } else if showsTags {
                     List { TagsList(connection: connection) }
                         .listStyle(.plain)
-                } else if grid, !rows.allSatisfy({ $0.email != nil }) {
+                } else if grid {
                     tiles
                 } else {
                     list
@@ -509,18 +509,17 @@ struct CatalogView: View {
                     if let title = day.title { DayHeader(title: title) }
                     ForEach(Stretch.of(day.rows)) { stretch in
                         if stretch.mail {
-                            ForEach(stretch.rows) { row in
-                                NavigationLink(value: row.id) {
-                                    RowCell(row: row, connection: connection)
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 10)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .contentShape(Rectangle())
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                                ForEach(stretch.rows) { row in
+                                    NavigationLink(value: row.id) {
+                                        Tile(row: row, connection: connection)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .contextMenu { actions(for: row) }
                                 }
-                                .buttonStyle(.plain)
-                                .contextMenu { actions(for: row) }
-                                Divider().padding(.leading, 16)
                             }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
                         } else {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
                                 ForEach(stretch.rows) { row in

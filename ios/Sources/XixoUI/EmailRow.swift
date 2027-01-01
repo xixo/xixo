@@ -96,33 +96,35 @@ struct EmailTile: View {
     let row: Row
     let email: Row.Email
 
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
+
     var body: some View {
-        Color.clear
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Initials(email: email, size: 22)
-                        Text(email.from)
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                    }
-                    Text(email.subject ?? "No subject")
-                        .font(.footnote.weight(.semibold))
-                        .lineLimit(3)
-                    Spacer(minLength: 0)
-                    EmailFacts(row: row, email: email)
-                        .font(.caption2)
-                }
-                .multilineTextAlignment(.leading)
-                .padding(10)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(.quaternary.opacity(0.6))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Initials(email: email, size: 28)
+                Text(email.from)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
             }
-            .clipped()
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Email from \(email.from), \(email.subject ?? "no subject")")
+            Text(email.subject ?? "No subject")
+                .font(.subheadline.weight(.medium))
+                .lineLimit(2)
+            if let gist = row.summary ?? email.opening, !gist.isEmpty {
+                Text(gist)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            EmailFacts(row: row, email: email)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 180, alignment: .topLeading)
+        .background(.quaternary.opacity(0.6), in: shape)
+        .contentShape(shape)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Email from \(email.from), \(email.subject ?? "no subject")")
     }
 }
 

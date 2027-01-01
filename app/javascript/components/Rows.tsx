@@ -7,6 +7,7 @@ import { dated, dayOf, spanOf } from '../when'
 import {
   digestOf,
   EmailBundle,
+  EmailCard,
   EmailCopy,
   EmailSide,
   Initials,
@@ -90,11 +91,21 @@ function lined(rows: Row[], bundled: boolean): MailLine<Row>[] {
 }
 
 function stretches(rows: Row[], cards: boolean) {
-  if (!cards) return [{ key: 'all', tiled: false, rows }]
+  if (!cards) return [{ key: 'all', tiled: false, mail: false, rows }]
 
   return [
-    { key: 'tiles', tiled: true, rows: rows.filter((row) => !row.email) },
-    { key: 'mail', tiled: false, rows: rows.filter((row) => row.email) },
+    {
+      key: 'tiles',
+      tiled: true,
+      mail: false,
+      rows: rows.filter((row) => !row.email),
+    },
+    {
+      key: 'mail',
+      tiled: false,
+      mail: true,
+      rows: rows.filter((row) => row.email),
+    },
   ].filter((stretch) => stretch.rows.length > 0)
 }
 
@@ -117,7 +128,7 @@ export const Rows = memo(function Rows({
 }) {
   if (rows.length === 0) return null
 
-  const cards = view === 'cards' && !rows.every((row) => row.email)
+  const cards = view === 'cards'
   const groups = grouped(rows, days ? (cards ? spanOf : dayOf) : null, sent)
 
   return (
@@ -149,6 +160,22 @@ export const Rows = memo(function Rows({
                     />
                   </Link>
                 ))}
+              </div>
+            ) : stretch.mail ? (
+              <div key={stretch.key} className="mail-cards">
+                {stretch.rows.map(
+                  (row) =>
+                    row.email && (
+                      <Link
+                        key={row.id}
+                        to={hrefFor(row)}
+                        className="mail-card"
+                        title={named(row)}
+                      >
+                        <EmailCard row={row} email={row.email} />
+                      </Link>
+                    ),
+                )}
               </div>
             ) : (
               <div key={stretch.key} className="entries">

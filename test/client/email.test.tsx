@@ -138,18 +138,21 @@ describe('email rows', () => {
     expect(document.querySelectorAll('.email-bundled')).toHaveLength(1)
   })
 
-  test('a page of only email stays a list when cards are chosen', () => {
+  test('email shown as cards gets an email card', () => {
     shown([row()], 'cards')
 
     expect(document.querySelector('.tile')).toBeNull()
-    expect(document.querySelector('.entry')).toBeTruthy()
+    expect(document.querySelector('.mail-card')).toBeTruthy()
   })
 
-  test('an email among cards is a row, and the other things keep their cards', () => {
+  test('an email among cards has a card of its own kind, under the other cards', () => {
     shown([row(), row({ id: '8', email: null, mime: 'text/plain' })], 'cards')
 
     expect(document.querySelectorAll('.tile')).toHaveLength(1)
-    expect(document.querySelectorAll('.entry')).toHaveLength(1)
+    expect(document.querySelectorAll('.mail-card')).toHaveLength(1)
+    expect(document.querySelector('.mail-card')?.textContent).toContain(
+      'Ash Park',
+    )
   })
 
   test('a page of only email is grouped by the day each was sent', () => {
