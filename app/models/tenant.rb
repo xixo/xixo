@@ -268,6 +268,14 @@ class Tenant < ApplicationRecord
       issuer_for(subdomain_for(request.host) || lone&.subdomain)
     end
 
+    def storage_origins(request)
+      tenant = resolve(request.host) or return []
+
+      Rails.cache.fetch("tenants/#{tenant.id}/storage-origins", expires_in: 1.minute) do
+        switch(tenant) { Resource::S3.active.select(&:direct?).map(&:origin).uniq }
+      end
+    end
+
     def issuer_origin(request)
       Masks::Client::Nonces.origin(issuer_url(request))
     end

@@ -64,7 +64,7 @@ class Resource
           field("prefix", "Only this folder", help: "Leave it empty to read the whole bucket."),
           field("force_path_style", "Address the bucket by path", kind: "boolean", value: "true",
                 help: "On for MinIO and Garage. Off for AWS' own endpoints."),
-          field("direct", "Send uploads straight to the bucket", kind: "boolean", value: "false",
+          field("direct", "Send uploads and downloads straight to the bucket", kind: "boolean", value: "false",
                 help: "The bucket must allow PUT from this xixo's address in its CORS rules."),
           field("access_key_id", "Access key", required: true, held: :credentials,
                 help: "Make a key for xixo in your provider's settings, with access to this bucket only."),
@@ -190,6 +190,7 @@ class Resource
     end
 
     DIRECT_MOST = 4_900.megabytes
+    READABLE_FOR = 6.hours
 
     def direct?
       via.nil? && details["direct"] == true
@@ -203,10 +204,24 @@ class Resource
                 whitelist_headers: %w[content-length content-type] }
       asked[:checksum_sha256] = [ [ digest ].pack("H*") ].pack("m0") if digest.present?
 
-      url, headers = Aws::S3::Presigner.new(client: Aws::S3::Client.new(**options(details.fetch("endpoint"))))
-                                        .presigned_request(:put_object, **asked)
+      url, headers = signer.presigned_request(:put_object, **asked)
 
       { "method" => "PUT", "url" => url, "headers" => headers.merge("content-type" => mime.to_s) }
+    end
+
+    def address(locator, type:, disposition:)
+      return nil unless direct? && locator["bucket"] == bucket && landing(locator["key"]) == locator["key"]
+
+      signer.presigned_url(:get_object, bucket: bucket, key: locator.fetch("key"), expires_in: READABLE_FOR.to_i,
+                                        response_content_type: type, response_content_disposition: disposition)
+    end
+
+    def origin
+      endpoint = URI(details.fetch("endpoint"))
+      host = details.fetch("force_path_style", true) ? endpoint.host : "#{bucket}.#{endpoint.host}"
+      port = endpoint.port == endpoint.default_port ? "" : ":#{endpoint.port}"
+
+      "#{endpoint.scheme}://#{host}#{port}"
     end
 
     def arrived(key)
@@ -257,6 +272,10 @@ class Resource
         raise PublicFetch::Blocked, "#{key}: #{e.message}"
       rescue PublicAddress::Unresolvable => e
         raise Resource::Failed, "#{key}: #{e.message}"
+      end
+
+      def signer
+        Aws::S3::Presigner.new(client: Aws::S3::Client.new(**options(details.fetch("endpoint"))))
       end
 
       def options(endpoint)

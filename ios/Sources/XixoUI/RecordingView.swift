@@ -244,9 +244,8 @@ final class Playback {
         duration = length ?? 0
 
         do {
-            let authorization = try await connection.authorization(for: "GET", media.contentUrl)
-            let asset = AVURLAsset(url: connection.url(at: media.contentUrl),
-                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": authorization]])
+            let opened = try await connection.playable(media.contentUrl)
+            let asset = AVURLAsset(url: opened.url, options: opened.options)
             let item = AVPlayerItem(asset: asset)
             let made = AVPlayer(playerItem: item)
             made.automaticallyWaitsToMinimizeStalling = false

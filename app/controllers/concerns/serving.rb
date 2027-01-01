@@ -38,11 +38,7 @@ module Serving
       response.headers["X-Content-Type-Options"] = "nosniff"
       response.headers["Accept-Ranges"] = "bytes"
       response.headers["Content-Security-Policy"] = SANDBOX unless kind == "application/pdf"
-      response.headers["Content-Disposition"] =
-        ActionDispatch::Http::ContentDisposition.format(
-          disposition: inline?(kind) ? "inline" : "attachment",
-          filename: filename
-        )
+      response.headers["Content-Disposition"] = disposition(kind, filename)
 
       span = Span.asked(request.headers["Range"], size)
 
@@ -74,6 +70,10 @@ module Serving
     rescue Download::Failed, Podcast::Source::Unreadable => e
       %w[Content-Length Content-Range Content-Disposition].each { |name| response.headers.delete(name) }
       render plain: Podcast.told(e), status: :bad_gateway
+    end
+
+    def disposition(kind, filename)
+      ActionDispatch::Http::ContentDisposition.format(disposition: inline?(kind) ? "inline" : "attachment", filename: filename)
     end
 
     def inline?(kind)

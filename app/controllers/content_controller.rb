@@ -11,11 +11,24 @@ class ContentController < ApplicationController
 
     held = reference.nearest(grant)
 
+    if request.authorization.blank? && (found = address_of(reference, held))
+      response.headers["Cache-Control"] = "private, no-store"
+      return redirect_to(found, allow_other_host: true)
+    end
+
     serve(reference.content_type, reference.filename, held.size) do |span|
       span ? held.content(offset: span.begin, length: span.size) : held.content
     end
   rescue Resource::Failed => e
     render plain: Redaction.scrub(e.message), status: :bad_gateway
+  end
+
+  def address
+    reference = find_reference or return head :not_found
+    found = address_of(reference, reference.nearest(grant))
+
+    response.headers["Cache-Control"] = "private, no-store"
+    render json: { url: found, expires_at: (Resource::S3::READABLE_FOR.from_now.iso8601 if found) }
   end
 
   def segments
@@ -102,6 +115,11 @@ class ContentController < ApplicationController
           yielder << blob.download_chunk(from..[ from + CHUNK - 1, span.end ].min)
         end
       end
+    end
+
+    def address_of(reference, held)
+      held.resource.address(held.locator, type: reference.content_type,
+                                          disposition: disposition(Rack::MediaType.type(reference.content_type).to_s, reference.filename))
     end
 
     def authorize

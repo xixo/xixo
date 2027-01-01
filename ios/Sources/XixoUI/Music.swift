@@ -102,7 +102,7 @@ final class Music {
     private var itemObserver: NSKeyValueObservation?
     private var art: Task<Void, Never>?
     private var recovered = Date.distantPast
-    private var opening: Opening?
+    private var opening: Playable?
     private var ended: Task<Void, Never>?
     private var commandsReady = false
     private(set) var connection: Connection?
@@ -298,9 +298,8 @@ final class Music {
             if let file = chosen.spot.flatMap({ Shelf.shared.file($0.episode) }) {
                 asset = AVURLAsset(url: file)
             } else {
-                let opened = try await connection.opening(for: "GET", media.contentUrl)
-                asset = AVURLAsset(url: connection.url(at: media.contentUrl),
-                                   options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": opened.authorization]])
+                let opened = try await connection.playable(media.contentUrl)
+                asset = AVURLAsset(url: opened.url, options: opened.options)
                 guard turn == mine else { return }
                 opening = opened
             }

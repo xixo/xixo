@@ -61,7 +61,7 @@ Object storage. Files in one bucket at Amazon S3, Cloudflare R2, Backblaze B2, W
 | `region` | Region | string |  |  |  | The region your provider lists for the bucket. Cloudflare R2 uses auto. |
 | `prefix` | Only this folder | string |  |  |  | Leave it empty to read the whole bucket. |
 | `force_path_style` | Address the bucket by path | boolean |  |  |  | On for MinIO and Garage. Off for AWS' own endpoints. |
-| `direct` | Send uploads straight to the bucket | boolean |  |  |  | The bucket must allow PUT from this xixo's address in its CORS rules. |
+| `direct` | Send uploads and downloads straight to the bucket | boolean |  |  |  | The bucket must allow PUT from this xixo's address in its CORS rules. |
 | `access_key_id` | Access key | string | yes | encrypted |  | Make a key for xixo in your provider's settings, with access to this bucket only. |
 | `secret_access_key` | Secret key | string | yes | encrypted |  | Your provider shows it once, when you make the access key. xixo stores it encrypted. |
 

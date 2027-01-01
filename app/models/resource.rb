@@ -644,6 +644,10 @@ class Resource < ApplicationRecord
     nil
   end
 
+  def address(_locator, type:, disposition:)
+    nil
+  end
+
   def used_bytes
     references.sum(:size)
   end

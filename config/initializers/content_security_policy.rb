@@ -6,8 +6,10 @@ Rails.application.configure do
     policy.frame_ancestors :none
     policy.script_src :self
     policy.style_src :self, :unsafe_inline
-    policy.img_src :self, :data, :blob, -> { Tenant.issuer_origin(is_a?(ActionDispatch::Request) ? self : request) }
-    policy.media_src :self, :blob
+    stored = -> { Tenant.storage_origins(is_a?(ActionDispatch::Request) ? self : request).join(" ").presence }
+
+    policy.img_src :self, :data, :blob, -> { Tenant.issuer_origin(is_a?(ActionDispatch::Request) ? self : request) }, stored
+    policy.media_src :self, :blob, stored
     policy.font_src :self, :data
     policy.connect_src :self
     policy.connect_src :self, :ws if Rails.env.development?

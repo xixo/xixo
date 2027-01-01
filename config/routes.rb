@@ -18,6 +18,7 @@ Rails.application.routes.draw do
   post "/share", to: "shares#create"
 
   get "/references/:id/content", to: "content#show", as: :reference_content
+  get "/references/:id/address", to: "content#address", as: :reference_address, constraints: { id: /\d{1,18}/ }
   get "/references/:id/stream", to: "content#segments", as: :reference_stream, constraints: { id: /\d{1,18}/ }
   get "/feeds/:id/content", to: "content#staged", as: :feed_content
   get "/albums/:key/cover", to: "content#cover", as: :album_cover

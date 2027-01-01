@@ -84,7 +84,7 @@ checks each resource every six hours, and a failing or offline one every ten min
 All three are on the resource's page, and only an administrator sees them. A personal resource cannot be
 a default.
 
-## Send uploads straight to object storage
+## Send uploads and downloads straight to object storage
 
 When object storage is the default storage, the browser can send a file to the bucket itself. xixo signs one upload address for each file, and the file's bytes never pass through the server.
 
@@ -101,13 +101,22 @@ When object storage is the default storage, the browser can send a file to the b
    ]
    ```
 
-2. Open the resource on **Resources**, select **Change**, and turn on **Send uploads straight to the bucket**.
+2. Open the resource on **Resources**, select **Change**, and turn on **Send uploads and downloads straight to the bucket**.
 
 - The signed address accepts one file of the size, type, and SHA-256 the client named. The bucket refuses anything else.
 - The address works for 12 hours. An upload that does not finish in that time is removed from the bucket.
 - An upload that is open counts against the resource's storage limit.
 - A file larger than 4.9 GB takes the ordinary path through the server.
 - Storage reached through a machine takes the ordinary path.
+
+The same setting sends downloads to the bucket:
+
+- A signed-in browser that opens a file is redirected to a signed address at the bucket. Pictures, films, and music load from there.
+- The phone asks for the address at `GET /references/:id/address` and plays from it.
+- A signed address reads one file and works for 6 hours. Someone who holds one can read that file until it ends, even after they lose access.
+- A file that can run script in a browser, such as a web page or an SVG, is still handed over as a download.
+- A request that carries a token, such as an agent's, gets the bytes from xixo as before.
+- Thumbnails and films that xixo cuts into segments still come from xixo.
 
 ## Schedule syncs
 
