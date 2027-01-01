@@ -13,6 +13,7 @@ build="$(git -C "$repo" rev-list --count HEAD)"
 work="$(mktemp -d)"
 
 tidy() {
+  cd "$repo"
   git -C "$repo" worktree remove --force "$work/source" 2>/dev/null || true
   rm -rf "$work"
 }
