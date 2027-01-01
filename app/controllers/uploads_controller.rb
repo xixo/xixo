@@ -27,6 +27,35 @@ class UploadsController < ApplicationController
     unusable(e.message)
   end
 
+def start
+  opened = Intake.open!(path: params[:path], size: params[:size], mime: params[:mime], digest: params[:sha256],
+                        grant: grant, destination: destination)
+
+  return render(json: { direct: false }) if opened.nil?
+  return already_there(opened.feed) if opened.is_a?(Intake::Landed)
+
+  render status: :created, json: { direct: true, id: opened.token, expires_at: opened.expires_at.iso8601 }.merge(opened.ticket)
+rescue Intake::Unusable, Resource::Refused => e
+  unusable(e.message)
+end
+
+def finish
+  upload = DirectUpload.open_to(grant, params[:id]) or return head :not_found
+  arrived = Intake.close!(upload)
+
+  render status: :accepted, json: {
+    feed_id: arrived.feed.id,
+    type: arrived.feed.type,
+    mime: arrived.reference.mime,
+    path: upload.path,
+    analysis_id: arrived.analysis.id
+  }
+rescue Intake::Unusable => e
+  unusable(e.message)
+rescue Resource::Failed => e
+  render json: { error: Redaction.scrub(e.message) }, status: :bad_gateway
+end
+
   private
 
     def authorize

@@ -161,24 +161,105 @@ async function walk(
   }
 }
 
-async function send(
+const HASHED_UP_TO = 256 * 1024 * 1024
+
+type Ticket = {
+  direct: true
+  id: string
+  url: string
+  method: string
+  headers: Record<string, string>
+}
+
+async function fingerprint(file: File): Promise<string | null> {
+  if (file.size > HASHED_UP_TO || !globalThis.crypto?.subtle) return null
+
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
+async function straight(
   item: Dropped,
+  file: File,
   csrf: string | null,
   signal: AbortSignal,
-): Promise<Twin | null> {
-  const file = await item.open()
+): Promise<Response | null> {
+  const asked = await fetch('/uploads/direct', {
+    method: 'POST',
+    body: JSON.stringify({
+      path: item.path,
+      size: file.size,
+      sha256: await fingerprint(file),
+    }),
+    signal,
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrf ?? '',
+    },
+  })
+
+  if (asked.status !== 201) {
+    if (!asked.ok) return asked
+
+    const held = await asked
+      .clone()
+      .json()
+      .catch(() => null)
+
+    return held?.direct === false ? null : asked
+  }
+
+  const ticket = (await asked.json()) as Ticket
+  const stored = await fetch(ticket.url, {
+    method: ticket.method,
+    body: file,
+    signal,
+    headers: ticket.headers,
+  })
+
+  if (!stored.ok) throw new Error(`the storage said ${stored.status}`)
+
+  return fetch(`/uploads/direct/${encodeURIComponent(ticket.id)}`, {
+    method: 'POST',
+    signal,
+    credentials: 'same-origin',
+    headers: { 'X-CSRF-Token': csrf ?? '' },
+  })
+}
+
+async function staged(
+  item: Dropped,
+  file: File,
+  csrf: string | null,
+  signal: AbortSignal,
+): Promise<Response> {
   const form = new FormData()
 
   form.append('file', file, file.name)
   form.append('path', item.path)
 
-  const response = await fetch('/uploads', {
+  return fetch('/uploads', {
     method: 'POST',
     body: form,
     signal,
     credentials: 'same-origin',
     headers: { 'X-CSRF-Token': csrf ?? '' },
   })
+}
+
+async function send(
+  item: Dropped,
+  csrf: string | null,
+  signal: AbortSignal,
+): Promise<Twin | null> {
+  const file = await item.open()
+  const response =
+    (await straight(item, file, csrf, signal)) ??
+    (await staged(item, file, csrf, signal))
 
   if (response.status === 401)
     throw new Unauthorized('sign in again to add items')

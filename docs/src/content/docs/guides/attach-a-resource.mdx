@@ -84,6 +84,31 @@ checks each resource every six hours, and a failing or offline one every ten min
 All three are on the resource's page, and only an administrator sees them. A personal resource cannot be
 a default.
 
+## Send uploads straight to object storage
+
+When object storage is the default storage, the browser can send a file to the bucket itself. xixo signs one upload address for each file, and the file's bytes never pass through the server.
+
+1. Allow your xixo's address in the bucket's CORS rules:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://xixo.example.com"],
+       "AllowedMethods": ["PUT"],
+       "AllowedHeaders": ["content-type", "x-amz-checksum-sha256"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+2. Open the resource on **Resources**, select **Change**, and turn on **Send uploads straight to the bucket**.
+
+- The signed address accepts one file of the size, type, and SHA-256 the client named. The bucket refuses anything else.
+- The address works for 12 hours. An upload that does not finish in that time is removed from the bucket.
+- An upload that is open counts against the resource's storage limit.
+- A file larger than 4.9 GB takes the ordinary path through the server.
+- Storage reached through a machine takes the ordinary path.
+
 ## Schedule syncs
 
 1. Open the resource.

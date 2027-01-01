@@ -12,18 +12,15 @@ class Intake
     def duplicate = staged.nil?
   end
 
+  Arrived = Data.define(:feed, :reference, :analysis)
+
   class << self
     def write!(path:, body:, mime: nil, title: nil, source: nil, cause: "upload", unique: false, grant: nil, destination: nil)
       key = key_for(path)
       type = mime.presence || MimeType.for_filename(key)
       size = body.is_a?(String) ? body.bytesize : body.size
 
-      unless Resource.placeable(type, size: size, by: grant).with_space_beside_what_waits(size).exists?
-        full = Resource.full_for(type, size: size)
-
-        raise Unusable, "#{full.name.presence || full.key} is full" if full
-        raise Unusable, "nowhere accepts a #{type} of #{size} bytes — attach storage on Resources"
-      end
+      crowded!(type, size) unless Resource.placeable(type, size: size, by: grant).with_space_beside_what_waits(size).exists?
 
       digest = Fingerprint.of(body)
 
@@ -46,6 +43,69 @@ class Intake
 
       Landed.new(feed: feed, staged: staged, analysis: feed.analyze!(cause: cause))
     end
+
+  def open!(path:, size:, mime: nil, digest: nil, grant: nil, destination: nil)
+    key = key_for(path)
+    type = mime.presence || MimeType.for_filename(key)
+    size = Integer(size.to_s, 10, exception: false)
+    digest = digest.to_s.downcase.presence
+
+    raise Unusable, "an upload says how many bytes it holds" if size.nil? || size.negative?
+    raise Unusable, "that is not a SHA-256" if digest && !digest.match?(/\A\h{64}\z/)
+
+    store = chosen(type, size, grant, destination)
+    return nil unless store.direct? && size <= store.class::DIRECT_MOST
+
+    ActiveRecord::Base.transaction do
+      Fingerprint.lock!(digest) if digest
+
+      twin = twin_of(digest, grant) if digest
+      next Landed.new(feed: twin) if twin
+
+      DirectUpload.create!(resource: store, path: key, locator_key: unheld(store, store.landing(key)), mime: type,
+                           size: size, digest: digest, subject: grant&.subject)
+    end
+  end
+
+  def close!(upload)
+    store = upload.resource
+    found = store.arrived(upload.locator_key)
+
+    raise Unusable, "nothing arrived at #{upload.path}" if found.nil?
+
+    unless found["size"].to_i == upload.size
+      upload.lapse!
+      raise Unusable, "#{upload.path} arrived as #{found['size']} bytes, and #{upload.size} were promised"
+    end
+
+    feed, reference = ActiveRecord::Base.transaction do
+      Fingerprint.lock!(upload.digest) if upload.digest
+
+      reference = Reference.find_or_initialize_by(resource: store, locator_key: upload.locator_key)
+      held = reference.feed || already_at(upload.path) || created(File.basename(upload.path))
+
+      reference.changed_at = Time.current if reference.persisted?
+      reference.feed = held
+      reference.role = Reference::ORIGINAL
+      reference.locator = found.except("size")
+      reference.mime = upload.mime
+      reference.size = upload.size
+      reference.version = store.version_for(found)
+      reference.digest = upload.digest
+      reference.save!
+      upload.destroy!
+
+      [ held, reference ]
+    end
+
+    Recording.file!(feed, upload.path)
+    RenderThumbnailJob.perform_later(feed.id) if QuickThumbnail.wanted?(reference.mime, reference.size)
+
+    analysis = feed.analyze!(cause: "upload")
+    Placement.new(feed, analysis: analysis).noted(reference, reason: "the upload went straight to #{store.key}", by: "upload")
+
+    Arrived.new(feed: feed, reference: reference, analysis: analysis)
+  end
 
     def note!(body, title: nil)
       text = body.to_s
@@ -87,6 +147,28 @@ class Intake
     end
 
     private
+
+    def crowded!(type, size)
+      full = Resource.full_for(type, size: size)
+
+      raise Unusable, "#{full.name.presence || full.key} is full" if full
+      raise Unusable, "nowhere accepts a #{type} of #{size} bytes — attach storage on Resources"
+    end
+
+    def chosen(type, size, grant, destination)
+      taking = Resource.placeable(type, size: size, by: grant).with_space_beside_what_waits(size).order(:key).select(&:takes_uploads?)
+
+      (destination && taking.find { |store| store.id == destination.id }) ||
+        taking.find(&:default_storage?) || taking.find(&:default_large_files?) || taking.first || crowded!(type, size)
+    end
+
+    def unheld(store, key)
+      return key unless DirectUpload.waiting.exists?(resource: store, locator_key: key)
+
+      extension = File.extname(key)
+
+      "#{key.delete_suffix(extension)}-#{SecureRandom.hex(4)}#{extension}"
+    end
 
       def first_line(text)
         text.lines.first.to_s.strip.delete_prefix("#").strip.truncate(NOTE_TITLE).presence || "Note"

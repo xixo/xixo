@@ -87,6 +87,19 @@ class Placement
     self.class.candidates(feed, by: analysis&.grant || Current.grant)
   end
 
+def noted(reference, reason:, by:)
+  return if analysis.nil?
+
+  now = Time.current.iso8601(3)
+
+  analysis.write_step!(STEP, {
+    "started_at" => now, "finished_at" => now,
+    "result" => { "resource" => reference.resource.key, "path" => reference.locator_key,
+                  "by" => by, "reason" => reason.to_s.truncate(500) }
+  })
+  analysis.log_info(STEP, reference.path, by, reason)
+end
+
   private
 
     def alone
@@ -141,18 +154,5 @@ class Placement
       extension = File.extname(path)
 
       "#{path.delete_suffix(extension)}-#{feed.id}#{extension}"
-    end
-
-    def noted(reference, reason:, by:)
-      return if analysis.nil?
-
-      now = Time.current.iso8601(3)
-
-      analysis.write_step!(STEP, {
-        "started_at" => now, "finished_at" => now,
-        "result" => { "resource" => reference.resource.key, "path" => reference.locator_key,
-                      "by" => by, "reason" => reason.to_s.truncate(500) }
-      })
-      analysis.log_info(STEP, reference.path, by, reason)
     end
 end

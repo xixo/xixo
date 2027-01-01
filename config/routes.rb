@@ -13,6 +13,8 @@ Rails.application.routes.draw do
 
   post "/passes", to: "passes#create"
   post "/uploads", to: "uploads#create"
+  post "/uploads/direct", to: "uploads#start"
+  post "/uploads/direct/:id", to: "uploads#finish"
   post "/share", to: "shares#create"
 
   get "/references/:id/content", to: "content#show", as: :reference_content

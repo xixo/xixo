@@ -276,6 +276,48 @@ ALTER SEQUENCE public.audit_events_id_seq OWNED BY public.audit_events.id;
 
 
 --
+-- Name: direct_uploads; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.direct_uploads (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    resource_id bigint NOT NULL,
+    token character varying NOT NULL,
+    path character varying NOT NULL,
+    locator_key character varying NOT NULL,
+    mime character varying NOT NULL,
+    size bigint NOT NULL,
+    digest character varying,
+    subject character varying,
+    expires_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.direct_uploads FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: direct_uploads_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.direct_uploads_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: direct_uploads_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.direct_uploads_id_seq OWNED BY public.direct_uploads.id;
+
+
+--
 -- Name: episode_moments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1716,6 +1758,13 @@ ALTER TABLE ONLY public.audit_events ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: direct_uploads id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.direct_uploads ALTER COLUMN id SET DEFAULT nextval('public.direct_uploads_id_seq'::regclass);
+
+
+--
 -- Name: episode_moments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1993,6 +2042,14 @@ ALTER TABLE ONLY public.ar_internal_metadata
 
 ALTER TABLE ONLY public.audit_events
     ADD CONSTRAINT audit_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: direct_uploads direct_uploads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.direct_uploads
+    ADD CONSTRAINT direct_uploads_pkey PRIMARY KEY (id);
 
 
 --
@@ -2440,6 +2497,27 @@ CREATE INDEX index_audit_events_on_tenant_id_and_id ON public.audit_events USING
 --
 
 CREATE INDEX index_audit_events_on_tenant_id_and_status_and_id ON public.audit_events USING btree (tenant_id, status, id);
+
+
+--
+-- Name: index_direct_uploads_on_resource_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_direct_uploads_on_resource_id ON public.direct_uploads USING btree (resource_id);
+
+
+--
+-- Name: index_direct_uploads_on_tenant_id_and_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_direct_uploads_on_tenant_id_and_expires_at ON public.direct_uploads USING btree (tenant_id, expires_at);
+
+
+--
+-- Name: index_direct_uploads_on_token; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_direct_uploads_on_token ON public.direct_uploads USING btree (token);
 
 
 --
@@ -3345,6 +3423,14 @@ ALTER TABLE ONLY public.analyses
 
 
 --
+-- Name: direct_uploads fk_rails_0d09f753f2; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.direct_uploads
+    ADD CONSTRAINT fk_rails_0d09f753f2 FOREIGN KEY (resource_id) REFERENCES public.resources(id) ON DELETE CASCADE;
+
+
+--
 -- Name: todos fk_rails_0efe2c3433; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3550,6 +3636,14 @@ ALTER TABLE ONLY public.listens
 
 ALTER TABLE ONLY public.feed_references
     ADD CONSTRAINT fk_rails_610066d82a FOREIGN KEY (feed_id) REFERENCES public.feeds(id);
+
+
+--
+-- Name: direct_uploads fk_rails_6a1b25d624; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.direct_uploads
+    ADD CONSTRAINT fk_rails_6a1b25d624 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
 
 
 --
@@ -3957,6 +4051,12 @@ ALTER TABLE public.analyses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: direct_uploads; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.direct_uploads ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: episode_moments; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4140,6 +4240,13 @@ CREATE POLICY tenant_isolation ON public.analyses USING ((tenant_id = (NULLIF(cu
 --
 
 CREATE POLICY tenant_isolation ON public.audit_events USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
+-- Name: direct_uploads tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.direct_uploads USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
 
 
 --
@@ -4395,6 +4502,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20270101100000'),
 ('20261231250000'),
 ('20261231240000'),
 ('20261231230000'),

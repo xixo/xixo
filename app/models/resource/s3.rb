@@ -64,6 +64,8 @@ class Resource
           field("prefix", "Only this folder", help: "Leave it empty to read the whole bucket."),
           field("force_path_style", "Address the bucket by path", kind: "boolean", value: "true",
                 help: "On for MinIO and Garage. Off for AWS' own endpoints."),
+          field("direct", "Send uploads straight to the bucket", kind: "boolean", value: "false",
+                help: "The bucket must allow PUT from this xixo's address in its CORS rules."),
           field("access_key_id", "Access key", required: true, held: :credentials,
                 help: "Make a key for xixo in your provider's settings, with access to this bucket only."),
           field("secret_access_key", "Secret key", required: true, secret: true,
@@ -187,6 +189,40 @@ class Resource
       end
     end
 
+    DIRECT_MOST = 4_900.megabytes
+
+    def direct?
+      via.nil? && details["direct"] == true
+    end
+
+    def ticket(key, size:, mime:, digest: nil, expires_in: 3600)
+      raise Refused, "#{self.key}: #{key} is outside #{details['prefix']}" unless landing(key) == key.to_s
+      raise Refused, "#{self.key} takes at most #{DIRECT_MOST} bytes in one upload" if size.to_i > DIRECT_MOST
+
+      asked = { bucket: bucket, key: key.to_s, content_length: size.to_i, content_type: mime.to_s, expires_in: expires_in.to_i,
+                whitelist_headers: %w[content-length content-type] }
+      asked[:checksum_sha256] = [ [ digest ].pack("H*") ].pack("m0") if digest.present?
+
+      url, headers = Aws::S3::Presigner.new(client: Aws::S3::Client.new(**options(details.fetch("endpoint"))))
+                                        .presigned_request(:put_object, **asked)
+
+      { "method" => "PUT", "url" => url, "headers" => headers.merge("content-type" => mime.to_s) }
+    end
+
+    def arrived(key)
+      head = client.head_object(bucket: bucket, key: within_prefix(key))
+
+      { "bucket" => bucket, "key" => key.to_s, "etag" => head.etag&.delete('"'), "size" => head.content_length }
+    rescue Aws::S3::Errors::NotFound, Aws::S3::Errors::NoSuchKey
+      nil
+    rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError => e
+      raise Resource::Failed, "#{self.key}: #{e.message}"
+    end
+
+    def discard(key)
+      s3 { |client| client.delete_object(bucket: bucket, key: within_prefix(key)) }
+    end
+
     def landing(path)
       folder = details["prefix"].to_s
       held = path.to_s
@@ -216,19 +252,21 @@ class Resource
         inside = via.nil? && (PublicAddress.allowed? || self.class.named?(endpoint))
         PublicAddress.permitted!(endpoint, allow_private: inside, through: through)
 
-        options = {
+        inside ? Aws::S3::Client.new(**options(endpoint)) : PublicClient.new(**options(endpoint), xixo_through: through)
+      rescue PublicAddress::Blocked => e
+        raise PublicFetch::Blocked, "#{key}: #{e.message}"
+      rescue PublicAddress::Unresolvable => e
+        raise Resource::Failed, "#{key}: #{e.message}"
+      end
+
+      def options(endpoint)
+        {
           endpoint: endpoint,
           region: details.fetch("region", "us-east-1"),
           access_key_id: credentials.fetch("access_key_id"),
           secret_access_key: credentials.fetch("secret_access_key"),
           force_path_style: details.fetch("force_path_style", true)
         }
-
-        inside ? Aws::S3::Client.new(**options) : PublicClient.new(**options, xixo_through: through)
-      rescue PublicAddress::Blocked => e
-        raise PublicFetch::Blocked, "#{key}: #{e.message}"
-      rescue PublicAddress::Unresolvable => e
-        raise Resource::Failed, "#{key}: #{e.message}"
       end
 
       def s3

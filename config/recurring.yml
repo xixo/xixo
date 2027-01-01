@@ -141,6 +141,11 @@ shared: &shared
     queue: sync
     schedule: every 10 minutes
 
+  sweep_direct_uploads:
+    class: SweepDirectUploadsJob
+    queue: sync
+    schedule: every 15 minutes
+
   summarize_unsummarized:
     class: SweepUnsummarizedJob
     queue: sync

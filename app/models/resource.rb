@@ -262,8 +262,15 @@ class Resource < ApplicationRecord
       taking(mime, size: size).landing_for(by)
     end
 
+    ARRIVING = <<~SQL.squish.freeze
+      COALESCE((
+        SELECT SUM(arriving.size) FROM direct_uploads arriving
+        WHERE arriving.resource_id = resources.id AND arriving.expires_at > now()
+      ), 0)
+    SQL
+
     SPACE = <<~SQL.squish.freeze
-      resources.byte_limit IS NULL OR resources.byte_limit >= ? + COALESCE((
+      resources.byte_limit IS NULL OR resources.byte_limit >= ? + #{ARRIVING} + COALESCE((
         SELECT SUM(placed.size) FROM feed_references placed WHERE placed.resource_id = resources.id
       ), 0)
     SQL
@@ -284,7 +291,7 @@ class Resource < ApplicationRecord
     end
 
     def with_space_beside_what_waits(size)
-      where("resources.byte_limit IS NULL OR resources.byte_limit >= ? + #{WAITING} + COALESCE((
+      where("resources.byte_limit IS NULL OR resources.byte_limit >= ? + #{WAITING} + #{ARRIVING} + COALESCE((
         SELECT SUM(placed.size) FROM feed_references placed WHERE placed.resource_id = resources.id
       ), 0)".squish, size.to_i)
     end
@@ -619,6 +626,22 @@ class Resource < ApplicationRecord
 
   def landing(path)
     path
+  end
+
+  def direct?
+    false
+  end
+
+  def ticket(_key, size:, mime:, digest: nil, expires_in: nil)
+    raise Refused, "#{key} takes no upload straight from a browser or a phone"
+  end
+
+  def arrived(_key)
+    nil
+  end
+
+  def discard(_key)
+    nil
   end
 
   def used_bytes
