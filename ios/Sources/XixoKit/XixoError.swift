@@ -5,6 +5,7 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
     case notXixo(URL)
     case noPlace(URL)
     case loginGone(URL)
+    case foundingRefused(String)
     case unexpectedStatus(Int, String)
     case graphQL([String])
     case decoding(String)
@@ -22,6 +23,8 @@ public enum XixoError: Error, LocalizedError, Equatable, Sendable {
             return "\(typed) is not an address. Enter the address of your xixo, such as xixo.example.com."
         case .noPlace(let origin):
             return "You have no xixo at \(Address.display(origin)) yet."
+        case .foundingRefused(let told):
+            return told
         case .loginGone(let origin):
             return "The sign-in for \(Address.display(origin)) is gone. Sign in again."
         case .notXixo(let origin):

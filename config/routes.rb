@@ -62,6 +62,7 @@ Rails.application.routes.draw do
   get "up" => "health#show", as: :health
 
   get "/.well-known/xixo", to: "front_door#service", constraints: ->(req) { Tenant.front_door?(req.host) }
+  post "/xixos", to: "front_door#create", constraints: ->(req) { Tenant.front_door?(req.host) }
   root "front_door#show", constraints: ->(req) { Tenant.front_door?(req.host) }, as: :front_door
   root "home#index"
 

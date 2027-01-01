@@ -547,6 +547,42 @@ ALTER SEQUENCE public.feeds_id_seq OWNED BY public.feeds.id;
 
 
 --
+-- Name: founding_invites; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.founding_invites (
+    id bigint NOT NULL,
+    digest character varying NOT NULL,
+    note character varying,
+    expires_at timestamp(6) without time zone,
+    redeemed_at timestamp(6) without time zone,
+    redeemed_by character varying,
+    subdomain character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: founding_invites_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.founding_invites_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: founding_invites_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.founding_invites_id_seq OWNED BY public.founding_invites.id;
+
+
+--
 -- Name: gates; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1800,6 +1836,13 @@ ALTER TABLE ONLY public.feeds ALTER COLUMN id SET DEFAULT nextval('public.feeds_
 
 
 --
+-- Name: founding_invites id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.founding_invites ALTER COLUMN id SET DEFAULT nextval('public.founding_invites_id_seq'::regclass);
+
+
+--
 -- Name: gates id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2090,6 +2133,14 @@ ALTER TABLE ONLY public.feed_references
 
 ALTER TABLE ONLY public.feeds
     ADD CONSTRAINT feeds_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: founding_invites founding_invites_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.founding_invites
+    ADD CONSTRAINT founding_invites_pkey PRIMARY KEY (id);
 
 
 --
@@ -2763,6 +2814,13 @@ CREATE INDEX index_feeds_on_tenant_id_and_type ON public.feeds USING btree (tena
 --
 
 CREATE INDEX index_feeds_on_thread_ids ON public.feeds USING gin (thread_ids);
+
+
+--
+-- Name: index_founding_invites_on_digest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_founding_invites_on_digest ON public.founding_invites USING btree (digest);
 
 
 --
@@ -4502,6 +4560,7 @@ ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20270101120000'),
 ('20270101100000'),
 ('20261231250000'),
 ('20261231240000'),

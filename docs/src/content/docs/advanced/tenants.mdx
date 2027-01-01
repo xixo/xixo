@@ -166,7 +166,7 @@ The address above every tenant is the front door. For the settings above it is
 | Is signed out | **Sign in**. The sign-in names no tenant. |
 | Belongs to one tenant | That tenant. The front door sends them straight to it. |
 | Belongs to several, or has an invitation | Each tenant by name, and each invitation. |
-| Belongs to none | That they have no xixo here yet. |
+| Belongs to none | That they have no xixo here yet, and a form that creates one when `XIXO_FOUNDING` is on. |
 
 - Opening a tenant from the list asks for no password, because masks still holds the session.
 - The front door serves no catalog. Every other path answers 404 there.
@@ -177,6 +177,38 @@ The address above every tenant is the front door. For the settings above it is
   phone app reads it. Enter the front door's address in the app, sign in, and choose a tenant.
 
 `./dev shared` runs two tenants behind one masks and checks all of this.
+
+### Let people create their own tenant
+
+```sh
+XIXO_FOUNDING=invite
+```
+
+| Value | A signed-in person at the front door |
+| --- | --- |
+| `off` | Creates nothing. This is the default. |
+| `invite` | Creates a tenant with a name and an invite code. |
+| `open` | Creates a tenant with a name. |
+
+Issue a code. It creates one tenant and is shown once:
+
+```sh
+bin/rails runner 'puts FoundingInvite.issue!(note: "for Ada")'
+```
+
+```text
+K7QM-2HXD-9WPA
+```
+
+xixo creates the organization in masks and makes the person its owner, then creates the tenant.
+
+- The connection needs the `masks:organizations` scope. A new connection asks for it in the
+  handshake. Give it to a connection that already exists in `/manage`, on the client's page.
+- masks decides who has an account. Turn signup on in its policy to let a person with a code make
+  one.
+- A name is 3 to 32 lower case letters, digits, and hyphens. A reserved name is refused.
+- The phone app shows the same form after sign-in.
+- `issue!` takes `expires_in:`, such as `7.days`.
 
 ## xixo link beside the server
 

@@ -13,7 +13,8 @@ class FakeIssuer
     end
   end
 
-  attr_reader :port, :enrollments, :unenrollments, :registrations
+  attr_reader :port, :enrollments, :unenrollments, :registrations, :founded
+  attr_accessor :taken
 
   def initialize
     @keys = {}
@@ -23,6 +24,8 @@ class FakeIssuer
     @enrollments = []
     @unenrollments = []
     @registrations = {}
+    @founded = []
+    @taken = []
     @lock = Mutex.new
     @server = TCPServer.new("127.0.0.1", 0)
     @port = @server.addr[1]
@@ -184,6 +187,7 @@ class FakeIssuer
     def post_for(path, payload, token)
       return registered($1, payload, token) if path =~ %r{\A/([^/]+)/register\z}
       return device_started($1, payload) if path =~ %r{\A/([^/]+)/device_authorization\z}
+      return organized(payload) if path =~ %r{\A/([^/]+)/organizations\z}
       return nil unless path =~ %r{\A/([^/]+)/token\z}
 
       subdomain = $1
@@ -197,6 +201,19 @@ class FakeIssuer
       return { "error" => "invalid_grant" } unless verifies?(pending, form["code_verifier"])
 
       granted(subdomain, pending)
+    end
+
+    def organized(payload)
+      form = URI.decode_www_form(payload).to_h
+
+      if @taken.include?(form["key"])
+        return { "error" => "invalid_request", "error_description" => "organization refused: taken-key",
+                 "refusals" => [ { "field" => "key", "reason" => "taken-key" } ] }
+      end
+
+      @lock.synchronize { @founded << form.slice("key", "name", "owner", "client_id") }
+
+      { "organization" => { "id" => SecureRandom.uuid, "key" => form["key"], "name" => form["name"] }, "owner" => form["owner"] }
     end
 
     def verifies?(pending, verifier)
@@ -313,6 +330,7 @@ class FakeIssuer
         "registration_endpoint" => "#{url}/register",
         "handshake_endpoint" => "#{url}/handshake",
         "revocation_endpoint" => "#{url}/revoke",
+        "organization_endpoint" => "#{url}/organizations",
         "tenant" => { "subdomain" => subdomain }
       }
     end

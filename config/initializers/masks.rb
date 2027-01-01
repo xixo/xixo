@@ -20,6 +20,7 @@ Rails.application.config.to_prepare do
     config.organization_addresses = -> { Tenant.shared? }
     config.front_door = -> { Tenant.front_door }
     config.delegates = true
+    config.own_scope = [ Founding::SCOPE ] if Founding.on? && config.respond_to?(:own_scope=)
     config.delegation_redirect_uri = ->(request) { "#{Tenant.origin(request)}#{Delegations::CALLBACK_PATH}" }
   end
 end

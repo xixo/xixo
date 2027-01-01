@@ -148,6 +148,17 @@ struct WaitingView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @State private var looking = false
+    @State private var name = ""
+    @State private var code = ""
+    @State private var creating = false
+    @State private var refused: String?
+
+    private var founds: Bool { waiting.service.founds }
+
+    private var headline: String {
+        if founds { return "Create your xixo." }
+        return waiting.invited.isEmpty ? "You have no xixo here yet." : "You are invited."
+    }
 
     var body: some View {
         ZStack {
@@ -166,7 +177,7 @@ struct WaitingView: View {
                         .foregroundStyle(.white.opacity(0.7))
                         .padding(.top, 18)
 
-                    Text(waiting.invited.isEmpty ? "You have no xixo here yet." : "You are invited.")
+                    Text(headline)
                         .font(.custom("HelveticaNeue-Bold", size: 34))
                         .tracking(-1)
                         .foregroundStyle(.white)
@@ -191,17 +202,21 @@ struct WaitingView: View {
                         .padding(.top, place == waiting.invited.first ? 28 : 8)
                     }
 
-                    Button {
-                        Task { await look() }
-                    } label: {
-                        Text("Check again")
-                            .opacity(looking ? 0 : 1)
-                            .frame(maxWidth: .infinity)
-                            .overlay { if looking { ProgressView() } }
+                    if founds {
+                        create.padding(.top, 28)
+                    } else {
+                        Button {
+                            Task { await look() }
+                        } label: {
+                            Text("Check again")
+                                .opacity(looking ? 0 : 1)
+                                .frame(maxWidth: .infinity)
+                                .overlay { if looking { ProgressView() } }
+                        }
+                        .buttonStyle(WhiteCapsule())
+                        .disabled(looking)
+                        .padding(.top, 28)
                     }
-                    .buttonStyle(WhiteCapsule())
-                    .disabled(looking)
-                    .padding(.top, 28)
 
                     Button("Sign out") { Task { await store.leave() } }
                         .font(.footnote.weight(.medium))
@@ -222,6 +237,61 @@ struct WaitingView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await look() } }
         }
+    }
+
+    private var create: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                TextField("", text: $name, prompt: Text("name").foregroundStyle(.white.opacity(0.45)))
+                    .textFieldStyle(.plain)
+                    .addressKeyboard()
+                    .accessibilityLabel("Name")
+                Text(".\(waiting.name)").foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+            }
+            .font(.title3)
+            .foregroundStyle(.white)
+            .tint(.white)
+            .padding(14)
+            .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            if waiting.service.asksForCode {
+                TextField("", text: $code, prompt: Text("Invite code").foregroundStyle(.white.opacity(0.45)))
+                    .textFieldStyle(.plain)
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .tint(.white)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.characters)
+                    #endif
+                    .accessibilityLabel("Invite code")
+                    .padding(14)
+                    .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+
+            if let refused {
+                Text(refused).font(.footnote.weight(.medium)).foregroundStyle(.white)
+            }
+
+            Button {
+                Task { await found() }
+            } label: {
+                Text("Create")
+                    .opacity(creating ? 0 : 1)
+                    .frame(maxWidth: .infinity)
+                    .overlay { if creating { ProgressView() } }
+            }
+            .buttonStyle(WhiteCapsule())
+            .disabled(creating || name.trimmingCharacters(in: .whitespaces).isEmpty
+                      || (waiting.service.asksForCode && code.trimmingCharacters(in: .whitespaces).isEmpty))
+            .padding(.top, 6)
+        }
+    }
+
+    private func found() async {
+        creating = true
+        refused = await store.found(name: name.trimmingCharacters(in: .whitespaces).lowercased(), code: code)
+        creating = false
     }
 
     private func look() async {

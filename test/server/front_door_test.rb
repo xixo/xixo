@@ -172,7 +172,7 @@ test "a tenant names the list of every xixo a person can open, and only when one
 
     assert_response :success
     assert_equal({ "issuer" => issuer.url_for(POOL), "tenant_origin" => "http://{tenant}.xixo.test", "resource" => "http://xixo.test/mcp",
-                   "scopes_supported" => Grant::SCOPES }, response.parsed_body)
+                   "scopes_supported" => Grant::SCOPES, "founding" => "off" }, response.parsed_body)
 
     get "/.well-known/xixo", headers: { "HTTP_HOST" => "demo.xixo.test" }
 

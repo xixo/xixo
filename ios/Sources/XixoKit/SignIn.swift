@@ -26,6 +26,11 @@ public struct SignIn: Sendable {
         public let resource: URL?
         public let scopes: [String]
         let tenantOrigin: String
+        public var founding: String? = nil
+        var foundingEndpoint: URL? = nil
+
+        public var founds: Bool { foundingEndpoint != nil && founding != nil && founding != "off" }
+        public var asksForCode: Bool { founding == "invite" }
 
         public func address(of place: Place) -> String {
             tenantOrigin.replacingOccurrences(of: "{tenant}", with: place.key)
@@ -72,7 +77,8 @@ public struct SignIn: Sendable {
         let wanted = Discovery.identityScopes + Self.listingScopes + offered + Self.settingsScopes
 
         return Service(origin: id.origin, username: id.username, issuer: told.issuer, resource: offered.isEmpty ? nil : front,
-                       scopes: wanted.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }, tenantOrigin: told.tenantOrigin)
+                       scopes: wanted.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }, tenantOrigin: told.tenantOrigin,
+                       founding: told.founding, foundingEndpoint: told.foundingEndpoint.flatMap { Self.sameOrigin($0, id.origin) ? $0 : nil })
     }
 
     public func places(in service: Service, accessToken: String) async throws -> [Place] {
@@ -103,6 +109,23 @@ public struct SignIn: Sendable {
 
         return listed.orgInvitations ?? []
     }
+
+    public func found(name: String, code: String?, in service: Service, session: Session) async throws -> Place {
+        guard let endpoint = service.foundingEndpoint else { throw XixoError.foundingRefused(Self.notCreated) }
+
+        let body = try JSONSerialization.data(withJSONObject: ["name": name, "code": code ?? ""])
+        let (data, response) = try await transport.send(try await session.signed(.json(endpoint, method: "POST", body: body)))
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+
+        guard response.statusCode == 201, let place = try? decoder.decode(Place.self, from: data) else {
+            throw XixoError.foundingRefused((try? decoder.decode(FoundingRefusal.self, from: data))?.errorDescription ?? Self.notCreated)
+        }
+
+        return place
+    }
+
+    static let notCreated = "The xixo was not created. Try again in a minute."
 
     func served(_ places: [Place], in service: Service) async -> [Place] {
         let discovery = Discovery(transport: transport)
@@ -147,6 +170,12 @@ struct Told: Decodable {
     let tenantOrigin: String
     let resource: URL?
     let scopesSupported: [String]?
+    let founding: String?
+    let foundingEndpoint: URL?
+}
+
+struct FoundingRefusal: Decodable {
+    let errorDescription: String?
 }
 
 struct Listed: Decodable {

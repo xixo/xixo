@@ -170,6 +170,19 @@ public final class Store {
         }
     }
 
+    func found(name: String, code: String) async -> String? {
+        guard let held = waiting, let session = masks.session else { return nil }
+
+        do {
+            let place = try await SignIn(transport: transport).found(name: name, code: held.service.asksForCode ? code : nil,
+                                                                     in: held.service, session: session)
+            await signIn(to: place, in: held.service)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     func leave() async {
         waiting = nil
         await masks.signOut()

@@ -269,6 +269,42 @@ import Testing
         #expect(invited.map(\.name) == ["Initech"])
     }
 
+    @Test func aSignedInSessionCreatesAXixoAtTheFrontDoor() async throws {
+        let fake = Fake()
+        fake.on("GET", "xixo.example.com/.well-known/xixo") { _ in
+            (200, ["issuer": "https://id.example.com", "tenant_origin": "https://{tenant}.xixo.example.com",
+                   "founding": "invite", "founding_endpoint": "https://xixo.example.com/xixos"])
+        }
+        fake.on("POST", "xixo.example.com/xixos") { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer ") == true)
+            let sent = try? JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: String]
+            if sent?["code"] != "ABCD-EFGH-JKMN" {
+                return (422, ["error": "invalid-code", "error_description": "That invite code is not valid."])
+            }
+            return (201, ["key": sent?["name"] ?? "", "name": "Ada", "url": "https://ada.xixo.example.com"])
+        }
+        let finder = SignIn(transport: fake)
+        let found = try #require(await finder.service(address: "xixo.example.com"))
+        let session = Session(account: .example(), transport: fake, vault: MemoryVault())
+
+        #expect(found.founds && found.asksForCode)
+        #expect(try await finder.found(name: "ada", code: "ABCD-EFGH-JKMN", in: found, session: session) == SignIn.Place(key: "ada", name: "Ada"))
+        await #expect(throws: XixoError.foundingRefused("That invite code is not valid.")) {
+            try await finder.found(name: "ada", code: "nope", in: found, session: session)
+        }
+    }
+
+    @Test func aFoundingEndpointAtAnotherAddressIsIgnored() async throws {
+        let fake = Fake()
+        fake.on("GET", "xixo.example.com/.well-known/xixo") { _ in
+            (200, ["issuer": "https://id.example.com", "tenant_origin": "https://{tenant}.xixo.example.com",
+                   "founding": "open", "founding_endpoint": "https://elsewhere.example.com/xixos"])
+        }
+        let found = try #require(await SignIn(transport: fake).service(address: "xixo.example.com"))
+
+        #expect(!found.founds)
+    }
+
     @Test func anOrganizationWithNoXixoIsLeftOut() async throws {
         let fake = Fake()
         service(fake)

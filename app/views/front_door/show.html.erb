@@ -28,8 +28,30 @@
   </ul>
 <% end %>
 
-<% if @listing.tenants.empty? && @listing.invitations.empty? %>
+<% if @listing.tenants.empty? && @listing.invitations.empty? && !Founding.on? %>
   <p class="none">You have no xixo here yet.</p>
+<% end %>
+
+<% if Founding.on? %>
+  <h2><%= @listing.tenants.empty? ? "Create your xixo" : "Create another" %></h2>
+  <%= form_with url: "/xixos", class: "found" do |form| %>
+    <% if @refused %><p class="refused" role="alert"><%= @refused %></p><% end %>
+    <label>
+      <span>Name</span>
+      <span class="address">
+        <%= form.text_field :name, value: params[:name], required: true, autocapitalize: "none", autocomplete: "off", spellcheck: false,
+                                   pattern: "[a-z][a-z0-9\-]{1,30}[a-z0-9]", maxlength: 32 %>
+        <em>.<%= request.host %></em>
+      </span>
+    </label>
+    <% if Founding.mode == Founding::INVITE %>
+      <label>
+        <span>Invite code</span>
+        <%= form.text_field :code, value: params[:code], required: true, autocapitalize: "characters", autocomplete: "off", spellcheck: false %>
+      </label>
+    <% end %>
+    <%= form.submit "Create", class: "button" %>
+  <% end %>
 <% end %>
 
 <footer>
