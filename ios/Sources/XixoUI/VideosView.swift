@@ -139,6 +139,7 @@ struct ShownView: View {
     @State private var tone: Tone?
     @State private var passed = false
     @State private var whole = false
+    @State private var enlarged = false
 
     private var item: Shown { told ?? asked }
     private var next: Shown.Episode? { Watch.next(of: item.episodes ?? [], given: watches) }
@@ -216,6 +217,11 @@ struct ShownView: View {
         }
         .refreshable { await load() }
         .player($playing, titled: item.title, feed: watching, connection: connection)
+        #if os(iOS)
+        .fullScreenCover(isPresented: $enlarged) { PosterView(path: item.poster, connection: connection) }
+        #else
+        .sheet(isPresented: $enlarged) { PosterView(path: item.poster, connection: connection).frame(minWidth: 480, minHeight: 720) }
+        #endif
     }
 
     private var header: some View {
@@ -223,6 +229,10 @@ struct ShownView: View {
             VideoPoster(path: item.poster, symbol: item.movie ? "film" : "tv", connection: connection, corner: 14)
                 .frame(width: 190)
                 .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+                .onTapGesture { if item.poster != nil { enlarged = true } }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Poster")
+                .accessibilityHint("Shows it full screen")
                 .frame(maxWidth: .infinity)
                 .padding(.top, 108)
                 .padding(.bottom, 20)
@@ -363,5 +373,51 @@ struct Watched: View {
                 }
             }
             .accessibilityHidden(true)
+    }
+}
+
+struct PosterView: View {
+    let path: String?
+    let connection: Connection
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var image: Image?
+    @State private var zoom = 1.0
+    @State private var pulled = CGSize.zero
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea().opacity(1 - min(abs(pulled.height) / 600, 0.6))
+
+            if let image {
+                image
+                    .resizable()
+                    .scaledToFit()
+                    .scaleEffect(zoom)
+                    .offset(pulled)
+                    .gesture(MagnifyGesture().onChanged { zoom = min(max($0.magnification, 1), 4) }.onEnded { _ in
+                        withAnimation(.spring(duration: 0.3)) { zoom = 1 }
+                    })
+                    .simultaneousGesture(DragGesture().onChanged { pulled = CGSize(width: 0, height: $0.translation.height) }.onEnded {
+                        if abs($0.translation.height) > 140 {
+                            dismiss()
+                        } else {
+                            withAnimation(.spring(duration: 0.3)) { pulled = .zero }
+                        }
+                    })
+                    .accessibilityLabel("Poster")
+            } else {
+                ProgressView().tint(.white)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { dismiss() }
+        .accessibilityAction(.escape) { dismiss() }
+        .task { image = await Remote.image(path, connection) }
+        .preferredColorScheme(.dark)
+        #if os(iOS)
+        .statusBarHidden()
+        .presentationBackground(.clear)
+        #endif
     }
 }
