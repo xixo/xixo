@@ -442,11 +442,10 @@ module Types
     def ask_machines = Resource::Machine.asked_by(context[:grant])
 
     field :link_up, Types::LinkUpType, grants: "xixo:resources:read",
-          description: "What the command that links up a machine needs. Empty for anyone but an administrator, " \
-                       "who alone approves machines."
+          description: "What the command that links up a machine needs. Empty for a token that speaks for no person."
 
     def link_up
-      return nil unless context[:grant].administers?
+      return nil unless context[:grant].administers? || context[:grant].speaks_for.present?
 
       { xixo: context[:origin] || context[:tenant].origin,
         systems: Resource::Machine::Downloads.builds.map(&:os).uniq & Resource::Machine::Script::SYSTEMS.keys }
@@ -455,22 +454,23 @@ module Types
     end
 
     field :link_requests, [ Types::LinkRequestType ], null: false, grants: "xixo:resources:read",
-          description: "The machines asking to link up, and those approved in the last ten minutes. Empty for " \
-                       "anyone but an administrator."
+          description: "The machines asking to link up, and those approved in the last ten minutes. An " \
+                       "administrator sees them all. Anyone else sees the ones they approved."
 
     def link_requests
-      return [] unless context[:grant].administers?
+      return LinkRequest.shown.includes(:resource) if context[:grant].administers?
+      return [] if context[:grant].speaks_for.blank?
 
-      LinkRequest.shown.includes(:resource)
+      LinkRequest.shown.where(decided_by: context[:grant].speaks_for).includes(:resource)
     end
 
     field :link_request, Types::LinkRequestType, grants: "xixo:resources:read",
-          description: "The machine asking to link up with the code it shows. Empty for anyone but an administrator." do
+          description: "The machine asking to link up with the code it shows. Empty for a token that speaks for no person." do
       argument :code, String, required: true
     end
 
     def link_request(code:)
-      return nil unless context[:grant].administers?
+      return nil unless context[:grant].administers? || context[:grant].speaks_for.present?
 
       LinkRequest.by_code(code)
     end

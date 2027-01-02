@@ -497,10 +497,10 @@ struct LinkRequestView: View {
 
             Section {
                 Button("Approve") {
-                    Task { await decide { _ = try await connection.run(Operations.approveLink, .init(id: request.id, off: off.sorted())) } }
+                    Task { await decide { _ = try await connection.run(Operations.approveLink, .init(id: request.id, off: off.sorted(), code: request.code)) } }
                 }
                 Button("Deny", role: .destructive) {
-                    Task { await decide { _ = try await connection.run(Operations.denyLink, .init(id: request.id)) } }
+                    Task { await decide { _ = try await connection.run(Operations.denyLink, .init(id: request.id, code: request.code)) } }
                 }
             } footer: {
                 if let failure { Text(failure).foregroundStyle(.red) }

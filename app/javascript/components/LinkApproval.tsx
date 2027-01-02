@@ -16,7 +16,6 @@ import { Failed } from './Failed'
 import { Decide, type Gpu, type LinkRequest, nameOf } from './LinkUp'
 import { MachineIcon } from './MachineIcon'
 import { LinkMark, type LinkState, Mark } from './Mark'
-import { administratorSignIn } from './Resources'
 
 const SERVICES: Record<string, string> = {
   ollama: 'Ollama',
@@ -70,20 +69,24 @@ export function LinkApproval() {
     if (changed.data || machines.data) refetch()
   }, [changed.data, machines.data, refetch])
 
+  const settling =
+    !administrator &&
+    request != null &&
+    request.status !== 'denied' &&
+    !request.machine?.machine?.connected
+
+  useEffect(() => {
+    if (!settling) return
+    const timer = window.setInterval(() => refetch(), 3000)
+    return () => window.clearInterval(timer)
+  }, [settling, refetch])
+
   if (loading && !data) return <Loader size="sm" color="var(--accent)" />
   if (error) return <Failed error={error} retry={refetch} />
 
   return (
     <div className="settings-page linkup-approval">
-      {!administrator ? (
-        <>
-          <Heading title={titleFor(null)} />
-          <p className="quiet-note">
-            <span>Only an administrator approves machines.</span>
-            <a href={administratorSignIn()}>Sign in as one</a>
-          </p>
-        </>
-      ) : request ? (
+      {request ? (
         <Approval request={request} onChanged={refetch} />
       ) : (
         <>

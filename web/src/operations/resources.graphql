@@ -213,16 +213,16 @@ subscription LinkRequestChanged {
   }
 }
 
-mutation ApproveLinkRequest($id: ID!, $off: [String!]) {
-  approveLinkRequest(input: { id: $id, off: $off }) {
+mutation ApproveLinkRequest($id: ID!, $off: [String!], $code: String) {
+  approveLinkRequest(input: { id: $id, off: $off, code: $code }) {
     request {
       ...LinkRequestFields
     }
   }
 }
 
-mutation DenyLinkRequest($id: ID!) {
-  denyLinkRequest(input: { id: $id }) {
+mutation DenyLinkRequest($id: ID!, $code: String) {
+  denyLinkRequest(input: { id: $id, code: $code }) {
     request {
       ...LinkRequestFields
     }

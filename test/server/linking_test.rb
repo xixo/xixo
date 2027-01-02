@@ -249,7 +249,7 @@ class LinkingTest < ActionDispatch::IntegrationTest
     poll(started)
     assert_equal "slow_down", response.parsed_body["error"]
 
-    assert_match(/only an administrator approves a machine/, graphql(Grant::SIGN_IN, APPROVE, id: request_id).dig("errors", 0, "message"))
+    assert_match(/give the code the machine shows/, graphql(Grant::SIGN_IN, APPROVE, id: request_id).dig("errors", 0, "message"))
     approved = graphql(Grant::SCOPES, APPROVE, id: request_id).dig("data", "approveLinkRequest", "request")
     assert_equal "approved", approved["status"]
     assert_equal "studio.local", issuer.enrollments.last["client_name"]
@@ -284,7 +284,7 @@ class LinkingTest < ActionDispatch::IntegrationTest
     assert_equal "expired_token", response.parsed_body["error"]
   end
 
-  test "only an administrator sees who is asking to link up" do
+  test "an administrator sees every machine asking to link up, and anyone signed in finds one by its code" do
     started = start
 
     assert_empty graphql(Grant::SIGN_IN, REQUESTS).dig("data", "linkRequests")
@@ -294,8 +294,41 @@ class LinkingTest < ActionDispatch::IntegrationTest
     by_code = graphql(Grant::SCOPES, "query($code: String!) { linkRequest(code: $code) { hostname } }",
                       code: started["user_code"].downcase.delete("-"))
     assert_equal "studio.local", by_code.dig("data", "linkRequest", "hostname")
-    assert_nil graphql(Grant::SIGN_IN, "query($code: String!) { linkRequest(code: $code) { hostname } }",
-                       code: started["user_code"]).dig("data", "linkRequest")
+    found = graphql(Grant::SIGN_IN, "query($code: String!) { linkRequest(code: $code) { hostname } }", code: started["user_code"])
+    assert_equal "studio.local", found.dig("data", "linkRequest", "hostname")
+  end
+
+  test "a member links up a machine with the code it shows, and is its only operator" do
+    started = start
+    member = Grant::SIGN_IN
+    by_code = <<~GQL
+      mutation($id: ID!, $code: String) { approveLinkRequest(input: { id: $id, code: $code }) { request { status } } }
+    GQL
+
+    assert_match(/give the code/, graphql(member, APPROVE, id: request_id, subject: "carol")["errors"].first["message"])
+    assert_match(/give the code/, graphql(member, by_code, id: request_id, code: "BBBB-BBBB", subject: "carol")["errors"].first["message"])
+    Tenant.switch(@tenant) { assert_equal "pending", LinkRequest.sole.status }
+
+    approved = graphql(member, by_code, id: request_id, code: started["user_code"].downcase, subject: "carol")
+    assert_equal "approved", approved.dig("data", "approveLinkRequest", "request", "status")
+    assert_equal [ "studio.local" ], graphql(member, REQUESTS, subject: "carol").dig("data", "linkRequests").pluck("hostname")
+    assert_empty graphql(member, REQUESTS, subject: "dave").dig("data", "linkRequests")
+    assert_equal "http://#{host}", graphql(member, "{ linkUp { xixo } }", subject: "carol").dig("data", "linkUp", "xixo")
+
+    other = start(ASKED.merge("hostname" => "Other.local"))
+    deny = "mutation($id: ID!, $code: String) { denyLinkRequest(input: { id: $id, code: $code }) { request { status } } }"
+    assert_match(/only an administrator denies/, graphql(member, deny, id: request_id, subject: "carol")["errors"].first["message"])
+    denied = graphql(member, deny, id: request_id, code: other["user_code"], subject: "carol")
+    assert_equal "denied", denied.dig("data", "denyLinkRequest", "request", "status")
+
+    poll(started)
+    bind(started, client_id: "client-carol")
+    assert_response :ok
+    Tenant.switch(@tenant) do
+      machine = Resource::Machine.enrolled("client-carol")
+      assert_equal [ "carol" ], machine.operators
+      assert_equal %w[extract internet keep models], machine.plan_off.sort
+    end
   end
 
   test "the approved machine binds its own client once, and shows up named from its hostname" do
@@ -398,11 +431,11 @@ class LinkingTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "an administrator sees where the command fetches the script and which systems it serves" do
+  test "anyone signed in sees where the command fetches the script and which systems it serves" do
     held = graphql(Grant::SCOPES, "{ linkUp { xixo systems } }").dig("data", "linkUp")
 
     assert_equal({ "xixo" => "http://#{host}", "systems" => %w[darwin linux] }, held)
-    assert_nil graphql(Grant::SIGN_IN, "{ linkUp { xixo } }").dig("data", "linkUp")
+    assert_equal "http://#{host}", graphql(Grant::SIGN_IN, "{ linkUp { xixo } }").dig("data", "linkUp", "xixo")
   end
 
   test "a machine is not attached by hand" do
@@ -448,8 +481,8 @@ class LinkingTest < ActionDispatch::IntegrationTest
       "#{@tenant.subdomain}.xixo.test"
     end
 
-    def graphql(scopes, query, **variables)
-      token = issuer.mint(subdomain: @tenant.subdomain, subject: "bob", scopes: scopes,
+    def graphql(scopes, query, subject: "bob", **variables)
+      token = issuer.mint(subdomain: @tenant.subdomain, subject: subject, scopes: scopes,
                           audience: "http://#{host}/mcp")
       post "/graphql", params: { query: query, variables: variables }.to_json,
                        headers: { "HOST" => host, "Authorization" => "Bearer #{token}", "Content-Type" => "application/json" }

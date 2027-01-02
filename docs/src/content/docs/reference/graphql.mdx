@@ -31,9 +31,9 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `feeds`<br />`type: String`<br />`types: [String!]`<br />`mime: String`<br />`resourceId: ID`<br />`tag: String`<br />`connectedTo: ID`<br />`sender: String`<br />`topLevel: Boolean`<br />`asked: Boolean`<br />`slice: SliceInput`<br />`order: String`<br />`after: ID`<br />`limit: Int` | [`FeedPage!`](#feedpage) | `xixo:catalog:read` |  |
 | `foundPodcasts`<br />`term: String!` | [`[FoundPodcast!]!`](#foundpodcast) | `xixo:catalog:write` | Shows in the Apple Podcasts directory that match a few words, 15 at most. xixo sends the words to Apple. |
 | `health`<br />`days: Int` | [`Health`](#health) | `xixo:settings:read` | Whether xixo works now, and what it has counted about its own work. Empty for anyone but an administrator. |
-| `linkRequest`<br />`code: String!` | [`LinkRequest`](#linkrequest) | `xixo:resources:read` | The machine asking to link up with the code it shows. Empty for anyone but an administrator. |
-| `linkRequests` | [`[LinkRequest!]!`](#linkrequest) | `xixo:resources:read` | The machines asking to link up, and those approved in the last ten minutes. Empty for anyone but an administrator. |
-| `linkUp` | [`LinkUp`](#linkup) | `xixo:resources:read` | What the command that links up a machine needs. Empty for anyone but an administrator, who alone approves machines. |
+| `linkRequest`<br />`code: String!` | [`LinkRequest`](#linkrequest) | `xixo:resources:read` | The machine asking to link up with the code it shows. Empty for a token that speaks for no person. |
+| `linkRequests` | [`[LinkRequest!]!`](#linkrequest) | `xixo:resources:read` | The machines asking to link up, and those approved in the last ten minutes. An administrator sees them all. Anyone else sees the ones they approved. |
+| `linkUp` | [`LinkUp`](#linkup) | `xixo:resources:read` | What the command that links up a machine needs. Empty for a token that speaks for no person. |
 | `linkUpdates` | [`LinkUpdates`](#linkupdates) | `xixo:settings:read` | How xixo link on each machine is kept on the release this xixo ships. Empty for anyone but an administrator. |
 | `listening`<br />`days: Int` | [`Listening!`](#listening) | `xixo:catalog:read` | What the person signed in played, beside what was added in the same days. Nobody else's plays are counted or shown. |
 | `organizers` | [`[Organizer!]!`](#organizer) | `xixo:resources:read` | Every folder xixo organizes, with its prompt, its schedule, and how many proposals wait. |
@@ -75,7 +75,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `addNote`<br />`input: AddNoteInput!` | [`AddNotePayload`](#addnotepayload) | `xixo:catalog:write` |  |
 | `addTodo`<br />`input: AddTodoInput!` | [`AddTodoPayload`](#addtodopayload) | `xixo:catalog:write` | Adds a todo to the end of a list, or to "To do" when no list is given. |
 | `analyzeFeed`<br />`input: AnalyzeFeedInput!` | [`AnalyzeFeedPayload`](#analyzefeedpayload) | `xixo:catalog:write` |  |
-| `approveLinkRequest`<br />`input: ApproveLinkRequestInput!` | [`ApproveLinkRequestPayload`](#approvelinkrequestpayload) | `xixo:resources:command` | Approves a machine asking to link up, with the plan xixo made from its description. xixo hands xixo link on it a single-use enrollment token for masks, and the machine shows up once it enrolls. |
+| `approveLinkRequest`<br />`input: ApproveLinkRequestInput!` | [`ApproveLinkRequestPayload`](#approvelinkrequestpayload) | `xixo:resources:command` | Approves a machine asking to link up, with the plan xixo made from its description. xixo hands xixo link on it a single-use enrollment token for masks, and the machine shows up once it enrolls. An administrator approves any request. Anyone else gives the code the machine shows, becomes the machine's only operator, and gets a machine that catalogs its folders and does nothing else. |
 | `archiveResource`<br />`input: ArchiveResourceInput!` | [`ArchiveResourcePayload`](#archiveresourcepayload) | `xixo:resources:command` |  |
 | `askCatalog`<br />`input: AskCatalogInput!` | [`AskCatalogPayload`](#askcatalogpayload) | `xixo:catalog:write` |  |
 | `attachResource`<br />`input: AttachResourceInput!` | [`AttachResourcePayload`](#attachresourcepayload) | `xixo:resources:command` |  |
@@ -90,7 +90,7 @@ Generated from the code by `./dev reference`. CI fails when this page and the co
 | `decideProposal`<br />`input: DecideProposalInput!` | [`DecideProposalPayload`](#decideproposalpayload) | `xixo:resources:command` | Approves or declines a move an organizer proposed. An approval starts a move run, which copies the file to its new place, checks the hashes, and removes the original. Approving a twin removes the other copy at once, after the machine checks its bytes. Needs xixo:resources:command and an operator of both machines. |
 | `deleteFeed`<br />`input: DeleteFeedInput!` | [`DeleteFeedPayload`](#deletefeedpayload) | `xixo:catalog:write` |  |
 | `deleteResource`<br />`input: DeleteResourceInput!` | [`DeleteResourcePayload`](#deleteresourcepayload) | `xixo:resources:command` |  |
-| `denyLinkRequest`<br />`input: DenyLinkRequestInput!` | [`DenyLinkRequestPayload`](#denylinkrequestpayload) | `xixo:resources:command` | Denies a machine asking to link up. xixo link on it stops waiting and says so. |
+| `denyLinkRequest`<br />`input: DenyLinkRequestInput!` | [`DenyLinkRequestPayload`](#denylinkrequestpayload) | `xixo:resources:command` | Denies a machine asking to link up. xixo link on it stops waiting and says so. An administrator denies any request. Anyone else gives the code the machine shows. |
 | `exportFeeds`<br />`input: ExportFeedsInput!` | [`ExportFeedsPayload`](#exportfeedspayload) | `xixo:catalog:write` |  |
 | `fetchUrl`<br />`input: FetchUrlInput!` | [`FetchUrlPayload`](#fetchurlpayload) | `xixo:catalog:write` |  |
 | `followPodcast`<br />`input: FollowPodcastInput!` | [`FollowPodcastPayload`](#followpodcastpayload) | `xixo:catalog:write` | Follows a podcast, so xixo saves each new episode. Older episodes are listed, and saved when you ask. |
@@ -800,7 +800,7 @@ The machine a rollout updates first on one platform. Resolves only for a token c
 
 ### LinkRequest
 
-A machine asking to link up. xixo link on the machine started it and shows its code. Only an administrator approves or denies it, and it runs out after ten minutes. Resolves only for a token carrying `xixo:resources:read`.
+A machine asking to link up. xixo link on the machine started it and shows its code. An administrator approves or denies it, a person who has the code approves it as their own, and it runs out after ten minutes. Resolves only for a token carrying `xixo:resources:read`.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -2000,6 +2000,7 @@ Autogenerated input type of ApproveLinkRequest
 | Argument | Type | Description |
 | --- | --- | --- |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `code` | `String` | The code the machine shows. Anyone but an administrator must give it. |
 | `id` | `ID!` |  |
 | `off` | `[String!]` | The lines of the plan to leave off: catalog, extract, or models. The rest start on. |
 
@@ -2150,6 +2151,7 @@ Autogenerated input type of DenyLinkRequest
 | Argument | Type | Description |
 | --- | --- | --- |
 | `clientMutationId` | `String` | A unique identifier for the client performing the mutation. |
+| `code` | `String` | The code the machine shows. Anyone but an administrator must give it. |
 | `id` | `ID!` |  |
 
 ### ExportFeedsInput

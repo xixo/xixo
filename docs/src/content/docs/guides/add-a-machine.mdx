@@ -14,7 +14,8 @@ xixo link dials out to xixo, so the machine opens no port. See
 
 ## Requirements
 
-- An administrator's sign-in to approve the machine.
+- A sign-in to xixo to approve the machine. An administrator approves any machine. Anyone else
+  approves one with the code it shows.
 - A route from the machine to xixo and to masks.
 - Linux: x86_64 or ARM64, systemd, `curl`, and `sudo` or a root shell.
 - macOS: Apple silicon or Intel. The command uses no `sudo`.
@@ -80,6 +81,16 @@ machine. The code tells you the request came from the machine in front of you.
 
 The machine's key is its hostname, such as `studio`, or `studio-2` when that is taken. You become its
 first operator.
+
+### Without an administrator's sign-in
+
+1. Open the link the command printed.
+2. Check that the code matches the code on the machine.
+3. Choose **Approve**.
+
+You become the machine's only operator, so only you see the folders it shares. The machine catalogs
+those folders. It keeps no files for xixo, extracts no text for other machines, runs no models, and
+opens no web pages. An administrator can turn those lines on later.
 
 ## Check on a machine
 

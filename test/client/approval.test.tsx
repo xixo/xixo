@@ -137,7 +137,7 @@ describe('approving a machine', () => {
       asked
         .filter((ask) => ask.name === 'ApproveLinkRequest')
         .map((ask) => ask.variables),
-    ).toEqual([{ id: '40', off: ['extract'] }])
+    ).toEqual([{ id: '40', off: ['extract'], code: 'WDJB-MJHT' }])
   })
 
   test('once linked, the title says so', async () => {

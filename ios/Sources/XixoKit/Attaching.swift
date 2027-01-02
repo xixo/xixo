@@ -360,10 +360,22 @@ extension Operations {
     public struct ApproveVariables: Encodable, Sendable {
         public var id: String
         public var off: [String]
+        public var code: String?
 
-        public init(id: String, off: [String]) {
+        public init(id: String, off: [String], code: String? = nil) {
             self.id = id
             self.off = off
+            self.code = code
+        }
+    }
+
+    public struct DenyVariables: Encodable, Sendable {
+        public var id: String
+        public var code: String?
+
+        public init(id: String, code: String? = nil) {
+            self.id = id
+            self.code = code
         }
     }
 
@@ -382,13 +394,13 @@ extension Operations {
     }
 
     public static let approveLink = Operation<ApproveVariables, Decided>(name: "ApproveLinkRequest", document: """
-    mutation ApproveLinkRequest($id: ID!, $off: [String!]) {
-      approveLinkRequest(input: { id: $id, off: $off }) { request { \(linkFields) } }
+    mutation ApproveLinkRequest($id: ID!, $off: [String!], $code: String) {
+      approveLinkRequest(input: { id: $id, off: $off, code: $code }) { request { \(linkFields) } }
     }
     """)
 
-    public static let denyLink = Operation<ResourceVariables, Decided>(name: "DenyLinkRequest", document: """
-    mutation DenyLinkRequest($id: ID!) { denyLinkRequest(input: { id: $id }) { request { \(linkFields) } } }
+    public static let denyLink = Operation<DenyVariables, Decided>(name: "DenyLinkRequest", document: """
+    mutation DenyLinkRequest($id: ID!, $code: String) { denyLinkRequest(input: { id: $id, code: $code }) { request { \(linkFields) } } }
     """)
 }
 

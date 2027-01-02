@@ -4,8 +4,9 @@ module Types
   class LinkRequestType < Types::BaseObject
     grants "xixo:resources:read"
 
-    description "A machine asking to link up. xixo link on the machine started it and shows its code. Only an " \
-                "administrator approves or denies it, and it runs out after ten minutes."
+    description "A machine asking to link up. xixo link on the machine started it and shows its code. An " \
+                "administrator approves or denies it, a person who has the code approves it as their own, and it " \
+                "runs out after ten minutes."
 
     field :id, ID, null: false
     field :code, String, null: false, description: "The code the machine shows, such as WDJB-MJHT.", method: :user_code

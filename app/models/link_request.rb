@@ -10,6 +10,7 @@ class LinkRequest < ApplicationRecord
   MOST_PENDING = 20
   MOST_PENDING_FROM = 3
   MOST_HOSTNAME = 63
+  MEMBER_LINES = %w[catalog].freeze
 
   class Refused < StandardError; end
 
@@ -139,11 +140,17 @@ class LinkRequest < ApplicationRecord
     Array(details.to_h["off"]).grep(String) & Resource::Machine::Plan::KEYS
   end
 
-  def approve!(grant, off: [], minter: Resource::Machine::Enrollment.method(:mint))
-    grant.administer!("approves a machine")
+  def approve!(grant, off: [], code: nil, minter: Resource::Machine::Enrollment.method(:mint))
     unwanted = Array(off).map(&:to_s)
     unknown = unwanted - Resource::Machine::Plan::KEYS
     raise Refused, "the plan has no line #{unknown.to_sentence}" if unknown.any?
+
+    unless grant.administers?
+      raise Grant::Denied, "only a signed-in person links up a machine" if grant.speaks_for.blank?
+      raise Refused, "give the code the machine shows" unless shown_as?(code)
+
+      unwanted |= Resource::Machine::Plan::KEYS - MEMBER_LINES
+    end
 
     with_lock do
       raise Refused, "that request is no longer waiting" unless pending?
@@ -155,8 +162,13 @@ class LinkRequest < ApplicationRecord
     announce!
   end
 
-  def deny!(grant)
-    grant.administer!("denies a machine")
+  def shown_as?(code)
+    held = self.class.normalized(code)
+    held.present? && ActiveSupport::SecurityUtils.secure_compare(held, user_code)
+  end
+
+  def deny!(grant, code: nil)
+    grant.administer!("denies a machine") unless grant.speaks_for.present? && shown_as?(code)
 
     with_lock do
       raise Refused, "that request is no longer waiting" unless pending?
