@@ -82,6 +82,35 @@ DEVELOPMENT_TEAM=<your Apple team ID> ios/script/testflight
 - The build number is the number of commits, so each upload has a higher number than the last.
 - The symbols of the build go to `ios/.symbols`.
 
+To upload without Xcode's account, sign in with an App Store Connect key. The key needs the Admin
+role, which lets Xcode manage the signing certificates.
+
+```sh
+DEVELOPMENT_TEAM=<your Apple team ID> \
+  APP_STORE_CONNECT_KEY=<path to the .p8 file> \
+  APP_STORE_CONNECT_KEY_ID=<the key ID> \
+  APP_STORE_CONNECT_ISSUER_ID=<the issuer ID> \
+  ios/script/testflight
+```
+
+### Upload on each release
+
+The `testflight` job in `.github/workflows/release.yml` runs the script when a server release changes
+anything under `ios/`. It reads these from the `testflight` environment of the repository:
+
+| Name                          | Kind     | Value                        |
+| ----------------------------- | -------- | ---------------------------- |
+| `DEVELOPMENT_TEAM`            | Variable | The Apple team ID            |
+| `APP_STORE_CONNECT_KEY`       | Secret   | The contents of the .p8 file |
+| `APP_STORE_CONNECT_KEY_ID`    | Secret   | The key ID                   |
+| `APP_STORE_CONNECT_ISSUER_ID` | Secret   | The issuer ID                |
+
+The job attaches the symbols to the release as `xixo-ios-symbols.zip`. Unzip it in `ios/` to read a
+crash from that build.
+
+To upload the current `main` without a release, run the Release workflow by hand and choose
+`testflight`.
+
 ## The masks dependency
 
 `Package.swift` follows the `main` branch of masks, and `Package.resolved` pins the commit CI builds
