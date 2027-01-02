@@ -6,7 +6,7 @@ class Problem
     OFFERING = %w[first everyone done].freeze
 
     def call
-      found = { **analysis, **updates }
+      found = { **analysis, **updates, **browsers }
       found.merge!(queue, search) if Tenant.lone?
       found
     end
@@ -43,6 +43,23 @@ class Problem
                     "link-up command again."
           } ]
         end
+      end
+
+      def browsers
+        from = Current.tenant.origin
+
+        Resource::S3.active.order(:id).select { |store| store.keeps_browsers_out?(from) }.to_h do |store|
+          called = store.name.presence || store.key
+
+          [ "check:cors:#{store.id}", {
+            title: "A browser cannot send files to #{called}",
+            cause: "#{called} takes uploads straight from a browser, but the bucket's CORS rules do not allow PUT from #{from}. " \
+                   "Uploads from the phone and downloads still work.",
+            advice: "Allow PUT from #{from} in the bucket's CORS rules, with the headers content-type and x-amz-checksum-sha256."
+          } ]
+        end
+      rescue Tenant::Unconfigured
+        {}
       end
 
       def ignoring?(machine)

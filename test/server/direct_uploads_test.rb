@@ -268,6 +268,48 @@ class DirectUploadsTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  test "giving up an upload with one address keeps its room, because the address still works" do
+    Tenant.switch(@tenant) { limit!(@store, 20) }
+
+    start "march.txt", "contents of march"
+
+    delete "/uploads/direct/#{@opened['id']}", headers: signed_in
+
+    assert_response :no_content
+    Tenant.switch(@tenant) { assert_equal 1, DirectUpload.count }
+
+    start "two.txt", "contents of april"
+
+    assert_response :unprocessable_entity
+    assert_match(/is full/, response.parsed_body["error"])
+  end
+
+  test "asking for a part keeps an upload open while it is still sending, up to a week" do
+    begin_parts
+
+    Tenant.switch(@tenant) { DirectUpload.update_all(expires_at: 10.minutes.from_now) }
+
+    post "/uploads/direct/#{@opened['id']}/parts/1", headers: signed_in
+
+    assert_response :ok
+    Tenant.switch(@tenant) { assert_in_delta DirectUpload::LIFETIME.from_now, DirectUpload.sole.expires_at, 60 }
+
+    Tenant.switch(@tenant) { DirectUpload.update_all(created_at: 8.days.ago, expires_at: 10.minutes.from_now) }
+
+    post "/uploads/direct/#{@opened['id']}/parts/2", headers: signed_in
+
+    assert_response :ok
+    Tenant.switch(@tenant) { assert_operator DirectUpload.sole.expires_at, :<, 11.minutes.from_now }
+  end
+
+  test "a file that comes with its SHA-256 and fits one address is not cut into parts" do
+    begin_parts sha256: Digest::SHA256.hexdigest(FILM)
+
+    assert_response :created
+    assert_nil @opened["parts"]
+    assert_equal [ Digest::SHA256.digest(FILM) ].pack("m0"), @opened["headers"]["x-amz-checksum-sha256"]
+  end
+
   test "only whoever started an upload gets its parts or gives it up" do
     begin_parts
 
@@ -347,11 +389,11 @@ class DirectUploadsTest < ActionDispatch::IntegrationTest
 
     FILM = "seventeen bytes!!".freeze
 
-    def begin_parts
+    def begin_parts(**more)
       Resource::S3.send(:remove_const, :PART)
       Resource::S3.const_set(:PART, 6)
 
-      post "/uploads/direct", params: { path: "film.bin", size: FILM.bytesize, parts: true }, headers: signed_in
+      post "/uploads/direct", params: { path: "film.bin", size: FILM.bytesize, parts: true, **more }, headers: signed_in
 
       @opened = response.parsed_body if response.status == 201
     ensure

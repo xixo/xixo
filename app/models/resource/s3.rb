@@ -132,29 +132,35 @@ class Resource
 
     def check!
       s3 { |client| client.head_bucket(bucket: bucket) }
-      open_to_browsers! if direct?
       true
     end
 
     BROWSER_SENDS = %w[content-type x-amz-checksum-sha256].freeze
     PREFLIGHT_MOST = 64.kilobytes
+    OPEN_TO_BROWSERS_FOR = 6.hours
 
-    def open_to_browsers!
-      from = Current.origin.presence || address_of_tenant or return
+    def keeps_browsers_out?(from)
+      return false unless direct?
+
+      noted = "s3/open-to-browsers/#{Current.tenant&.id}/#{id}/#{Digest::SHA256.hexdigest("#{from} #{details.to_json}")}"
+      return false if Rails.cache.read(noted)
+
       answer = preflight(from)
       methods = answer["access-control-allow-methods"].to_s.upcase.split(/\s*,\s*/)
       headers = answer["access-control-allow-headers"].to_s.downcase.split(/\s*,\s*/)
+      open = [ from, "*" ].include?(answer["access-control-allow-origin"].to_s) &&
+             (methods & %w[PUT *]).any? && (headers.include?("*") || (BROWSER_SENDS - headers).empty?)
 
-      return if [ from, "*" ].include?(answer["access-control-allow-origin"].to_s) &&
-                (methods & %w[PUT *]).any? && (headers.include?("*") || (BROWSER_SENDS - headers).empty?)
-
-      raise Resource::Failed, "#{key}: the bucket's CORS rules do not allow PUT from #{from}, so a browser cannot send it a file"
+      Rails.cache.write(noted, true, expires_in: OPEN_TO_BROWSERS_FOR) if open
+      !open
+    rescue Resource::Failed
+      false
     end
 
     def preflight(from)
       style = details.fetch("force_path_style", true) ? "/#{bucket}" : ""
-      inside = PublicAddress.allowed? || self.class.named?(details.fetch("endpoint"))
-      pinned = PublicAddress.pinned!("#{origin}#{style}/#{details['prefix']}xixo-cors-check", allow_private: inside)
+      asked_at = "#{origin}#{style}/#{details['prefix']}xixo-cors-check"
+      pinned = PublicAddress.pinned!(asked_at, allow_private: PublicAddress.allowed? || self.class.named?(asked_at))
 
       PublicAddress.start(pinned, open_timeout: 5, read_timeout: 15) do |http|
         asked = Net::HTTP::Options.new(pinned.uri.request_uri)
@@ -237,8 +243,9 @@ class Resource
     PART = 64.megabytes
     PARTS_MOST = 10_000
 
-    def direct_as(size, parts: false)
+    def direct_as(size, parts: false, fingerprinted: false)
       return nil unless direct?
+      return :whole if fingerprinted && size <= DIRECT_MOST
       return PART if parts && size > PART * 2 && size <= PART * PARTS_MOST
 
       :whole if size <= DIRECT_MOST
@@ -360,11 +367,6 @@ class Resource
 
     private
 
-      def address_of_tenant
-        Current.tenant&.origin
-      rescue Tenant::Unconfigured
-        nil
-      end
 
       def connection
         endpoint = reached(details.fetch("endpoint"))

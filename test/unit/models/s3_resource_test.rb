@@ -10,32 +10,30 @@ class S3ResourceTest < ActiveSupport::TestCase
     ENV.delete("XIXO_ALLOW_PRIVATE_FETCH")
   end
 
-  test "the check of a bucket that takes direct uploads fails when its CORS rules leave this xixo out" do
+  test "a bucket that takes direct uploads keeps browsers out when its CORS rules leave this xixo out" do
     Tenant.switch(@tenant) do
       store = direct_bucket
 
-      Current.set(origin: "https://files.example") do
-        assert store.check!
+      assert_not store.keeps_browsers_out?("https://files.example")
 
-        FakeS3.store.allow_only(store.key, "https://elsewhere.example")
+      FakeS3.store.allow_only(store.key, "https://elsewhere.example")
 
-        refused = assert_raises(Resource::Failed) { store.check! }
+      assert_not store.keeps_browsers_out?("https://files.example"), "an open answer is remembered for a while"
+      assert store.keeps_browsers_out?("https://other.example")
+      assert store.check!
 
-        assert_match(/CORS rules do not allow PUT from https:\/\/files.example/, refused.message)
+      store.update!(details: store.details.merge("direct" => false))
 
-        store.update!(details: store.details.merge("direct" => false))
-
-        assert store.check!
-      end
+      assert_not store.keeps_browsers_out?("https://other.example")
     end
   end
 
-  test "the CORS rules are not asked about when xixo does not know its own address" do
+  test "a bucket that cannot be asked about its CORS rules is not reported" do
     Tenant.switch(@tenant) do
       store = direct_bucket
-      FakeS3.store.allow_only(store.key, "https://elsewhere.example")
+      store.define_singleton_method(:preflight) { |_from| raise Resource::Failed, "no answer" }
 
-      assert store.check!
+      assert_not store.keeps_browsers_out?("https://files.example")
     end
   end
 

@@ -54,7 +54,7 @@ class Intake
     raise Unusable, "that is not a SHA-256" if digest && !digest.match?(/\A\h{64}\z/)
 
     store = chosen(type, size, grant, destination)
-    way = store.direct_as(size, parts: parts)
+    way = store.direct_as(size, parts: parts, fingerprinted: digest.present?)
     return nil if way.nil?
 
     sliced = way.is_a?(Integer)

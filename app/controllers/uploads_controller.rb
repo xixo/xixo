@@ -51,7 +51,7 @@ end
 
 def abandon
   upload = DirectUpload.open_to(grant, params[:id]) or return head :not_found
-  upload.lapse!
+  upload.give_up!
 
   head :no_content
 end

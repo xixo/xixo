@@ -2,6 +2,7 @@ class DirectUpload < ApplicationRecord
   include TenantScoped
 
   LIFETIME = 12.hours
+  LONGEST = 7.days
 
   belongs_to :resource
 
@@ -52,7 +53,12 @@ class DirectUpload < ApplicationRecord
 
     raise Resource::Refused, "#{path} has no part #{number}" unless sliced? && upload_id && asked&.between?(1, parts)
 
+    still_sending!
     resource.part_ticket(locator_key, upload_id: upload_id, number: asked, size: length_of(asked), expires_in: remaining)
+  end
+
+  def give_up!
+    lapse! if sliced?
   end
 
   def lapse!
@@ -64,6 +70,13 @@ class DirectUpload < ApplicationRecord
   end
 
   private
+
+    def still_sending!
+      wanted = [ LIFETIME.from_now, created_at + LONGEST ].min
+      return if wanted < expires_at + 1.hour
+
+      update_columns(expires_at: wanted)
+    end
 
     def remaining
       [ (expires_at - Time.current).to_i, 60 ].max

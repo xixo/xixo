@@ -40,6 +40,12 @@ function answering(status: number, error?: string) {
   }))
 }
 
+function atOnce(run: () => void) {
+  run()
+
+  return 0
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('upload', () => {
@@ -291,11 +297,7 @@ describe('upload', () => {
     const fetching = storageInParts((url) => url.endsWith('partNumber=2'))
 
     vi.stubGlobal('fetch', fetching)
-    vi.stubGlobal('setTimeout', (after: () => void) => {
-      after()
-
-      return 0
-    })
+    vi.stubGlobal('setTimeout', atOnce)
 
     const seen = watching()
 
@@ -313,6 +315,39 @@ describe('upload', () => {
     expect(gaveUp.length).toBe(3)
     expect(gaveUp[0][0]).toBe('/uploads/direct/ticket-1')
     expect(seen.sent).toEqual([])
+    expect(seen.failures.map(({ path }) => path)).toEqual(['film.bin'])
+  })
+
+  test('stops the parts still on their way when one part fails for good', async () => {
+    const waiting: AbortSignal[] = []
+    const inner = storageInParts((url) => url.endsWith('partNumber=2'))
+    const fetching = vi.fn((url: string, asked?: RequestInit) => {
+      if (!url.endsWith('partNumber=1') && !url.endsWith('partNumber=3'))
+        return inner(url, asked)
+
+      const signal = asked?.signal as AbortSignal
+
+      waiting.push(signal)
+
+      return new Promise((_resolve, reject) =>
+        signal.addEventListener('abort', () => reject(new Error('stopped'))),
+      )
+    })
+
+    vi.stubGlobal('fetch', fetching)
+    vi.stubGlobal('setTimeout', atOnce)
+
+    const seen = watching()
+
+    await upload(
+      { files: film },
+      seen.handlers,
+      null,
+      new AbortController().signal,
+    )
+
+    expect(waiting.length).toBeGreaterThan(0)
+    expect(waiting.every((signal) => signal.aborted)).toBe(true)
     expect(seen.failures.map(({ path }) => path)).toEqual(['film.bin'])
   })
 

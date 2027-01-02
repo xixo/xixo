@@ -144,6 +144,33 @@ class CollectProblemsJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "object storage whose CORS rules keep this xixo's browsers out is a problem, and the storage stays up" do
+    ENV["XIXO_PUBLIC_ORIGIN"] = "https://%{subdomain}.xixo.example"
+
+    inside do
+      key = "cors-#{SecureRandom.hex(4)}"
+      FakeS3.store.create_bucket(bucket: key)
+      store = Resource::S3.create!(key: key, name: "Files", details: { "endpoint" => FakeS3::ENDPOINT, "direct" => true },
+                                   credentials: { "access_key_id" => "k", "secret_access_key" => "s" })
+
+      assert_not watched.key?("check:cors:#{store.id}")
+
+      store.update!(details: store.details.merge("prefix" => "files/"))
+      FakeS3.store.allow_only(key, "https://elsewhere.example")
+
+      found = watched.fetch("check:cors:#{store.id}")
+
+      assert_equal "A browser cannot send files to Files", found[:title]
+      assert_match(/PUT from https:\/\/#{@tenant.subdomain}.xixo.example/, found[:cause])
+
+      store.probe
+
+      assert_not store.reload.down?
+    end
+  ensure
+    ENV["XIXO_PUBLIC_ORIGIN"] = nil
+  end
+
   private
 
     def inside(&) = Tenant.switch(@tenant, &)

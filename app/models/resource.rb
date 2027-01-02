@@ -632,7 +632,7 @@ class Resource < ApplicationRecord
     false
   end
 
-  def direct_as(_size, parts: false)
+  def direct_as(_size, parts: false, fingerprinted: false)
     nil
   end
 

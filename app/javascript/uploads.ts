@@ -272,12 +272,16 @@ async function inParts(
   ours: RequestInit,
   signal: AbortSignal,
 ) {
+  const sending = new AbortController()
+  const stop = () => sending.abort()
   let next = 1
+
+  signal.addEventListener('abort', stop, { once: true })
 
   const part = async (number: number) => {
     const asked = await fetch(`${held}/parts/${number}`, {
       method: 'POST',
-      signal,
+      signal: sending.signal,
       ...ours,
     })
 
@@ -288,12 +292,12 @@ async function inParts(
     await stored(
       (await asked.json()) as Address,
       file.slice(from, from + parts.size),
-      signal,
+      sending.signal,
     )
   }
 
   const worker = async () => {
-    while (next <= parts.count) {
+    while (next <= parts.count && !sending.signal.aborted) {
       const number = next
 
       next += 1
@@ -303,7 +307,11 @@ async function inParts(
           await part(number)
           break
         } catch (error) {
-          if (signal.aborted || attempt >= ATTEMPTS) throw error
+          if (sending.signal.aborted || attempt >= ATTEMPTS) {
+            stop()
+
+            throw error
+          }
 
           await new Promise((resolve) => setTimeout(resolve, 250 * attempt))
         }
@@ -311,9 +319,15 @@ async function inParts(
     }
   }
 
-  await Promise.all(
-    Array.from({ length: Math.min(PARTS_AT_ONCE, parts.count) }, worker),
-  )
+  try {
+    await Promise.all(
+      Array.from({ length: Math.min(PARTS_AT_ONCE, parts.count) }, worker),
+    )
+
+    if (sending.signal.aborted) throw new Error('the upload was stopped')
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
 }
 
 async function staged(
