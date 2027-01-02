@@ -31,6 +31,7 @@ class Feed < ApplicationRecord
     mcp graphql graphiql auth connect references feeds resources runs settings
     jobs up assets vite rails cable audit uploads share analyses link
     recede resume refresh git albums cast music podcasts episodes passes videos
+    xixos
   ].freeze
 
   ADDRESS_KEY = %r{\A/[a-z0-9][a-z0-9-]{0,62}\z}

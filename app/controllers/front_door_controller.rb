@@ -9,6 +9,11 @@ class FrontDoorController < ActionController::Base
              with: -> { presented? ? render(json: { error: "slow_down" }, status: :too_many_requests) : head(:too_many_requests) }
 
   def show
+    if params[:code].present? && Founding.on?
+      cookies.signed[:founding_code] = { value: params[:code].to_s.first(32), expires: 1.hour, httponly: true, same_site: :lax,
+                                         secure: request.ssl? }
+    end
+
     return redirect_to(masks.handshake_path) unless masks.configured?
     return render(:welcome) unless masks.authenticated?
 
@@ -35,6 +40,7 @@ class FrontDoorController < ActionController::Base
     return presented? ? head(:unauthorized) : redirect_to(front_door_path) if owner.nil?
 
     founding = Founding.new(owner: owner, key: params[:name], code: params[:code], session: masks.session).create!
+    cookies.delete(:founding_code)
     opened = "#{founding.tenant.origin}#{Masks::Rails::Engine.routes.url_helpers.start_path}"
 
     if presented?

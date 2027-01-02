@@ -52,6 +52,16 @@ class FoundingTest < ActionDispatch::IntegrationTest
     assert_equal [ "test", "ada" ], [ held.redeemed_by, held.subdomain ]
   end
 
+  test "a link with a code fills in the form, through sign-in" do
+    code = FoundingInvite.issue!
+
+    get "/", params: { code: code }, headers: FRONT
+    sign_in
+    get "/", headers: FRONT
+
+    assert_select "form.found input[name=code][value=?]", code
+  end
+
   test "a code opens one xixo only" do
     code = FoundingInvite.issue!
     sign_in

@@ -1,6 +1,29 @@
 {
   "ignored_warnings": [
     {
+      "warning_type": "Redirect",
+      "warning_code": 18,
+      "fingerprint": "55e956c95c856e2255003c7324905b824f232e15aa6475a9ecc2b681482f4adc",
+      "check_name": "Redirect",
+      "message": "Possible unprotected redirect",
+      "file": "app/controllers/front_door_controller.rb",
+      "line": 46,
+      "link": "https://brakemanscanner.org/docs/warning_types/redirect/",
+      "code": "redirect_to(\"#{Founding.new(:owner => founder, :key => params[:name], :code => params[:code], :session => masks.session).create!.tenant.origin}#{Masks::Rails::Engine.routes.url_helpers.start_path}\", :allow_other_host => true)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "FrontDoorController",
+        "method": "create"
+      },
+      "user_input": "Founding.new(:owner => founder, :key => params[:name], :code => params[:code], :session => masks.session).create!.tenant.origin",
+      "confidence": "Weak",
+      "cwe_id": [
+        601
+      ],
+      "note": "The address is the origin of the tenant xixo has just created. Its host comes from XIXO_PUBLIC_ORIGIN, and the name in it passed Founding::NAME and Tenant's reserved names."
+    },
+    {
       "warning_type": "File Access",
       "warning_code": 16,
       "fingerprint": "a3d7a1ea4d7e7cb60c2f23ea047e929f37bbd201d9f484e5749d395a3b62752b",

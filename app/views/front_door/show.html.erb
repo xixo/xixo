@@ -47,7 +47,7 @@
     <% if Founding.mode == Founding::INVITE %>
       <label>
         <span>Invite code</span>
-        <%= form.text_field :code, value: params[:code], required: true, autocapitalize: "characters", autocomplete: "off", spellcheck: false %>
+        <%= form.text_field :code, value: params[:code].presence || cookies.signed[:founding_code], required: true, autocapitalize: "characters", autocomplete: "off", spellcheck: false %>
       </label>
     <% end %>
     <%= form.submit "Create", class: "button" %>
