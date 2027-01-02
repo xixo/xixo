@@ -62,12 +62,17 @@ function showCatalog(
 }
 
 describe('Catalog', () => {
-  test('a new install shows what it still needs above a way to add the first file', async () => {
+  test('a new install welcomes with ways to add the first thing and to set up', async () => {
     showCatalog([])
 
-    expect(await screen.findByText('Getting set up')).toBeTruthy()
-    expect(await screen.findByText('Nothing kept yet')).toBeTruthy()
+    expect(await screen.findByText('Welcome')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy()
+    for (const name of ['Link up a machine', 'Add a resource', 'Read the docs'])
+      expect(screen.getByRole('link', { name })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Connect an agent' }),
+    ).toBeTruthy()
+    expect(screen.queryByText('Getting set up')).toBeNull()
   })
 
   test('lists what it keeps', async () => {
@@ -88,7 +93,7 @@ describe('Catalog', () => {
     ])
 
     expect(await screen.findByText('lease.pdf')).toBeTruthy()
-    expect(screen.queryByText('Nothing kept yet')).toBeNull()
+    expect(screen.queryByText('Welcome')).toBeNull()
   })
 
   test('counts everything in the catalog, not only the rows loaded so far', async () => {
@@ -120,7 +125,7 @@ describe('Catalog', () => {
   test('a hidden checklist is never asked for', async () => {
     const { asked } = showCatalog([], 'hidden')
 
-    expect(await screen.findByText('Nothing kept yet')).toBeTruthy()
+    expect(await screen.findByText('Welcome')).toBeTruthy()
     await waitFor(() =>
       expect(asked.map((ask) => ask.name)).toContain('Settings'),
     )

@@ -1,0 +1,97 @@
+.welcome {
+  width: 100%;
+  max-width: 34rem;
+  margin: var(--s6) auto 0;
+  padding-bottom: var(--s8);
+}
+
+.welcome h1 {
+  margin: 0 0 var(--s5);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.welcome-add {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+
+.welcome-add > :first-child {
+  grid-column: 1 / -1;
+}
+
+.welcome-rows {
+  list-style: none;
+  margin: var(--s6) 0 0;
+  padding: 0;
+}
+
+.welcome-rows li {
+  border-top: 1px solid var(--fill);
+}
+
+.welcome-rows li:last-child {
+  border-bottom: 1px solid var(--fill);
+}
+
+.welcome-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0 var(--s1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.welcome-row:hover {
+  background: var(--raised);
+}
+
+.welcome-row svg:first-child {
+  color: var(--muted);
+}
+
+.welcome-row svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.welcome-row svg[data-turned="true"] {
+  transform: rotate(90deg);
+}
+
+.welcome-connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: 0 var(--s1) var(--s4);
+  font-size: 0.875rem;
+}
+
+.welcome-connect pre {
+  flex-basis: 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+  .welcome {
+    margin-top: var(--s4);
+  }
+
+  .welcome-add {
+    grid-template-columns: 1fr;
+  }
+}

@@ -57,6 +57,7 @@ import {
   type View as Viewed,
   ViewForm,
 } from './ViewForm'
+import { Welcome } from './Welcome'
 
 const PAGE = 40
 
@@ -280,9 +281,18 @@ function Listing({
     next !== null && !loading && !error,
   )
 
+  const welcoming =
+    !searching &&
+    !feed &&
+    !type &&
+    !sliced &&
+    !loading &&
+    !error &&
+    rows.length === 0
+
   return (
     <Stack gap="var(--s5)">
-      {!searching && !feed && !type && !sliced && setup && (
+      {!searching && !feed && !type && !sliced && setup && !welcoming && (
         <Setup onHidden={onSetupHidden} />
       )}
 
@@ -372,7 +382,9 @@ function Listing({
         <Loader size="sm" color="var(--accent)" />
       )}
 
-      {!loading && rows.length === 0 && (
+      {welcoming && <Welcome />}
+
+      {!welcoming && !loading && rows.length === 0 && (
         <Empty searching={searching} sliced={sliced} type={type} feed={feed} />
       )}
 
