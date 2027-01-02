@@ -239,7 +239,7 @@ struct ShownView: View {
         .inlineTitle()
         .task { await load() }
         .refreshable { await load() }
-        .player($playing, connection: connection)
+        .player($playing, titled: item.title, connection: connection)
     }
 
     private func play(_ id: String) async {

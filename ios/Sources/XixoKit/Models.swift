@@ -362,11 +362,13 @@ public struct Media: Identifiable, Hashable, Sendable {
 
     public var streamPath: String? {
         let parts = contentUrl.split(separator: "/")
-        guard Media.cut.contains(contentType), parts.count == 3, parts[0] == "references", parts[2] == "content",
+        guard contentType.hasPrefix("video/"), parts.count == 3, parts[0] == "references", parts[2] == "content",
               !parts[1].isEmpty, parts[1].allSatisfy(\.isNumber) else { return nil }
 
         return "/references/\(parts[1])/stream"
     }
+
+    public var playsOnlyInParts: Bool { Media.cut.contains(contentType) }
 
     public static func refused(_ status: Int, _ said: String) -> Bool {
         (status == 422 || status == 502) && XixoError.words(said) != nil

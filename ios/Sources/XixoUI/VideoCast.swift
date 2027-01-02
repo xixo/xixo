@@ -14,6 +14,7 @@ final class VideoCast {
     private let media: Media
     private let title: String
     private let connection: Connection
+    private let size: VideoSize
     private var mark: (time: Double, at: Date)
     private var session: (any SpeakerSession)?
     private var events: Task<Void, Never>?
@@ -22,8 +23,9 @@ final class VideoCast {
     private var away = false
     private var stopped = false
 
-    init(_ media: Media, title: String, on device: CastDevice, from time: Double, connection: Connection) {
+    init(_ media: Media, title: String, on device: CastDevice, from time: Double, connection: Connection, size: VideoSize = .auto) {
         self.media = media
+        self.size = size
         self.title = title
         self.device = device
         self.connection = connection
@@ -124,7 +126,7 @@ final class VideoCast {
                 return
             }
             loaded = true
-            await session.load([CastSong(url: connection.url(at: link.url), contentType: link.contentType, title: title, video: true)],
+            await session.load([CastSong(url: connection.url(at: link.url(at: size)), contentType: link.contentType, title: title, video: true)],
                                from: mark.time, repeating: .off)
         } catch {
             failure = error.localizedDescription
@@ -132,63 +134,10 @@ final class VideoCast {
     }
 }
 
-struct CastingView: View {
-    let cast: VideoCast
-
-    @State private var scrubbed: Double?
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
-            VStack(spacing: 20) {
-                Image(systemName: "tv")
-                    .font(.system(size: 56, weight: .light))
-                    .foregroundStyle(.white.opacity(0.7))
-                Text(cast.finished ? "Finished on \(cast.device.name)" : "Playing on \(cast.device.name)")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-
-                if let failure = cast.failure {
-                    Text(failure)
-                        .foregroundStyle(.white.opacity(0.7))
-                        .multilineTextAlignment(.center)
-                } else {
-                    let reached = scrubbed ?? cast.time
-                    Slider(value: Binding(get: { reached }, set: { scrubbed = $0 }), in: 0...max(cast.duration, 1)) { editing in
-                        if !editing, let wanted = scrubbed {
-                            cast.seek(to: wanted)
-                            scrubbed = nil
-                        }
-                    }
-                    .tint(.white)
-                    .disabled(cast.duration <= 0)
-                    .accessibilityLabel("Place in the video")
-                    HStack {
-                        Text(Scrubber.clock(reached))
-                        Spacer()
-                        Text(cast.duration > 0 ? Scrubber.clock(cast.duration) : "")
-                    }
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.7))
-
-                    Button { cast.toggle() } label: {
-                        Image(systemName: cast.state == .playing ? "pause.fill" : "play.fill")
-                            .font(.system(size: 34))
-                            .foregroundStyle(.white)
-                            .frame(width: 72, height: 72)
-                    }
-                    .accessibilityLabel(cast.state == .playing ? "Pause" : "Play")
-                    .overlay { if cast.state == .loading || cast.state == .buffering { ProgressView().tint(.white).offset(y: 52) } }
-                }
-            }
-            .padding(32)
-            .frame(maxWidth: 520)
-        }
-    }
-}
-
 #if os(iOS)
 struct ScreensView: View {
     let showing: CastDevice?
+    var airPlaying = false
     let chosen: (CastDevice?) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -204,10 +153,18 @@ struct ScreensView: View {
         NavigationStack {
             List {
                 Section {
-                    row("This \(UIDevice.current.model)", "iphone", on: showing == nil) { chosen(nil) }
+                    row("This \(UIDevice.current.model)", "iphone", on: showing == nil && !airPlaying) { chosen(nil) }
                     ForEach(shown) { device in
                         row(device.name, "tv", on: showing?.id == device.id) { chosen(device) }
                     }
+                    HStack {
+                        Label("AirPlay", systemImage: "airplay.video").fontWeight(airPlaying ? .semibold : .regular)
+                        Spacer()
+                        if airPlaying { Image(systemName: "checkmark").fontWeight(.semibold) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay { RouteButton() }
+                    .accessibilityAddTraits(airPlaying ? .isSelected : [])
                     if shown.isEmpty, !looked {
                         HStack(spacing: 12) {
                             ProgressView()
@@ -216,7 +173,7 @@ struct ScreensView: View {
                     }
                 } footer: {
                     if shown.isEmpty, looked {
-                        Text("No Chromecast found. Check that your phone is on the same Wi-Fi, and that xixo is on under Settings, Privacy & Security, Local Network. For AirPlay, use the button in the video's own controls.")
+                        Text("No Chromecast found. Check that your phone is on the same Wi-Fi, and that xixo is on under Settings, Privacy & Security, Local Network.")
                     }
                 }
             }

@@ -4,75 +4,76 @@ import XixoKit
 
 struct Player: View {
     let media: Media
+    var title: String?
     let connection: Connection
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var player: AVPlayer?
     @State private var failure: String?
     @State private var casting: VideoCast?
     @State private var choosing = false
-    @Environment(\.scenePhase) private var scenePhase
+    @State private var sizes: [VideoSize] = []
+    @State private var size = VideoSize.auto
+    @State private var touched: Date? = Date()
+    @State private var speed: Float = 1
+    @State private var filling = false
+    @State private var tapped: (side: Int, at: Date)?
+    @State private var skipped: (seconds: Int, at: Date)?
+    @State private var waitingToToggle: Task<Void, Never>?
+    #if os(iOS)
+    @State private var floating = Floating()
+    #endif
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.black.ignoresSafeArea()
+        ZStack {
+            Color.black.ignoresSafeArea()
 
-                if let casting {
-                    CastingView(cast: casting)
-                } else if let player {
-                    VideoPlayer(player: player)
-                        .ignoresSafeArea()
-                } else if let failure {
+            if player != nil || casting != nil {
+                TimelineView(.periodic(from: .now, by: 0.5)) { moment in
+                    screen(at: moment.date)
+                }
+            } else {
+                if let failure {
                     ContentUnavailableView {
                         Label("Could not play this", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text(failure)
                     }
                 } else {
-                    ProgressView()
-                        .tint(.white)
+                    ProgressView().tint(.white)
                 }
-            }
-            .navigationTitle(media.filename)
-            .inlineTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(.white.opacity(0.15), in: Circle())
                 }
-                #if os(iOS)
-                if player != nil {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { choosing = true } label: {
-                            Image(systemName: casting == nil ? "tv" : "tv.fill")
-                        }
-                        .accessibilityLabel(casting.map { "Playing on \($0.device.name)" } ?? "Play on a TV")
-                    }
-                }
-                #endif
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            #if os(iOS)
-            .sheet(isPresented: $choosing) {
-                ScreensView(showing: casting?.device) { device in show(on: device) }
+        }
+        #if os(iOS)
+        .sheet(isPresented: $choosing) {
+            ScreensView(showing: casting?.device, airPlaying: casting == nil && player?.isExternalPlaybackActive == true) { device in
+                show(on: device)
             }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { casting?.returned() } else if phase == .background { casting?.left() }
-            }
-            #endif
-            .darkBars()
-            .overlay(alignment: .topLeading) {
-                if player == nil, failure == nil {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }
-                    .accessibilityLabel("Close")
-                    .padding(16)
-                }
-            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { casting?.returned() } else if phase == .background { casting?.left() }
+        }
+        .persistentSystemOverlays(.hidden)
+        #else
+        .frame(minWidth: 640, minHeight: 400)
+        #endif
+        .onChange(of: size) { recast() }
+        .onChange(of: speed) {
+            player?.defaultRate = speed
+            if player?.timeControlStatus != .paused { player?.rate = speed }
         }
         .preferredColorScheme(.dark)
         .task { await start() }
@@ -87,6 +88,151 @@ struct Player: View {
         }
     }
 
+    private var shownTitle: String { title ?? Title.withoutEnding(media.filename) }
+
+    private func screen(at moment: Date) -> some View {
+        let state = reading()
+        let visible = state.screen != nil || !state.playing || touched.map { moment.timeIntervalSince($0) < 4 } == true
+        let skip = skipped.flatMap { Date().timeIntervalSince($0.at) < 0.8 ? $0.seconds : nil }
+
+        return ZStack {
+            if let player, state.screen == nil {
+                #if os(iOS)
+                VideoSurface(player: player, filling: filling, floating: floating).ignoresSafeArea()
+                #else
+                VideoSurface(player: player)
+                #endif
+            } else {
+                Placard(state: state)
+            }
+
+            GeometryReader { space in
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(SpatialTapGesture().onEnded { tap(at: $0.location.x, of: space.size.width, visible: visible, state: state) })
+                    .simultaneousGesture(MagnifyGesture().onEnded { pinch in withAnimation(.spring(duration: 0.3)) { filling = pinch.magnification > 1 } })
+                    .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
+                        if drag.translation.height > 120, abs(drag.translation.width) < 90 { dismiss() }
+                    })
+            }
+            .accessibilityHidden(true)
+
+            PlayerControls(title: shownTitle, state: state, sizes: sizes, size: $size, speed: $speed, floats: floats,
+                           touch: { touched = Date() }, toggle: toggle, seek: seek, float: float, close: { dismiss() }, choose: { choosing = true })
+                .opacity(visible ? 1 : 0)
+                .allowsHitTesting(visible)
+                .animation(.easeInOut(duration: 0.25), value: visible)
+
+            if let skip {
+                Skipped(seconds: skip)
+                    .frame(maxWidth: .infinity, alignment: skip < 0 ? .leading : .trailing)
+                    .padding(.horizontal, 28)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: skip)
+        .sensoryFeedback(.impact(weight: .light), trigger: skipped?.seconds)
+        #if os(iOS)
+        .statusBarHidden(!visible)
+        #endif
+    }
+
+    private var floats: Bool {
+        #if os(iOS)
+        Floating.possible
+        #else
+        false
+        #endif
+    }
+
+    private func float() {
+        #if os(iOS)
+        floating.toggle()
+        #endif
+    }
+
+    private func tap(at x: Double, of width: Double, visible: Bool, state: PlayerState) {
+        let side = x < width * 0.35 ? -1 : (x > width * 0.65 ? 1 : 0)
+        let now = Date()
+
+        if side != 0, let last = tapped, last.side == side, now.timeIntervalSince(last.at) < 0.35 {
+            waitingToToggle?.cancel()
+            let before = skipped.flatMap { $0.seconds.signum() == side && now.timeIntervalSince($0.at) < 0.8 ? $0.seconds : nil } ?? 0
+            let wanted = state.time + Double(side * 10)
+            skipped = (before + side * 10, now)
+            tapped = (side, now)
+            seek(to: state.duration > 0 ? min(max(wanted, 0), state.duration) : max(wanted, 0))
+            Task {
+                try? await Task.sleep(for: .milliseconds(850))
+                if let shown = skipped, Date().timeIntervalSince(shown.at) >= 0.8 { skipped = nil }
+            }
+            return
+        }
+
+        tapped = (side, now)
+        waitingToToggle?.cancel()
+        waitingToToggle = Task {
+            if side != 0 { try? await Task.sleep(for: .milliseconds(300)) }
+            guard !Task.isCancelled else { return }
+            touched = visible ? nil : Date()
+        }
+    }
+
+    private func reading() -> PlayerState {
+        if let casting {
+            return PlayerState(time: casting.time, duration: casting.duration, playing: casting.state == .playing,
+                               waiting: casting.state == .loading || casting.state == .buffering, screen: casting.device.name,
+                               finished: casting.finished, failure: casting.failure)
+        }
+        guard let player, let item = player.currentItem else { return PlayerState(waiting: true) }
+
+        let length = item.duration.seconds
+        let tall = Int(item.presentationSize.height)
+        let loaded = item.loadedTimeRanges.map { $0.timeRangeValue.end.seconds }.filter(\.isFinite).max() ?? 0
+
+        return PlayerState(time: player.currentTime().seconds, duration: length.isFinite ? length : 0, buffered: loaded,
+                           playing: player.timeControlStatus != .paused,
+                           waiting: player.timeControlStatus == .waitingToPlayAtSpecifiedRate || item.status == .unknown,
+                           screen: player.isExternalPlaybackActive ? Self.route : nil, lines: tall > 0 ? tall : nil)
+    }
+
+    private static var route: String {
+        #if os(iOS)
+        AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName ?? "AirPlay"
+        #else
+        "AirPlay"
+        #endif
+    }
+
+    private func toggle() {
+        if let casting {
+            casting.toggle()
+        } else if player?.timeControlStatus == .paused {
+            player?.play()
+        } else {
+            player?.pause()
+        }
+    }
+
+    private func seek(to wanted: Double) {
+        if let casting {
+            casting.seek(to: wanted)
+        } else {
+            player?.seek(to: CMTime(seconds: wanted, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+    }
+
+    private func recast() {
+        guard let old = casting else { return }
+
+        Task {
+            let reached = await old.stop()
+            guard casting === old else { return }
+            casting = VideoCast(media, title: media.filename, on: old.device, from: reached, connection: connection, size: size)
+        }
+    }
+
     private func show(on device: CastDevice?) {
         guard device?.id != casting?.device.id else { return }
         let old = casting
@@ -98,7 +244,7 @@ struct Player: View {
             let from = left ?? (reached.isFinite ? reached : 0)
 
             if let device {
-                casting = VideoCast(media, title: media.filename, on: device, from: from, connection: connection)
+                casting = VideoCast(media, title: media.filename, on: device, from: from, connection: connection, size: size)
             } else {
                 casting = nil
                 await player?.seek(to: CMTime(seconds: from, preferredTimescale: 600))
@@ -120,13 +266,14 @@ struct Player: View {
         try? audio.setActive(true)
         #endif
 
-        var path = media.contentUrl
+        var stream: String?
 
         if let parts = media.streamPath {
             do {
-                _ = try await connection.data(at: parts, within: Self.indexed)
-                path = parts
-            } catch XixoError.unexpectedStatus(let status, let said) where Media.refused(status, said) {
+                let listed = try await connection.data(at: parts, within: Self.indexed)
+                stream = parts
+                sizes = VideoSize.offered(in: String(decoding: listed, as: UTF8.self))
+            } catch XixoError.unexpectedStatus(let status, let said) where media.playsOnlyInParts && Media.refused(status, said) {
                 failure = said
                 return
             } catch {
@@ -136,7 +283,9 @@ struct Player: View {
 
         do {
             while !Task.isCancelled {
-                let opening = outside ? try await connection.castable(media.contentUrl) : try await connection.playable(path)
+                let opened = size
+                let path = stream.map(opened.path) ?? media.contentUrl
+                let opening = outside ? try await connection.castable(media.contentUrl, at: opened) : try await connection.playable(path)
                 let item = AVPlayerItem(asset: AVURLAsset(url: opening.url, options: opening.options))
                 guard !Task.isCancelled else { return }
                 let handedOver = { made.isExternalPlaybackActive && !opening.headers.isEmpty }
@@ -144,7 +293,7 @@ struct Player: View {
                 player = made
                 began = Date()
 
-                while item.status == .unknown, !handedOver(), Date().timeIntervalSince(began) < Self.opened {
+                while item.status == .unknown, !handedOver(), size == opened, Date().timeIntervalSince(began) < Self.opened {
                     try await Task.sleep(for: .milliseconds(250))
                 }
                 if item.status == .readyToPlay {
@@ -152,7 +301,7 @@ struct Player: View {
                     if playing { made.play() }
                 }
 
-                while item.status == .readyToPlay, !handedOver() {
+                while item.status == .readyToPlay, !handedOver(), size == opened {
                     reached = made.currentTime()
                     playing = made.timeControlStatus != .paused
                     if made.timeControlStatus == .waitingToPlayAtSpecifiedRate, opening.ended { break }
@@ -163,6 +312,7 @@ struct Player: View {
                     outside = true
                     continue
                 }
+                if size != opened { continue }
                 if item.status == .readyToPlay || (reached > .zero && Date().timeIntervalSince(began) > Self.settled) { continue }
                 player = nil
                 if let error = item.error {
@@ -189,22 +339,14 @@ struct Player: View {
 }
 
 extension View {
-    func darkBars() -> some View {
-        #if os(iOS)
-        toolbarColorScheme(.dark, for: .navigationBar)
-        #else
-        self
-        #endif
-    }
-
-    func player(_ playing: Binding<Media?>, connection: Connection) -> some View {
+    func player(_ playing: Binding<Media?>, titled title: String? = nil, connection: Connection) -> some View {
         #if os(iOS)
         fullScreenCover(item: playing) { media in
-            Player(media: media, connection: connection)
+            Player(media: media, title: title, connection: connection)
         }
         #else
         sheet(item: playing) { media in
-            Player(media: media, connection: connection)
+            Player(media: media, title: title, connection: connection)
         }
         #endif
     }

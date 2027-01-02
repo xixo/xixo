@@ -131,7 +131,7 @@ struct FeedView: View {
         }
         .task(id: id) { await load() }
         .quickLookPreview($previewing)
-        .player($playing, connection: connection)
+        .player($playing, titled: feed?.shown, connection: connection)
         .viewer($viewing, feed: feed, connection: connection)
     }
 
