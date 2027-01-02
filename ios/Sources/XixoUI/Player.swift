@@ -5,6 +5,7 @@ import XixoKit
 struct Player: View {
     let media: Media
     var title: String?
+    var feed: String?
     let connection: Connection
 
     @Environment(\.dismiss) private var dismiss
@@ -18,6 +19,7 @@ struct Player: View {
     @State private var touched: Date? = Date()
     @State private var speed: Float = 1
     @State private var filling = false
+    @State private var kept: Operations.WatchVariables?
     @State private var tapped: (side: Int, at: Date)?
     @State private var skipped: (seconds: Int, at: Date)?
     @State private var waitingToToggle: Task<Void, Never>?
@@ -77,7 +79,15 @@ struct Player: View {
         }
         .preferredColorScheme(.dark)
         .task { await start() }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                await keep()
+            }
+        }
         .onDisappear {
+            let last = place()
+            Task { await keep(last) }
             if let casting { Task { _ = await casting.stop() } }
             player?.pause()
             #if os(iOS)
@@ -205,6 +215,21 @@ struct Player: View {
         #endif
     }
 
+    private func place() -> Operations.WatchVariables? {
+        guard let feed else { return nil }
+        let state = reading()
+        guard state.time.isFinite, state.time >= 1 || state.finished else { return nil }
+
+        return .init(feedId: feed, seconds: state.time, length: state.duration > 0 ? state.duration : nil, finished: state.finished)
+    }
+
+    private func keep(_ held: Operations.WatchVariables? = nil) async {
+        guard let held = held ?? place(), held != kept else { return }
+
+        kept = held
+        _ = try? await connection.run(Operations.keepWatch, held)
+    }
+
     private func toggle() {
         if let casting {
             casting.toggle()
@@ -267,6 +292,10 @@ struct Player: View {
         #endif
 
         var stream: String?
+
+        if let feed, let left = try? await connection.run(Operations.watches, .init(feedIds: [feed])).watches.first, left.started {
+            reached = CMTime(seconds: left.seconds, preferredTimescale: 600)
+        }
 
         if let parts = media.streamPath {
             do {
@@ -339,14 +368,14 @@ struct Player: View {
 }
 
 extension View {
-    func player(_ playing: Binding<Media?>, titled title: String? = nil, connection: Connection) -> some View {
+    func player(_ playing: Binding<Media?>, titled title: String? = nil, feed: String? = nil, connection: Connection) -> some View {
         #if os(iOS)
         fullScreenCover(item: playing) { media in
-            Player(media: media, title: title, connection: connection)
+            Player(media: media, title: title, feed: feed, connection: connection)
         }
         #else
         sheet(item: playing) { media in
-            Player(media: media, title: title, connection: connection)
+            Player(media: media, title: title, feed: feed, connection: connection)
         }
         #endif
     }

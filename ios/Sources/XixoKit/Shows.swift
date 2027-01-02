@@ -183,4 +183,87 @@ extension Operations {
     }
     \(shownCard)
     """)
+
+    public struct WatchesVariables: Codable, Equatable, Sendable {
+        public var feedIds: [String]
+
+        public init(feedIds: [String]) {
+            self.feedIds = feedIds
+        }
+    }
+
+    public struct WatchesResult: Decodable, Sendable {
+        public let watches: [Watch]
+    }
+
+    public static let watches = Operation<WatchesVariables, WatchesResult>(name: "Watches", document: """
+    query Watches($feedIds: [ID!]!) { watches(feedIds: $feedIds) { feedId seconds length finished at } }
+    """)
+
+    public struct WatchVariables: Codable, Equatable, Sendable {
+        public var feedId: String
+        public var seconds: Double
+        public var length: Double?
+        public var finished: Bool
+
+        public init(feedId: String, seconds: Double, length: Double? = nil, finished: Bool = false) {
+            self.feedId = feedId
+            self.seconds = seconds
+            self.length = length
+            self.finished = finished
+        }
+    }
+
+    public struct WatchResult: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public let watch: Watch
+        }
+
+        public let keepWatch: Held
+    }
+
+    public static let keepWatch = Operation<WatchVariables, WatchResult>(name: "KeepWatch", document: """
+    mutation KeepWatch($feedId: ID!, $seconds: Float!, $length: Float, $finished: Boolean) {
+      keepWatch(input: { feedId: $feedId, seconds: $seconds, length: $length, finished: $finished }) {
+        watch { feedId seconds length finished at }
+      }
+    }
+    """)
+}
+
+public struct Watch: Decodable, Hashable, Sendable {
+    public let feedId: String
+    public let seconds: Double
+    public let length: Double?
+    public let finished: Bool
+    public let at: Date?
+
+    public init(feedId: String, seconds: Double, length: Double? = nil, finished: Bool = false, at: Date? = nil) {
+        self.feedId = feedId
+        self.seconds = seconds
+        self.length = length
+        self.finished = finished
+        self.at = at
+    }
+
+    public var share: Double {
+        guard let length, length > 0 else { return 0 }
+        return min(max(seconds / length, 0), 1)
+    }
+
+    public var started: Bool { !finished && seconds >= 5 }
+
+    public var left: String? {
+        guard started, let length, length > seconds else { return nil }
+        return Shown.minutes(max(Int(((length - seconds) / 60).rounded()), 1)).map { "\($0) left" }
+    }
+
+    public static func next(of episodes: [Shown.Episode], given watches: [String: Watch]) -> Shown.Episode? {
+        let seen = episodes.compactMap { episode in watches[episode.feed.id].map { (episode, $0) } }
+        guard let latest = seen.max(by: { ($0.1.at ?? .distantPast) < ($1.1.at ?? .distantPast) }) else { return episodes.first }
+        if !latest.1.finished { return latest.0 }
+        guard let place = episodes.firstIndex(of: latest.0) else { return episodes.first }
+
+        return episodes[(place + 1)...].first { watches[$0.feed.id]?.finished != true } ?? episodes.first
+    }
 }

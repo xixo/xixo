@@ -60,6 +60,49 @@ the video plays.
 The machine copies sound in AAC, AC-3, E-AC-3, or MP3, and converts any other sound to stereo AAC.
 It sends the sound track the video marks as its default, or the first one when none is marked.
 
+## Play at a quality the connection can carry
+
+The phone app plays a video that lives on a machine in parts, and the machine offers the same
+video at smaller sizes: 720, 480, and 360 pixels high. The player measures the connection and
+moves between the sizes while the video plays. A TV that plays the video does the same.
+
+To hold one quality:
+
+1. Tap the video to show the controls.
+2. Choose the quality menu at the top.
+3. Choose **Original**, or a size. **Auto** lets the player choose again.
+
+The same menu sets the speed.
+
+The machine converts a smaller size while the video plays, which uses its processor. It needs
+`ffmpeg` with the `libx264` encoder. xixo offers only the sizes that are smaller than the video and
+that save at least a fifth of its data. A video in a bucket plays at its original quality.
+
+## Play on a TV
+
+1. Tap the video to show the controls.
+2. Choose the screen button at the top.
+3. Choose **AirPlay**, or a Chromecast that xixo finds on your network.
+
+The TV opens the video from a signed link that works for six hours. See
+[Security](/concepts/security/).
+
+## Use the player
+
+- Tap the video to show or hide the controls.
+- Double-tap the left or right side to move 10 seconds.
+- Pinch out to fill the screen, and pinch in to show the whole picture.
+- Swipe down to close the player.
+
+## Pick up where you left off
+
+The phone app saves your place in a video every 15 seconds and when you close the player. The
+next time you play the video, it starts from that place on any phone signed in as you. A video
+watched to its last moments starts from the beginning.
+
+A movie's page shows how much is left. A show's page marks each episode you finished, and **Play**
+opens the episode you left part way, or the one after the last episode you finished.
+
 ## Fill in the details
 
 **Movie and TV details** adds the real title, year, summary, cast, and poster. To attach it, choose

@@ -133,113 +133,182 @@ struct ShownView: View {
     @State private var told: Shown?
     @State private var failure: String?
     @State private var playing: Media?
+    @State private var watching: String?
     @State private var opening: String?
+    @State private var watches: [String: Watch] = [:]
+    @State private var tone: Tone?
+    @State private var passed = false
+    @State private var whole = false
 
     private var item: Shown { told ?? asked }
+    private var next: Shown.Episode? { Watch.next(of: item.episodes ?? [], given: watches) }
 
     var body: some View {
-        List {
-            Section {
-                VStack(spacing: 12) {
-                    VideoPoster(path: item.poster, symbol: item.movie ? "film" : "tv", connection: connection, corner: 12)
-                        .frame(width: 180)
-                    Text(item.title)
-                        .font(.title2.weight(.bold))
-                        .multilineTextAlignment(.center)
-                    if !item.details.isEmpty {
-                        Text(item.details)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    if let first = item.episodes?.first {
-                        Button { Task { await play(first.feed.id) } } label: {
-                            Label(item.movie ? "Play" : "Play S\(first.season ?? 1) E\(first.episode ?? 1)", systemImage: "play.fill")
-                                .font(.headline)
-                                .padding(.horizontal, 8)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .disabled(opening != nil)
-                        .contextMenu { NavigationLink(value: first.feed.id) { Label("Show file", systemImage: "doc") } }
-                    }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                header
+
+                if let summary = item.summary {
+                    Text(summary)
+                        .font(.subheadline)
+                        .lineLimit(whole ? nil : 4)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 16)
+                        .contentShape(Rectangle())
+                        .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { whole.toggle() } }
+                        .accessibilityHint(whole ? "Shows less" : "Shows all of it")
                 }
-                .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
 
-            if let summary = item.summary {
-                Section { Text(summary) }
-            }
-
-            if let directors = item.directors, !directors.isEmpty {
-                Section("Directed by") { Text(directors.joined(separator: ", ")) }
-            }
-
-            if let cast = item.cast, !cast.isEmpty {
-                Section("Cast") {
-                    ForEach(cast, id: \.self) { person in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(person.name)
-                            if let part = person.as {
-                                Text(part).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if !item.movie {
-                ForEach(item.seasons) { season in
-                    Section(season.name) {
-                        ForEach(season.episodes) { episode in
-                            Button { Task { await play(episode.feed.id) } } label: {
-                                HStack(spacing: 12) {
-                                    Text(episode.episode.map(String.init) ?? "")
-                                        .font(.subheadline.monospacedDigit())
-                                        .foregroundStyle(.secondary)
-                                        .frame(minWidth: 24, alignment: .trailing)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(episode.named).lineLimit(1)
-                                        if !episode.said.isEmpty {
-                                            Text(episode.said).font(.caption).foregroundStyle(.secondary)
-                                        }
-                                    }
-                                    Spacer(minLength: 0)
-                                    if opening == episode.feed.id {
-                                        ProgressView()
-                                    } else {
-                                        Image(systemName: "play.fill").font(.footnote).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(opening != nil)
-                            .contextMenu { NavigationLink(value: episode.feed.id) { Label("Show file", systemImage: "doc") } }
-                        }
-                    }
-                }
-            }
-
-            if item.found {
-                Section {
-                    Text(item.credit)
+                if let directors = item.directors, !directors.isEmpty {
+                    Text("Directed by \(directors.joined(separator: ", "))")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 10)
                 }
-            }
 
-            if let failure {
-                Section { Text(failure).foregroundStyle(.secondary) }
+                if !item.movie {
+                    ForEach(item.seasons) { season in
+                        heading(season.name)
+                        ForEach(season.episodes) { row($0) }
+                    }
+                }
+
+                if let cast = item.cast, !cast.isEmpty {
+                    heading("Cast")
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 10) {
+                            ForEach(cast, id: \.self) { person in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(person.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                    Text(person.as ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .frame(width: 150, alignment: .leading)
+                                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .accessibilityElement(children: .combine)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                }
+
+                if item.found { note(item.credit) }
+                if let failure { note(failure) }
             }
+            .padding(.bottom, 24)
         }
-        .navigationTitle(item.title)
+        .ignoresSafeArea(.container, edges: .top)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 300 } action: { _, now in
+            withAnimation(.easeInOut(duration: 0.15)) { passed = now }
+        }
+        .navigationTitle(passed ? item.title : "")
         .inlineTitle()
         .task { await load() }
+        .task(id: item.poster) {
+            guard let poster = item.poster, let data = try? await Images.shared.data(at: poster, from: connection) else { return }
+            let found = await Task.detached { Tone(data) }.value
+            withAnimation(.easeOut(duration: 0.3)) { tone = found }
+        }
+        .onChange(of: playing) { _, now in
+            if now == nil { Task { await remember() } }
+        }
         .refreshable { await load() }
-        .player($playing, titled: item.title, connection: connection)
+        .player($playing, titled: item.title, feed: watching, connection: connection)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VideoPoster(path: item.poster, symbol: item.movie ? "film" : "tv", connection: connection, corner: 14)
+                .frame(width: 190)
+                .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 108)
+                .padding(.bottom, 20)
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.title).font(.title2.bold()).lineLimit(3).accessibilityAddTraits(.isHeader)
+                    if !item.details.isEmpty {
+                        Text(item.details).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if let next { upNext(next) }
+                }
+                Spacer(minLength: 8)
+                if let next {
+                    PlayButton(playing: false, loading: opening == next.feed.id, size: 54, glyph: .paper) {
+                        Task { await play(next.feed.id) }
+                    }
+                    .disabled(opening != nil)
+                    .contextMenu { NavigationLink(value: next.feed.id) { Label("Show file", systemImage: "doc") } }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
+        }
+        .background { ToneWash(tone: tone) }
+    }
+
+    @ViewBuilder
+    private func upNext(_ episode: Shown.Episode) -> some View {
+        let held = watches[episode.feed.id]
+        let named = item.movie ? nil : "S\(episode.season ?? 1) E\(episode.episode ?? 1)"
+        let said = [named, held?.left].compactMap { $0 }.joined(separator: " · ")
+
+        if !said.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(said).font(.footnote.weight(.semibold))
+                if let held, held.started { Watched(share: held.share).frame(width: 140) }
+            }
+            .padding(.top, 6)
+        }
+    }
+
+    private func heading(_ said: String) -> some View {
+        Text(said)
+            .font(.title3.bold())
+            .padding(.horizontal, 16)
+            .padding(.top, 28)
+            .padding(.bottom, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func note(_ said: String) -> some View {
+        Text(said).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 20)
+    }
+
+    private func row(_ episode: Shown.Episode) -> some View {
+        let held = watches[episode.feed.id]
+
+        return Button { Task { await play(episode.feed.id) } } label: {
+            HStack(spacing: 12) {
+                Text(episode.episode.map(String.init) ?? "")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 24, alignment: .trailing)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(episode.named).lineLimit(1)
+                    let under = [held?.left, episode.said].compactMap { $0 }.filter { !$0.isEmpty }.first
+                    if let under {
+                        Text(under).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let held, held.started { Watched(share: held.share).padding(.top, 2) }
+                }
+                Spacer(minLength: 8)
+                if opening == episode.feed.id {
+                    ProgressView()
+                } else if held?.finished == true {
+                    Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).accessibilityLabel("Watched")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(opening != nil)
+        .contextMenu { NavigationLink(value: episode.feed.id) { Label("Show file", systemImage: "doc") } }
     }
 
     private func play(_ id: String) async {
@@ -254,6 +323,7 @@ struct ShownView: View {
             }
 
             Music.shared.pause()
+            watching = id
             playing = media
         } catch where error.isCancellation {
         } catch {
@@ -269,5 +339,29 @@ struct ShownView: View {
         } catch {
             failure = error.localizedDescription
         }
+        await remember()
+    }
+
+    private func remember() async {
+        let ids = (item.episodes ?? []).map(\.feed.id)
+        guard !ids.isEmpty, let held = try? await connection.run(Operations.watches, .init(feedIds: Array(ids.prefix(200)))).watches else { return }
+
+        watches = Dictionary(held.map { ($0.feedId, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+}
+
+struct Watched: View {
+    let share: Double
+
+    var body: some View {
+        Capsule()
+            .fill(.quaternary)
+            .frame(height: 3)
+            .overlay(alignment: .leading) {
+                GeometryReader { space in
+                    Capsule().fill(.primary).frame(width: space.size.width * min(max(share, 0), 1))
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
