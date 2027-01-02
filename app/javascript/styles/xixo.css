@@ -5463,16 +5463,6 @@ a.entry:hover + .entry::before {
   font-size: var(--t-small);
 }
 
-@media (max-width: 640px) {
-  .mail-card {
-    grid-column: 1 / -1;
-    aspect-ratio: auto;
-    margin: var(--s1) var(--s4);
-    padding: var(--s3);
-    border-radius: 14px;
-  }
-}
-
 .thumb,
 .thumb-blank {
   border-radius: var(--radius-sm);

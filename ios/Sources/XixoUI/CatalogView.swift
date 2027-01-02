@@ -509,29 +509,13 @@ struct CatalogView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(days) { day in
                     if let title = day.title { DayHeader(title: title) }
-                    ForEach(Stretch.of(day.rows)) { stretch in
-                        if stretch.mail {
-                            LazyVStack(spacing: 8) {
-                                ForEach(stretch.rows) { row in
-                                    NavigationLink(value: row.id) {
-                                        Tile(row: row, connection: connection)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .contextMenu { actions(for: row) }
-                                }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 2), spacing: 2) {
+                        ForEach(day.rows) { row in
+                            NavigationLink(value: row.id) {
+                                Tile(row: row, connection: connection)
                             }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                        } else {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 2), spacing: 2) {
-                                ForEach(stretch.rows) { row in
-                                    NavigationLink(value: row.id) {
-                                        Tile(row: row, connection: connection)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .contextMenu { actions(for: row) }
-                                }
-                            }
+                            .buttonStyle(.plain)
+                            .contextMenu { actions(for: row) }
                         }
                     }
                 }
@@ -709,17 +693,5 @@ struct CatalogView: View {
         total = page.total
         nextCursor = page.nextCursor
         hasMore = page.hasMore && page.nextCursor != nil
-    }
-}
-
-private struct Stretch: Identifiable {
-    let mail: Bool
-    let rows: [Row]
-
-    var id: String { rows.first?.id ?? "" }
-
-    static func of(_ rows: [Row]) -> [Stretch] {
-        [Stretch(mail: false, rows: rows.filter { $0.email == nil }), Stretch(mail: true, rows: rows.filter { $0.email != nil })]
-            .filter { !$0.rows.isEmpty }
     }
 }

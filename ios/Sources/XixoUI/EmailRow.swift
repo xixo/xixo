@@ -96,17 +96,24 @@ struct EmailTile: View {
     let row: Row
     let email: Row.Email
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
-
     var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay(alignment: .topLeading) { words }
+            .background(.quaternary.opacity(0.6))
+            .clipped()
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Email from \(email.from), \(email.subject ?? "no subject")")
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Initials(email: email, size: 28)
                 Text(email.from)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Spacer(minLength: 8)
-                EmailFacts(row: row, email: email)
             }
             Text(email.subject ?? "No subject")
                 .font(.subheadline.weight(.medium))
@@ -117,14 +124,12 @@ struct EmailTile: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
+            Spacer(minLength: 0)
+            EmailFacts(row: row, email: email)
         }
         .multilineTextAlignment(.leading)
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(.quaternary.opacity(0.6), in: shape)
-        .contentShape(shape)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Email from \(email.from), \(email.subject ?? "no subject")")
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
