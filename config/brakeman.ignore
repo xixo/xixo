@@ -3,20 +3,20 @@
     {
       "warning_type": "Redirect",
       "warning_code": 18,
-      "fingerprint": "55e956c95c856e2255003c7324905b824f232e15aa6475a9ecc2b681482f4adc",
+      "fingerprint": "010b874b061501ee8814e533e4a1408bb4d11147923949c7717fbf109bf30a4b",
       "check_name": "Redirect",
       "message": "Possible unprotected redirect",
       "file": "app/controllers/front_door_controller.rb",
-      "line": 46,
+      "line": 80,
       "link": "https://brakemanscanner.org/docs/warning_types/redirect/",
-      "code": "redirect_to(\"#{Founding.new(:owner => founder, :key => params[:name], :code => params[:code], :session => masks.session).create!.tenant.origin}#{Masks::Rails::Engine.routes.url_helpers.start_path}\", :allow_other_host => true)",
+      "code": "redirect_to(\"#{Founding.new(:owner => founder, :key => name, :code => code, :session => masks.session).create!.tenant.origin}#{Masks::Rails::Engine.routes.url_helpers.start_path}\", :allow_other_host => true)",
       "render_path": null,
       "location": {
         "type": "method",
         "class": "FrontDoorController",
-        "method": "create"
+        "method": "found"
       },
-      "user_input": "Founding.new(:owner => founder, :key => params[:name], :code => params[:code], :session => masks.session).create!.tenant.origin",
+      "user_input": "Founding.new(:owner => founder, :key => name, :code => code, :session => masks.session).create!.tenant.origin",
       "confidence": "Weak",
       "cwe_id": [
         601

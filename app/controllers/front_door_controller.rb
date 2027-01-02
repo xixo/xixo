@@ -9,19 +9,17 @@ class FrontDoorController < ActionController::Base
              with: -> { presented? ? render(json: { error: "slow_down" }, status: :too_many_requests) : head(:too_many_requests) }
 
   def show
-    if params[:code].present? && Founding.on?
-      cookies.signed[:founding_code] = { value: params[:code].to_s.first(32), expires: 1.hour, httponly: true, same_site: :lax,
-                                         secure: request.ssl? }
-    end
+    keep(:founding_code, params[:code]) if params[:code].present? && Founding.on?
 
     return redirect_to(masks.handshake_path) unless masks.configured?
     return render(:welcome) unless masks.authenticated?
+    return found(name: cookies.signed[:founding_name], code: cookies.signed[:founding_code]) if cookies.signed[:founding_name].present?
 
     list
 
     only, another = @listing.tenants
 
-    if only && another.nil? && @listing.invitations.empty? && params[:all].blank?
+    if only && another.nil? && @listing.invitations.empty? && params[:all].blank? && invited_code.blank?
       return redirect_to(only.url, allow_other_host: true)
     end
 
@@ -35,28 +33,16 @@ class FrontDoorController < ActionController::Base
 
   def create
     return head(:not_found) unless Founding.on?
+    return found(name: params[:name], code: params[:code]) if presented? || masks.authenticated?
 
-    owner = founder
-    return presented? ? head(:unauthorized) : redirect_to(front_door_path) if owner.nil?
+    Founding.new(owner: nil, key: params[:name], code: params[:code], session: nil).check!
+    keep(:founding_code, params[:code])
+    keep(:founding_name, params[:name])
 
-    founding = Founding.new(owner: owner, key: params[:name], code: params[:code], session: masks.session).create!
-    cookies.delete(:founding_code)
-    opened = "#{founding.tenant.origin}#{Masks::Rails::Engine.routes.url_helpers.start_path}"
-
-    if presented?
-      render json: { key: founding.key, name: founding.name, url: founding.tenant.origin }, status: :created
-    else
-      redirect_to opened, allow_other_host: true
-    end
+    redirect_to masks_login_url, allow_other_host: true
   rescue Founding::Refused => refusal
-    if presented?
-      render json: { error: refusal.message, error_description: Founding.told(refusal), field: refusal.field }.compact,
-             status: :unprocessable_content
-    else
-      @refused = Founding.told(refusal)
-      list
-      render :show, status: :unprocessable_content
-    end
+    @refused = Founding.told(refusal)
+    render :welcome, status: :unprocessable_content
   end
 
   def resource
@@ -78,6 +64,41 @@ class FrontDoorController < ActionController::Base
       @person = masked
       @listing = FrontDoor.new(masks)
     end
+
+    def found(name:, code:)
+      cookies.delete(:founding_name)
+
+      owner = founder
+      return head(:unauthorized) if owner.nil?
+
+      founding = Founding.new(owner: owner, key: name, code: code, session: masks.session).create!
+      cookies.delete(:founding_code)
+
+      if presented?
+        render json: { key: founding.key, name: founding.name, url: founding.tenant.origin }, status: :created
+      else
+        redirect_to "#{founding.tenant.origin}#{Masks::Rails::Engine.routes.url_helpers.start_path}", allow_other_host: true
+      end
+    rescue Founding::Refused => refusal
+      if presented?
+        render json: { error: refusal.message, error_description: Founding.told(refusal), field: refusal.field }.compact,
+               status: :unprocessable_content
+      else
+        @refused = Founding.told(refusal)
+        @named = name
+        list
+        render :show, status: :unprocessable_content
+      end
+    end
+
+    def keep(name, value)
+      cookies.signed[name] = { value: value.to_s.strip.first(32), expires: 1.hour, httponly: true, same_site: :lax, secure: request.ssl? }
+    end
+
+    def invited_code
+      params[:code].presence || cookies.signed[:founding_code]
+    end
+    helper_method :invited_code
 
     def front_resource
       Masks::Client::Resource.new(issuer: Tenant.issuer_url(request), url: "#{request.base_url}/mcp", scopes: Grant::OFFERED,

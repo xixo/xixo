@@ -51,6 +51,14 @@ class Founding
     @session = session
   end
 
+  def check!
+    refuse!("closed", nil) unless self.class.on?
+    named!
+    refuse!("invalid-code", "code") if self.class.mode == INVITE && !FoundingInvite.open?(@code)
+
+    self
+  end
+
   def create!
     refuse!("closed", nil) unless self.class.on? && @owner.present?
     named!

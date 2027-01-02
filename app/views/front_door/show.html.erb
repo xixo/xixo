@@ -39,7 +39,7 @@
     <label>
       <span>Name</span>
       <span class="address">
-        <%= form.text_field :name, value: params[:name], required: true, autocapitalize: "none", autocomplete: "off", spellcheck: false,
+        <%= form.text_field :name, value: @named || params[:name], required: true, autocapitalize: "none", autocomplete: "off", spellcheck: false,
                                    pattern: "[a-z][a-z0-9\-]{1,30}[a-z0-9]", maxlength: 32 %>
         <em>.<%= request.host %></em>
       </span>
@@ -47,7 +47,7 @@
     <% if Founding.mode == Founding::INVITE %>
       <label>
         <span>Invite code</span>
-        <%= form.text_field :code, value: params[:code].presence || cookies.signed[:founding_code], required: true, autocapitalize: "characters", autocomplete: "off", spellcheck: false %>
+        <%= form.text_field :code, value: invited_code, required: true, autocapitalize: "characters", autocomplete: "off", spellcheck: false %>
       </label>
     <% end %>
     <%= form.submit "Create", class: "button" %>

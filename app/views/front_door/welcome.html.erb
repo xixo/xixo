@@ -1,2 +1,21 @@
-<h1>Everything you keep.</h1>
-<a class="button" href="<%= masks_login_url %>">Sign in</a>
+<% if Founding.on? && invited_code.present? %>
+  <h1>You are invited.</h1>
+  <p class="lead">Pick a name for your xixo.</p>
+  <%= form_with url: "/xixos", class: "found" do |form| %>
+    <% if @refused %><p class="refused" role="alert"><%= @refused %></p><% end %>
+    <label>
+      <span class="hidden">Name</span>
+      <span class="address">
+        <%= form.text_field :name, value: params[:name], required: true, autofocus: true, autocapitalize: "none", autocomplete: "off",
+                                   spellcheck: false, pattern: "[a-z][a-z0-9\-]{1,30}[a-z0-9]", maxlength: 32, placeholder: "name" %>
+        <em>.<%= request.host %></em>
+      </span>
+    </label>
+    <%= form.hidden_field :code, value: invited_code %>
+    <%= form.submit "Continue", class: "button" %>
+  <% end %>
+  <p class="next">Next, sign in or create an account.</p>
+<% else %>
+  <h1>Everything you keep.</h1>
+  <a class="button" href="<%= masks_login_url %>">Sign in</a>
+<% end %>

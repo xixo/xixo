@@ -116,13 +116,61 @@ class FoundingTest < ActionDispatch::IntegrationTest
     assert_equal 1, FoundingInvite.open.count
   end
 
-  test "nobody creates a xixo without signing in" do
+  test "a link with a code asks for a name first, then creates the xixo after sign-in" do
     code = FoundingInvite.issue!
 
-    post "/xixos", params: { name: "ada", code: code }, headers: FRONT
+    get "/", params: { code: code }, headers: FRONT
+    assert_select "h1", "You are invited."
+    assert_select "form.found input[name=name]"
+    assert_select "form.found input[type=hidden][name=code][value=?]", code
 
-    assert_redirected_to "/"
+    post "/xixos", params: { name: "ada", code: code }, headers: FRONT
+    assert_response :redirect
     assert_not Tenant.exists?(subdomain: "ada")
+
+    sign_in
+    get "/", headers: FRONT
+
+    assert_redirected_to "http://ada.xixo.test/auth/"
+    assert Tenant.exists?(subdomain: "ada")
+    assert_equal "test", issuer.founded.sole["owner"]
+
+    get "/", params: { all: 1 }, headers: FRONT
+    assert_equal 1, Tenant.where(subdomain: "ada").count
+  end
+
+  test "a bad name or code is refused before sign-in" do
+    Tenant.create!(subdomain: "acme", name: "Acme")
+    code = FoundingInvite.issue!
+
+    { [ "acme", code ] => "taken", [ "ada", "AAAA-AAAA-AAAA" ] => "invite code is not valid" }.each do |(name, given), told|
+      post "/xixos", params: { name: name, code: given }, headers: FRONT
+
+      assert_response :unprocessable_content
+      assert_match told, response.body
+    end
+
+    assert_equal 1, FoundingInvite.open.count
+  end
+
+  test "a person with a xixo who follows a code link sees the form" do
+    Tenant.create!(subdomain: "acme", name: "Acme")
+    issuer.userinfo = { "sub" => "test", "name" => "Ada", "orgs" => [ { "key" => "acme", "name" => "Acme" } ], "org_invitations" => [] }
+    code = FoundingInvite.issue!
+    sign_in
+
+    get "/", headers: FRONT
+    assert_response :redirect
+
+    get "/", params: { code: code }, headers: FRONT
+    assert_select "form.found input[name=code][value=?]", code
+  end
+
+  test "without a code the front door still just offers sign-in" do
+    get "/", headers: FRONT
+
+    assert_select "h1", "Everything you keep."
+    assert_select "form.found", 0
   end
 
   test "open founding asks for no code" do

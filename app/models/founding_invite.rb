@@ -14,6 +14,10 @@ class FoundingInvite < ApplicationRecord
     code
   end
 
+  def self.open?(code)
+    open.exists?(digest: digest_of(code))
+  end
+
   def self.redeem!(code, by:, subdomain:)
     held = open.lock.find_by(digest: digest_of(code))
 
