@@ -27,6 +27,7 @@ module Types
     field :play_next, mutation: Mutations::PlayNext, grants: "xixo:catalog:write"
     field :save_episode, mutation: Mutations::SaveEpisode, grants: "xixo:catalog:write"
     field :keep_place, mutation: Mutations::KeepPlace, grants: "xixo:catalog:write"
+    field :keep_watch, mutation: Mutations::KeepWatch, grants: "xixo:catalog:write"
     field :record_play, mutation: Mutations::RecordPlay, grants: "xixo:catalog:write"
     field :clear_plays, mutation: Mutations::ClearPlays, grants: "xixo:catalog:write"
     field :split_reference, mutation: Mutations::SplitReference, grants: "xixo:catalog:write"

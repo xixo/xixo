@@ -1752,6 +1752,44 @@ ALTER SEQUENCE public.videos_id_seq OWNED BY public.videos.id;
 
 
 --
+-- Name: watches; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.watches (
+    id bigint NOT NULL,
+    tenant_id bigint NOT NULL,
+    feed_id bigint NOT NULL,
+    subject character varying NOT NULL,
+    seconds double precision DEFAULT 0.0 NOT NULL,
+    length double precision,
+    finished_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+ALTER TABLE ONLY public.watches FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: watches_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.watches_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: watches_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.watches_id_seq OWNED BY public.watches.id;
+
+
+--
 -- Name: active_storage_attachments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2029,6 +2067,13 @@ ALTER TABLE ONLY public.video_details ALTER COLUMN id SET DEFAULT nextval('publi
 --
 
 ALTER TABLE ONLY public.videos ALTER COLUMN id SET DEFAULT nextval('public.videos_id_seq'::regclass);
+
+
+--
+-- Name: watches id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.watches ALTER COLUMN id SET DEFAULT nextval('public.watches_id_seq'::regclass);
 
 
 --
@@ -2373,6 +2418,14 @@ ALTER TABLE ONLY public.video_details
 
 ALTER TABLE ONLY public.videos
     ADD CONSTRAINT videos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: watches watches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.watches
+    ADD CONSTRAINT watches_pkey PRIMARY KEY (id);
 
 
 --
@@ -3433,6 +3486,20 @@ CREATE INDEX index_videos_on_tenant_id_and_detail_key ON public.videos USING btr
 
 
 --
+-- Name: index_watches_on_feed_id_and_subject; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_watches_on_feed_id_and_subject ON public.watches USING btree (feed_id, subject);
+
+
+--
+-- Name: index_watches_on_tenant_id_and_subject_and_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_watches_on_tenant_id_and_subject_and_updated_at ON public.watches USING btree (tenant_id, subject, updated_at);
+
+
+--
 -- Name: videos fk_rails_06bbebc98b; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3510,6 +3577,14 @@ ALTER TABLE ONLY public.plays
 
 ALTER TABLE ONLY public.gates
     ADD CONSTRAINT fk_rails_1402937732 FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: watches fk_rails_150640b86a; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.watches
+    ADD CONSTRAINT fk_rails_150640b86a FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
 
 
 --
@@ -3918,6 +3993,14 @@ ALTER TABLE ONLY public.video_details
 
 ALTER TABLE ONLY public.feeds
     ADD CONSTRAINT fk_rails_be542f409b FOREIGN KEY (parent_id) REFERENCES public.feeds(id);
+
+
+--
+-- Name: watches fk_rails_c23461f3d9; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.watches
+    ADD CONSTRAINT fk_rails_c23461f3d9 FOREIGN KEY (feed_id) REFERENCES public.feeds(id) ON DELETE CASCADE;
 
 
 --
@@ -4518,6 +4601,13 @@ CREATE POLICY tenant_isolation ON public.videos USING ((tenant_id = (NULLIF(curr
 
 
 --
+-- Name: watches tenant_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY tenant_isolation ON public.watches USING ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint)) WITH CHECK ((tenant_id = (NULLIF(current_setting('xixo.tenant_id'::text, true), ''::text))::bigint));
+
+
+--
 -- Name: todo_lists; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4554,12 +4644,19 @@ ALTER TABLE public.video_details ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: watches; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.watches ENABLE ROW LEVEL SECURITY;
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20270102100000'),
 ('20270101120000'),
 ('20270101100000'),
 ('20261231250000'),

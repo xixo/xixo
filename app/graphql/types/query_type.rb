@@ -256,6 +256,19 @@ module Types
       Shown.find(key, context[:grant])
     end
 
+    field :watches, [ Types::WatchType ], null: false, grants: "xixo:catalog:read",
+          description: "How far the person signed in has watched these videos. A video never started is left out." do
+      argument :feed_ids, [ ID ], required: true, description: "The catalog items to ask about, #{Watch::MOST} at most."
+    end
+
+    def watches(feed_ids:)
+      subject = context[:grant].speaks_for.presence
+      return [] if subject.nil?
+
+      seen = Feed.readable_by(context[:grant]).where(id: feed_ids.first(Watch::MOST)).select(:id)
+      Watch.where(subject: subject, feed_id: seen).order(:feed_id)
+    end
+
     field :podcasts, [ Types::PodcastType ], null: false, grants: "xixo:catalog:read",
           description: "The shows this xixo follows, and the ones with saved episodes, by title."
 
