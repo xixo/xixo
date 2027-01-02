@@ -10,6 +10,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   format:
     runs-on: ubuntu-24.04
@@ -80,12 +84,6 @@ jobs:
       - name: Check for known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
 
-      - name: Build for Linux
-        run: |
-          for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -o "/tmp/xixo-link-linux-$arch" .
-          done
-
   mac_reader:
     runs-on: macos-latest
 
@@ -110,12 +108,6 @@ jobs:
 
       - name: Test extraction with the mac reader under the sandbox
         run: go test ./internal/extract/...
-
-      - name: Build for macOS
-        run: |
-          for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath -o "/tmp/xixo-link-darwin-$arch" .
-          done
 
       - name: Hand the mac reader to the image build
         uses: actions/upload-artifact@v7
@@ -283,8 +275,36 @@ jobs:
               exit 1
             }
 
+  dev_image:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Leave out the xixo link builds, which no test reads
+        run: mkdir -p "$RUNNER_TEMP/no-link/opt/xixo-link"
+
+      - name: Keep the dev image's layers for the next run's tests
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.dev
+          build-contexts: |
+            masks-client=./compose/masks-client
+            masks-server=./compose/masks-server
+            link=${{ runner.temp }}/no-link
+          build-args: |
+            MASKS_CLIENT_PATH=/masks/client
+            MASKS_SERVER_PATH=/masks/engine
+          cache-from: type=gha,scope=dev
+          cache-to: type=gha,mode=max,scope=dev
+
   test:
-    needs: [format, actions, lint, lint_js]
     runs-on: ubuntu-24.04
 
     strategy:
@@ -296,6 +316,28 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Leave out the xixo link builds, which no test reads
+        run: mkdir -p "$RUNNER_TEMP/no-link/opt/xixo-link"
+
+      - name: Build the dev image from the layers the last run kept
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.dev
+          build-contexts: |
+            masks-client=./compose/masks-client
+            masks-server=./compose/masks-server
+            link=${{ runner.temp }}/no-link
+          build-args: |
+            MASKS_CLIENT_PATH=/masks/client
+            MASKS_SERVER_PATH=/masks/engine
+          load: true
+          tags: xixo-dev
+          cache-from: type=gha,scope=dev
+
       - name: ${{ matrix.suite }}, in the container it ships in
         env:
           MASKS_CLIENT_DIR: ./compose/masks-client
@@ -303,7 +345,7 @@ jobs:
         run: ./dev test ${{ matrix.suite }}
 
   link_release:
-    needs: [link, mac_reader]
+    needs: [mac_reader]
     runs-on: ubuntu-24.04
 
     permissions:
@@ -367,7 +409,6 @@ jobs:
           if-no-files-found: error
 
   rollback_rehearsal:
-    needs: [format, actions, lint, lint_js]
     runs-on: ubuntu-24.04
 
     steps:
@@ -389,15 +430,18 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      - name: Leave out the xixo link builds, which the rehearsal never reads
+        run: mkdir -p "$RUNNER_TEMP/no-link/opt/xixo-link"
+
       - name: Build the production image from this checkout
         uses: docker/build-push-action@v7
         with:
           context: .
+          build-contexts: link-release=${{ runner.temp }}/no-link
           build-args: XIXO_COMMIT=${{ github.sha }}
           load: true
           tags: xixo-rehearsal:this
           cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       - name: Migrate the last release and go back to it, then start this build with nothing
         run: script/rollback-rehearsal "ghcr.io/${{ github.repository }}:${{ steps.last.outputs.version }}" xixo-rehearsal:this
@@ -405,10 +449,15 @@ jobs:
   image:
     needs:
       [
+        format,
+        actions,
+        lint,
+        lint_js,
         test,
         boot,
         scan_ruby,
         reference,
+        link,
         mac_reader,
         link_release,
         rollback_rehearsal,
@@ -430,9 +479,6 @@ jobs:
         with:
           name: link-release
           path: ${{ runner.temp }}/link-release
-
-      - name: Set up QEMU, for the link's arm64 image
-        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -477,6 +523,47 @@ jobs:
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
 
+  link_image:
+    needs:
+      [
+        format,
+        actions,
+        lint,
+        lint_js,
+        test,
+        boot,
+        scan_ruby,
+        reference,
+        link,
+        mac_reader,
+        rollback_rehearsal,
+      ]
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU, for the link's arm64 image
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to ghcr
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Derive the link image tags
         id: link
         uses: docker/metadata-action@v6
@@ -499,7 +586,7 @@ jobs:
           tags: ${{ steps.link.outputs.tags }}
           labels: ${{ steps.link.outputs.labels }}
           cache-from: type=gha,scope=link
-          cache-to: type=gha,mode=max,scope=link
+          cache-to: type=gha,mode=min,scope=link
 
       - name: Attest what built the link image
         if: github.event_name == 'push'
