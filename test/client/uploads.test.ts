@@ -211,6 +211,111 @@ describe('upload', () => {
     expect(seen.failures).toEqual([])
   })
 
+  function storageInParts(failing: (url: string) => boolean = () => false) {
+    return vi.fn(async (url: string, asked?: RequestInit) => {
+      if (url === '/uploads/direct')
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            direct: true,
+            id: 'ticket-1',
+            parts: { count: 3, size: 4 },
+          }),
+        }
+
+      if (failing(url))
+        return { ok: false, status: 500, json: async () => ({}) }
+
+      const part = url.match(/\/parts\/(\d+)$/)
+
+      if (part)
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            method: 'PUT',
+            url: `https://bucket.example/film?partNumber=${part[1]}`,
+            headers: {},
+          }),
+        }
+
+      return {
+        ok: true,
+        status: asked?.method === 'DELETE' ? 204 : 202,
+        json: async () => ({}),
+      }
+    })
+  }
+
+  const film: Dropped[] = [
+    {
+      path: 'film.bin',
+      open: async () => new File(['0123456789'], 'film.bin'),
+    },
+  ]
+
+  test('sends a large file to the storage in parts, then finishes', async () => {
+    const fetching = storageInParts()
+
+    vi.stubGlobal('fetch', fetching)
+
+    const seen = watching()
+
+    await upload(
+      { files: film },
+      seen.handlers,
+      null,
+      new AbortController().signal,
+    )
+
+    const sizes = Object.fromEntries(
+      fetching.mock.calls
+        .filter(([url]) => url.startsWith('https:'))
+        .map(([url, asked]) => [
+          url.split('=')[1],
+          ((asked as RequestInit).body as Blob).size,
+        ]),
+    )
+
+    expect(JSON.parse(fetching.mock.calls[0][1]?.body as string).parts).toBe(
+      true,
+    )
+    expect(sizes).toEqual({ '1': 4, '2': 4, '3': 2 })
+    expect(fetching.mock.calls.at(-1)?.[0]).toBe('/uploads/direct/ticket-1')
+    expect(fetching.mock.calls.at(-1)?.[1]?.method).toBe('POST')
+    expect(seen.sent).toEqual(['film.bin'])
+  })
+
+  test('gives up an upload whose part keeps failing, so its room is freed', async () => {
+    const fetching = storageInParts((url) => url.endsWith('partNumber=2'))
+
+    vi.stubGlobal('fetch', fetching)
+    vi.stubGlobal('setTimeout', (after: () => void) => {
+      after()
+
+      return 0
+    })
+
+    const seen = watching()
+
+    await upload(
+      { files: film },
+      seen.handlers,
+      null,
+      new AbortController().signal,
+    )
+
+    const gaveUp = fetching.mock.calls.filter(
+      ([, asked]) => asked?.method === 'DELETE',
+    )
+
+    expect(gaveUp.length).toBe(3)
+    expect(gaveUp[0][0]).toBe('/uploads/direct/ticket-1')
+    expect(seen.sent).toEqual([])
+    expect(seen.failures.map(({ path }) => path)).toEqual(['film.bin'])
+  })
+
   test.each([
     [
       'storage that is not direct',

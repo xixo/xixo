@@ -106,7 +106,10 @@ When object storage is the default storage, the browser can send a file to the b
 - The signed address accepts one file of the size, type, and SHA-256 the client named. The bucket refuses anything else.
 - The address works for 12 hours. An upload that does not finish in that time is removed from the bucket.
 - An upload that is open counts against the resource's storage limit.
-- A file larger than 4.9 GB takes the ordinary path through the server.
+- The browser sends a file larger than 128 MB in parts of 64 MB. xixo signs one address for each part, and the bucket refuses a part of any other size. xixo joins the parts once every one has arrived. A part that fails is sent again without starting the file over.
+- A file sent in parts can be as large as 640 GB.
+- An upload that fails is given up at once, so its room is free again.
+- The phone sends a file in one piece. A file larger than 4.9 GB from the phone takes the ordinary path through the server.
 - Storage reached through a machine takes the ordinary path.
 
 The same setting sends downloads to the bucket:

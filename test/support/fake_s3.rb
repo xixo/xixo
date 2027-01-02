@@ -9,6 +9,9 @@ class FakeS3
   Listing = Struct.new(:contents, :next_continuation_token, :is_truncated)
   Body = Struct.new(:body, :etag, :content_length, :content_range)
   Written = Struct.new(:etag)
+  Started = Struct.new(:upload_id)
+  Part = Struct.new(:part_number, :size, :etag)
+  Parts = Struct.new(:parts, :is_truncated, :next_part_number_marker)
   Head = Struct.new(:etag, :content_length, :last_modified)
 
   class << self
@@ -42,6 +45,7 @@ class FakeS3
   def initialize
     @lock = Monitor.new
     @buckets = {}
+    @uploads = {}
   end
 
   def create_bucket(bucket:, **)
@@ -110,6 +114,66 @@ class FakeS3
     Written.new(nil)
   end
 
+  def create_multipart_upload(bucket:, key:, **)
+    id = SecureRandom.hex(8)
+
+    @lock.synchronize do
+      held!(bucket)
+      @uploads[id] = { bucket: bucket, key: key, parts: {} }
+    end
+
+    Started.new(id)
+  end
+
+  def upload_part(bucket:, key:, upload_id:, part_number:, body:, **)
+    bytes = body.respond_to?(:read) ? body.read : body.to_s
+
+    @lock.synchronize { begun!(bucket, key, upload_id)[:parts][part_number] = bytes }
+
+    Written.new(%("#{digest(bytes)}"))
+  end
+
+  def list_parts(bucket:, key:, upload_id:, part_number_marker: nil, max_parts: 1000, **)
+    @lock.synchronize do
+      numbers = begun!(bucket, key, upload_id)[:parts].keys.sort.select { |number| number > part_number_marker.to_i }
+      page = numbers.first(max_parts)
+      held = @uploads[upload_id][:parts]
+
+      Parts.new(page.map { |number| Part.new(number, held[number].bytesize, %("#{digest(held[number])}")) },
+                numbers.size > page.size, page.last)
+    end
+  end
+
+  def complete_multipart_upload(bucket:, key:, upload_id:, multipart_upload:, **)
+    @lock.synchronize do
+      begun = begun!(bucket, key, upload_id)
+      bytes = multipart_upload.fetch(:parts).map do |part|
+        held = begun[:parts].fetch(part.fetch(:part_number))
+        raise missing(Aws::S3::Errors::InvalidPart, "part #{part[:part_number]}") unless part[:etag] == %("#{digest(held)}")
+
+        held
+      end.join
+
+      @buckets[bucket][key] = { bytes: bytes, at: Time.current, etag: digest(bytes) }
+      @uploads.delete(upload_id)
+    end
+
+    Written.new(nil)
+  end
+
+  def abort_multipart_upload(bucket:, key:, upload_id:, **)
+    @lock.synchronize do
+      begun!(bucket, key, upload_id)
+      @uploads.delete(upload_id)
+    end
+
+    Written.new(nil)
+  end
+
+  def open_uploads
+    @lock.synchronize { @uploads.keys }
+  end
+
   def list_objects_v2(bucket:, prefix: nil, continuation_token: nil, max_keys: 1000, **)
     @lock.synchronize do
       held!(bucket)
@@ -131,6 +195,14 @@ class FakeS3
       held = @buckets[bucket][key]
 
       Object.new(key, held[:bytes].bytesize, held[:at], held[:etag])
+    end
+
+    def begun!(bucket, key, upload_id)
+      begun = @uploads[upload_id]
+
+      return begun if begun && begun[:bucket] == bucket && begun[:key] == key
+
+      raise missing(Aws::S3::Errors::NoSuchUpload, "no upload #{upload_id}")
     end
 
     def held!(bucket)

@@ -44,7 +44,7 @@ class Intake
       Landed.new(feed: feed, staged: staged, analysis: feed.analyze!(cause: cause))
     end
 
-  def open!(path:, size:, mime: nil, digest: nil, grant: nil, destination: nil)
+  def open!(path:, size:, mime: nil, digest: nil, grant: nil, destination: nil, parts: false)
     key = key_for(path)
     type = mime.presence || MimeType.for_filename(key)
     size = Integer(size.to_s, 10, exception: false)
@@ -54,21 +54,30 @@ class Intake
     raise Unusable, "that is not a SHA-256" if digest && !digest.match?(/\A\h{64}\z/)
 
     store = chosen(type, size, grant, destination)
-    return nil unless store.direct? && size <= store.class::DIRECT_MOST
+    way = store.direct_as(size, parts: parts)
+    return nil if way.nil?
 
-    ActiveRecord::Base.transaction do
+    sliced = way.is_a?(Integer)
+
+    opened = ActiveRecord::Base.transaction do
       Fingerprint.lock!(digest) if digest
 
       twin = twin_of(digest, grant) if digest
       next Landed.new(feed: twin) if twin
 
+      reserved!(store, type, size)
+
       DirectUpload.create!(resource: store, path: key, locator_key: unheld(store, store.landing(key)), mime: type,
-                           size: size, digest: digest, subject: grant&.subject)
+                           size: size, digest: (digest unless sliced), part_size: (way if sliced), subject: grant&.subject)
     end
+
+    opened.begin! if opened.is_a?(DirectUpload) && opened.sliced?
+    opened
   end
 
   def close!(upload)
     store = upload.resource
+    joined!(upload) if upload.sliced?
     found = store.arrived(upload.locator_key)
 
     raise Unusable, "nothing arrived at #{upload.path}" if found.nil?
@@ -160,6 +169,28 @@ class Intake
 
       (destination && taking.find { |store| store.id == destination.id }) ||
         taking.find(&:default_storage?) || taking.find(&:default_large_files?) || taking.first || crowded!(type, size)
+    end
+
+    def reserved!(store, type, size)
+      return if store.byte_limit.nil?
+
+      Resource.where(id: store.id).lock.pick(:id)
+      crowded!(type, size) unless Resource.where(id: store.id).with_space_beside_what_waits(size).exists?
+    end
+
+    def joined!(upload)
+      held = upload.resource.parts(upload.locator_key, upload.upload_id) or return
+      sizes = held.to_h { |part| [ part["number"], part["size"] ] }
+      missing = (1..upload.parts).count { |number| !sizes.key?(number) }
+
+      raise Unusable, "#{missing} of #{upload.parts} parts of #{upload.path} have not arrived" if missing.positive?
+
+      unless sizes.size == upload.parts && sizes.all? { |number, size| size == upload.length_of(number) }
+        upload.lapse!
+        raise Unusable, "#{upload.path} arrived in parts of another size than promised"
+      end
+
+      upload.resource.join(upload.locator_key, upload.upload_id, held)
     end
 
     def unheld(store, key)

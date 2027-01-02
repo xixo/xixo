@@ -148,6 +148,150 @@ class DirectUploadsTest < ActionDispatch::IntegrationTest
     Tenant.switch(@tenant) { assert_equal 1, DirectUpload.count }
   end
 
+  test "a large file from a client that sends parts opens in parts, and each part has its own signed address" do
+    begin_parts
+
+    assert_response :created
+    assert_equal({ "count" => 3, "size" => 6 }, @opened["parts"])
+    assert_nil @opened["url"]
+
+    post "/uploads/direct/#{@opened['id']}/parts/3", headers: signed_in
+
+    assert_response :ok
+
+    address = URI(response.parsed_body["url"])
+
+    assert_equal "PUT", response.parsed_body["method"]
+    assert_equal "/#{@store.key}/files/film.bin", address.path
+    assert_includes address.query, "partNumber=3"
+    assert_includes address.query, "X-Amz-SignedHeaders=content-length%3Bhost"
+  end
+
+  test "a part outside the upload is refused" do
+    begin_parts
+
+    [ 0, 4, "x" ].each do |number|
+      post "/uploads/direct/#{@opened['id']}/parts/#{number}", headers: signed_in
+
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "a client that does not say it sends parts gets one address, however large the file" do
+    start "film.bin", FILM
+
+    assert_response :created
+    assert_nil @opened["parts"]
+    assert @opened["url"]
+  end
+
+  test "finishing joins the parts into one file and records it" do
+    begin_parts
+    send_parts 1, 2, 3
+
+    assert_enqueued_jobs 1, only: AnalyzeFeedJob do
+      finish
+    end
+
+    assert_response :accepted
+
+    Tenant.switch(@tenant) do
+      held = Feed.find(response.parsed_body["feed_id"]).references.originals.sole
+
+      assert_equal "files/film.bin", held.locator_key
+      assert_equal FILM.bytesize, held.size
+      assert_nil held.digest
+      assert_equal FILM, FakeS3.store.get_object(bucket: @store.key, key: "files/film.bin").body.read
+      assert_equal 0, DirectUpload.count
+      assert_empty FakeS3.store.open_uploads
+    end
+  end
+
+  test "finishing while a part is missing is refused and keeps the upload open" do
+    begin_parts
+    send_parts 1, 3
+    finish
+
+    assert_response :unprocessable_entity
+    assert_match(/1 of 3 parts/, response.parsed_body["error"])
+    Tenant.switch(@tenant) { assert_equal 1, DirectUpload.count }
+
+    send_parts 2
+    finish
+
+    assert_response :accepted
+  end
+
+  test "a part of another size closes the upload and leaves nothing in the bucket" do
+    begin_parts
+    send_parts 1, 2
+    FakeS3.store.upload_part(bucket: @store.key, key: "files/film.bin", upload_id: upload_id, part_number: 3, body: "far too many bytes")
+    finish
+
+    assert_response :unprocessable_entity
+    assert_match(/another size/, response.parsed_body["error"])
+
+    Tenant.switch(@tenant) do
+      assert_equal 0, DirectUpload.count
+      assert_equal 0, Feed.files.count
+      assert_nil @store.arrived("files/film.bin")
+      assert_empty FakeS3.store.open_uploads
+    end
+  end
+
+  test "an upload in parts counts against the storage limit from the start" do
+    Tenant.switch(@tenant) { limit!(@store, 20) }
+
+    begin_parts
+    assert_response :created
+
+    start "two.txt", "contents"
+
+    assert_response :unprocessable_entity
+    assert_match(/is full/, response.parsed_body["error"])
+  end
+
+  test "giving up an upload frees its room and removes its parts" do
+    Tenant.switch(@tenant) { limit!(@store, 20) }
+
+    begin_parts
+    send_parts 1
+
+    delete "/uploads/direct/#{@opened['id']}", headers: signed_in
+
+    assert_response :no_content
+    assert_empty FakeS3.store.open_uploads
+    Tenant.switch(@tenant) { assert_equal 0, DirectUpload.count }
+
+    start "two.txt", "contents"
+
+    assert_response :created
+  end
+
+  test "only whoever started an upload gets its parts or gives it up" do
+    begin_parts
+
+    post "/uploads/direct/#{@opened['id']}/parts/1", headers: host_for(@tenant).merge(bearer(@tenant, Grant::SCOPES, subject: "someone-else"))
+    assert_response :not_found
+
+    delete "/uploads/direct/#{@opened['id']}", headers: host_for(@other).merge(bearer(@other, Grant::SCOPES))
+    assert_response :not_found
+
+    Tenant.switch(@tenant) { assert_equal 1, DirectUpload.count }
+  end
+
+  test "a lapsed upload in parts is swept with its parts" do
+    begin_parts
+    send_parts 1, 2
+
+    Tenant.switch(@tenant) { DirectUpload.update_all(expires_at: 1.minute.ago) }
+
+    SweepDirectUploadsJob.perform_now
+
+    Tenant.switch(@tenant) { assert_equal 0, DirectUpload.count }
+    assert_empty FakeS3.store.open_uploads
+  end
+
   test "starting needs the scope that writes the catalog" do
     start "march.txt", "contents of march", scopes: %w[xixo:catalog:read]
 
@@ -199,6 +343,37 @@ class DirectUploadsTest < ActionDispatch::IntegrationTest
         details: { "endpoint" => FakeS3::ENDPOINT, "prefix" => "files/", "direct" => direct },
         credentials: { "access_key_id" => "k", "secret_access_key" => "s" }
       ).tap(&:make_default_storage!)
+    end
+
+    FILM = "seventeen bytes!!".freeze
+
+    def begin_parts
+      Resource::S3.send(:remove_const, :PART)
+      Resource::S3.const_set(:PART, 6)
+
+      post "/uploads/direct", params: { path: "film.bin", size: FILM.bytesize, parts: true }, headers: signed_in
+
+      @opened = response.parsed_body if response.status == 201
+    ensure
+      Resource::S3.send(:remove_const, :PART)
+      Resource::S3.const_set(:PART, 64.megabytes)
+    end
+
+    def upload_id
+      Tenant.switch(@tenant) { DirectUpload.sole.upload_id }
+    end
+
+    def send_parts(*numbers)
+      id = upload_id
+
+      numbers.each do |number|
+        FakeS3.store.upload_part(bucket: @store.key, key: "files/film.bin", upload_id: id, part_number: number,
+                                 body: FILM.byteslice((number - 1) * 6, 6))
+      end
+    end
+
+    def signed_in
+      host_for(@tenant).merge(bearer(@tenant, Grant::SCOPES))
     end
 
     def limit!(store, bytes)

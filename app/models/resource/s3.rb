@@ -196,6 +196,67 @@ class Resource
       via.nil? && details["direct"] == true
     end
 
+    PART = 64.megabytes
+    PARTS_MOST = 10_000
+
+    def direct_as(size, parts: false)
+      return nil unless direct?
+      return PART if parts && size > PART * 2 && size <= PART * PARTS_MOST
+
+      :whole if size <= DIRECT_MOST
+    end
+
+    def start_parts(key, mime:)
+      raise Refused, "#{self.key}: #{key} is outside #{details['prefix']}" unless landing(key) == key.to_s
+
+      s3 { |client| client.create_multipart_upload(bucket: bucket, key: key.to_s, content_type: mime.to_s) }.upload_id
+    end
+
+    def part_ticket(key, upload_id:, number:, size:, expires_in: 3600)
+      raise Refused, "#{self.key}: #{key} is outside #{details['prefix']}" unless landing(key) == key.to_s
+
+      url, headers = signer.presigned_request(:upload_part, bucket: bucket, key: key.to_s, upload_id: upload_id,
+                                                            part_number: number.to_i, content_length: size.to_i,
+                                                            expires_in: expires_in.to_i, whitelist_headers: %w[content-length])
+
+      { "method" => "PUT", "url" => url, "headers" => headers }
+    end
+
+    def parts(key, upload_id)
+      held = []
+      marker = nil
+
+      loop do
+        page = client.list_parts(bucket: bucket, key: key.to_s, upload_id: upload_id, part_number_marker: marker)
+        held.concat(page.parts.map { |part| { "number" => part.part_number, "size" => part.size, "etag" => part.etag } })
+        break unless page.is_truncated
+
+        marker = page.next_part_number_marker
+      end
+
+      held
+    rescue Aws::S3::Errors::NoSuchUpload
+      nil
+    rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError => e
+      raise Resource::Failed, "#{self.key}: #{e.message}"
+    end
+
+    def join(key, upload_id, parts)
+      listed = parts.sort_by { |part| part["number"] }.map { |part| { part_number: part["number"], etag: part["etag"] } }
+
+      s3 do |client|
+        client.complete_multipart_upload(bucket: bucket, key: key.to_s, upload_id: upload_id, multipart_upload: { parts: listed })
+      end
+    end
+
+    def abandon(key, upload_id)
+      client.abort_multipart_upload(bucket: bucket, key: key.to_s, upload_id: upload_id)
+    rescue Aws::S3::Errors::NoSuchUpload
+      nil
+    rescue Aws::Errors::ServiceError, Seahorse::Client::NetworkingError => e
+      raise Resource::Failed, "#{self.key}: #{e.message}"
+    end
+
     def ticket(key, size:, mime:, digest: nil, expires_in: 3600)
       raise Refused, "#{self.key}: #{key} is outside #{details['prefix']}" unless landing(key) == key.to_s
       raise Refused, "#{self.key} takes at most #{DIRECT_MOST} bytes in one upload" if size.to_i > DIRECT_MOST

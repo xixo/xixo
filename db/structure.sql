@@ -292,7 +292,9 @@ CREATE TABLE public.direct_uploads (
     subject character varying,
     expires_at timestamp(6) without time zone NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    upload_id character varying,
+    part_size bigint
 );
 
 ALTER TABLE ONLY public.direct_uploads FORCE ROW LEVEL SECURITY;
@@ -4656,6 +4658,7 @@ ALTER TABLE public.watches ENABLE ROW LEVEL SECURITY;
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20270102110000'),
 ('20270102100000'),
 ('20270101120000'),
 ('20270101100000'),

@@ -29,14 +29,31 @@ class UploadsController < ApplicationController
 
 def start
   opened = Intake.open!(path: params[:path], size: params[:size], mime: params[:mime], digest: params[:sha256],
-                        grant: grant, destination: destination)
+                        grant: grant, destination: destination, parts: ActiveModel::Type::Boolean.new.cast(params[:parts]))
 
   return render(json: { direct: false }) if opened.nil?
   return already_there(opened.feed) if opened.is_a?(Intake::Landed)
 
-  render status: :created, json: { direct: true, id: opened.token, expires_at: opened.expires_at.iso8601 }.merge(opened.ticket)
+  render status: :created, json: { direct: true, id: opened.token, expires_at: opened.expires_at.iso8601 }.merge(opened.offer)
 rescue Intake::Unusable, Resource::Refused => e
   unusable(e.message)
+rescue Resource::Failed => e
+  render json: { error: Redaction.scrub(e.message) }, status: :bad_gateway
+end
+
+def part
+  upload = DirectUpload.open_to(grant, params[:id]) or return head :not_found
+
+  render json: upload.part(params[:number])
+rescue Resource::Refused => e
+  unusable(e.message)
+end
+
+def abandon
+  upload = DirectUpload.open_to(grant, params[:id]) or return head :not_found
+  upload.lapse!
+
+  head :no_content
 end
 
 def finish

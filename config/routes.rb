@@ -15,6 +15,8 @@ Rails.application.routes.draw do
   post "/uploads", to: "uploads#create"
   post "/uploads/direct", to: "uploads#start"
   post "/uploads/direct/:id", to: "uploads#finish"
+  post "/uploads/direct/:id/parts/:number", to: "uploads#part"
+  delete "/uploads/direct/:id", to: "uploads#abandon"
   post "/share", to: "shares#create"
 
   get "/references/:id/content", to: "content#show", as: :reference_content

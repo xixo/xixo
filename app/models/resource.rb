@@ -632,6 +632,10 @@ class Resource < ApplicationRecord
     false
   end
 
+  def direct_as(_size, parts: false)
+    nil
+  end
+
   def ticket(_key, size:, mime:, digest: nil, expires_in: nil)
     raise Refused, "#{key} takes no upload straight from a browser or a phone"
   end

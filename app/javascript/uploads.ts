@@ -163,13 +163,18 @@ async function walk(
 
 const HASHED_UP_TO = 256 * 1024 * 1024
 
-type Ticket = {
-  direct: true
-  id: string
+type Address = {
   url: string
   method: string
   headers: Record<string, string>
 }
+
+type Ticket = { direct: true; id: string } & (
+  | Address
+  | { parts: { count: number; size: number } }
+)
+
+const PARTS_AT_ONCE = 3
 
 async function fingerprint(file: File): Promise<string | null> {
   if (file.size > HASHED_UP_TO || !globalThis.crypto?.subtle) return null
@@ -207,6 +212,7 @@ async function straight(
       path: item.path,
       size: file.size,
       sha256: await fingerprint(file),
+      parts: true,
     }),
     signal,
     credentials: 'same-origin',
@@ -227,22 +233,86 @@ async function straight(
   }
 
   const ticket = opened as Ticket
-  const stored = await fetch(ticket.url, {
-    method: ticket.method,
-    body: file,
+  const held = `/uploads/direct/${encodeURIComponent(ticket.id)}`
+  const ours = {
+    credentials: 'same-origin' as const,
+    headers: { 'X-CSRF-Token': csrf ?? '' },
+  }
+
+  try {
+    if ('parts' in ticket) {
+      await inParts(file, held, ticket.parts, ours, signal)
+    } else {
+      await stored(ticket, file, signal)
+    }
+  } catch (error) {
+    await fetch(held, { method: 'DELETE', ...ours }).catch(() => null)
+
+    throw error
+  }
+
+  return answered(await fetch(held, { method: 'POST', signal, ...ours }))
+}
+
+async function stored(address: Address, body: Blob, signal: AbortSignal) {
+  const answer = await fetch(address.url, {
+    method: address.method,
+    body,
     signal,
-    headers: ticket.headers,
+    headers: address.headers,
   })
 
-  if (!stored.ok) throw new Error(`the storage said ${stored.status}`)
+  if (!answer.ok) throw new Error(`the storage said ${answer.status}`)
+}
 
-  return answered(
-    await fetch(`/uploads/direct/${encodeURIComponent(ticket.id)}`, {
+async function inParts(
+  file: File,
+  held: string,
+  parts: { count: number; size: number },
+  ours: RequestInit,
+  signal: AbortSignal,
+) {
+  let next = 1
+
+  const part = async (number: number) => {
+    const asked = await fetch(`${held}/parts/${number}`, {
       method: 'POST',
       signal,
-      credentials: 'same-origin',
-      headers: { 'X-CSRF-Token': csrf ?? '' },
-    }),
+      ...ours,
+    })
+
+    if (!asked.ok) throw new Error(`the server said ${asked.status}`)
+
+    const from = (number - 1) * parts.size
+
+    await stored(
+      (await asked.json()) as Address,
+      file.slice(from, from + parts.size),
+      signal,
+    )
+  }
+
+  const worker = async () => {
+    while (next <= parts.count) {
+      const number = next
+
+      next += 1
+
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          await part(number)
+          break
+        } catch (error) {
+          if (signal.aborted || attempt >= ATTEMPTS) throw error
+
+          await new Promise((resolve) => setTimeout(resolve, 250 * attempt))
+        }
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(PARTS_AT_ONCE, parts.count) }, worker),
   )
 }
 

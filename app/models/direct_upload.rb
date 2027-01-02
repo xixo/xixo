@@ -20,14 +20,52 @@ class DirectUpload < ApplicationRecord
     waiting.find_by(token: token.to_s, subject: grant&.subject)
   end
 
+  def sliced?
+    part_size.present?
+  end
+
+  def parts
+    sliced? ? [ (size + part_size - 1) / part_size, 1 ].max : 0
+  end
+
+  def length_of(number)
+    number == parts ? size - part_size * (parts - 1) : part_size
+  end
+
+  def begin!
+    update!(upload_id: resource.start_parts(locator_key, mime: mime))
+  rescue Resource::Failed, Resource::Refused, PublicFetch::Blocked
+    destroy!
+    raise
+  end
+
+  def offer
+    sliced? ? { "parts" => { "count" => parts, "size" => part_size } } : ticket
+  end
+
   def ticket
-    resource.ticket(locator_key, size: size, mime: mime, digest: digest, expires_in: [ (expires_at - Time.current).to_i, 60 ].max)
+    resource.ticket(locator_key, size: size, mime: mime, digest: digest, expires_in: remaining)
+  end
+
+  def part(number)
+    asked = Integer(number.to_s, 10, exception: false)
+
+    raise Resource::Refused, "#{path} has no part #{number}" unless sliced? && upload_id && asked&.between?(1, parts)
+
+    resource.part_ticket(locator_key, upload_id: upload_id, number: asked, size: length_of(asked), expires_in: remaining)
   end
 
   def lapse!
+    resource.abandon(locator_key, upload_id) if upload_id
     resource.discard(locator_key) unless Reference.exists?(resource: resource, locator_key: locator_key)
     destroy!
   rescue Resource::Failed, PublicFetch::Blocked
     nil
   end
+
+  private
+
+    def remaining
+      [ (expires_at - Time.current).to_i, 60 ].max
+    end
 end
