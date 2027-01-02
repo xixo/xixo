@@ -222,6 +222,16 @@ func TestACutNamesAShortSpanAndHowToCarryTheSound(t *testing.T) {
 		t.Fatalf("a vp9 cut answered %v", err)
 	}
 
+	for _, wanted := range []Cutting{
+		{From: 0, To: 6, Audio: "copy", Height: 480},
+		{From: 0, To: 6, Audio: "copy", Video: "h264", Height: 481},
+		{From: 0, To: 6, Audio: "copy", Video: "h264", Height: 1080},
+	} {
+		if _, err := cutArgs(wanted, "movie.mkv"); !errors.Is(err, ErrCutSize) {
+			t.Fatalf("%v cut with %v", wanted, err)
+		}
+	}
+
 	args, err := cutArgs(Cutting{From: 0, To: 6, Audio: "copy", Track: 2}, "movie.mkv")
 	if err != nil || !slices.Contains(args, "0:a:2?") {
 		t.Fatalf("track 2 is cut with %v, %v", args, err)
@@ -387,5 +397,68 @@ func TestAPictureAPhoneCannotPlayIsConvertedToH264WithEveryFrameOnce(t *testing.
 		if gap := shown[index] - shown[index-1]; gap < 0.04 || gap > 0.043 {
 			t.Fatalf("frame %d follows the one before by %v seconds", index, gap)
 		}
+	}
+}
+
+func TestAMovieSaysHowLargeItsPictureIsAndHowFastItRuns(t *testing.T) {
+	held, folder := cutLink(t)
+
+	found, err := held.keyframed(context.Background(), Read{Folder: folder, Path: "movie.mkv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if found.Width != 320 || found.Height != 240 || found.Rate <= 0 {
+		t.Fatalf("the picture is %dx%d at %d bits a second", found.Width, found.Height, found.Rate)
+	}
+}
+
+func TestASmallerSizeIsCutAtThatHeightOverTheSameSpan(t *testing.T) {
+	held, folder := cutLink(t)
+
+	made := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24",
+		"-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-t", "12",
+		"-c:v", "libx264", "-preset", "ultrafast", "-g", "96", "-keyint_min", "96", "-sc_threshold", "0", "-c:a", "ac3", filepath.Join(folder, "wide.mkv"))
+	if said, err := made.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg could not make a test movie: %v\n%s", err, said)
+	}
+
+	out := &bytes.Buffer{}
+	if err := held.cutTo(context.Background(), Cutting{Folder: folder, Path: "wide.mkv", From: 3.9995, To: 7.9995, Audio: "aac", Video: "h264", Height: 360}, out); err != nil {
+		t.Fatal(err)
+	}
+
+	segment := filepath.Join(t.TempDir(), "segment.ts")
+	if err := os.WriteFile(segment, out.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	said, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+		"-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0", segment).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.HasPrefix(string(said), "h264,640,360") {
+		t.Fatalf("the smaller part is %q", said)
+	}
+
+	whole := &bytes.Buffer{}
+	if err := held.cutTo(context.Background(), Cutting{Folder: folder, Path: "wide.mkv", From: 3.9995, To: 7.9995, Audio: "copy"}, whole); err != nil {
+		t.Fatal(err)
+	}
+
+	copied := filepath.Join(t.TempDir(), "copied.ts")
+	if err := os.WriteFile(copied, whole.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	picture, original := packetTimes(t, segment, "v:0"), packetTimes(t, copied, "v:0")
+	if len(picture) != len(original) || len(picture) != 4*24 {
+		t.Fatalf("the smaller part holds %d frames and the copied one %d", len(picture), len(original))
+	}
+
+	if apart := picture[0] - original[0]; apart < -0.001 || apart > 0.001 {
+		t.Fatalf("the smaller part starts %v seconds from the copied one", apart)
 	}
 }

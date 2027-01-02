@@ -38,6 +38,7 @@ var (
 	ErrCutSpan  = fmt.Errorf("a cut names a start before its end, at most %v seconds apart", MostCut)
 	ErrCutAudio = errors.New("a cut copies its sound or converts it to aac")
 	ErrCutVideo = errors.New("a cut copies its picture or converts it to h264")
+	ErrCutSize  = errors.New("a cut names a height of 360, 480, or 720 only for a picture it converts to h264")
 	ErrCutTrack = fmt.Errorf("a cut names one of a video's first %d sound tracks", MostTracks)
 	ErrNoCuts   = errors.New("xixo link needs ffmpeg and ffprobe on this machine to cut video")
 )
@@ -49,6 +50,9 @@ type Keyframes struct {
 	Audio     string    `json:"audio"`
 	Track     int       `json:"track"`
 	Pixels    string    `json:"pixels"`
+	Width     int       `json:"width"`
+	Height    int       `json:"height"`
+	Rate      int64     `json:"rate"`
 	Keyframes []float64 `json:"keyframes"`
 }
 
@@ -60,7 +64,10 @@ type Cutting struct {
 	Audio  string  `json:"audio"`
 	Video  string  `json:"video"`
 	Track  int     `json:"track"`
+	Height int     `json:"height,omitempty"`
 }
+
+var cutSizes = map[int]string{360: "700k", 480: "1400k", 720: "2800k"}
 
 func Cuts(run extract.Runner) bool {
 	return extract.CanRun(run, "ffmpeg", "ffprobe")
@@ -121,7 +128,7 @@ func (a *Link) keyframed(ctx context.Context, wanted Read) (Keyframes, error) {
 	defer done()
 
 	said, err := run.Run(ctx, KeyframesIn, "ffprobe", "-v", "error",
-		"-show_entries", "format=start_time,duration:stream=codec_type,codec_name,pix_fmt:stream_disposition=default,attached_pic,timed_thumbnails,still_image", "-of", "json", path)
+		"-show_entries", "format=start_time,duration,bit_rate:stream=codec_type,codec_name,pix_fmt,width,height:stream_disposition=default,attached_pic,timed_thumbnails,still_image", "-of", "json", path)
 	if err != nil {
 		return Keyframes{}, fmt.Errorf("ffprobe could not read the video: %w", err)
 	}
@@ -196,11 +203,14 @@ func probedStreams(said []byte) (Keyframes, error) {
 		Format struct {
 			Start    string `json:"start_time"`
 			Duration string `json:"duration"`
+			Rate     string `json:"bit_rate"`
 		} `json:"format"`
 		Streams []struct {
 			Type   string `json:"codec_type"`
 			Name   string `json:"codec_name"`
 			Pixels string `json:"pix_fmt"`
+			Width  int    `json:"width"`
+			Height int    `json:"height"`
 			Marked struct {
 				Default    int `json:"default"`
 				Attached   int `json:"attached_pic"`
@@ -217,6 +227,7 @@ func probedStreams(said []byte) (Keyframes, error) {
 	found := Keyframes{Keyframes: []float64{}}
 	found.Duration, _ = strconv.ParseFloat(held.Format.Duration, 64)
 	found.Start, _ = strconv.ParseFloat(held.Format.Start, 64)
+	found.Rate, _ = strconv.ParseInt(held.Format.Rate, 10, 64)
 
 	if math.IsNaN(found.Start) || math.IsInf(found.Start, 0) || found.Start < 0 {
 		found.Start = 0
@@ -230,6 +241,7 @@ func probedStreams(said []byte) (Keyframes, error) {
 		case stream.Type == "video" && found.Video == "":
 			found.Video = stream.Name
 			found.Pixels = stream.Pixels
+			found.Width, found.Height = stream.Width, stream.Height
 		case stream.Type == "audio":
 			if sounds < MostTracks && !chosen && (found.Audio == "" || stream.Marked.Default == 1) {
 				found.Audio, found.Track = stream.Name, sounds
@@ -329,12 +341,26 @@ func cutArgs(wanted Cutting, path string) ([]string, error) {
 	pictures := fmt.Sprintf("noise=drop=st(0\\,if(key*gte(pts*tb\\,%s)\\,2\\,if(key*gte(pts*tb\\,%s)*eq(ld(0)\\,0)\\,1\\,ld(0))))*0+not(eq(ld(0)\\,1))", to, from)
 	picture, past := []string{"-c:v", "copy"}, cutReadPast
 
+	rate, sized := cutSizes[wanted.Height]
+	if wanted.Height != 0 && (!sized || wanted.Video != "h264") {
+		return nil, ErrCutSize
+	}
+
 	switch wanted.Video {
 	case "", "copy":
 	case "h264":
+		height := convertHeight
+		if sized {
+			height = wanted.Height
+		}
+
 		pictures, past = "null", convertPast
 		picture = []string{"-c:v", encoder, "-preset", "veryfast", "-crf", "21", "-bf", "0", "-pix_fmt", "yuv420p",
-			"-vf", fmt.Sprintf("trim=start=%s:end=%s,scale=-2:min(%d\\,trunc(ih/2)*2)", from, to, convertHeight)}
+			"-vf", fmt.Sprintf("trim=start=%s:end=%s,scale=-2:min(%d\\,trunc(ih/2)*2)", from, to, height)}
+
+		if sized {
+			picture = append(picture, "-maxrate", rate, "-bufsize", rate)
+		}
 	default:
 		return nil, ErrCutVideo
 	}

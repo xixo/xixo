@@ -444,6 +444,7 @@ func (s *session) greet(ctx context.Context) error {
 	hello.Starts = true
 	hello.Cuts = Cuts(s.Runner)
 	hello.Converts = Converts(ctx, s.Runner, s.Work)
+	hello.Sizes = hello.Converts
 	hello.Asks = s.offer()
 	s.offered = hello.Asks
 

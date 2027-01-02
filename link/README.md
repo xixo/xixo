@@ -396,8 +396,8 @@ send the file's bytes.
 - `keyframes` asks the file's index for one keyframe every two seconds or
   more. It reads the whole file only when the index leaves a gap longer than
   60 seconds. Its answer also names the time the video starts at, the
-  picture's pixel format, and the sound track marked as the default, or the
-  first one when none is marked.
+  picture's pixel format, its width and height, the file's bit rate, and the
+  sound track marked as the default, or the first one when none is marked.
 - `cut` names `from` and `to` in seconds, at most 60 seconds apart,
   `audio`, `copy` or `aac`, and `track`, the number of the sound track
   counted from zero. It copies the picture as it is, and copies the
@@ -405,6 +405,10 @@ send the file's bytes.
   at or after `from` up to the first keyframe at or after `to`, with every
   frame that needs that first keyframe. The sound is what plays from `from` up
   to `to`. Parts cut at keyframes join without a gap.
+- `cut` with `"video": "h264"` converts the picture to H.264 at 1080 lines at
+  most. With `height` as well, one of `360`, `480`, or `720`, it converts the
+  picture at that height with a capped bit rate, over the same span as a
+  copied part. `hello` says `"sizes": true` when the machine takes `height`.
 
 A `model` request to Ollama asks `/api/ps` first. When the model is not loaded,
 xixo link starts loading it with `/api/generate` in the background and answers
