@@ -150,6 +150,7 @@ class LinkRequest < ApplicationRecord
       raise Refused, "give the code the machine shows" unless shown_as?(code)
 
       unwanted |= Resource::Machine::Plan::KEYS - MEMBER_LINES
+      own = true
     end
 
     with_lock do
@@ -157,9 +158,13 @@ class LinkRequest < ApplicationRecord
 
       token = minter.call(tenant, name: hostname)
       update!(status: "approved", enrollment_token: token, decided_by: grant.speaks_for, decided_at: Time.current,
-              expires_at: LASTS.from_now, details: details.to_h.merge("off" => unwanted.uniq))
+              expires_at: LASTS.from_now, details: details.to_h.merge({ "off" => unwanted.uniq, "own" => own }.compact))
     end
     announce!
+  end
+
+  def own?
+    details.to_h["own"] == true
   end
 
   def shown_as?(code)

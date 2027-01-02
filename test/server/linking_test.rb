@@ -331,6 +331,33 @@ class LinkingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the person who linked a machine renames and removes it, and nobody else without an administrator's sign-in" do
+    member = Grant::SIGN_IN
+    started = start
+    graphql(member, "mutation($id: ID!, $code: String) { approveLinkRequest(input: { id: $id, code: $code }) { request { status } } }",
+            id: request_id, code: started["user_code"], subject: "carol")
+    poll(started)
+    bind(started, client_id: "client-carol")
+    id = Tenant.switch(@tenant) { Resource::Machine.enrolled("client-carol").id }
+    rename = "mutation($id: ID!, $name: String) { updateResource(input: { id: $id, name: $name }) { resource { name manageable } } }"
+    remove = "mutation($id: ID!) { deleteResource(input: { id: $id, archive: true }) { deleted } }"
+
+    assert_match(/belongs to everyone here or to someone else/, graphql(member, rename, id: id, name: "theirs", subject: "dave")["errors"].first["message"])
+    assert_match(/belongs to everyone here or to someone else/, graphql(member, remove, id: id, subject: "dave")["errors"].first["message"])
+
+    renamed = graphql(member, rename, id: id, name: "desk", subject: "carol")
+    assert_equal({ "name" => "desk", "manageable" => true }, renamed.dig("data", "updateResource", "resource"))
+
+    removed = graphql(member, remove, id: id, subject: "carol")
+    assert removed.dig("data", "deleteResource", "deleted")
+    assert_equal "client-carol", issuer.unenrollments.last["machine"]
+    Tenant.switch(@tenant) { assert_not Resource::Machine.exists?(id) }
+
+    admin_linked = machine_on(@tenant, key: "attic", client_id: "client-attic")
+    Tenant.switch(@tenant) { admin_linked.update!(details: admin_linked.details.merge("operators" => [ "carol" ], "approved" => { "by" => "carol" })) }
+    assert_match(/belongs to everyone here/, graphql(member, rename, id: admin_linked.id, name: "mine", subject: "carol")["errors"].first["message"])
+  end
+
   test "the approved machine binds its own client once, and shows up named from its hostname" do
     started = start
     graphql(Grant::SCOPES, APPROVE, id: request_id, off: [ "extract" ])

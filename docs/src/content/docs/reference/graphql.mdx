@@ -1358,7 +1358,7 @@ Resolves only for a token carrying `xixo:resources:read`.
 | `locked` | `Boolean!` | Whoever runs this xixo set it up. Nobody here can change, archive, or delete it. |
 | `machine` | [`Machine`](#machine) | What xixo link on the machine last said, for a machine running xixo link. Empty for every other type. |
 | `machineId` | `ID` | The machine it lives on or is reached through. A folder names the machine running xixo link that shares it, and a model server names the machine it is reached through. Everything else names this server, the machine xixo runs on. Empty for a machine, and for anything when this server has no machine yet. |
-| `manageable` | `Boolean!` | Whether this token changes it, puts it away, or deletes it. A person manages their own personal resources, and an administrator also manages every shared one. |
+| `manageable` | `Boolean!` | Whether this token changes it, puts it away, or deletes it. A person manages their own personal resources and a machine they linked up with its code, and an administrator also manages every shared one. |
 | `movable` | `Boolean!` | Whether files move in and out of it: a folder that a machine running xixo link shares writable. The link-up command shares a folder writable when it is named with :rw. |
 | `name` | `String` |  |
 | `needsConnect` | `Boolean!` | Whether somebody has to connect it through masks, or connect it again, before it answers. |

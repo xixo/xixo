@@ -71,8 +71,8 @@ class Resource
           details: {
             "client_id" => client_id,
             "operators" => [ request.decided_by ].compact,
-            "approved" => { "by" => request.decided_by, "at" => request.decided_at&.utc&.iso8601 }.compact,
-            "about" => request.details.to_h.except("off").merge("folders" => request.folders, "writable" => request.writable),
+            "approved" => { "by" => request.decided_by, "at" => request.decided_at&.utc&.iso8601, "own" => request.own? || nil }.compact,
+            "about" => request.details.to_h.except("off", "own").merge("folders" => request.folders, "writable" => request.writable),
             "plan" => request.off.index_with(false)
           }
         )
@@ -680,11 +680,22 @@ class Resource
 
       update!(details: details.to_h.except("unenrolled").merge(
         "client_id" => client_id,
-        "approved" => { "by" => request.decided_by, "at" => request.decided_at&.utc&.iso8601 }.compact,
-        "about" => request.details.to_h.except("off").merge("folders" => request.folders, "writable" => request.writable),
+        "approved" => { "by" => request.decided_by, "at" => request.decided_at&.utc&.iso8601, "own" => request.own? || nil }.compact,
+        "about" => request.details.to_h.except("off", "own").merge("folders" => request.folders, "writable" => request.writable),
         "plan" => request.off.index_with(false)
       ))
       self
+    end
+
+    def managed_by?(grant)
+      super || linked_by?(grant)
+    end
+
+    def linked_by?(grant)
+      speaking = grant&.speaks_for
+      approved = details.to_h["approved"].to_h
+
+      speaking.present? && approved["own"] == true && approved["by"] == speaking && operators.include?(speaking)
     end
 
     def unenrolled_details

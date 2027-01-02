@@ -53,7 +53,8 @@ module Types
                        "a locked resource."
     field :manageable, Boolean, null: false,
           description: "Whether this token changes it, puts it away, or deletes it. A person manages their own " \
-                       "personal resources, and an administrator also manages every shared one."
+                       "personal resources and a machine they linked up with its code, and an administrator also " \
+                       "manages every shared one."
     field :personal, Boolean, null: false, method: :personal?,
           description: "Whether only the person who attached it can see and use it."
     field :for_operators, Boolean, null: false, method: :for_operators?,
