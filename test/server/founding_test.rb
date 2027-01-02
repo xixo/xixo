@@ -59,7 +59,7 @@ class FoundingTest < ActionDispatch::IntegrationTest
     sign_in
     get "/", headers: FRONT
 
-    assert_select "form.found input[name=code][value=?]", code
+    assert_select ".invite form input[type=hidden][name=code][value=?]", code
   end
 
   test "a code opens one xixo only" do
@@ -164,7 +164,9 @@ class FoundingTest < ActionDispatch::IntegrationTest
     assert_response :redirect
 
     get "/", params: { code: code }, headers: FRONT
-    assert_select "form.found input[name=code][value=?]", code
+    assert_select "h1", "You are invited. Pick your address."
+    assert_select ".invite form input[type=hidden][name=code][value=?]", code
+    assert_select ".invite a.place", 1
   end
 
   test "without a code the front door still just offers sign-in" do

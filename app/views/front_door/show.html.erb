@@ -1,3 +1,6 @@
+<% if Founding.on? && invited_code.present? %>
+  <%= render "invite", signed_in: true, places: @listing.tenants %>
+<% else %>
 <h1>Hello, <%= @person.name.presence || @person.nickname.presence || @person.email %>.</h1>
 
 <% if @listing.tenants.any? %>
@@ -52,6 +55,7 @@
     <% end %>
     <%= form.submit "Create", class: "button" %>
   <% end %>
+<% end %>
 <% end %>
 
 <footer>
