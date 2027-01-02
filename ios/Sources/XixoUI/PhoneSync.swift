@@ -345,7 +345,7 @@ public final class PhoneSync: NSObject {
 
         var queued = await session.allTasks
         if awake {
-            let stuck = queued.filter { $0.state == .running && $0.countOfBytesSent == 0 }
+            let stuck = queued.filter { $0.state == .running && $0.countOfBytesSent == 0 && !Sent.isPart($0.taskDescription) }
             stuck.forEach { $0.cancel() }
             queued.removeAll { stuck.contains($0) }
         }
@@ -625,12 +625,14 @@ public final class PhoneSync: NSObject {
             let task = (awake ? direct : session).uploadTask(with: request, fromFile: part.body)
             task.taskDescription = sent.description(body: part.body.lastPathComponent, ticket: "\(sliced.id)\(Sent.part)\(number + 1)",
                                                     origin: ledger.origin)
-            task.resume()
+            if number < Self.partsAtOnce { task.resume() }
         }
 
         inFlight += 1
         return true
     }
+
+    static let partsAtOnce = 3
 
     struct Cut: Sendable {
         let request: URLRequest
@@ -662,13 +664,17 @@ public final class PhoneSync: NSObject {
         let whole = Sent(description: description)?.description(body: Sent.none, ticket: upload, origin: Sent.origin(of: description))
 
         if !cancelled, let status, (200..<300).contains(status) {
+            guard !ended.contains(upload) else { return }
+            let room = Self.partsAtOnce - rest.count { $0.state == .running }
+            rest.filter { $0.state == .suspended }.prefix(max(room, 0)).forEach { $0.resume() }
             guard rest.isEmpty, ended.insert(upload).inserted else { return }
             return settle(whole, status: status, cancelled: false)
         }
 
         guard ended.insert(upload).inserted else { return }
         rest.forEach { $0.cancel() }
-        if !cancelled { await (connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain))?.abandon(upload) }
+        let moved = Sent.origin(of: description).map { $0 != ledger.origin } ?? false
+        if !moved { await (connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain))?.abandon(upload) }
         settle(Sent.plain(whole), status: status, cancelled: cancelled)
     }
 
@@ -857,6 +863,10 @@ enum Sent: Hashable {
 
     static let none = "-"
     static let part = "#"
+
+    static func isPart(_ description: String?) -> Bool {
+        ticket(of: description).map { $0.contains(part) } ?? false
+    }
 
     static func upload(of description: String?) -> String? {
         ticket(of: description)?.split(separator: Character(part)).first.map(String.init)
