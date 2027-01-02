@@ -13,6 +13,8 @@ class CastController < ActionController::Base
     elsif link.episode then stream(link.episode)
     else draw(link.cover)
     end
+  rescue Segments::Direct
+    head :not_found
   rescue Segments::Unplayable => e
     render plain: e.message, status: :unprocessable_entity
   rescue Resource::Failed => e
@@ -22,14 +24,16 @@ class CastController < ActionController::Base
   private
 
     def cut(link)
-      held = Segments.new(link.reference, plain: true)
+      size = Segments.size(params[:size])
+      held = Segments.new(link.reference, plain: true, size: size)
+      token = CGI.escape(params[:token].to_s)
       response.headers["Access-Control-Allow-Origin"] = "*"
       response.headers["X-Content-Type-Options"] = "nosniff"
 
-      if params[:part].nil?
-        token = CGI.escape(params[:token].to_s)
-
-        render plain: held.playlist { |index| "video.ts?token=#{token}&part=#{index}" }, content_type: Segments::TYPE
+      if params[:part].nil? && held.choices?
+        render plain: held.master { |offered| "video.m3u8?token=#{token}&size=#{offered}" }, content_type: Segments::TYPE
+      elsif params[:part].nil?
+        render plain: held.playlist { |index| "video.ts?token=#{token}&part=#{index}#{"&size=#{size}" if size}" }, content_type: Segments::TYPE
       elsif params[:part].to_s.match?(/\A\d{1,6}\z/)
         response.headers["Content-Type"] = Segments::SEGMENT
         self.response_body = held.segment(params[:part].to_i)

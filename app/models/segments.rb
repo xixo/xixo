@@ -1,5 +1,6 @@
 class Segments
   class Unplayable < StandardError; end
+  class Direct < StandardError; end
 
   CUT = %w[video/x-matroska video/x-msvideo video/avi video/x-ms-wmv video/x-flv].freeze
   PICTURES = %w[h264].freeze
@@ -7,7 +8,12 @@ class Segments
   PLAIN_SOUNDS = %w[aac mp3].freeze
   PIXELS = %w[yuv420p yuvj420p].freeze
   UNTIMED = %w[video/x-msvideo video/avi].freeze
-  PROBE = 2
+  PROBE = 3
+  SIZES = { 720 => 3_300_000, 480 => 1_800_000, 360 => 1_000_000 }.freeze
+  FULL = "full".freeze
+  ROOM = 0.8
+  CONVERTED_HEIGHT = 1080
+  CONVERTED_RATE = 8_000_000
   TAIL = 1.0
   SHORTEST = 6.0
   LONGEST = 60.0
@@ -22,17 +28,60 @@ class Segments
   attr_reader :reference
 
   def self.cuts?(reference)
-    reference.role == Reference::ORIGINAL && CUT.include?(reference.content_type) && reference.resource.cuts?
+    return false unless reference.role == Reference::ORIGINAL && reference.resource.cuts?
+
+    CUT.include?(reference.content_type) || (MimeType.video?(reference.content_type) && reference.resource.sizes?)
   end
 
-  def initialize(reference, plain: false)
+  def self.size(named)
+    return nil if named.blank?
+    return FULL if named.to_s == FULL
+
+    SIZES.keys.find { |height| height.to_s == named.to_s } or raise Direct, "This video has no size #{named}."
+  end
+
+  def initialize(reference, plain: false, size: nil)
     @reference = reference
     @plain = plain
+    @size = size
+  end
+
+  def direct?
+    return true if @size.is_a?(Integer) && !reference.resource.sizes?
+    return false if CUT.include?(reference.content_type)
+
+    picture != COPY || sizes.empty?
+  rescue Unplayable, Resource::Failed
+    true
+  end
+
+  def choices?
+    @size.nil? && sizes.any?
+  end
+
+  def sizes
+    @sizes ||= begin
+      height = found["height"].to_i
+
+      reference.resource.sizes? ? SIZES.select { |size, rate| size < height && rate < ROOM * rate_in_full }.keys : []
+    end
+  end
+
+  def master(&named)
+    named ||= ->(size) { "stream?size=#{size}#{"&plain=1" if @plain}" }
+    first, *rest = sizes
+
+    lines = [ "#EXTM3U", "#EXT-X-VERSION:3" ]
+    [ first, FULL, *rest ].compact.each do |size|
+      lines << "#EXT-X-STREAM-INF:#{[ "BANDWIDTH=#{rate_of(size)}", shape(size) ].compact.join(",")}" << named.call(size)
+    end
+
+    lines.join("\n") + "\n"
   end
 
   def playlist(&named)
     parts = spans
-    named ||= ->(index) { "stream?part=#{index}#{"&plain=1" if @plain}" }
+    named ||= ->(index) { "stream?part=#{index}#{"&size=#{@size}" if @size}#{"&plain=1" if @plain}" }
 
     lines = [ "#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-PLAYLIST-TYPE:VOD", "#EXT-X-MEDIA-SEQUENCE:0",
               "#EXT-X-TARGETDURATION:#{parts.map { |from, to| to - from }.max.round}" ]
@@ -48,7 +97,8 @@ class Segments
     from, to = spans.fetch(index) { raise Unplayable, "This video has no part #{index}." }
 
     chunks = reference.resource.reading do
-      reference.resource.cut(reference.locator, from: from, to: to, audio: sound, track: track, video: picture)
+      reference.resource.cut(reference.locator, from: from, to: to, audio: sound, track: track,
+                                                video: height ? H264 : picture, height: height)
     end
 
     Part.new(chunks, missing: "#{reference.resource.key}: xixo link sent nothing for part #{index}")
@@ -86,7 +136,7 @@ class Segments
       @found ||= Rails.cache.fetch([ "segments", PROBE, reference.id, reference.size, reference.changed_at&.to_i ], expires_in: KEPT) do
         held = reference.resource.reading { reference.resource.keyframes(reference.locator) }
 
-        held.slice("start", "duration", "video", "audio", "track", "pixels", "keyframes")
+        held.slice("start", "duration", "video", "audio", "track", "pixels", "keyframes", "width", "height", "rate")
       end
     end
 
@@ -119,6 +169,30 @@ class Segments
     end
 
     def sound
-      (@plain ? PLAIN_SOUNDS : SOUNDS).include?(found["audio"].to_s) ? "copy" : "aac"
+      (@plain || height ? PLAIN_SOUNDS : SOUNDS).include?(found["audio"].to_s) ? "copy" : "aac"
+    end
+
+    def height
+      @size if @size.is_a?(Integer)
+    end
+
+    def rate_in_full
+      said = found["rate"].to_i
+      said = (reference.size.to_i * 8 / found["duration"].to_f).round if said <= 0 && found["duration"].to_f.positive?
+
+      picture == H264 ? [ said, CONVERTED_RATE ].max : said
+    end
+
+    def rate_of(size)
+      size == FULL ? rate_in_full : SIZES.fetch(size)
+    end
+
+    def shape(size)
+      wide, high = found["width"].to_i, found["height"].to_i
+      return nil unless wide.positive? && high.positive?
+
+      tall = size == FULL ? (picture == H264 ? [ high, CONVERTED_HEIGHT ].min : high) : size
+
+      "RESOLUTION=#{(wide * tall / high.to_f / 2).round * 2}x#{tall}"
     end
 end

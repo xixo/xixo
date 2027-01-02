@@ -484,13 +484,18 @@ class Resource
       machine["converts"] == true
     end
 
+    def sizes?
+      machine["sizes"] == true
+    end
+
     def keyframes(folder, path)
       ask("keyframes", { "folder" => folder, "path" => path }, within: KEYFRAMES_WITHIN).to_h
     end
 
-    def cut(folder, path, from:, to:, audio:, track: 0, video: Segments::COPY)
+    def cut(folder, path, from:, to:, audio:, track: 0, video: Segments::COPY, height: nil)
       args = { "folder" => folder, "path" => path, "from" => from.to_f, "to" => to.to_f, "audio" => audio, "track" => track.to_i }
       args["video"] = video unless video == Segments::COPY
+      args["height"] = height.to_i if height
 
       streamed("cut", args)
     end

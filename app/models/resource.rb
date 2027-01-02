@@ -860,6 +860,10 @@ class Resource < ApplicationRecord
     false
   end
 
+  def sizes?
+    false
+  end
+
   def stream(locator, offset: 0, length: nil)
     io = download(locator)
 

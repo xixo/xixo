@@ -87,6 +87,19 @@ class LinkChannelTest < ActionCable::Channel::TestCase
     assert_not fresh.converts?
   end
 
+  test "hello says whether the machine cuts a video at smaller sizes, and only a plain true counts" do
+    connected
+
+    perform :hello, HELLO.merge("sizes" => true)
+    assert fresh.sizes?
+
+    perform :hello, HELLO.merge("sizes" => "yes")
+    assert_not fresh.sizes?
+
+    perform :hello, HELLO
+    assert_not fresh.sizes?
+  end
+
   test "hello and health carry the machine's warnings and whether it lends, kept plain and few" do
     connected
 

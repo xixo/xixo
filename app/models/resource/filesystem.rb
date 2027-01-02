@@ -205,14 +205,18 @@ class Resource
       machine&.converts? == true
     end
 
+    def sizes?
+      machine&.sizes? == true
+    end
+
     def keyframes(locator)
       shared!
       machine.keyframes(folder, relative!(locator.to_h["path"]))
     end
 
-    def cut(locator, from:, to:, audio:, track: 0, video: Segments::COPY)
+    def cut(locator, from:, to:, audio:, track: 0, video: Segments::COPY, height: nil)
       shared!
-      machine.cut(folder, relative!(locator.to_h["path"]), from: from, to: to, audio: audio, track: track, video: video)
+      machine.cut(folder, relative!(locator.to_h["path"]), from: from, to: to, audio: audio, track: track, video: video, height: height)
     end
 
     def digest_of(locator)

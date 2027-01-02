@@ -12,6 +12,7 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     FakeDisk.cuts.clear
     FakeDisk.tracks.clear
     FakeDisk.pictures.clear
+    FakeDisk.heights.clear
     FakeDisk.videos["movie.mkv"] = { "duration" => 20.5, "video" => "h264", "audio" => "dts",
                                      "keyframes" => [ 0.0, 4.0, 8.0, 12.0, 16.0, 20.0 ] }
 
@@ -274,7 +275,136 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     assert_equal "really", response.body
   end
 
+  test "a machine that cuts smaller sizes offers the movie in each size under its own, with the largest of them first" do
+    sized!("height" => 1080, "width" => 1920, "rate" => 9_000_000)
+
+    get "/references/#{@movie.id}/stream", headers: reader
+
+    assert_response :success
+    assert_equal [
+      "#EXTM3U", "#EXT-X-VERSION:3",
+      "#EXT-X-STREAM-INF:BANDWIDTH=3300000,RESOLUTION=1280x720", "stream?size=720",
+      "#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=1920x1080", "stream?size=full",
+      "#EXT-X-STREAM-INF:BANDWIDTH=1800000,RESOLUTION=854x480", "stream?size=480",
+      "#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=640x360", "stream?size=360"
+    ], response.body.lines(chomp: true)
+  end
+
+  test "a smaller size is the same parts, each converted at that height with sound every player reads" do
+    sized!("height" => 1080, "width" => 1920, "rate" => 9_000_000)
+
+    get "/references/#{@movie.id}/stream?size=480", headers: reader
+    assert_equal %w[stream?part=0&size=480 stream?part=1&size=480 stream?part=2&size=480], response.body.lines(chomp: true).grep(/\Astream/)
+    assert_equal [ "#EXTINF:8.000,", "#EXTINF:8.000,", "#EXTINF:4.500," ], response.body.lines(chomp: true).grep(/\A#EXTINF/)
+
+    get "/references/#{@movie.id}/stream?part=1&size=480", headers: reader
+
+    assert_response :success
+    assert_equal [ [ "movie.mkv", 7.9995, 15.9995, "aac" ] ], FakeDisk.cuts
+    assert_equal [ "h264" ], FakeDisk.pictures
+    assert_equal [ 480 ], FakeDisk.heights
+  end
+
+  test "the full size is the movie as it is" do
+    sized!("height" => 1080, "width" => 1920, "rate" => 9_000_000, "audio" => "ac3")
+
+    get "/references/#{@movie.id}/stream?size=full", headers: reader
+    assert_equal %w[stream?part=0&size=full stream?part=1&size=full stream?part=2&size=full], response.body.lines(chomp: true).grep(/\Astream/)
+
+    get "/references/#{@movie.id}/stream?part=0&size=full", headers: reader
+
+    assert_response :success
+    assert_equal [ "copy" ], FakeDisk.pictures
+    assert_equal [ nil ], FakeDisk.heights
+    assert_equal "copy", FakeDisk.cuts.last.last
+  end
+
+  test "a size is offered only when it is smaller and slower than the movie" do
+    sized!("height" => 720, "width" => 1280, "rate" => 3_000_000)
+
+    get "/references/#{@movie.id}/stream", headers: reader
+
+    assert_equal %w[stream?size=480 stream?size=full stream?size=360], response.body.lines(chomp: true).grep(/\Astream/)
+
+    sized!("height" => 360, "width" => 640, "rate" => 900_000)
+
+    get "/references/#{@movie.id}/stream", headers: reader
+
+    assert_equal %w[stream?part=0 stream?part=1 stream?part=2], response.body.lines(chomp: true).grep(/\Astream/)
+  end
+
+  test "a size xixo does not offer, or one asked of a machine that cuts none, is not found" do
+    get "/references/#{@movie.id}/stream?size=480", headers: reader
+    assert_response :not_found
+
+    sized!("height" => 1080, "width" => 1920, "rate" => 9_000_000)
+
+    get "/references/#{@movie.id}/stream?size=1080", headers: reader
+    assert_response :not_found
+  end
+
+  test "an MP4 on a machine that cuts smaller sizes has a playlist of them" do
+    FakeDisk.videos["clip.mp4"] = { "duration" => 20.5, "video" => "h264", "audio" => "aac", "height" => 1080, "width" => 1920,
+                                    "rate" => 9_000_000, "keyframes" => [ 0.0, 8.0, 16.0 ] }
+    sized!
+
+    get "/references/#{@clip.id}/stream", headers: reader
+
+    assert_response :success
+    assert_equal %w[stream?size=720 stream?size=full stream?size=480 stream?size=360], response.body.lines(chomp: true).grep(/\Astream/)
+
+    get "/references/#{@clip.id}/stream?part=0&size=360", headers: reader
+    assert_equal "copy", FakeDisk.cuts.last.last
+    assert_equal 360, FakeDisk.heights.last
+
+    link = cast_link(@clip)
+    assert_match(%r{\A/cast/video\.m3u8\?token=}, link.fetch("url"))
+
+    get link.fetch("url"), headers: host_for(@tenant)
+    sizes = response.body.lines(chomp: true).grep(/\Avideo/)
+    assert_match(/\Avideo\.m3u8\?token=[^&]+&size=720\z/, sizes.first)
+
+    get "/cast/#{sizes.first}", headers: host_for(@tenant)
+    parts = response.body.lines(chomp: true).grep(/\Avideo/)
+    assert_match(/\Avideo\.ts\?token=[^&]+&part=0&size=720\z/, parts.first)
+
+    get "/cast/#{parts.first}", headers: host_for(@tenant)
+    assert_response :success
+    assert_equal 720, FakeDisk.heights.last
+  ensure
+    FakeDisk.videos.delete("clip.mp4")
+  end
+
+  test "an MP4 whose picture would have to be converted, or that has no smaller size, plays as the file it is" do
+    FakeDisk.videos["clip.mp4"] = { "duration" => 20.5, "video" => "hevc", "audio" => "aac", "height" => 2160, "width" => 3840,
+                                    "rate" => 30_000_000, "keyframes" => [ 0.0, 8.0, 16.0 ] }
+    sized!
+
+    get "/references/#{@clip.id}/stream", headers: reader
+    assert_response :not_found
+    assert_match(%r{\A/cast/video\.mp4\?token=}, cast_link(@clip).fetch("url"))
+
+    Rails.cache.clear
+    FakeDisk.videos["clip.mp4"] = FakeDisk.videos["clip.mp4"].merge("video" => "h264", "height" => 240, "width" => 320, "rate" => 400_000)
+
+    get "/references/#{@clip.id}/stream", headers: reader
+    assert_response :not_found
+  ensure
+    FakeDisk.videos.delete("clip.mp4")
+  end
+
   private
+
+    def sized!(told = {})
+      Rails.cache.clear
+      FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge(told)
+      FakeDisk.heights.clear
+
+      Tenant.switch(@tenant) do
+        machine = @folder.machine
+        machine.update!(details: machine.details.merge("machine" => machine.machine.merge("sizes" => true)))
+      end
+    end
 
     def cast_link(reference)
       post "/graphql", headers: reader, as: :json, params: {

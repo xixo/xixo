@@ -35,17 +35,21 @@ class ContentController < ApplicationController
     reference = find_reference or return head :not_found
     return head :not_found unless Segments.cuts?(reference)
 
-    held = Segments.new(reference, plain: params[:plain].present?)
+    held = Segments.new(reference, plain: params[:plain].present?, size: Segments.size(params[:size]))
+    return head :not_found if held.direct?
+
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
 
     if params[:part].nil?
-      render plain: held.playlist, content_type: Segments::TYPE
+      render plain: held.choices? ? held.master : held.playlist, content_type: Segments::TYPE
     elsif params[:part].to_s.match?(/\A\d{1,6}\z/)
       send_part held.segment(params[:part].to_i)
     else
       head :not_found
     end
+  rescue Segments::Direct
+    head :not_found
   rescue Segments::Unplayable => e
     render plain: e.message, status: :unprocessable_entity
   rescue Resource::Failed => e

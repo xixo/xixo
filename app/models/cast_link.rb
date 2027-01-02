@@ -66,7 +66,9 @@ class CastLink
   end
 
   def parts?
-    video? && Segments.cuts?(reference)
+    return @parts if defined?(@parts)
+
+    @parts = video? && Segments.cuts?(reference) && !Segments.new(reference, plain: true).direct?
   end
 
   def name

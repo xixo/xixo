@@ -58,10 +58,10 @@ module FakeDisk
       fake_disk? ? machine["converts"] != false : super
     end
 
-    def cut(folder, path, from:, to:, audio:, track: 0, video: Segments::COPY)
+    def cut(folder, path, from:, to:, audio:, track: 0, video: Segments::COPY, height: nil)
       return super unless fake_disk?
 
-      FakeDisk.cut(self, folder, path, from, to, audio, track, video)
+      FakeDisk.cut(self, folder, path, from, to, audio, track, video, height)
     end
 
     def glimpse(folder, path, limit:, **)
@@ -136,11 +136,16 @@ module FakeDisk
       @pictures ||= []
     end
 
-    def cut(machine, folder, path, from, to, audio, track = 0, video = Segments::COPY)
+    def heights
+      @heights ||= []
+    end
+
+    def cut(machine, folder, path, from, to, audio, track = 0, video = Segments::COPY, height = nil)
       confined(machine, folder, path)
       cuts << [ path, from, to, audio ]
       tracks << track
       pictures << video
+      heights << height
 
       [ format("cut %s %.4f-%.4f %s", path, from, to, audio) ].each
     end
