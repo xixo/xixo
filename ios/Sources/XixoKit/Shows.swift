@@ -1,6 +1,13 @@
 import Foundation
 
 public struct Shown: Decodable, Identifiable, Hashable, Sendable {
+    public struct Fact: Identifiable, Hashable, Sendable {
+        public let name: String
+        public let value: String
+
+        public var id: String { name }
+    }
+
     public struct Cover: Decodable, Hashable, Sendable {
         public let id: String
         public let thumbnailUrl: String?
@@ -97,6 +104,21 @@ public struct Shown: Decodable, Identifiable, Hashable, Sendable {
     public var details: String {
         [year.map(String.init), Self.minutes(runtime), genres.map { $0.prefix(3).joined(separator: ", ") }]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    public var facts: String {
+        [year.map(String.init), Self.minutes(runtime), movie || count == 0 ? nil : (count == 1 ? "1 episode" : "\(count) episodes")]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    public var information: [Fact] {
+        var held: [Fact] = []
+        if let genres, !genres.isEmpty { held.append(Fact(name: genres.count == 1 ? "Genre" : "Genres", value: genres.prefix(4).joined(separator: ", "))) }
+        if let directors, !directors.isEmpty { held.append(Fact(name: "Directed by", value: directors.joined(separator: ", "))) }
+        if let year { held.append(Fact(name: "Released", value: String(year))) }
+        if let length = Self.minutes(runtime) { held.append(Fact(name: "Runtime", value: length)) }
+        if found { held.append(Fact(name: "Details from", value: movie ? "Wikidata and Wikipedia" : "TVmaze, CC BY-SA")) }
+        return held
     }
 
     public var seasons: [Season] {

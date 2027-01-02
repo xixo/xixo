@@ -383,10 +383,10 @@ struct CoverHeader<Cover: View, Byline: View, Actions: View>: View {
             cover
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.title2.bold()).lineLimit(2).accessibilityAddTraits(.isHeader)
+                        Text(title).font(.largeTitle.bold()).lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
                         byline
                         if !detail.isEmpty {
-                            Text(detail).font(.footnote).opacity(0.8)
+                            Text(detail).font(.subheadline.weight(.medium)).opacity(0.85)
                         }
                     }
                     .foregroundStyle(.white)

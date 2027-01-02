@@ -151,21 +151,13 @@ struct ShownView: View {
 
                 if let summary = item.summary {
                     Text(summary)
-                        .font(.subheadline)
+                        .font(.body)
                         .lineLimit(whole ? nil : 4)
                         .padding(.horizontal, 16)
                         .padding(.top, 16)
                         .contentShape(Rectangle())
                         .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { whole.toggle() } }
                         .accessibilityHint(whole ? "Shows less" : "Shows all of it")
-                }
-
-                if let directors = item.directors, !directors.isEmpty {
-                    Text("Directed by \(directors.joined(separator: ", "))")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 10)
                 }
 
                 if !item.movie {
@@ -195,7 +187,26 @@ struct ShownView: View {
                     }
                 }
 
-                if item.found { note(item.credit) }
+                if !item.information.isEmpty {
+                    heading("Information")
+                    VStack(spacing: 0) {
+                        ForEach(item.information) { fact in
+                            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                                Text(fact.name).foregroundStyle(.secondary)
+                                Spacer(minLength: 8)
+                                Text(fact.value).multilineTextAlignment(.trailing)
+                            }
+                            .font(.subheadline)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .accessibilityElement(children: .combine)
+                            if fact.id != item.information.last?.id { Divider().padding(.leading, 14) }
+                        }
+                    }
+                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 16)
+                }
+
                 if let failure { note(failure) }
             }
             .padding(.bottom, 24)
@@ -225,7 +236,7 @@ struct ShownView: View {
     }
 
     private var header: some View {
-        CoverHeader(title: item.title, detail: item.details, tone: tone) {
+        CoverHeader(title: item.title, detail: item.facts, tone: tone) {
             VideoPoster(path: item.poster, symbol: item.movie ? "film" : "tv", connection: connection, corner: 0)
                 .onTapGesture { if item.poster != nil { enlarged = true } }
                 .accessibilityAddTraits(.isButton)
