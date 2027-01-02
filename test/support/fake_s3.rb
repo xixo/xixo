@@ -46,6 +46,7 @@ class FakeS3
     @lock = Monitor.new
     @buckets = {}
     @uploads = {}
+    @allowed = {}
   end
 
   def create_bucket(bucket:, **)
@@ -168,6 +169,19 @@ class FakeS3
     end
 
     Written.new(nil)
+  end
+
+  def allow_only(bucket, origin)
+    @lock.synchronize { @allowed[bucket] = origin }
+  end
+
+  def preflight(bucket, from)
+    allowed = @lock.synchronize { @allowed.fetch(bucket, from) }
+
+    return {} unless allowed == from
+
+    { "access-control-allow-origin" => from, "access-control-allow-methods" => "PUT",
+      "access-control-allow-headers" => "content-type, x-amz-checksum-sha256" }
   end
 
   def open_uploads

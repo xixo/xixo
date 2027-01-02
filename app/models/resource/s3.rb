@@ -132,7 +132,45 @@ class Resource
 
     def check!
       s3 { |client| client.head_bucket(bucket: bucket) }
+      open_to_browsers! if direct?
       true
+    end
+
+    BROWSER_SENDS = %w[content-type x-amz-checksum-sha256].freeze
+    PREFLIGHT_MOST = 64.kilobytes
+
+    def open_to_browsers!
+      from = Current.origin.presence || address_of_tenant or return
+      answer = preflight(from)
+      methods = answer["access-control-allow-methods"].to_s.upcase.split(/\s*,\s*/)
+      headers = answer["access-control-allow-headers"].to_s.downcase.split(/\s*,\s*/)
+
+      return if [ from, "*" ].include?(answer["access-control-allow-origin"].to_s) &&
+                (methods & %w[PUT *]).any? && (headers.include?("*") || (BROWSER_SENDS - headers).empty?)
+
+      raise Resource::Failed, "#{key}: the bucket's CORS rules do not allow PUT from #{from}, so a browser cannot send it a file"
+    end
+
+    def preflight(from)
+      style = details.fetch("force_path_style", true) ? "/#{bucket}" : ""
+      inside = PublicAddress.allowed? || self.class.named?(details.fetch("endpoint"))
+      pinned = PublicAddress.pinned!("#{origin}#{style}/#{details['prefix']}xixo-cors-check", allow_private: inside)
+
+      PublicAddress.start(pinned, open_timeout: 5, read_timeout: 15) do |http|
+        asked = Net::HTTP::Options.new(pinned.uri.request_uri)
+        asked["Origin"] = from
+        asked["Access-Control-Request-Method"] = "PUT"
+        asked["Access-Control-Request-Headers"] = BROWSER_SENDS.join(",")
+
+        http.request(asked) do |response|
+          read = 0
+          response.read_body { |chunk| raise Resource::Failed, "#{key}: the bucket answered a preflight with too much" if (read += chunk.bytesize) > PREFLIGHT_MOST }
+        end.to_hash.transform_values(&:first)
+      end
+    rescue PublicAddress::Blocked => e
+      raise PublicFetch::Blocked, "#{key}: #{e.message}"
+    rescue PublicAddress::Unresolvable, Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError, OpenSSL::SSL::SSLError => e
+      raise Resource::Failed, "#{key}: #{e.class} asking the bucket about its CORS rules"
     end
 
     def each_page(cursor: nil, prefix: nil, walk: nil)
@@ -322,6 +360,11 @@ class Resource
 
     private
 
+      def address_of_tenant
+        Current.tenant&.origin
+      rescue Tenant::Unconfigured
+        nil
+      end
 
       def connection
         endpoint = reached(details.fetch("endpoint"))

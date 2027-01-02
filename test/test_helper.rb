@@ -23,6 +23,7 @@ else
 end
 
 Resource::S3.define_method(:client) { FakeS3.for(details["endpoint"]) }
+Resource::S3.define_method(:preflight) { |from| FakeS3.store.preflight(bucket, from) }
 
 module ActiveSupport
   class TestCase

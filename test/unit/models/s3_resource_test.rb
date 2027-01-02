@@ -10,6 +10,35 @@ class S3ResourceTest < ActiveSupport::TestCase
     ENV.delete("XIXO_ALLOW_PRIVATE_FETCH")
   end
 
+  test "the check of a bucket that takes direct uploads fails when its CORS rules leave this xixo out" do
+    Tenant.switch(@tenant) do
+      store = direct_bucket
+
+      Current.set(origin: "https://files.example") do
+        assert store.check!
+
+        FakeS3.store.allow_only(store.key, "https://elsewhere.example")
+
+        refused = assert_raises(Resource::Failed) { store.check! }
+
+        assert_match(/CORS rules do not allow PUT from https:\/\/files.example/, refused.message)
+
+        store.update!(details: store.details.merge("direct" => false))
+
+        assert store.check!
+      end
+    end
+  end
+
+  test "the CORS rules are not asked about when xixo does not know its own address" do
+    Tenant.switch(@tenant) do
+      store = direct_bucket
+      FakeS3.store.allow_only(store.key, "https://elsewhere.example")
+
+      assert store.check!
+    end
+  end
+
   test "an endpoint inside the network is refused before a client is made for it" do
     %w[http://169.254.169.254 http://10.0.0.5:8080 http://localhost:9000 http://[::ffff:127.0.0.1]:9000].each do |endpoint|
       assert_raises(PublicFetch::Blocked, endpoint) { connection_for(endpoint) }
@@ -72,6 +101,14 @@ class S3ResourceTest < ActiveSupport::TestCase
   end
 
   private
+
+    def direct_bucket
+      key = "cors-#{SecureRandom.hex(4)}"
+      FakeS3.store.create_bucket(bucket: key)
+
+      Resource::S3.create!(key: key, name: "Files", details: { "endpoint" => FakeS3::ENDPOINT, "direct" => true },
+                           credentials: { "access_key_id" => "k", "secret_access_key" => "s" })
+    end
 
     def connection_for(endpoint)
       Tenant.switch(@tenant) do
