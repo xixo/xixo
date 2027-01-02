@@ -95,8 +95,11 @@ struct LinkUpSheet: View {
                 if let linkUp = found?.linkUp {
                     LinkUpView(connection: connection, linkUp: linkUp) { await load() }
                 } else if found != nil {
-                    ContentUnavailableView("Ask an administrator", systemImage: "desktopcomputer",
-                                           description: Text("Only an administrator can link up a machine."))
+                    List {
+                        AdministratorSection(about: "Administrators can link up machines.") { await load() }
+                    }
+                    .navigationTitle("Link up a machine")
+                    .inlineTitle()
                 } else if let failure {
                     ContentUnavailableView("Resources did not load", systemImage: "exclamationmark.triangle", description: Text(failure))
                 } else {

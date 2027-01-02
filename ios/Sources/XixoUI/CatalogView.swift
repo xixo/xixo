@@ -391,6 +391,10 @@ struct CatalogView: View {
         filters.isEmpty && !oldest
     }
 
+    private var welcoming: Bool {
+        query.isEmpty && unnarrowed && scope.isEmpty && !loading && rows.allSatisfy { $0.type == "xixo:address" && $0.key == "/feedback" }
+    }
+
     @ViewBuilder
     private var empty: some View {
         if let failure, rows.isEmpty {
@@ -412,10 +416,11 @@ struct CatalogView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
+        } else if welcoming {
+            WelcomeView(connection: connection) { await load() }
+                .background(.background)
         } else if rows.isEmpty {
-            if query.isEmpty && unnarrowed {
-                WelcomeView(connection: connection) { await load() }
-            } else if query.isEmpty {
+            if query.isEmpty {
                 ContentUnavailableView("Nothing matches", systemImage: "line.3.horizontal.decrease",
                                        description: Text("Change or clear the filters."))
                     .allowsHitTesting(false)
