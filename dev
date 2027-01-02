@@ -25,6 +25,7 @@ USAGE = <<~TEXT
     seed           re-run the seeds
     corpus [group] index the reference corpus in its own tenant, then ask it cases.yaml and score the answers
     test [suite]   unit, server, embedded, founded, client, corpus
+    parts [suite]  the test files TEST_SHARD picks from a suite
     reference      regenerate the reference pages under docs/ from the code
     delegation     connect an MCP server through masks and put the whole flow through its paces
     shared         run two tenants behind one masks and check sign-in, agents, machines, and the front door
@@ -109,6 +110,8 @@ def part(folder)
   die("TEST_SHARD is #{ENV['TEST_SHARD']}. Write it as 2/3, the second of three.") unless index.between?(1, count)
 
   files = Dir.chdir(ROOT) { Dir["#{folder}/**/*_test.rb"] }
+  die("#{folder} has #{files.size} test files, too few for #{count} parts.") if files.size < count
+
   largest_first = files.sort_by { |file| [ -File.size(File.join(ROOT, file)), file ] }
   largest_first.select.with_index { |_, position| position % count == index - 1 }
 end
@@ -397,6 +400,7 @@ when "corpus"
   run!(*compose("exec", "-T", *UNPINNED, *forwarded("CORPUS_"), "-e", "CORPUS_GROUP=#{ARGV.first}",
                 "xixo", "bin/rails", "runner", "script/corpus.rb", multi: multi))
 when "test" then test(ARGV, multi)
+when "parts" then puts(ARGV.flat_map { |name| part("test/#{name}") })
 when "reference"
   run!(*compose("up", "-d", "--wait", "xixo", multi: multi))
   run!(*compose("exec", "-T", *UNPINNED, "xixo", "bin/rails", "docs:reference", multi: multi))
