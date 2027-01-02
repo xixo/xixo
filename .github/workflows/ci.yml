@@ -82,7 +82,11 @@ jobs:
             echo "ios=$(touched '^ios/')"
             echo "reference=$(apart_from '^(ios|link|\.github)/|\.md$')"
             echo "rehearsal=$(touched '^(db|config|bin|script)/|^(Gemfile|Gemfile\.lock|Dockerfile|\.ruby-version)$')"
-            echo "ship=$(apart_from '^(docs|ios|\.github)/|\.md$')"
+            if [ -n "$PULL_REQUEST_BASE" ]; then
+              echo "ship=false"
+            else
+              echo "ship=$(apart_from '^(docs|ios|\.github)/|\.md$')"
+            fi
           } | tee -a "$GITHUB_OUTPUT"
 
   format:
