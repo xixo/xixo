@@ -917,7 +917,7 @@ describe('Resources', () => {
 
     expect(
       asked.find((ask) => ask.name === 'ApproveLinkRequest')?.variables,
-    ).toEqual({ id: '40', off: [] })
+    ).toEqual({ id: '40', code: 'WDJB-MJHT', off: [] })
   })
 
   test('a machine dialog lists the folders it shares as the folders in the catalog, marks the writable ones, and an administrator turns a line of the plan off', async () => {
