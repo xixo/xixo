@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.64.0](https://github.com/xixo/xixo/compare/server-v0.63.0...server-v0.64.0) (2027-01-02)
+
+
+### Features
+
+* a long video analyzed earlier gets its ten minute frames without a new analysis ([9e7620f](https://github.com/xixo/xixo/commit/9e7620f5703b32f288a8707d1c1be3e7cd9e82eb))
+* **ios:** a release sends the phone app to TestFlight ([ae685a8](https://github.com/xixo/xixo/commit/ae685a8d68ad5eace51d18342e2efdf5d7646899))
+
+
+### Documentation
+
+* **ios:** the TestFlight job reads its values from the repository or the environment ([a32caaa](https://github.com/xixo/xixo/commit/a32caaad205f6e3724f54d3a49e5c5aeb8438a42))
+
 ## [0.63.0](https://github.com/xixo/xixo/compare/server-v0.62.0...server-v0.63.0) (2027-01-02)
 
 
