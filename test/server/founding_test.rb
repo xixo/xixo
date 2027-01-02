@@ -122,8 +122,8 @@ class FoundingTest < ActionDispatch::IntegrationTest
     get "/", params: { code: code }, headers: FRONT
     assert_select "h1", "You are invited. Pick your address."
     assert_select "meta[name=referrer][content=?]", "same-origin"
-    assert_select "form.found input[name=name]"
-    assert_select "form.found input[type=hidden][name=code][value=?]", code
+    assert_select ".invite form input[name=name]"
+    assert_select ".invite form input[type=hidden][name=code][value=?]", code
 
     post "/xixos", params: { name: "ada", code: code }, headers: FRONT
     assert_response :redirect
