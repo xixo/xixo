@@ -6,6 +6,20 @@ set -eu
   exit 64
 }
 
+if ioreg -n Root -d1 | grep -q CGSSessionScreenIsLocked; then
+  echo "This Mac is locked. Unlock it first: xcodebuild cannot read the Apple account from a locked keychain, and Xcode then forgets the account."
+  exit 69
+fi
+
+accounts="$(mktemp)"
+defaults export com.apple.dt.Xcode "$accounts"
+if ! /usr/libexec/PlistBuddy -c "Print :DVTDeveloperAccountManagerAppleIDLists:IDE.Identifiers.Prod:0" "$accounts" >/dev/null 2>&1; then
+  rm -f "$accounts"
+  echo "Xcode has no Apple account saved. Quit Xcode, open it again, and add the account in Settings, Apple Accounts."
+  exit 69
+fi
+rm -f "$accounts"
+
 here="$(cd "$(dirname "$0")/.." && pwd)"
 repo="$(git -C "$here" rev-parse --show-toplevel)"
 commit="$(git -C "$repo" rev-parse HEAD)"
