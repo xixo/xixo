@@ -89,6 +89,7 @@ public final class PhoneSync: NSObject {
     @ObservationIgnored private let path = NWPathMonitor()
     @ObservationIgnored private var again = false
     @ObservationIgnored private var ordinary = false
+    @ObservationIgnored private var ended: Set<String> = []
     @ObservationIgnored private var continuing = false
     @ObservationIgnored private var observing = false
 
@@ -518,6 +519,8 @@ public final class PhoneSync: NSObject {
                 return true
             case .success(.direct(let ticket)):
                 return put(source, with: ticket, as: sent)
+            case .success(.parts(let sliced)):
+                return await put(source, in: sliced, as: sent, through: connection)
             case .success(.ordinary):
                 ordinary = true
             case .failure(let refusal):
@@ -605,6 +608,70 @@ public final class PhoneSync: NSObject {
         return true
     }
 
+    private func put(_ source: URL, in sliced: Sliced, as sent: Sent, through connection: Connection) async -> Bool {
+        let cut: [Cut]
+        do {
+            cut = try await Self.cut(source, into: sliced, through: connection)
+        } catch {
+            await connection.abandon(sliced.id)
+            ledger.lastTold = "The phone could not prepare an upload. It may be low on storage."
+            return false
+        }
+
+        for (number, part) in cut.enumerated() {
+            var request = part.request
+            request.allowsCellularAccess = cellular
+
+            let task = (awake ? direct : session).uploadTask(with: request, fromFile: part.body)
+            task.taskDescription = sent.description(body: part.body.lastPathComponent, ticket: "\(sliced.id)\(Sent.part)\(number + 1)",
+                                                    origin: ledger.origin)
+            task.resume()
+        }
+
+        inFlight += 1
+        return true
+    }
+
+    struct Cut: Sendable {
+        let request: URLRequest
+        let body: URL
+    }
+
+    nonisolated static func cut(_ source: URL, into sliced: Sliced, through connection: Connection) async throws -> [Cut] {
+        var made: [Cut] = []
+
+        do {
+            for number in 1...max(sliced.parts.count, 1) {
+                let body = bodies.appending(path: UUID().uuidString + ".part")
+                made.append(Cut(request: try await connection.part(number, of: sliced.id).request, body: body))
+                try Sliced.write(part: number, size: sliced.parts.size, of: source, to: body)
+            }
+        } catch {
+            made.forEach { try? FileManager.default.removeItem(at: $0.body) }
+            throw error
+        }
+
+        return made
+    }
+
+    private func settle(part description: String, of upload: String, status: Int?, cancelled: Bool) async {
+        if let body = Sent.body(of: description) { try? FileManager.default.removeItem(at: Self.bodies.appending(path: body)) }
+
+        let queued = await session.allTasks + (await heldDirect?.allTasks ?? [])
+        let rest = queued.filter { $0.state != .completed && Sent.upload(of: $0.taskDescription) == upload }
+        let whole = Sent(description: description)?.description(body: Sent.none, ticket: upload, origin: Sent.origin(of: description))
+
+        if !cancelled, let status, (200..<300).contains(status) {
+            guard rest.isEmpty, ended.insert(upload).inserted else { return }
+            return settle(whole, status: status, cancelled: false)
+        }
+
+        guard ended.insert(upload).inserted else { return }
+        rest.forEach { $0.cancel() }
+        if !cancelled { await (connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain))?.abandon(upload) }
+        settle(Sent.plain(whole), status: status, cancelled: cancelled)
+    }
+
     private func refused(_ sent: Sent, because refusal: Error) {
         switch (refusal, sent) {
         case (MasksError.signedOut, _), (XixoError.unexpectedStatus(401, _), _):
@@ -642,6 +709,11 @@ public final class PhoneSync: NSObject {
 
     private func settle(_ description: String?, status: Int?, cancelled: Bool) {
         let cancelled = cancelled || Sent.origin(of: description).map { $0 != ledger.origin } ?? false
+
+        if let description, let upload = Sent.upload(of: description), Sent.ticket(of: description) != upload {
+            Task { await self.settle(part: description, of: upload, status: status, cancelled: cancelled) }
+            return
+        }
 
         if !cancelled, let status, (200..<300).contains(status), let ticket = Sent.ticket(of: description) {
             let connection = connection ?? Connection.restore(transport: URLSessionTransport(), vaults: .keychain)
@@ -784,6 +856,11 @@ enum Sent: Hashable {
     }
 
     static let none = "-"
+    static let part = "#"
+
+    static func upload(of description: String?) -> String? {
+        ticket(of: description)?.split(separator: Character(part)).first.map(String.init)
+    }
 
     static func origin(of description: String?) -> String? {
         description?.split(separator: "|").dropFirst(3).first.map(String.init)

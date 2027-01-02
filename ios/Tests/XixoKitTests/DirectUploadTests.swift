@@ -73,6 +73,60 @@ struct DirectUploadTests {
         #expect(fake.requests(to: "/uploads/direct/ticket-1").isEmpty)
     }
 
+    @Test func aFileOverTheLimitForOnePieceAsksToSendParts() async throws {
+        fake.on("POST", "xixo.example.com/uploads/direct") { _ in
+            (201, ["direct": true, "id": "ticket-2", "parts": ["count": 79, "size": 67_108_864]])
+        }
+
+        let opened = try await Connection.example(fake).direct(at: "film.mov", size: Sliced.wholeMost + 1, sha256: nil)
+
+        #expect(opened == .parts(Sliced(id: "ticket-2", parts: .init(count: 79, size: 67_108_864))))
+        #expect(Fake.json(try #require(fake.requests(to: "/uploads/direct").first))["parts"] as? Bool == true)
+    }
+
+    @Test func aFileThatFitsInOnePieceDoesNotAskForParts() async throws {
+        fake.on("POST", "xixo.example.com/uploads/direct") { _ in (201, ticket) }
+
+        let opened = try await Connection.example(fake).direct(at: "march.txt", size: 17, sha256: nil)
+
+        #expect(Fake.json(try #require(fake.requests(to: "/uploads/direct").first))["parts"] == nil)
+        guard case .direct = opened else { Issue.record("expected one address"); return }
+    }
+
+    @Test func eachPartHasItsOwnAddressAndAnUploadCanBeGivenUp() async throws {
+        fake.on("POST", "xixo.example.com/uploads/direct/ticket-2/parts/3") { _ in
+            (200, ["method": "PUT", "url": "https://bucket.example.com/files/film.mov?partNumber=3", "headers": [String: String]()])
+        }
+        fake.on("DELETE", "xixo.example.com/uploads/direct/ticket-2") { _ in (204, Data()) }
+
+        let connection = Connection.example(fake)
+        let address = try await connection.part(3, of: "ticket-2")
+
+        #expect(address.request.httpMethod == "PUT")
+        #expect(address.request.url?.query == "partNumber=3")
+
+        await connection.abandon("ticket-2")
+
+        #expect(fake.requests(to: "/uploads/direct/ticket-2").last?.httpMethod == "DELETE")
+    }
+
+    @Test func aPartIsCutFromItsPlaceInTheFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let source = folder.appending(path: "film.mov")
+        try Data("0123456789".utf8).write(to: source)
+
+        let cut = try (1...3).map { number in
+            let body = folder.appending(path: "part-\(number)")
+            try Sliced.write(part: number, size: 4, of: source, to: body)
+            return String(decoding: try Data(contentsOf: body), as: UTF8.self)
+        }
+
+        #expect(cut == ["0123", "4567", "89"])
+    }
+
     @Test func aRefusalToStartIsRaised() async throws {
         fake.on("POST", "xixo.example.com/uploads/direct") { _ in (422, ["error": "Files is full"]) }
 

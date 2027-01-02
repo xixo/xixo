@@ -223,6 +223,8 @@ extension Connection {
             }
 
             return try await arrived(ticket.id)
+        case .parts(let sliced):
+            await abandon(sliced.id)
         case .ordinary:
             break
         }

@@ -109,7 +109,8 @@ When object storage is the default storage, the browser can send a file to the b
 - The browser sends a file larger than 128 MB in parts of 64 MB. xixo signs one address for each part, and the bucket refuses a part of any other size. xixo joins the parts once every one has arrived. A part that fails is sent again without starting the file over.
 - A file sent in parts can be as large as 640 GB.
 - An upload that fails is given up at once, so its room is free again.
-- The phone sends a file in one piece. A file larger than 4.9 GB from the phone takes the ordinary path through the server.
+- The phone sends a file in one piece, and a file larger than 4.9 GB in parts.
+- xixo asks the bucket about its CORS rules each time it checks the resource. When the rules leave out this xixo's address, the resource shows the problem on **Resources**.
 - Storage reached through a machine takes the ordinary path.
 
 The same setting sends downloads to the bucket:
