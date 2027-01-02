@@ -96,7 +96,7 @@ DEVELOPMENT_TEAM=<your Apple team ID> \
 ### Upload on each release
 
 The `testflight` job in `.github/workflows/release.yml` runs the script when a server release changes
-anything under `ios/`. It reads these from the `testflight` environment of the repository:
+anything under `ios/`. It reads these from the repository, or from its `testflight` environment:
 
 | Name                          | Kind     | Value                        |
 | ----------------------------- | -------- | ---------------------------- |
