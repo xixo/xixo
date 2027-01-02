@@ -99,7 +99,18 @@ def suite(name, multi)
     return run(*compose("exec", "-T", "xixo", "sh", "-c", built, multi: multi))
   end
 
-  run(*compose("exec", "-T", *UNPINNED, "xixo", "bin/rails", "test", "test/#{name}", multi: multi))
+  run(*compose("exec", "-T", *UNPINNED, "xixo", "bin/rails", "test", *part("test/#{name}"), multi: multi))
+end
+
+def part(folder)
+  index, count = ENV["TEST_SHARD"].to_s.split("/").map(&:to_i)
+  return [ folder ] unless count.to_i > 1
+
+  die("TEST_SHARD is #{ENV['TEST_SHARD']}. Write it as 2/3, the second of three.") unless index.between?(1, count)
+
+  files = Dir.chdir(ROOT) { Dir["#{folder}/**/*_test.rb"] }
+  largest_first = files.sort_by { |file| [ -File.size(File.join(ROOT, file)), file ] }
+  largest_first.select.with_index { |_, position| position % count == index - 1 }
 end
 
 def forwarded(prefix)

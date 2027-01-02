@@ -152,6 +152,7 @@ Compose passes `XIXO_TENANT` from your shell, `xixo` by default. `--multi` clear
 | `XIXO_TEST_SEARCH_ENGINE` | none | A real OpenSearch for the tests. Unset, the tests use a fake and skip OpenSearch-only cases. |
 | `TEST_ENV_NUMBER` | none | Added to the search alias, such as `xixo_test_2`. Set for each parallel worker. |
 | `CI` | unset | Eager loads the app in tests, as production does. |
+| `TEST_SHARD` | unset | Runs one part of a suite, such as `2/3` for the second of three. `./dev test` splits the suite's files by it. CI runs the parts side by side. |
 | `REHEARSAL_PORT` | `18080` | The `127.0.0.1` port where `script/rollback-rehearsal` publishes each xixo container. |
 | `REHEARSAL_WITHIN` | `300` | Seconds `script/rollback-rehearsal` waits for each service. |
 | `REHEARSAL_OLD_PLATFORM` | none | The last release image's platform, such as `linux/amd64`, when it differs from this machine. |

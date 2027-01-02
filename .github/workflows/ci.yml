@@ -15,6 +15,76 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      actions: read
+
+    outputs:
+      app: ${{ steps.changed.outputs.app }}
+      link: ${{ steps.changed.outputs.link }}
+      ios: ${{ steps.changed.outputs.ios }}
+      reference: ${{ steps.changed.outputs.reference }}
+      rehearsal: ${{ steps.changed.outputs.rehearsal }}
+      ship: ${{ steps.changed.outputs.ship }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Which parts changed since the last commit that passed
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$PULL_REQUEST_BASE"
+          if [ -z "$base" ]; then
+            base="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+              --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)"
+          fi
+
+          everything=false
+          files=""
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            files="$(git diff --name-only "$base" HEAD)"
+          else
+            everything=true
+          fi
+          if printf '%s\n' "$files" | grep -Eq '^\.github/workflows/ci\.yml$'; then everything=true; fi
+
+          touched() {
+            if [ "$everything" = true ]; then
+              echo true
+            elif [ -n "$files" ] && printf '%s\n' "$files" | grep -Eq "$1"; then
+              echo true
+            else
+              echo false
+            fi
+          }
+          apart_from() {
+            if [ "$everything" = true ]; then
+              echo true
+            elif [ -n "$files" ] && printf '%s\n' "$files" | grep -Evq "$1"; then
+              echo true
+            else
+              echo false
+            fi
+          }
+
+          {
+            echo "app=$(apart_from '^(docs|ios|link|\.github)/|\.md$')"
+            echo "link=$(touched '^link/')"
+            echo "ios=$(touched '^ios/')"
+            echo "reference=$(apart_from '^(ios|link|\.github)/|\.md$')"
+            echo "rehearsal=$(touched '^(db|config|bin|script)/|^(Gemfile|Gemfile\.lock|Dockerfile|\.ruby-version)$')"
+            echo "ship=$(apart_from '^(docs|ios|\.github)/|\.md$')"
+          } | tee -a "$GITHUB_OUTPUT"
+
   format:
     runs-on: ubuntu-24.04
 
@@ -56,6 +126,8 @@ jobs:
         uses: raven-actions/actionlint@v2
 
   link:
+    needs: changes
+    if: needs.changes.outputs.link == 'true'
     runs-on: ubuntu-24.04
 
     defaults:
@@ -85,6 +157,8 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
 
   mac_reader:
+    needs: changes
+    if: needs.changes.outputs.ship == 'true'
     runs-on: macos-latest
 
     defaults:
@@ -95,18 +169,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: link/go.mod
-          cache-dependency-path: link/go.sum
-
       - name: Build the mac reader for Apple silicon and Intel
         run: |
           make -C macos
           lipo macos/build/xixo-mac-reader -verify_arch arm64 x86_64
 
+      - name: Set up Go
+        if: needs.changes.outputs.link == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: link/go.mod
+          cache-dependency-path: link/go.sum
+
       - name: Test extraction with the mac reader under the sandbox
+        if: needs.changes.outputs.link == 'true'
         run: go test ./internal/extract/...
 
       - name: Hand the mac reader to the image build
@@ -117,6 +193,8 @@ jobs:
           if-no-files-found: error
 
   ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     defaults:
       run:
@@ -142,7 +220,8 @@ jobs:
         working-directory: ios/App
 
   boot:
-    needs: [format, actions, lint, lint_js]
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
 
     strategy:
@@ -175,7 +254,8 @@ jobs:
         run: bin/rails zeitwerk:check
 
   scan_ruby:
-    needs: [format, actions, lint, lint_js]
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
 
     steps:
@@ -194,6 +274,8 @@ jobs:
         run: bin/bundler-audit
 
   lint:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     env:
       RUBOCOP_CACHE_ROOT: tmp/rubocop
@@ -220,6 +302,8 @@ jobs:
         run: bin/rubocop -f github
 
   lint_js:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
@@ -252,7 +336,8 @@ jobs:
         run: npm run typecheck
 
   reference:
-    needs: [format, actions, lint, lint_js]
+    needs: changes
+    if: needs.changes.outputs.reference == 'true'
     runs-on: ubuntu-24.04
 
     steps:
@@ -276,7 +361,8 @@ jobs:
             }
 
   dev_image:
-    if: github.event_name == 'push'
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
 
     steps:
@@ -305,12 +391,29 @@ jobs:
           cache-to: type=gha,mode=max,scope=dev
 
   test:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
 
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, server, embedded, founded, corpus, client]
+        suite: [server, founded, client]
+        include:
+          - suite: unit
+            shard: 1/3
+          - suite: unit
+            shard: 2/3
+          - suite: unit
+            shard: 3/3
+          - suite: embedded
+            shard: 1/2
+          - suite: embedded
+            shard: 2/2
+          - suite: corpus
+            shard: 1/2
+          - suite: corpus
+            shard: 2/2
 
     steps:
       - name: Checkout code
@@ -342,10 +445,12 @@ jobs:
         env:
           MASKS_CLIENT_DIR: ./compose/masks-client
           MASKS_SERVER_DIR: ./compose/masks-server
+          TEST_SHARD: ${{ matrix.shard }}
         run: ./dev test ${{ matrix.suite }}
 
   link_release:
-    needs: [mac_reader]
+    needs: [changes, mac_reader]
+    if: needs.changes.outputs.ship == 'true'
     runs-on: ubuntu-24.04
 
     permissions:
@@ -363,7 +468,15 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: link/go.mod
-          cache-dependency-path: link/go.sum
+          cache: false
+
+      - name: Keep what Go compiled for every system
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: link-release-${{ hashFiles('link/go.sum', 'link/go.mod') }}
 
       - name: Fetch the mac reader
         uses: actions/download-artifact@v8
@@ -409,6 +522,8 @@ jobs:
           if-no-files-found: error
 
   rollback_rehearsal:
+    needs: changes
+    if: needs.changes.outputs.rehearsal == 'true'
     runs-on: ubuntu-24.04
 
     steps:
@@ -447,21 +562,8 @@ jobs:
         run: script/rollback-rehearsal "ghcr.io/${{ github.repository }}:${{ steps.last.outputs.version }}" xixo-rehearsal:this
 
   image:
-    needs:
-      [
-        format,
-        actions,
-        lint,
-        lint_js,
-        test,
-        boot,
-        scan_ruby,
-        reference,
-        link,
-        mac_reader,
-        link_release,
-        rollback_rehearsal,
-      ]
+    needs: [changes, link_release]
+    if: needs.changes.outputs.ship == 'true'
     runs-on: ubuntu-24.04
 
     permissions:
@@ -488,10 +590,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=ref,event=branch
-            type=sha,format=long
-            type=raw,value=latest,enable={{is_default_branch}}
+          tags: type=sha,format=long
 
       - name: Log in to ghcr
         if: github.event_name == 'push'
@@ -524,20 +623,8 @@ jobs:
           push-to-registry: true
 
   link_image:
-    needs:
-      [
-        format,
-        actions,
-        lint,
-        lint_js,
-        test,
-        boot,
-        scan_ruby,
-        reference,
-        link,
-        mac_reader,
-        rollback_rehearsal,
-      ]
+    needs: changes
+    if: needs.changes.outputs.ship == 'true'
     runs-on: ubuntu-24.04
 
     permissions:
@@ -569,10 +656,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}-link
-          tags: |
-            type=ref,event=branch
-            type=sha,format=long
-            type=raw,value=latest,enable={{is_default_branch}}
+          tags: type=sha,format=long
 
       - name: Build the link image
         id: link_image
@@ -595,3 +679,51 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}-link
           subject-digest: ${{ steps.link_image.outputs.digest }}
           push-to-registry: true
+
+  promote:
+    needs:
+      [
+        format,
+        actions,
+        lint,
+        lint_js,
+        test,
+        boot,
+        scan_ruby,
+        reference,
+        link,
+        ios,
+        rollback_rehearsal,
+        image,
+        link_image,
+      ]
+    if: >-
+      !cancelled() &&
+      !contains(needs.*.result, 'failure') &&
+      github.event_name == 'push' &&
+      needs.image.result == 'success' &&
+      needs.link_image.result == 'success'
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to ghcr
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Name this commit's images main and latest, now that every job passed
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          for image in "$IMAGE" "$IMAGE-link"; do
+            docker buildx imagetools create -t "$image:main" -t "$image:latest" "$image:sha-$GITHUB_SHA"
+          done
