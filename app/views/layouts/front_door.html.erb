@@ -28,7 +28,7 @@
         background: #fff; color: var(--brand); font-size: 1rem; font-weight: 600; text-decoration: none;
       }
       .button:focus-visible, .place:focus-visible, .quiet:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-      h2 { margin: 2.5rem 0 0.75rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--soft); }
+      h2 { margin: 2.5rem 0 0.75rem; font-size: 1rem; font-weight: 600; color: var(--soft); }
       ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
       .place {
         display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem;
@@ -49,8 +49,30 @@
       .found .address em { font-style: normal; font-size: 1.125rem; white-space: nowrap; }
       .found .button { margin-top: 0.5rem; border: 0; cursor: pointer; justify-self: start; font-family: inherit; }
       .refused { margin: 0; color: #fff; font-weight: 600; }
-      .lead { margin: 0.75rem 0 1.5rem; font-size: 1.25rem; color: var(--soft); }
-      .next { margin: 1.25rem 0 0; font-size: 0.9375rem; color: var(--soft); }
+      body:has(.invite) .mark { width: 2.5rem; }
+      body:has(.invite) .word { margin-top: 0.75rem; font-size: 1rem; }
+      .invite h1 { margin: 3.5rem 0 1rem; font-family: inherit; font-size: 1.125rem; font-weight: 500; letter-spacing: 0; line-height: 1.4; color: var(--soft); }
+      .invite .address {
+        display: block; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-size: clamp(2rem, 9vw, 3.75rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.08;
+      }
+      .invite .address input {
+        display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #fff;
+        font: inherit; letter-spacing: inherit; caret-color: #fff;
+      }
+      .invite .address input::placeholder { color: rgb(255 255 255 / 35%); }
+      .invite .address input:focus { outline: none; }
+      .invite .address em { display: block; font-style: normal; color: rgb(255 255 255 / 45%); overflow-wrap: anywhere; }
+      .invite .refused { margin-top: 1rem; }
+      .invite .button { margin-top: 2.5rem; padding: 0.9rem 2rem; border: 0; border-radius: 0.875rem; cursor: pointer; font-family: inherit; }
+      .invite .other { margin: 1.25rem 0 0; font-size: 0.9375rem; color: var(--soft); }
+      @media (max-width: 40rem) {
+        body:has(.invite) { place-items: stretch; padding: 1.5rem; }
+        body:has(.invite) main { display: flex; flex-direction: column; min-height: calc(100dvh - 3rem); }
+        .invite, .invite form { flex: 1; display: flex; flex-direction: column; }
+        .invite .button { width: 100%; margin-top: auto; }
+        .invite .other { text-align: center; }
+      }
       .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       footer { margin-top: 2.5rem; font-size: 0.9375rem; color: var(--soft); }
       .quiet { color: #fff; }

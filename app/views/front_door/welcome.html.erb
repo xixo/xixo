@@ -1,20 +1,19 @@
 <% if Founding.on? && invited_code.present? %>
-  <h1>You are invited.</h1>
-  <p class="lead">Pick a name for your xixo.</p>
-  <%= form_with url: "/xixos", class: "found" do |form| %>
-    <% if @refused %><p class="refused" role="alert"><%= @refused %></p><% end %>
-    <label>
-      <span class="hidden">Name</span>
-      <span class="address">
+  <div class="invite">
+    <h1>You are invited. Pick your address.</h1>
+    <%= form_with url: "/xixos" do |form| %>
+      <label class="address">
+        <span class="hidden">Name</span>
         <%= form.text_field :name, value: params[:name], required: true, autofocus: true, autocapitalize: "none", autocomplete: "off",
-                                   spellcheck: false, pattern: "[a-z][a-z0-9\-]{1,30}[a-z0-9]", maxlength: 32, placeholder: "name" %>
+                                   spellcheck: false, pattern: "[a-z][a-z0-9\\-]{1,30}[a-z0-9]", maxlength: 32, placeholder: "name" %>
         <em>.<%= request.host %></em>
-      </span>
-    </label>
-    <%= form.hidden_field :code, value: invited_code %>
-    <%= form.submit "Continue", class: "button" %>
-  <% end %>
-  <p class="next">Next, sign in or create an account.</p>
+      </label>
+      <% if @refused %><p class="refused" role="alert"><%= @refused %></p><% end %>
+      <%= form.hidden_field :code, value: invited_code %>
+      <%= form.submit "Continue", class: "button" %>
+    <% end %>
+    <p class="other">Have an account? <a class="quiet" href="<%= masks_login_url %>">Sign in</a></p>
+  </div>
 <% else %>
   <h1>Everything you keep.</h1>
   <a class="button" href="<%= masks_login_url %>">Sign in</a>
