@@ -29,12 +29,21 @@ jobs:
       reference: ${{ steps.changed.outputs.reference }}
       rehearsal: ${{ steps.changed.outputs.rehearsal }}
       ship: ${{ steps.changed.outputs.ship }}
+      reader: ${{ steps.reader.outputs.cache-hit }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Whether the mac reader for this source is already built
+        id: reader
+        uses: actions/cache/restore@v6
+        with:
+          path: link/macos/build/xixo-mac-reader
+          key: mac-reader-${{ hashFiles('link/macos/**') }}
+          lookup-only: true
 
       - name: Which parts changed since the last commit that passed
         id: changed
@@ -163,7 +172,9 @@ jobs:
 
   mac_reader:
     needs: changes
-    if: needs.changes.outputs.ship == 'true'
+    if: >-
+      needs.changes.outputs.ship == 'true' &&
+      (needs.changes.outputs.reader != 'true' || needs.changes.outputs.link == 'true')
     runs-on: macos-latest
     timeout-minutes: 15
 
@@ -453,7 +464,10 @@ jobs:
 
   link_release:
     needs: [changes, mac_reader]
-    if: needs.changes.outputs.ship == 'true'
+    if: >-
+      !cancelled() &&
+      needs.changes.outputs.ship == 'true' &&
+      (needs.mac_reader.result == 'success' || needs.mac_reader.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -482,11 +496,22 @@ jobs:
             ~/go/pkg/mod
           key: link-release-${{ hashFiles('link/go.sum', 'link/go.mod') }}
 
-      - name: Fetch the mac reader
+      - name: Take the mac reader built for this source
+        id: reader
+        uses: actions/cache/restore@v6
+        with:
+          path: link/macos/build/xixo-mac-reader
+          key: mac-reader-${{ hashFiles('link/macos/**') }}
+
+      - name: Fetch the mac reader this run built
+        if: steps.reader.outputs.cache-hit != 'true'
         uses: actions/download-artifact@v8
         with:
           name: mac-reader
-          path: ${{ runner.temp }}/release/opt/xixo-link/mac
+          path: link/macos/build
+
+      - name: Put the mac reader in the release
+        run: install -D -m 0755 link/macos/build/xixo-mac-reader "$RUNNER_TEMP/release/opt/xixo-link/mac/xixo-mac-reader"
 
       - name: Build xixo link for every system, with its units and launch agent
         env:
@@ -568,7 +593,7 @@ jobs:
 
   image:
     needs: [changes, link_release]
-    if: needs.changes.outputs.ship == 'true'
+    if: "!cancelled() && needs.changes.outputs.ship == 'true' && needs.link_release.result == 'success'"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
