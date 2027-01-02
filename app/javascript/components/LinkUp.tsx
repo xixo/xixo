@@ -382,7 +382,11 @@ export function Decide({
   const decide = async (approving: boolean) => {
     setRefused(null)
     const { error } = approving
-      ? await approve.attempt({ id: request.id, off: [...off], code: request.code })
+      ? await approve.attempt({
+          id: request.id,
+          off: [...off],
+          code: request.code,
+        })
       : await deny.attempt({ id: request.id, code: request.code })
 
     if (error) setRefused(error.message)
