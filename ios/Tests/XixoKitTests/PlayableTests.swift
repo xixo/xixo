@@ -42,4 +42,22 @@ struct PlayableTests {
         #expect(try await connection.playable("/episodes/3/audio").url.path == "/episodes/3/audio")
         #expect(fake.requests(to: "/references/7/address").isEmpty)
     }
+
+    @Test func aTvIsGivenALinkItCanOpenWithNoSignInHeader() async throws {
+        fake.on("POST", "xixo.example.com/graphql") { _ in
+            (200, ["data": ["castLinks": [["path": "/references/7/content", "url": "/cast/video.mp4?token=signed", "contentType": "video/mp4"]]]])
+        }
+
+        let playable = try await Connection.example(fake).castable("/references/7/content")
+
+        #expect(playable.url.absoluteString == "https://xixo.example.com/cast/video.mp4?token=signed")
+        #expect(playable.headers.isEmpty)
+        #expect(!playable.ended)
+    }
+
+    @Test func aFileWithNoLinkForATvIsRefused() async throws {
+        fake.on("POST", "xixo.example.com/graphql") { _ in (200, ["data": ["castLinks": []]]) }
+
+        await #expect(throws: XixoError.self) { try await Connection.example(fake).castable("/references/7/content") }
+    }
 }

@@ -22,6 +22,16 @@ extension Connection {
         return Playable(url: url(at: path), headers: ["Authorization": opened.authorization], endsAt: opened.endsAt)
     }
 
+    public func castable(_ path: String) async throws -> Playable {
+        guard let link = try await run(Operations.castLinks, .init(paths: [path])).castLinks.first else {
+            throw XixoError.graphQL(["xixo could not make a link to play this."])
+        }
+
+        return Playable(url: url(at: link.url), headers: [:], endsAt: Date.now.addingTimeInterval(Self.castLasts))
+    }
+
+    private static let castLasts: TimeInterval = 5 * 60 * 60
+
     func located(_ path: String) async -> Playable? {
         let parts = path.split(separator: "/")
         guard parts.count == 3, parts[0] == "references", parts[2] == "content", parts[1].allSatisfy(\.isNumber),

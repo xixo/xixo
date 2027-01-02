@@ -205,12 +205,13 @@ Active Storage's own routes are not drawn, so staged bytes are reached only thro
 
 ### Links for a speaker
 
-A Chromecast or a Sonos speaker fetches each song itself and has no session. The phone app asks for
-links with `castLinks`, and an address such as `/cast/song.mp3?token=…` opens one without signing in.
+A Chromecast, a Sonos speaker, or a TV playing over AirPlay fetches each song or video itself and has
+no session. The phone app asks for links with `castLinks`, and an address such as
+`/cast/song.mp3?token=…` opens one without signing in.
 
 | Each link | |
 | --- | --- |
-| Opens | One song or one cover that the person can read. Any other file is refused a link. |
+| Opens | One song, one video, or one cover that the person can read. Any other file is refused a link. |
 | Lasts | Six hours. |
 | Is checked | On every request, against what the person can read then. |
 | Works on | The catalog that made it. |

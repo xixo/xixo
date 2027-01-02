@@ -112,6 +112,7 @@ struct Player: View {
         var reached = CMTime.zero
         var playing = true
         var began = Date.distantPast
+        var outside = false
 
         #if os(iOS)
         let audio = AVAudioSession.sharedInstance()
@@ -135,14 +136,15 @@ struct Player: View {
 
         do {
             while !Task.isCancelled {
-                let opening = try await connection.playable(path)
+                let opening = outside ? try await connection.castable(media.contentUrl) : try await connection.playable(path)
                 let item = AVPlayerItem(asset: AVURLAsset(url: opening.url, options: opening.options))
                 guard !Task.isCancelled else { return }
+                let handedOver = { made.isExternalPlaybackActive && !opening.headers.isEmpty }
                 made.replaceCurrentItem(with: item)
                 player = made
                 began = Date()
 
-                while item.status == .unknown, Date().timeIntervalSince(began) < Self.opened {
+                while item.status == .unknown, !handedOver(), Date().timeIntervalSince(began) < Self.opened {
                     try await Task.sleep(for: .milliseconds(250))
                 }
                 if item.status == .readyToPlay {
@@ -150,13 +152,17 @@ struct Player: View {
                     if playing { made.play() }
                 }
 
-                while item.status == .readyToPlay {
+                while item.status == .readyToPlay, !handedOver() {
                     reached = made.currentTime()
                     playing = made.timeControlStatus != .paused
                     if made.timeControlStatus == .waitingToPlayAtSpecifiedRate, opening.ended { break }
                     try await Task.sleep(for: .milliseconds(250))
                 }
 
+                if handedOver() {
+                    outside = true
+                    continue
+                }
                 if item.status == .readyToPlay || (reached > .zero && Date().timeIntervalSince(began) > Self.settled) { continue }
                 player = nil
                 if let error = item.error {
