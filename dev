@@ -208,7 +208,8 @@ SHARED_XIXO_ENV = {
   "RAILS_ASSUME_SSL" => "false", "RAILS_FORCE_SSL" => "false", "VITE_RUBY_SKIP_PROXY" => "false",
   "VITE_RUBY_HOST" => "xixo-vite", "DEV_CLIENT_PORT" => ENV.fetch("XIXO_VITE_PORT", "8182"),
   "XIXO_HOST_SUFFIX" => "xixo-shared.localhost", "XIXO_PUBLIC_ORIGIN" => "http://%{subdomain}.xixo-shared.localhost:#{SHARED_XIXO_PORT}",
-  "MASKS_ISSUER_TEMPLATE" => "http://id.shared.localhost:#{SHARED_MASKS_PORT}", "DEV_ALLOWED_HOSTS" => ".xixo-shared.localhost,xixo-vite"
+  "MASKS_ISSUER_TEMPLATE" => "http://id.shared.localhost:#{SHARED_MASKS_PORT}", "DEV_ALLOWED_HOSTS" => ".xixo-shared.localhost,xixo-vite",
+  "XIXO_FOUNDING" => "invite"
 }.freeze
 
 def flags(env)

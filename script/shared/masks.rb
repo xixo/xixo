@@ -18,5 +18,8 @@ Tenancy.switch(tenant) do
   acme.memberships.find_or_create_by!(actor: ada) { |m| m.role = "owner" }
   globex.memberships.find_or_create_by!(actor: bob) { |m| m.role = "owner" }
   globex.memberships.find_or_create_by!(actor: ada) { |m| m.role = "member"; m.pending = true }
+  policy = tenant.sign_in_policy || SignInPolicy.default.tap(&:save!)
+  policy.update!(signup: true, proof_of_work: 0, signup_scopes: "#{standard} offline_access #{xixo}")
+  tenant.update!(sign_in_policy: policy)
   puts "seeded #{Actor.count} actors, #{Organization.count} organizations, registration #{tenant.dynamic_registration.inspect}"
 end

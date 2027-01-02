@@ -395,13 +395,13 @@ check "bob has one tenant, so the front door sends him straight to it" do
   (page.code == "302" && page["location"] == tenant("globex", "/auth/")) || [ page.code, page["location"], text(page)[0, 200] ]
 end
 
-check "cy belongs to no tenant and is told so" do
+check "cy belongs to no tenant and is offered one to create" do
   cy = Browser.new
   sign_in(cy, "cy")
   page = front_door(cy)
   next page unless page.respond_to?(:code)
 
-  (page.code == "200" && text(page).include?("You have no xixo here yet")) || [ page.code, page["location"], text(page)[0, 200] ]
+  (page.code == "200" && text(page).include?("Create your xixo") && text(page).include?("Invite code")) || [ page.code, page["location"], text(page)[0, 200] ]
 end
 
 check "a front door session is nobody at a tenant, and a tenant session is nobody at the front door" do

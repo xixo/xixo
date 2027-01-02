@@ -121,6 +121,7 @@ class FoundingTest < ActionDispatch::IntegrationTest
 
     get "/", params: { code: code }, headers: FRONT
     assert_select "h1", "You are invited."
+    assert_select "meta[name=referrer][content=?]", "same-origin"
     assert_select "form.found input[name=name]"
     assert_select "form.found input[type=hidden][name=code][value=?]", code
 
