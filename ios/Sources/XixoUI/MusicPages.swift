@@ -370,6 +370,45 @@ struct Choice: View {
     }
 }
 
+struct CoverHeader<Cover: View, Byline: View, Actions: View>: View {
+    let title: String
+    let detail: String
+    let tone: Tone?
+    @ViewBuilder let cover: Cover
+    @ViewBuilder let byline: Byline
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            cover
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.title2.bold()).lineLimit(2).accessibilityAddTraits(.isHeader)
+                        byline
+                        if !detail.isEmpty {
+                            Text(detail).font(.footnote).opacity(0.8)
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        LinearGradient(colors: [.clear, .black.opacity(0.55), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -48)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .clipped()
+
+            HStack(spacing: 12) { actions }
+                .padding(.top, 8)
+                .padding(.bottom, 10)
+                .padding(.horizontal, 16)
+        }
+        .background { ToneWash(tone: tone) }
+    }
+}
+
 struct ToneWash: View {
     let tone: Tone?
 

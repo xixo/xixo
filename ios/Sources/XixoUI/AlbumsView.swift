@@ -428,59 +428,40 @@ struct AlbumView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        CoverHeader(title: album.title,
+                    detail: [album.year.map(String.init), songs.isEmpty ? nil : length].compactMap { $0 }.joined(separator: " · "),
+                    tone: tone) {
             AlbumCover(path: album.artUrl, connection: connection, corner: 0,
                        drawn: .init(words: "", seed: MusicLibrary.seed(album.key)))
-                .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(album.title).font(.title2.bold()).lineLimit(2)
-                        if let artist = album.artist {
-                            NavigationLink(value: Artist(name: artist)) {
-                                Text(artist).font(.subheadline.weight(.semibold)).padding(.vertical, 4).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Opens the artist")
-                        }
-                        Text([album.year.map(String.init), songs.isEmpty ? nil : length].compactMap { $0 }.joined(separator: " · "))
-                            .font(.footnote)
-                            .opacity(0.8)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background {
-                        LinearGradient(colors: [.clear, .black.opacity(0.55), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
-                            .padding(.top, -48)
-                    }
-                }
-                .clipped()
-
-            HStack(spacing: 12) {
-                Spacer()
-                Menu {
-                    QueueActions(connection: connection) { tracks }
-                } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+        } byline: {
+            if let artist = album.artist {
+                NavigationLink(value: Artist(name: artist)) {
+                    Text(artist).font(.subheadline.weight(.semibold)).padding(.vertical, 4).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(tracks.isEmpty)
-                .accessibilityLabel("More")
-                ToggleGlyph(symbol: "shuffle", on: music.shuffled, label: "Shuffle") { music.shuffle() }
-                PlayButton(playing: here && music.playing, loading: here && music.loading, size: 54, glyph: .paper) {
-                    if here, music.failure == nil {
-                        music.toggle()
-                    } else {
-                        Task { await music.play(tracks, at: nil, connection: connection) }
-                    }
-                }
-                .disabled(tracks.isEmpty)
-                .opacity(tracks.isEmpty ? 0.4 : 1)
+                .accessibilityHint("Opens the artist")
             }
-            .padding(.top, 8)
-            .padding(.bottom, 10)
-            .padding(.horizontal, 16)
+        } actions: {
+            Spacer()
+            Menu {
+                QueueActions(connection: connection) { tracks }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(tracks.isEmpty)
+            .accessibilityLabel("More")
+            ToggleGlyph(symbol: "shuffle", on: music.shuffled, label: "Shuffle") { music.shuffle() }
+            PlayButton(playing: here && music.playing, loading: here && music.loading, size: 54, glyph: .paper) {
+                if here, music.failure == nil {
+                    music.toggle()
+                } else {
+                    Task { await music.play(tracks, at: nil, connection: connection) }
+                }
+            }
+            .disabled(tracks.isEmpty)
+            .opacity(tracks.isEmpty ? 0.4 : 1)
         }
-        .background { ToneWash(tone: tone) }
     }
 
     private func others(by artist: String) -> some View {

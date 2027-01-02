@@ -201,7 +201,7 @@ struct ShownView: View {
             .padding(.bottom, 24)
         }
         .ignoresSafeArea(.container, edges: .top)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 480 } action: { _, now in
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 300 } action: { _, now in
             withAnimation(.easeInOut(duration: 0.15)) { passed = now }
         }
         .navigationTitle(passed ? item.title : "")
@@ -225,46 +225,31 @@ struct ShownView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        CoverHeader(title: item.title, detail: item.details, tone: tone) {
             VideoPoster(path: item.poster, symbol: item.movie ? "film" : "tv", connection: connection, corner: 0)
                 .onTapGesture { if item.poster != nil { enlarged = true } }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel("Poster")
                 .accessibilityHint("Shows it full screen")
-                .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.title).font(.largeTitle.bold()).lineLimit(3).accessibilityAddTraits(.isHeader)
-                        if !item.details.isEmpty {
-                            Text(item.details).font(.footnote.weight(.medium)).opacity(0.85)
-                        }
-                    }
-                    .foregroundStyle(.white)
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background {
-                        LinearGradient(colors: [.clear, .black.opacity(0.6), .black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
-                            .padding(.top, -72)
-                    }
-                    .allowsHitTesting(false)
+        } byline: {
+            EmptyView()
+        } actions: {
+            if let next { upNext(next) }
+            Spacer()
+            if let next {
+                Menu {
+                    NavigationLink(value: next.feed.id) { Label("Show file", systemImage: "doc") }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .clipped()
-
-            HStack(alignment: .center, spacing: 12) {
-                if let next { upNext(next) }
-                Spacer(minLength: 8)
-                if let next {
-                    PlayButton(playing: false, loading: opening == next.feed.id, size: 54, glyph: .paper) {
-                        Task { await play(next.feed.id) }
-                    }
-                    .disabled(opening != nil)
-                    .contextMenu { NavigationLink(value: next.feed.id) { Label("Show file", systemImage: "doc") } }
+                .buttonStyle(.plain)
+                .accessibilityLabel("More")
+                PlayButton(playing: false, loading: opening == next.feed.id, size: 54, glyph: .paper) {
+                    Task { await play(next.feed.id) }
                 }
+                .disabled(opening != nil)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
         }
-        .background { ToneWash(tone: tone) }
     }
 
     @ViewBuilder
@@ -273,9 +258,11 @@ struct ShownView: View {
         let named = item.movie ? nil : "S\(episode.season ?? 1) E\(episode.episode ?? 1)"
         let said = [named, held?.left].compactMap { $0 }.joined(separator: " · ")
 
-        VStack(alignment: .leading, spacing: 6) {
-            Text(said.isEmpty ? "Play" : said).font(.subheadline.weight(.semibold))
-            if let held, held.started { Watched(share: held.share).frame(width: 160) }
+        if !said.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(said).font(.subheadline.weight(.semibold))
+                if let held, held.started { Watched(share: held.share).frame(width: 160) }
+            }
         }
     }
 
