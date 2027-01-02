@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.63.0](https://github.com/xixo/xixo/compare/server-v0.62.0...server-v0.63.0) (2027-01-02)
+
+
+### Features
+
+* a long video keeps one frame every ten minutes ([9e47cf3](https://github.com/xixo/xixo/commit/9e47cf3656aad274043beeaa9b7f6e95a8d50444))
+* a machine a person linked up is theirs, and an administrator only sees and removes it ([e9a2779](https://github.com/xixo/xixo/commit/e9a2779d596093244eb49417bcf9c2ae1f23a7e1))
+* a movie's page opens on a row of its poster and frames from the film ([36a4591](https://github.com/xixo/xixo/commit/36a45917e65120b9d6f32bbe1f2a44d52694c171))
+* anyone signed in links up a machine with the code it shows ([7959c80](https://github.com/xixo/xixo/commit/7959c800c1fa8c0ad47ed759cccfaa8a25f986a5))
+* **ios:** a movie's page has a larger title and one block of information ([0e173eb](https://github.com/xixo/xixo/commit/0e173ebbf5cf660467f45718a4c5e46030d612dd))
+* the person who linked a machine renames and removes it ([9f4c52a](https://github.com/xixo/xixo/commit/9f4c52a1e44ff5d4240a74e5bac3f9281220eabc))
+* **web:** the page that approves a machine is the code and one button ([65eaddf](https://github.com/xixo/xixo/commit/65eaddff21745f3e9e00d47f234e00e3ee03048b))
+* xixo is dark everywhere, whatever the system is set to ([235d68f](https://github.com/xixo/xixo/commit/235d68f66cde982d0fd5d717c6360eead55fba8e))
+
+
+### Fixes
+
+* an email in a grid is a tile like everything else ([527cacb](https://github.com/xixo/xixo/commit/527cacbe35095905b0011aa0cf2adb515a20dfcf))
+* the link-up approval call is formatted ([532d005](https://github.com/xixo/xixo/commit/532d0053c2ea54cf38d717ac7533291fe1bb0577))
+* the link-up test expects the code the approval now sends ([851abe6](https://github.com/xixo/xixo/commit/851abe66c6f8fdfc025642a67c449b5cf5d7e85b))
+
 ## [0.62.0](https://github.com/xixo/xixo/compare/server-v0.61.0...server-v0.62.0) (2027-01-02)
 
 

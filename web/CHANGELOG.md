@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/xixo/xixo/compare/client-v0.36.0...client-v0.37.0) (2027-01-02)
+
+
+### Features
+
+* anyone signed in links up a machine with the code it shows ([7959c80](https://github.com/xixo/xixo/commit/7959c800c1fa8c0ad47ed759cccfaa8a25f986a5))
+
 ## [0.36.0](https://github.com/xixo/xixo/compare/client-v0.35.0...client-v0.36.0) (2027-01-01)
 
 
