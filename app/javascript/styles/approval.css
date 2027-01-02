@@ -1,0 +1,98 @@
+.approval {
+  width: 100%;
+  max-width: 26rem;
+  margin: var(--s6) auto 0;
+  padding-bottom: var(--s8);
+}
+
+.approval h1 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.approval-lead {
+  margin: var(--s1) 0 0;
+  color: var(--muted);
+}
+
+.approval-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: var(--s6) 0 var(--s5);
+  color: var(--muted);
+}
+
+.approval-code code {
+  color: var(--text);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.approval-folders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.approval-folders code {
+  overflow-wrap: anywhere;
+}
+
+.approval-said {
+  margin: var(--s1) 0 0;
+  color: var(--muted);
+}
+
+.approval-state {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s5) 0 0;
+}
+
+.approval-state[data-connected="true"] .linkup-dot {
+  background: var(--ok);
+}
+
+.approval-acts {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+.approval-refused {
+  margin: var(--s3) 0 0;
+  color: var(--bad);
+}
+
+.approval-more {
+  margin-top: var(--s6);
+}
+
+.approval-more details {
+  border-top: 1px solid var(--fill);
+}
+
+.approval-more details:last-child {
+  border-bottom: 1px solid var(--fill);
+}
+
+.approval-more summary {
+  min-height: 3.25rem;
+  padding: 0 var(--s1);
+  line-height: 3.25rem;
+  cursor: pointer;
+}
+
+.approval-more summary:hover {
+  background: var(--raised);
+}
+
+.approval-more details > :not(summary) {
+  margin-bottom: var(--s4);
+}

@@ -152,7 +152,10 @@ describe('approving a machine', () => {
     expect(
       await screen.findByRole('heading', { name: 'studio-2 is linked up' }),
     ).toBeTruthy()
-    expect(screen.getByText(/studio-2 is ready/)).toBeTruthy()
+    expect(screen.getByText('Connected')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Open studio-2' }).getAttribute('href'),
+    ).toBe('/settings/resources/9')
     expect(screen.queryByText(/already linked/)).toBeNull()
   })
 

@@ -1,21 +1,21 @@
-import { Loader } from '@mantine/core'
-import { IconAlertTriangle } from '@tabler/icons-react'
+import { Button, Loader } from '@mantine/core'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
+  ApproveLinkRequestDocument,
+  DenyLinkRequestDocument,
   LinkRequestChangedDocument,
   LinkRequestDocument,
   MachineChangedDocument,
 } from 'xixo'
-import { useQuery, useSubscription } from 'xixo/react'
+import { useMutation, useQuery, useSubscription } from 'xixo/react'
 import { useTitle } from '../hooks/useTitle'
 import { systemOf } from '../linkup'
 import { sized } from '../plain'
 import { ago } from '../when'
 import { Failed } from './Failed'
-import { Decide, type Gpu, type LinkRequest, nameOf } from './LinkUp'
-import { MachineIcon } from './MachineIcon'
-import { LinkMark, type LinkState, Mark } from './Mark'
+import { type Gpu, type LinkRequest, nameOf, PlanLines } from './LinkUp'
+import '../styles/approval.css'
 
 const SERVICES: Record<string, string> = {
   ollama: 'Ollama',
@@ -85,49 +85,45 @@ export function LinkApproval() {
   if (error) return <Failed error={error} retry={refetch} />
 
   return (
-    <div className="settings-page linkup-approval">
+    <div className="approval">
       {request ? (
         <Approval request={request} onChanged={refetch} />
       ) : (
         <>
           <Heading title={titleFor(null)} />
-          <p className="linkup-quiet">
+          <p className="approval-said">
             No machine is asking with that code. The request may have run out.
             Run the command on the machine again.
           </p>
         </>
       )}
-
-      <p className="linkup-quiet">
-        <Link to="/settings/resources">Go to Resources</Link>
-      </p>
     </div>
   )
 }
 
-function Heading({
-  title,
-  icon,
-  lead,
-}: {
-  title: string
-  icon?: ReactNode
-  lead?: string | null
-}) {
+function Heading({ title, lead }: { title: string; lead?: string | null }) {
   return (
-    <header className="linkup-machine">
-      {icon}
-      <h1 className="settings-title">{title}</h1>
-      {lead && <p className="linkup-machine-system">{lead}</p>}
+    <header>
+      <h1>{title}</h1>
+      {lead && <p className="approval-lead">{lead}</p>}
     </header>
   )
 }
 
-function linkState(request: LinkRequest): LinkState {
-  if (request.machine?.machine?.connected) return 'linked'
-  if (request.status === 'pending' || request.status === 'denied')
-    return 'apart'
-  return 'linking'
+function sharing(request: LinkRequest) {
+  if (request.folders.length === 0) return 'It shares no folders.'
+
+  const writable = request.folders.filter((folder) =>
+    request.writable.includes(folder),
+  ).length
+  const access =
+    writable === 0
+      ? 'read only'
+      : writable === request.folders.length
+        ? 'read and write'
+        : `${writable} of them read and write`
+
+  return `It shares ${request.folders.length === 1 ? '1 folder' : `${request.folders.length} folders`}, ${access}.`
 }
 
 function Approval({
@@ -137,6 +133,13 @@ function Approval({
   request: LinkRequest
   onChanged: () => void
 }) {
+  const approve = useMutation(ApproveLinkRequestDocument)
+  const deny = useMutation(DenyLinkRequestDocument)
+  const [refused, setRefused] = useState<string | null>(null)
+  const [off, setOff] = useState<Set<string>>(() => new Set())
+  const name = nameOf(request)
+  const linked = request.machine
+  const connected = Boolean(linked?.machine?.connected)
   const lead = [
     request.system ?? systemOf(request.os, null),
     request.model,
@@ -145,46 +148,120 @@ function Approval({
     .filter(Boolean)
     .join(' · ')
 
+  const decide = async (approving: boolean) => {
+    setRefused(null)
+    const { error } = approving
+      ? await approve.attempt({
+          id: request.id,
+          off: [...off],
+          code: request.code,
+        })
+      : await deny.attempt({ id: request.id, code: request.code })
+
+    if (error) setRefused(error.message)
+    onChanged()
+  }
+
+  const toggle = (key: string, on: boolean) => {
+    setOff((held) => {
+      const next = new Set(held)
+      if (on) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
   return (
     <>
-      <Heading
-        title={titleFor(request)}
-        icon={
-          <div className="linkup-pair">
-            <span className="linkup-machine-icon">
-              <MachineIcon
-                os={request.os}
-                system={request.system}
-                kind={request.kind}
-                size={44}
-              />
-            </span>
-            <span className="linkup-pair-link">
-              <LinkMark size={40} state={linkState(request)} />
-            </span>
-            <span className="linkup-machine-icon linkup-pair-xixo">
-              <Mark size={56} bare />
-            </span>
+      <Heading title={titleFor(request)} lead={lead} />
+
+      {request.status === 'pending' && (
+        <>
+          <p className="approval-code">
+            <span>{name} shows this code</span>
+            <code>{request.code}</code>
+          </p>
+          <ul className="approval-folders">
+            {request.folders.map((folder) => (
+              <li key={folder}>
+                <code>{folder}</code>
+              </li>
+            ))}
+          </ul>
+          <p className="approval-said">{sharing(request)}</p>
+
+          {request.namedLike && (
+            <p className="approval-said">
+              A machine named {request.namedLike} is already linked. Approving
+              adds this one as a second machine, {request.linksAs}.
+            </p>
+          )}
+
+          <div className="approval-acts">
+            <Button
+              color="brand"
+              size="md"
+              fullWidth
+              loading={approve.loading}
+              onClick={() => decide(true)}
+            >
+              Approve
+            </Button>
+            <Button
+              variant="subtle"
+              color="gray"
+              fullWidth
+              loading={deny.loading}
+              onClick={() => decide(false)}
+            >
+              Deny
+            </Button>
           </div>
-        }
-        lead={lead}
-      />
+        </>
+      )}
 
-      <div className="linkup-request" data-status={request.status}>
-        <Decide request={request} onChanged={onChanged} />
-      </div>
-
-      {request.status === 'pending' && request.namedLike && (
-        <p className="linkup-notice">
-          <IconAlertTriangle size={18} />
-          <span>
-            A machine named {request.namedLike} is already linked. Approving
-            adds this one as a second machine, {request.linksAs}.
-          </span>
+      {request.status === 'denied' && (
+        <p className="approval-said">
+          Denied. {name} cannot link up with this code.
         </p>
       )}
 
-      <Details request={request} />
+      {request.status !== 'pending' && request.status !== 'denied' && (
+        <>
+          <p className="approval-state" data-connected={connected}>
+            <span className="linkup-dot" />
+            {connected ? 'Connected' : linked ? 'Connecting' : 'Linking up'}
+          </p>
+          {linked && (
+            <div className="approval-acts">
+              <Button
+                component={Link}
+                to={`/settings/resources/${linked.id}`}
+                color="brand"
+                size="md"
+                fullWidth
+              >
+                Open {name}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      {refused && <p className="approval-refused">{refused}</p>}
+
+      <div className="approval-more">
+        {request.status === 'pending' && (request.plan ?? []).length > 0 && (
+          <details>
+            <summary>What it does</summary>
+            <PlanLines lines={request.plan ?? []} off={off} onChange={toggle} />
+          </details>
+        )}
+        <details>
+          <summary>About this machine</summary>
+          <Details request={request} />
+        </details>
+      </div>
     </>
   )
 }
