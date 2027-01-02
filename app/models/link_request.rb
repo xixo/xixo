@@ -104,7 +104,10 @@ class LinkRequest < ApplicationRecord
       def relinked(key)
         return nil if key.blank?
 
-        Resource::Machine.active.find_by(key: key.to_s) || raise(Refused, "no machine is linked as #{key}")
+        held = Resource::Machine.active.find_by(key: key.to_s) || raise(Refused, "no machine is linked as #{key}")
+        raise Refused, "#{key} belongs to the person who linked it up, so only they link it up again" if held.own?
+
+        held
       end
 
       def hostname(given)

@@ -345,6 +345,26 @@ class LinkingTest < ActionDispatch::IntegrationTest
     assert_match(/belongs to everyone here or to someone else/, graphql(member, rename, id: id, name: "theirs", subject: "dave")["errors"].first["message"])
     assert_match(/belongs to everyone here or to someone else/, graphql(member, remove, id: id, subject: "dave")["errors"].first["message"])
 
+    admin = Grant::SCOPES
+    operators = "mutation($id: ID!, $settings: JSON) { updateResource(input: { id: $id, settings: $settings }) { resource { name } } }"
+    assert_match(/only they choose who operates it/,
+                 graphql(admin, operators, id: id, settings: { "operators" => "carol\nbob" })["errors"].first["message"])
+    assert_match(/only they change what it does/, graphql(admin, PLAN, id: id, key: "models", on: true)["errors"].first["message"])
+    Tenant.switch(@tenant) do
+      machine = Resource::Machine.find(id)
+      assert_equal [ "carol" ], machine.operators
+      assert_not machine.operated_by?(speaking("bob", Grant::SCOPES))
+      assert machine.operated_by?(speaking("carol", Grant::SIGN_IN))
+      folder = Resource::Filesystem.create!(key: "desk-documents", name: "Documents", via: machine, for_operators: true,
+                                            details: { "folder" => "/Users/jon/Documents", "shared" => true })
+      refused = assert_raises(Resource::Refused) { machine.hold_for!(folder, everyone: true, grant: speaking("bob", Grant::SCOPES)) }
+      assert_match(/its folders stay with them/, refused.message)
+      assert_not_includes Resource.reachable_by(speaking("bob", Grant::SCOPES)), folder
+      assert_includes Resource.reachable_by(speaking("bob", Grant::SCOPES)), machine
+      folder.destroy!
+    end
+    assert_nil graphql(member, PLAN, id: id, key: "extract", on: true, subject: "carol")["errors"]
+
     renamed = graphql(member, rename, id: id, name: "desk", subject: "carol")
     assert_equal({ "name" => "desk", "manageable" => true }, renamed.dig("data", "updateResource", "resource"))
 
@@ -506,6 +526,10 @@ class LinkingTest < ActionDispatch::IntegrationTest
 
     def host
       "#{@tenant.subdomain}.xixo.test"
+    end
+
+    def speaking(subject, scopes)
+      Grant.new(tenant: @tenant, claims: Masks::Client::Claims.new("sub" => subject, "scope" => scopes.join(" ")))
     end
 
     def graphql(scopes, query, subject: "bob", **variables)

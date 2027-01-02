@@ -861,7 +861,7 @@ export function Resources() {
           transports={transports}
           held={active}
           onLinkUp={
-            administrator && linkUp
+            linkUp
               ? () => {
                   closeAdding()
                   setLinkingUp(true)

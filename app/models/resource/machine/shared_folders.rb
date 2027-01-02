@@ -45,6 +45,7 @@ class Resource
         raise Resource::Refused, "#{folder.key} is not a folder on #{key}" unless folder.is_a?(Filesystem) && folder.via_id == id
         raise Resource::Refused, "only an administrator chooses who sees a folder. #{Grant::ADMINISTERING}" unless grant&.administers?
         raise Resource::Refused, "#{folder.key} belongs to one person, so only they see it" if folder.personal?
+        raise Resource::Refused, "#{key} belongs to the person who linked it up, so its folders stay with them" if own?
         raise Resource::Refused, "#{key} has no operator to keep #{folder.key} for. List one first" if !everyone && operators.empty?
         return folder if folder.for_operators? != everyone
 

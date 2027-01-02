@@ -104,6 +104,7 @@ class Resource
 
       def operated_by?(grant)
         return false if grant.nil?
+        return grant.speaks_for.present? && operators.include?(grant.speaks_for) if own?
 
         grant.administers? || (grant.speaks_for.present? && operators.include?(grant.speaks_for))
       end

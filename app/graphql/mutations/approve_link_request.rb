@@ -5,7 +5,7 @@ module Mutations
     description "Approves a machine asking to link up, with the plan xixo made from its description. xixo hands " \
                 "xixo link on it a single-use enrollment token for masks, and the machine shows up once it enrolls. " \
                 "An administrator approves any request. Anyone else gives the code the machine shows, becomes the " \
-                "machine's only operator, and gets a machine that catalogs its folders and does nothing else."
+                "machine's only operator, and gets a machine that catalogs its folders and does nothing else. That machine is theirs: an administrator sees it and removes it, and reaches nothing on it."
 
     argument :id, ID, required: true
     argument :off, [ String ], required: false,

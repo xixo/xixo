@@ -45,6 +45,7 @@ class Resource
     before_validation(on: :create) { operated_by!(Current.grant) }
 
     validate :shared_by_everyone
+    validate :operators_chosen_by_its_owner, if: -> { persisted? && own? && will_save_change_to_details? }
 
     after_commit :hang_up, on: %i[update destroy], if: -> { put_away_now? || client_replaced? }
 
@@ -114,7 +115,10 @@ class Resource
       end
 
       def carried_for!(resource, grant)
-        return if grant&.administers? || !resource.via.is_a?(Machine)
+        return unless resource.via.is_a?(Machine)
+
+        resource.via.kept_from!(grant)
+        return if grant&.administers?
 
         raise Resource::Refused, "only an administrator reaches a folder through a machine running xixo link. " \
                                  "#{Grant::ADMINISTERING}"
@@ -691,11 +695,25 @@ class Resource
       super || linked_by?(grant)
     end
 
+    def own?
+      details.to_h.dig("approved", "own") == true
+    end
+
+    def owner
+      details.to_h.dig("approved", "by") if own?
+    end
+
     def linked_by?(grant)
       speaking = grant&.speaks_for
-      approved = details.to_h["approved"].to_h
 
-      speaking.present? && approved["own"] == true && approved["by"] == speaking && operators.include?(speaking)
+      speaking.present? && own? && owner == speaking && operators.include?(speaking)
+    end
+
+    def kept_from!(grant)
+      return unless own?
+      return if grant&.speaks_for.present? && operators.include?(grant.speaks_for)
+
+      raise Resource::Refused, "#{key} belongs to the person who linked it up, so only they reach what is on it"
     end
 
     def unenrolled_details
@@ -703,6 +721,17 @@ class Resource
     end
 
     private
+
+      def operators_chosen_by_its_owner
+        before = Array(details_in_database.to_h["operators"])
+        return if before == operators || Current.grant.nil? || linked_by_before?(Current.grant)
+
+        errors.add(:base, "#{key} belongs to the person who linked it up, so only they choose who operates it")
+      end
+
+      def linked_by_before?(grant)
+        grant.speaks_for.present? && owner == grant.speaks_for && Array(details_in_database.to_h["operators"]).include?(grant.speaks_for)
+      end
 
       def shared_by_everyone
         errors.add(:owner_subject, "cannot be set on a machine, which an administrator attaches for everyone") if personal?
