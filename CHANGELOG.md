@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.61.0](https://github.com/xixo/xixo/compare/server-v0.60.0...server-v0.61.0) (2027-01-02)
+
+
+### Features
+
+* a person creates their own xixo at the front door, with an invite code ([5658ba1](https://github.com/xixo/xixo/commit/5658ba18695bfb0feae3c302bc9f784d791ff40d)), refs [#151](https://github.com/xixo/xixo/issues/151)
+* a video on a machine plays at the size the connection can carry ([e928df6](https://github.com/xixo/xixo/commit/e928df6bfcaedbfa67a91671f57c9ca5330bf8fe))
+* **ios:** a movie's poster fills the top of its page ([9c70cf2](https://github.com/xixo/xixo/commit/9c70cf2af2e5c9df7fa5979df19bda2f3aecb14d))
+* **ios:** a tap on a movie's poster shows it full screen ([06dbd93](https://github.com/xixo/xixo/commit/06dbd93c2b099ede3556c725424bf03a0e54c2eb))
+* **ios:** a video picks up where it stopped, and a movie's page is laid out like an album's ([cc888d7](https://github.com/xixo/xixo/commit/cc888d76b2893cce1b480877cf46eb84266c6a69))
+* **ios:** the video player has its own controls, one Play on button, and a quality choice ([ee5baf1](https://github.com/xixo/xixo/commit/ee5baf1b45c5e603dafea6fc48c48d09a6b3ccef))
+* **link:** a video is cut at a smaller size when xixo asks for one ([f10d3e4](https://github.com/xixo/xixo/commit/f10d3e458274364b00d8bc5b75098813dca2d740))
+* xixo remembers how far each person has watched a video ([0cec1e7](https://github.com/xixo/xixo/commit/0cec1e7fe39cb6a55a7012fbeaeed6221264569a))
+
+
+### Fixes
+
+* a link with an invite code fills in the form at the front door ([b31a4c5](https://github.com/xixo/xixo/commit/b31a4c52cc8ec8ebcddc96f17f97c6851af1dff8)), refs [#151](https://github.com/xixo/xixo/issues/151)
+* **ios:** a TV on AirPlay plays a video from a link it can open itself ([1803144](https://github.com/xixo/xixo/commit/1803144f1da36381d09171eeac6a4af7848a8fdf))
+* **ios:** the TestFlight script stops early when the upload cannot work ([1b559a0](https://github.com/xixo/xixo/commit/1b559a00529117b07def552e3cf1d34cd8aae5dc))
+* xixo runs on masks 0.32 and masks-client 0.23 ([6a6596c](https://github.com/xixo/xixo/commit/6a6596c3f941f3befa93ca8d59da0581f1385909))
+
 ## [0.60.0](https://github.com/xixo/xixo/compare/server-v0.59.0...server-v0.60.0) (2027-01-01)
 
 
