@@ -290,6 +290,23 @@ class SegmentsTest < ActionDispatch::IntegrationTest
     ], response.body.lines(chomp: true)
   end
 
+  test "a movie indexed before its machine cut smaller sizes is read again once the machine does" do
+    Rails.cache.clear
+    get "/references/#{@movie.id}/stream", headers: reader
+    assert_response :success
+    assert_not_includes response.body, "#EXT-X-STREAM-INF"
+
+    FakeDisk.videos["movie.mkv"] = FakeDisk.videos["movie.mkv"].merge("height" => 1080, "width" => 1920, "rate" => 9_000_000)
+    Tenant.switch(@tenant) do
+      machine = @folder.machine
+      machine.update!(details: machine.details.merge("machine" => machine.machine.merge("sizes" => true)))
+    end
+    get "/references/#{@movie.id}/stream", headers: reader
+
+    assert_response :success
+    assert_includes response.body, "stream?size=720"
+  end
+
   test "a smaller size is the same parts, each converted at that height with sound every player reads" do
     sized!("height" => 1080, "width" => 1920, "rate" => 9_000_000)
 

@@ -133,11 +133,15 @@ class Segments
   private
 
     def found
-      @found ||= Rails.cache.fetch([ "segments", PROBE, reference.id, reference.size, reference.changed_at&.to_i ], expires_in: KEPT) do
+      @found ||= Rails.cache.fetch(indexed_as, expires_in: KEPT) do
         held = reference.resource.reading { reference.resource.keyframes(reference.locator) }
 
         held.slice("start", "duration", "video", "audio", "track", "pixels", "keyframes", "width", "height", "rate")
       end
+    end
+
+    def indexed_as
+      [ "segments", PROBE, reference.id, reference.size, reference.changed_at&.to_i, reference.resource.sizes? ]
     end
 
     def picture
