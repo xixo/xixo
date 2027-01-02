@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.62.0](https://github.com/xixo/xixo/compare/server-v0.61.0...server-v0.62.0) (2027-01-02)
+
+
+### Features
+
+* a bucket's check reports CORS rules that keep a browser out ([08a52d8](https://github.com/xixo/xixo/commit/08a52d81daf45c791ec0afb7820913f526cea54b)), refs [#158](https://github.com/xixo/xixo/issues/158)
+* a large file goes to object storage in parts, from the browser ([8573f64](https://github.com/xixo/xixo/commit/8573f6484b793ddcc0bd2a58cb8652c25f992eb3)), refs [#158](https://github.com/xixo/xixo/issues/158)
+* **ios:** a file over 4.9 GB goes from the phone to object storage in parts ([9b2aaaa](https://github.com/xixo/xixo/commit/9b2aaaa80c2091a30edec7faa989458d2592159a)), refs [#158](https://github.com/xixo/xixo/issues/158)
+* **ios:** a TV shows the title and poster of the video it plays ([cfa56c1](https://github.com/xixo/xixo/commit/cfa56c184615819a00204a84411e4c4e6c91f5df))
+* **ios:** an empty xixo opens on a Welcome screen ([c0d0a96](https://github.com/xixo/xixo/commit/c0d0a9655ce9746c47452302fbeefc4efe9df174))
+* **web:** an empty xixo opens on a Welcome screen ([db4ad3e](https://github.com/xixo/xixo/commit/db4ad3e1d8ceeedbfb541069162b71de2a94637f))
+
+
+### Fixes
+
+* a video indexed before its machine cut smaller sizes is read again ([2c8110d](https://github.com/xixo/xixo/commit/2c8110d68f7555a674185ae149aa02391dfddf32))
+* an invite link asks for a name first, then signs the person in ([fa8be10](https://github.com/xixo/xixo/commit/fa8be10e4a261c75cf8a14ef66f77bb237165e14)), refs [#151](https://github.com/xixo/xixo/issues/151)
+* an invite link shows the same page to a person who has a xixo ([081febb](https://github.com/xixo/xixo/commit/081febbf89287881c705c6b4715bf0bd7b738076)), refs [#151](https://github.com/xixo/xixo/issues/151)
+* giving up an upload cannot dodge the storage limit, and CORS rules no longer mark storage as down ([4236abb](https://github.com/xixo/xixo/commit/4236abb3d1826b027f36fd655f4440d198f673a7)), refs [#158](https://github.com/xixo/xixo/issues/158)
+* **ios:** the phone sends parts three at a time and gives up an upload that was cancelled ([ba28b8f](https://github.com/xixo/xixo/commit/ba28b8fc5b53b486611831b960c395f926b31c45)), refs [#158](https://github.com/xixo/xixo/issues/158)
+* **ios:** the Welcome screen shows on a new xixo, and linking up offers the administrator step ([72af927](https://github.com/xixo/xixo/commit/72af9279be9d79d325636f5f39e096c22b790c12))
+* on a wide screen a day's pictures and email share one grid ([b55ab6e](https://github.com/xixo/xixo/commit/b55ab6ed71930b04e79b0305d4149ef424479d65))
+* the front door's forms send their origin, so a browser can submit them ([db26ac1](https://github.com/xixo/xixo/commit/db26ac17985fc8029f688f4086da3191b9e2d01c)), refs [#151](https://github.com/xixo/xixo/issues/151)
+* the grid view is one grid, with no day headings ([949bf9e](https://github.com/xixo/xixo/commit/949bf9e7b11c3738452700321762b6fa114b28d9))
+* the invite page is the address a person picks ([81fca1b](https://github.com/xixo/xixo/commit/81fca1bce2ddf86d1baa06a4377b291db4826047)), refs [#151](https://github.com/xixo/xixo/issues/151)
+* the invite page test reads the new form ([cad9e35](https://github.com/xixo/xixo/commit/cad9e35bca758f7626582b1b23c537eca829643f))
+
+
+### Refactoring
+
+* **ios:** an album's page and a movie's page share one header ([5e321fa](https://github.com/xixo/xixo/commit/5e321fadef7a9c5398e3c53006653ee39abe4a4c))
+
 ## [0.61.0](https://github.com/xixo/xixo/compare/server-v0.60.0...server-v0.61.0) (2027-01-02)
 
 
