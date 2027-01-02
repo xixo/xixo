@@ -33,6 +33,23 @@ class WatchesTest < ActionDispatch::IntegrationTest
     assert_equal [ 0.0, true ], kept(@film, 9000, length: 5400).values_at("seconds", "finished")
   end
 
+  test "a video's frames say which second of it they show, and its file says none" do
+    Tenant.switch(@tenant) do
+      store = Resource.internal!(:derived)
+      [ 12.5, 40.0 ].each_with_index do |at, index|
+        key = "#{@film.id}/frame-0#{index}.jpg"
+        Reference.record!(feed: @film, resource: store, locator: store.upload(key, "jpeg").merge("at" => at),
+                          locator_key: key, role: Reference::FRAME, mime: Reference::RENDERED_AS)
+      end
+    end
+
+    held = execute("query($id: ID!) { feed(id: $id) { references { role at } } }", variables: { id: @film.id })
+           .dig("data", "feed", "references")
+
+    assert_equal [ 12.5, 40.0 ], held.select { |one| one["role"] == "frame" }.pluck("at").sort
+    assert_equal [ nil ], held.select { |one| one["role"] == "original" }.pluck("at")
+  end
+
   test "one person's place is not another's" do
     kept(@film, 600)
     kept(@film, 90, as: bearer(subject: "someone-else"))

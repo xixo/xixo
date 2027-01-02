@@ -20,10 +20,15 @@ module Types
           description: "The SHA-256 of its bytes, once xixo has read them. Places with the same digest and owner are one item."
     field :mime, String
     field :size, GraphQL::Types::BigInt
+    field :at, Float, description: "For a frame of a video, the second of the video it shows."
     field :content_url, String, null: false
     field :thumbnail_url, String
     field :hires_url, String,
           description: "The large image rendered from it, no longer on its longest edge than the hi-res size setting."
+
+    def at
+      object.locator.to_h["at"]&.to_f if object.role == Reference::FRAME
+    end
 
     def content_url
       "/references/#{object.id}/content"

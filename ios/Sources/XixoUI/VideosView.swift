@@ -140,6 +140,8 @@ struct ShownView: View {
     @State private var passed = false
     @State private var whole = false
     @State private var enlarged = false
+    @State private var frames: [Frame] = []
+    @State private var starting: Double?
 
     private var item: Shown { told ?? asked }
     private var next: Shown.Episode? { Watch.next(of: item.episodes ?? [], given: watches) }
@@ -211,8 +213,8 @@ struct ShownView: View {
             }
             .padding(.bottom, 24)
         }
-        .ignoresSafeArea(.container, edges: .top)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 300 } action: { _, now in
+        .background(alignment: .top) { ToneWash(tone: tone).frame(height: 420).ignoresSafeArea(.container, edges: .top) }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 290 } action: { _, now in
             withAnimation(.easeInOut(duration: 0.15)) { passed = now }
         }
         .navigationTitle(passed ? item.title : "")
@@ -227,7 +229,7 @@ struct ShownView: View {
             if now == nil { Task { await remember() } }
         }
         .refreshable { await load() }
-        .player($playing, titled: item.title, feed: watching, connection: connection)
+        .player($playing, titled: item.title, feed: watching, from: starting, connection: connection)
         #if os(iOS)
         .fullScreenCover(isPresented: $enlarged) { PosterView(path: item.poster, connection: connection) }
         #else
@@ -236,30 +238,60 @@ struct ShownView: View {
     }
 
     private var header: some View {
-        CoverHeader(title: item.title, detail: item.facts, tone: tone) {
-            VideoPoster(path: item.poster, symbol: item.movie ? "film" : "tv", connection: connection, corner: 0)
-                .onTapGesture { if item.poster != nil { enlarged = true } }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel("Poster")
-                .accessibilityHint("Shows it full screen")
-        } byline: {
-            EmptyView()
-        } actions: {
-            if let next { upNext(next) }
-            Spacer()
-            if let next {
-                Menu {
-                    NavigationLink(value: next.feed.id) { Label("Show file", systemImage: "doc") }
-                } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 8) {
+                    VideoPoster(path: item.poster, symbol: item.movie ? "film" : "tv", connection: connection, corner: 12)
+                        .onTapGesture { if item.poster != nil { enlarged = true } }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel("Poster")
+                        .accessibilityHint("Shows it full screen")
+
+                    if let next {
+                        ForEach(frames) { frame in
+                            Button { Task { await play(next.feed.id, from: frame.seconds) } } label: {
+                                FrameTile(frame: frame, connection: connection)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(opening != nil)
+                            .accessibilityLabel("Play from \(frame.clock)")
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("More")
-                PlayButton(playing: false, loading: opening == next.feed.id, size: 54, glyph: .paper) {
-                    Task { await play(next.feed.id) }
-                }
-                .disabled(opening != nil)
+                .padding(.horizontal, 16)
             }
+            .frame(height: 250)
+            .padding(.top, 8)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(.largeTitle.bold()).lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                if !item.facts.isEmpty {
+                    Text(item.facts).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+
+            HStack(spacing: 12) {
+                if let next { upNext(next) }
+                Spacer()
+                if let next {
+                    Menu {
+                        NavigationLink(value: next.feed.id) { Label("Show file", systemImage: "doc") }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("More")
+                    PlayButton(playing: false, loading: opening == next.feed.id, size: 54, glyph: .paper) {
+                        Task { await play(next.feed.id) }
+                    }
+                    .disabled(opening != nil)
+                }
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+            .padding(.horizontal, 16)
         }
     }
 
@@ -323,7 +355,7 @@ struct ShownView: View {
         .contextMenu { NavigationLink(value: episode.feed.id) { Label("Show file", systemImage: "doc") } }
     }
 
-    private func play(_ id: String) async {
+    private func play(_ id: String, from: Double? = nil) async {
         opening = id
         defer { opening = nil }
         failure = nil
@@ -336,6 +368,7 @@ struct ShownView: View {
 
             Music.shared.pause()
             watching = id
+            starting = from
             playing = media
         } catch where error.isCancellation {
         } catch {
@@ -352,6 +385,13 @@ struct ShownView: View {
             failure = error.localizedDescription
         }
         await remember()
+        await frame()
+    }
+
+    private func frame() async {
+        guard let id = next?.feed.id, let held = try? await connection.run(Operations.frames, .init(id: id)) else { return }
+
+        frames = held.frames
     }
 
     private func remember() async {
@@ -359,6 +399,36 @@ struct ShownView: View {
         guard !ids.isEmpty, let held = try? await connection.run(Operations.watches, .init(feedIds: Array(ids.prefix(200)))).watches else { return }
 
         watches = Dictionary(held.map { ($0.feedId, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+}
+
+struct FrameTile: View {
+    let frame: Frame
+    let connection: Connection
+
+    @State private var image: Image?
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .overlay {
+                if let image {
+                    image.resizable().scaledToFill()
+                } else {
+                    Rectangle().fill(.quaternary)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text(frame.clock)
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .padding(10)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+            .task(id: frame.path) { image = await Remote.image(frame.path, connection) }
     }
 }
 

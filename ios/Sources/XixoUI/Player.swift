@@ -6,6 +6,7 @@ struct Player: View {
     let media: Media
     var title: String?
     var feed: String?
+    var from: Double?
     let connection: Connection
 
     @Environment(\.dismiss) private var dismiss
@@ -317,7 +318,9 @@ struct Player: View {
         let described = Self.described(shownTitle, art: art)
         #endif
 
-        if let feed, let left = try? await connection.run(Operations.watches, .init(feedIds: [feed])).watches.first, left.started {
+        if let from {
+            reached = CMTime(seconds: from, preferredTimescale: 600)
+        } else if let feed, let left = try? await connection.run(Operations.watches, .init(feedIds: [feed])).watches.first, left.started {
             reached = CMTime(seconds: left.seconds, preferredTimescale: 600)
         }
 
@@ -395,14 +398,14 @@ struct Player: View {
 }
 
 extension View {
-    func player(_ playing: Binding<Media?>, titled title: String? = nil, feed: String? = nil, connection: Connection) -> some View {
+    func player(_ playing: Binding<Media?>, titled title: String? = nil, feed: String? = nil, from: Double? = nil, connection: Connection) -> some View {
         #if os(iOS)
         fullScreenCover(item: playing) { media in
-            Player(media: media, title: title, feed: feed, connection: connection)
+            Player(media: media, title: title, feed: feed, from: from, connection: connection)
         }
         #else
         sheet(item: playing) { media in
-            Player(media: media, title: title, feed: feed, connection: connection)
+            Player(media: media, title: title, feed: feed, from: from, connection: connection)
         }
         #endif
     }

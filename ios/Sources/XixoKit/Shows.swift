@@ -206,6 +206,31 @@ extension Operations {
     \(shownCard)
     """)
 
+    public struct FramesResult: Decodable, Sendable {
+        public struct Held: Decodable, Sendable {
+            public struct Kept: Decodable, Sendable {
+                public let id: String
+                public let role: String
+                public let contentUrl: String
+                public let at: Double?
+            }
+
+            public let references: [Kept]
+        }
+
+        public let feed: Held?
+
+        public var frames: [Frame] {
+            (feed?.references ?? [])
+                .compactMap { kept in kept.role == "frame" ? kept.at.map { Frame(id: kept.id, path: kept.contentUrl, seconds: $0) } : nil }
+                .sorted { $0.seconds < $1.seconds }
+        }
+    }
+
+    public static let frames = Operation<IdVariables, FramesResult>(name: "Frames", document: """
+    query Frames($id: ID!) { feed(id: $id) { references { id role contentUrl at } } }
+    """)
+
     public struct WatchesVariables: Codable, Equatable, Sendable {
         public var feedIds: [String]
 
@@ -287,5 +312,24 @@ public struct Watch: Decodable, Hashable, Sendable {
         guard let place = episodes.firstIndex(of: latest.0) else { return episodes.first }
 
         return episodes[(place + 1)...].first { watches[$0.feed.id]?.finished != true } ?? episodes.first
+    }
+}
+
+public struct Frame: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let path: String
+    public let seconds: Double
+
+    public init(id: String, path: String, seconds: Double) {
+        self.id = id
+        self.path = path
+        self.seconds = seconds
+    }
+
+    public var clock: String {
+        let total = Int(max(0, seconds))
+        let hours = total / 3600, minutes = total % 3600 / 60, rest = total % 60
+
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
     }
 }

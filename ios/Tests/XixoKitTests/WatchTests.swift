@@ -40,4 +40,19 @@ import Testing
         #expect(Watch(feedId: "f1", seconds: 2, length: 4800).started == false)
         #expect(Watch(feedId: "f1", seconds: 0, length: 4800, finished: true).left == nil)
     }
+
+    @Test func framesOfAVideoAreItsFrameReferencesInOrder() throws {
+        let told = Data("""
+        {"feed":{"references":[
+          {"id":"3","role":"frame","contentUrl":"/references/3/content","at":3725.5},
+          {"id":"1","role":"original","contentUrl":"/references/1/content","at":null},
+          {"id":"2","role":"frame","contentUrl":"/references/2/content","at":62}
+        ]}}
+        """.utf8)
+
+        let frames = try JSONDecoder().decode(Operations.FramesResult.self, from: told).frames
+
+        #expect(frames.map(\.id) == ["2", "3"])
+        #expect(frames.map(\.clock) == ["1:02", "1:02:05"])
+    }
 }
