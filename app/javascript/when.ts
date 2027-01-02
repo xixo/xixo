@@ -48,18 +48,3 @@ export function dayOf(at: string) {
       : { month: 'short', day: 'numeric', year: 'numeric' },
   )
 }
-
-export function spanOf(at: string) {
-  const then = new Date(at)
-  const days = daysSince(then)
-
-  if (days <= 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return 'This week'
-
-  return then.toLocaleDateString(undefined, {
-    month: 'long',
-    year:
-      then.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-  })
-}

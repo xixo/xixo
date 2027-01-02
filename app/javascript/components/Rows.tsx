@@ -3,7 +3,7 @@ import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import type { RowFragment } from 'xixo'
 import { hrefFor, lookOf } from '../looks'
-import { dated, dayOf, spanOf } from '../when'
+import { dated, dayOf } from '../when'
 import {
   digestOf,
   EmailBundle,
@@ -90,25 +90,6 @@ function lined(rows: Row[], bundled: boolean): MailLine<Row>[] {
   return bundled ? digestOf(rows) : rows.map((row) => ({ key: row.id, row }))
 }
 
-function stretches(rows: Row[], cards: boolean) {
-  if (!cards) return [{ key: 'all', tiled: false, mail: false, rows }]
-
-  return [
-    {
-      key: 'tiles',
-      tiled: true,
-      mail: false,
-      rows: rows.filter((row) => !row.email),
-    },
-    {
-      key: 'mail',
-      tiled: false,
-      mail: true,
-      rows: rows.filter((row) => row.email),
-    },
-  ].filter((stretch) => stretch.rows.length > 0)
-}
-
 export const Rows = memo(function Rows({
   rows,
   view = 'list',
@@ -128,73 +109,64 @@ export const Rows = memo(function Rows({
 }) {
   if (rows.length === 0) return null
 
-  const cards = view === 'cards'
-  const groups = grouped(rows, days ? (cards ? spanOf : dayOf) : null, sent)
+  if (view === 'cards') {
+    return (
+      <div className="mosaic">
+        {rows.map((row) =>
+          row.email ? (
+            <Link
+              key={row.id}
+              to={hrefFor(row)}
+              className="mail-card"
+              title={named(row)}
+            >
+              <EmailCard row={row} email={row.email} />
+            </Link>
+          ) : (
+            <Link
+              key={row.id}
+              to={hrefFor(row)}
+              className="tile"
+              title={named(row)}
+            >
+              <Tile
+                url={row.thumbnailUrl}
+                looked={row}
+                title={named(row)}
+                summary={<Gist row={row} className="tile-summary" />}
+                foot={
+                  <>
+                    <Within row={row} />
+                    <Side row={row} />
+                  </>
+                }
+              />
+            </Link>
+          ),
+        )}
+      </div>
+    )
+  }
+
+  const groups = grouped(rows, days ? dayOf : null, sent)
 
   return (
     <div className="days">
       {groups.map((group, index) => (
-        <section key={group.key} className={cards ? 'mosaic' : undefined}>
+        <section key={group.key}>
           {group.title && <h2 className="day">{group.title}</h2>}
-          {stretches(group.rows, cards).map((stretch) =>
-            stretch.tiled ? (
-              <div key={stretch.key} className="grid">
-                {stretch.rows.map((row) => (
-                  <Link
-                    key={row.id}
-                    to={hrefFor(row)}
-                    className="tile"
-                    title={named(row)}
-                  >
-                    <Tile
-                      url={row.thumbnailUrl}
-                      looked={row}
-                      title={named(row)}
-                      summary={<Gist row={row} className="tile-summary" />}
-                      foot={
-                        <>
-                          <Within row={row} />
-                          <Side row={row} />
-                        </>
-                      }
-                    />
-                  </Link>
-                ))}
-              </div>
-            ) : stretch.mail ? (
-              <div key={stretch.key} className="mail-cards">
-                {stretch.rows.map(
-                  (row) =>
-                    row.email && (
-                      <Link
-                        key={row.id}
-                        to={hrefFor(row)}
-                        className="mail-card"
-                        title={named(row)}
-                      >
-                        <EmailCard row={row} email={row.email} />
-                      </Link>
-                    ),
-                )}
-              </div>
-            ) : (
-              <div key={stretch.key} className="entries">
-                {lined(
-                  stretch.rows,
-                  bundled &&
-                    !cards &&
-                    !pick &&
-                    !(more && index === groups.length - 1),
-                ).map((line) =>
-                  'rows' in line ? (
-                    <EmailBundle key={line.key} line={line} />
-                  ) : (
-                    <Entry key={line.key} row={line.row} pick={pick} />
-                  ),
-                )}
-              </div>
-            ),
-          )}
+          <div className="entries">
+            {lined(
+              group.rows,
+              bundled && !pick && !(more && index === groups.length - 1),
+            ).map((line) =>
+              'rows' in line ? (
+                <EmailBundle key={line.key} line={line} />
+              ) : (
+                <Entry key={line.key} row={line.row} pick={pick} />
+              ),
+            )}
+          </div>
         </section>
       ))}
     </div>
