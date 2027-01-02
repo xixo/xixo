@@ -37,6 +37,11 @@ shared: &shared
     queue: sync
     schedule: every minute
 
+  reframe_videos:
+    class: ReframeVideosJob
+    queue: analysis
+    schedule: every 5 minutes
+
   keep_mail:
     class: KeepMailJob
     queue: sync

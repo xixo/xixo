@@ -35,6 +35,7 @@ class Resource
           "cuts" => said["cuts"] == true,
           "converts" => said["converts"] == true,
           "sizes" => said["sizes"] == true,
+          "moments" => said["moments"] == true,
           "protocol" => counted(said["protocol"]),
           "release" => digest(said["release"]),
           "serial" => counted(said["serial"]),

@@ -8,6 +8,7 @@ module Analyzer
     WRITTEN_AS = "a timestamp on each line".freeze
     NOTES = 2_000
     CAPTIONED = 8
+    FRAMES_ONLY = %w[metadata derived signal transcript].freeze
     HEARD_WITHIN = 2.hours
     STILLS = %w[mjpeg png gif bmp].freeze
 
@@ -53,6 +54,20 @@ module Analyzer
 
       held = episode.details
       step(:podcast, digest: Digest::SHA256.hexdigest(held.to_json)) { held }
+    end
+
+    def reframe!
+      return 0 if reference.nil?
+
+      extraction = Extraction.new(reference, kind: self.class.kind, mime: feed.mime, skip: FRAMES_ONLY,
+                                             settings: extraction_settings).call
+      @received.concat(extraction.files)
+      frames = received(Reference::FRAME).sort_by { |held| [ held.at.to_f, held.name ] }
+      kept_frames!(Resource.internal!(:derived), frames) if frames.any?
+
+      frames.size
+    ensure
+      close!
     end
 
     def skipped_work

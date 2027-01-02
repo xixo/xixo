@@ -37,10 +37,11 @@ module FakeLink
   end
 
   class Local
-    attr_accessor :extractors
+    attr_accessor :extractors, :moments
 
     def initialize
       @extractors = Resource::Machine::EXTRACTORS
+      @moments = true
     end
 
     def id = nil
@@ -52,6 +53,7 @@ module FakeLink
     def offered_folders = []
     def extracts?(kind) = extractors.include?(kind.to_s)
     def proven? = true
+    def moments? = moments
 
     def upload(io)
       FakeLink.upload(io)

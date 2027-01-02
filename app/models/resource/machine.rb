@@ -492,6 +492,10 @@ class Resource
       machine["sizes"] == true
     end
 
+    def moments?
+      machine["moments"] == true
+    end
+
     def keyframes(folder, path)
       ask("keyframes", { "folder" => folder, "path" => path }, within: KEYFRAMES_WITHIN).to_h
     end

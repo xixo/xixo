@@ -56,6 +56,7 @@ type Hello struct {
 	Cuts     bool     `json:"cuts"`
 	Converts bool     `json:"converts"`
 	Sizes    bool     `json:"sizes"`
+	Moments  bool     `json:"moments"`
 	Warnings []string `json:"warnings"`
 
 	Asks *asking.Offer `json:"asks,omitempty"`

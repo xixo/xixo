@@ -410,6 +410,9 @@ send the file's bytes.
   picture at that height with a capped bit rate, over the same span as a
   copied part. `hello` says `"sizes": true` when the machine takes `height`.
 
+`hello` says `"moments": true` when `extract` keeps one frame every ten minutes
+of a video of 20 minutes or more.
+
 A `model` request to Ollama asks `/api/ps` first. When the model is not loaded,
 xixo link starts loading it with `/api/generate` in the background and answers
 `{"loading": true, "loading_for": 12}` at once, with the seconds since the load
