@@ -414,8 +414,7 @@ struct CatalogView: View {
             .allowsHitTesting(false)
         } else if rows.isEmpty {
             if query.isEmpty && unnarrowed {
-                ContentUnavailableView("Nothing in xixo yet", systemImage: "tray",
-                                       description: Text("Tap the plus button to add a note, a photo, or a file."))
+                WelcomeView(connection: connection) { await load() }
             } else if query.isEmpty {
                 ContentUnavailableView("Nothing matches", systemImage: "line.3.horizontal.decrease",
                                        description: Text("Change or clear the filters."))
