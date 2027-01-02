@@ -230,6 +230,24 @@ struct Player: View {
         _ = try? await connection.run(Operations.keepWatch, held)
     }
 
+    #if os(iOS)
+    private static func described(_ title: String, art: Data?) -> [AVMetadataItem] {
+        let named = AVMutableMetadataItem()
+        named.identifier = .commonIdentifierTitle
+        named.value = title as NSString
+        named.extendedLanguageTag = "und"
+        guard let art else { return [named] }
+
+        let shown = AVMutableMetadataItem()
+        shown.identifier = .commonIdentifierArtwork
+        shown.value = art as NSData
+        shown.dataType = kCMMetadataBaseDataType_JPEG as String
+        shown.extendedLanguageTag = "und"
+
+        return [named, shown]
+    }
+    #endif
+
     private func toggle() {
         if let casting {
             casting.toggle()
@@ -293,6 +311,12 @@ struct Player: View {
 
         var stream: String?
 
+        #if os(iOS)
+        var art: Data?
+        if let cover = media.thumbnailUrl { art = try? await Images.shared.data(at: cover, from: connection) }
+        let described = Self.described(shownTitle, art: art)
+        #endif
+
         if let feed, let left = try? await connection.run(Operations.watches, .init(feedIds: [feed])).watches.first, left.started {
             reached = CMTime(seconds: left.seconds, preferredTimescale: 600)
         }
@@ -316,6 +340,9 @@ struct Player: View {
                 let path = stream.map(opened.path) ?? media.contentUrl
                 let opening = outside ? try await connection.castable(media.contentUrl, at: opened) : try await connection.playable(path)
                 let item = AVPlayerItem(asset: AVURLAsset(url: opening.url, options: opening.options))
+                #if os(iOS)
+                item.externalMetadata = described
+                #endif
                 guard !Task.isCancelled else { return }
                 let handedOver = { made.isExternalPlaybackActive && !opening.headers.isEmpty }
                 made.replaceCurrentItem(with: item)
