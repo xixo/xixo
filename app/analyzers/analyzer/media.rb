@@ -7,6 +7,7 @@ module Analyzer
     TEXTURE = [ [ 0.05, "tonal" ], [ 0.5, "mixed" ], [ Float::INFINITY, "noisy" ] ].freeze
     WRITTEN_AS = "a timestamp on each line".freeze
     NOTES = 2_000
+    CAPTIONED = 8
     HEARD_WITHIN = 2.hours
     STILLS = %w[mjpeg png gif bmp].freeze
 
@@ -81,7 +82,7 @@ module Analyzer
 
     def seen
       seeing = Resource.for_role(:vision)
-      shown = frames_seen
+      shown = spread(frames_seen)
       return if seeing.nil? || !video? || shown.empty?
 
       digest = [ shown.size, seeing.key, seeing.model_for(:vision) ].join("/")
@@ -198,6 +199,12 @@ module Analyzer
           said = seen["caption"].to_s.squish
           { "at" => moment, "caption" => said } if said.present?
         end
+      end
+
+      def spread(frames)
+        return frames if frames.size <= CAPTIONED
+
+        Array.new(CAPTIONED) { |index| frames[((index + 0.5) * frames.size / CAPTIONED).floor] }
       end
 
       def stamped(seconds)

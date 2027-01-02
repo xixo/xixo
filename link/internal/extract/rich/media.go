@@ -26,6 +26,9 @@ const (
 	silentFloor     = -70.0
 	mostFrames      = 8
 	sceneSeconds    = 8
+	longSeconds     = 1200
+	everySeconds    = 600
+	mostLongFrames  = 24
 	frameWidth      = 768
 	probeTime       = 2 * time.Minute
 )
@@ -410,11 +413,26 @@ func heard(ctx context.Context, in extract.Input, out *extract.Output, probe *Pr
 	return nil
 }
 
-func frames(ctx context.Context, in extract.Input, out *extract.Output, probe *Probe) error {
-	count := max(1, min(mostFrames, int(math.Floor(probe.Duration/sceneSeconds))))
+func moments(duration float64) []float64 {
+	if duration >= longSeconds {
+		held := make([]float64, min(mostLongFrames, int(math.Floor((duration-1)/everySeconds))))
+		for index := range held {
+			held[index] = float64((index + 1) * everySeconds)
+		}
 
-	for index := range count {
-		at := probe.Duration * (float64(index) + 0.5) / float64(count)
+		return held
+	}
+
+	held := make([]float64, max(1, min(mostFrames, int(math.Floor(duration/sceneSeconds)))))
+	for index := range held {
+		held[index] = round(duration*(float64(index)+0.5)/float64(len(held)), 2)
+	}
+
+	return held
+}
+
+func frames(ctx context.Context, in extract.Input, out *extract.Output, probe *Probe) error {
+	for index, at := range moments(probe.Duration) {
 		frame := filepath.Join(in.Work, fmt.Sprintf("frame-%d.jpg", index))
 
 		if _, err := in.Run.Run(ctx, probeTime, "ffmpeg", "-v", "error", "-y",

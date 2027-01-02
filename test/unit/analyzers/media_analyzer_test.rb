@@ -155,6 +155,14 @@ class MediaAnalyzerTest < ActiveSupport::TestCase
     end
   end
 
+  test "a long video's frames are captioned eight at most, spread across it" do
+    media = Analyzer::Media.allocate
+
+    assert_equal [ 1, 4, 7, 10, 13, 16, 19, 22 ], media.send(:spread, (0...24).to_a)
+    assert_equal [ 0, 1, 3, 4, 5, 6, 8, 9 ], media.send(:spread, (0...10).to_a)
+    assert_equal (0...7).to_a, media.send(:spread, (0...7).to_a)
+  end
+
   test "a video's frames are captioned with the moment they come from" do
     require_relative "../../support/fake_model_server"
     server = FakeModelServer.current

@@ -176,13 +176,12 @@ func tenths(value *float64) *float64 {
 }
 
 func macFrames(ctx context.Context, in extract.Input, out *extract.Output, probe *Probe) error {
-	count := max(1, min(mostFrames, int(math.Floor(probe.Duration/sceneSeconds))))
-	moments := make([]float64, count)
+	moments := moments(probe.Duration)
+	count := len(moments)
 	listed := make([]string, count)
 
-	for index := range count {
-		moments[index] = round(probe.Duration*(float64(index)+0.5)/float64(count), 2)
-		listed[index] = strconv.FormatFloat(moments[index], 'f', -1, 64)
+	for index, moment := range moments {
+		listed[index] = strconv.FormatFloat(moment, 'f', -1, 64)
 	}
 
 	var made struct {
