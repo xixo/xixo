@@ -133,6 +133,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.link == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
 
     defaults:
       run:
@@ -164,6 +165,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ship == 'true'
     runs-on: macos-latest
+    timeout-minutes: 15
 
     defaults:
       run:
@@ -209,6 +211,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: ios
@@ -318,6 +321,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -380,6 +384,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     strategy:
       fail-fast: false
@@ -450,6 +455,7 @@ jobs:
     needs: [changes, mac_reader]
     if: needs.changes.outputs.ship == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
 
     permissions:
       contents: read
@@ -523,6 +529,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.rehearsal == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     steps:
       - name: Checkout code
@@ -563,6 +570,7 @@ jobs:
     needs: [changes, link_release]
     if: needs.changes.outputs.ship == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     permissions:
       contents: read
@@ -624,6 +632,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ship == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     permissions:
       contents: read
