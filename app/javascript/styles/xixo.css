@@ -2,7 +2,7 @@
 @import "@fontsource/ibm-plex-mono/500.css";
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
   --void: light-dark(#f2f2f7, #000);
   --base: light-dark(#fff, #0b0b0d);

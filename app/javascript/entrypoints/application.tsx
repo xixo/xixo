@@ -19,7 +19,7 @@ watch(reporter)
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <MantineProvider theme={theme} defaultColorScheme="auto">
+      <MantineProvider theme={theme} forceColorScheme="dark">
         <XixoProvider client={client}>
           <BrowserRouter>
             <Fallen what="xixo could not start">

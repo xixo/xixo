@@ -28,21 +28,11 @@ const follow = (_: MouseEvent, uri: string) => {
     window.open(uri, '_blank', 'noopener,noreferrer')
 }
 
-function colors(dark: boolean) {
-  return dark
-    ? {
-        background: '#1a1a1d',
-        foreground: '#f0f0f4',
-        cursor: '#a5a6ff',
-        selectionBackground: '#4a4be280',
-      }
-    : {
-        background: '#f2f2f7',
-        foreground: '#111114',
-        cursor: '#4a4be2',
-        cursorAccent: '#f2f2f7',
-        selectionBackground: '#4a4be240',
-      }
+const colors = {
+  background: '#1a1a1d',
+  foreground: '#f0f0f4',
+  cursor: '#a5a6ff',
+  selectionBackground: '#4a4be280',
 }
 
 export default function AskTerminal({
@@ -77,7 +67,6 @@ export default function AskTerminal({
   useEffect(() => {
     if (!box.current) return
 
-    const dark = window.matchMedia('(prefers-color-scheme: dark)')
     const terminal = new Terminal({
       cursorBlink: true,
       fontFamily: '"IBM Plex Mono", ui-monospace, Menlo, monospace',
@@ -86,7 +75,7 @@ export default function AskTerminal({
       macOptionIsMeta: true,
       minimumContrastRatio: 4.5,
       scrollback: 5000,
-      theme: colors(dark.matches),
+      theme: colors,
     })
     const fit = new FitAddon()
     terminal.loadAddon(fit)
@@ -122,23 +111,18 @@ export default function AskTerminal({
     })
     line.current = held
 
-    const recolor = () => {
-      terminal.options.theme = colors(dark.matches)
-    }
     const resized = new ResizeObserver(() => fit.fit())
     const heard = [
       terminal.onData((text) => held.type(text)),
       terminal.onBinary((text) => held.typeBinary(text)),
       terminal.onResize((size) => held.size(size)),
     ]
-    dark.addEventListener('change', recolor)
     resized.observe(box.current)
     held.open()
 
     return () => {
       held.close()
       line.current = null
-      dark.removeEventListener('change', recolor)
       resized.disconnect()
       for (const one of heard) one.dispose()
       terminal.dispose()

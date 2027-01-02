@@ -17,6 +17,7 @@ public struct XixoScene: Scene {
     public var body: some Scene {
         WindowGroup {
             XixoRoot(store: store)
+                .preferredColorScheme(.dark)
         }
         #if os(iOS)
         .backgroundTask(.appRefresh(PhoneSync.refreshIdentifier)) {
