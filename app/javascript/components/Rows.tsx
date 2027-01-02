@@ -134,7 +134,7 @@ export const Rows = memo(function Rows({
   return (
     <div className="days">
       {groups.map((group, index) => (
-        <section key={group.key}>
+        <section key={group.key} className={cards ? 'mosaic' : undefined}>
           {group.title && <h2 className="day">{group.title}</h2>}
           {stretches(group.rows, cards).map((stretch) =>
             stretch.tiled ? (
